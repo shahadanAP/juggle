@@ -4,6 +4,9 @@ project_id = "juggle"
 
 [auth]
 # Where magic-link and OAuth sign-ins send the user back to.
-# Add the Vercel URL here once the app is deployed.
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173/**"]
+site_url = "https://juggle-delta.vercel.app"
+additional_redirect_urls = [
+  "https://juggle-delta.vercel.app/**",
+  "https://juggle-*-shahadans-projects.vercel.app/**", # Vercel preview deployments
+  "http://localhost:5173/**",
+]
