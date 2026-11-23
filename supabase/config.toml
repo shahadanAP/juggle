@@ -1,0 +1,9 @@
+# Supabase settings for the hosted "juggle" project. Only the keys declared here are pushed
+# (`npx supabase config push --remote=<ref>`); everything else stays as set in the dashboard.
+project_id = "juggle"
+
+[auth]
+# Where magic-link and OAuth sign-ins send the user back to.
+# Add the Vercel URL here once the app is deployed.
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/**"]
