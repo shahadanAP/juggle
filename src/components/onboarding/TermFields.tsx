@@ -1,0 +1,84 @@
+import { Button, Card, Icon } from '../ui';
+import { CellInput, IconButton, IssueNotes } from './cells';
+import { issuesAt, issuesWithin, splitIssues } from './issues';
+import type { StepProps } from './types';
+
+/** Term basics: first Monday of classes, last day, and break weeks (Mondays). */
+export function TermFields({ draft, update, issues }: StepProps) {
+  const { term } = draft;
+  const start = splitIssues(issuesAt(issues, 'semesterStart'));
+  const end = splitIssues(issuesAt(issues, 'semesterEnd'));
+  const shownBreaks = term.breakWeeks.map((_, i) => `breakWeeks[${i}]`);
+  const breakRest = issuesWithin(issues, 'breakWeeks', shownBreaks);
+
+  const setTerm = (patch: Partial<typeof term>) => update((d) => ({ ...d, term: { ...d.term, ...patch } }));
+
+  return (
+    <Card
+      title="Your term"
+      headingLevel={3}
+      description="Fall 2026 is filled in. Change the dates if your term is different."
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CellInput
+          label="First day of classes (a Monday)"
+          type="date"
+          value={term.start}
+          onChange={(e) => setTerm({ start: e.target.value })}
+          error={start.error}
+          notes={start.notes}
+        />
+        <CellInput
+          label="Last day of the term"
+          type="date"
+          value={term.end}
+          onChange={(e) => setTerm({ end: e.target.value })}
+          error={end.error}
+          notes={end.notes}
+        />
+      </div>
+
+      <fieldset className="mt-4">
+        <legend className="text-xs font-bold text-ink-soft">Break weeks (no classes)</legend>
+        <p className="text-sm text-ink-muted">Pick the Monday of each week off, like reading week.</p>
+        <IssueNotes issues={breakRest} className="mt-2" />
+        <ul className="mt-2 space-y-2">
+          {term.breakWeeks.map((week, i) => {
+            const s = splitIssues(issuesAt(issues, `breakWeeks[${i}]`));
+            return (
+              <li key={i} className="flex items-start gap-2">
+                <CellInput
+                  label={`Break week ${i + 1} (Monday)`}
+                  type="date"
+                  value={week}
+                  className="flex-1 sm:max-w-xs"
+                  onChange={(e) => setTerm({ breakWeeks: term.breakWeeks.map((w, j) => (j === i ? e.target.value : w)) })}
+                  error={s.error}
+                  notes={s.notes}
+                />
+                <div className="pt-5">
+                  <IconButton
+                    label={`Remove break week ${i + 1}`}
+                    tone="danger"
+                    onClick={() => setTerm({ breakWeeks: term.breakWeeks.filter((_, j) => j !== i) })}
+                  >
+                    <Icon name="trash" size={18} />
+                  </IconButton>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-2"
+          icon={<Icon name="plus" size={16} />}
+          onClick={() => setTerm({ breakWeeks: [...term.breakWeeks, ''] })}
+        >
+          Add a break week
+        </Button>
+      </fieldset>
+    </Card>
+  );
+}

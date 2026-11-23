@@ -1,0 +1,174 @@
+import { useId } from 'react';
+import type { Weekday } from '../../types';
+import { Button, Card, Icon, Toggle } from '../ui';
+import { CellInput, CellSelect, CheckRow, IconButton, IssueNotes } from './cells';
+import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
+import { WEEKDAYS, blankShift, durationHours, type ShiftRow } from './model';
+import type { StepProps } from './types';
+
+const GRID = 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]';
+const SHOWN = ['jobLabel', 'day', 'start', 'end', 'onCallPct'];
+
+function nextDay(day: Weekday): Weekday {
+  const i = WEEKDAYS.findIndex((d) => d.value === day);
+  return WEEKDAYS[(i + 1) % WEEKDAYS.length].value;
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** Step 3: the student's usual week of shifts (several jobs), or "I don't work this term". */
+export function WorkStep({ draft, update, issues }: StepProps) {
+  const listId = useId();
+  const rows = draft.shifts;
+  const setRows = (fn: (rows: ShiftRow[]) => ShiftRow[]) => update((d) => ({ ...d, shifts: fn(d.shifts) }));
+  const setRow = (i: number, patch: Partial<ShiftRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const jobs = [...new Set(rows.map((r) => r.jobLabel.trim()).filter(Boolean))];
+  const total = round1(rows.reduce((acc, r) => acc + durationHours(r.start, r.end), 0));
+  const offCampus = round1(rows.filter((r) => r.offCampus).reduce((acc, r) => acc + durationHours(r.start, r.end), 0));
+
+  function addShift() {
+    const last = rows[rows.length - 1];
+    setRows((rs) => [...rs, blankShift(last?.jobLabel ?? '')]);
+  }
+
+  function repeat(i: number) {
+    const r = rows[i];
+    setRows((rs) => {
+      const next = [...rs];
+      next.splice(i + 1, 0, { ...blankShift(r.jobLabel), day: nextDay(r.day), start: r.start, end: r.end, offCampus: r.offCampus, onCall: r.onCall, onCallPct: r.onCallPct });
+      return next;
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card tone="quiet">
+        <Toggle
+          label="I don't work this term"
+          description="Juggle will plan around classes, goals and applications only."
+          checked={draft.noWork}
+          onChange={(noWork) => update((d) => ({ ...d, noWork }))}
+        />
+      </Card>
+
+      {draft.noWork ? null : (
+        <section aria-labelledby="shifts-title">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 id="shifts-title" className="font-display text-lg font-semibold text-ink">
+                Your usual week of shifts
+              </h3>
+              <p className="text-sm text-ink-soft">
+                Add each regular shift. Juggle treats them as estimates (&ldquo;est.&rdquo;) until you confirm a real roster.
+              </p>
+            </div>
+            {rows.length > 0 ? (
+              <p className="nums text-sm text-ink" role="status">
+                <span className="font-bold">{total} h a week</span>
+                <span className="text-ink-soft"> · {offCampus} h off-campus</span>
+              </p>
+            ) : null}
+          </div>
+          <IssueNotes issues={sortBySeverity(issuesAt(issues, 'shiftPatterns'))} className="mb-3" />
+
+          {rows.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+              No shifts yet. Add your first one, or switch on &ldquo;I don&apos;t work this term&rdquo;.
+            </p>
+          ) : (
+            <>
+              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${GRID}`}>
+                <span>Job</span>
+                <span>Day</span>
+                <span>Starts</span>
+                <span>Ends</span>
+                <span />
+              </div>
+              <datalist id={`${listId}-jobs`}>
+                {jobs.map((j) => (
+                  <option key={j} value={j} />
+                ))}
+              </datalist>
+              <ul className="mt-2 space-y-2">
+                {rows.map((r, i) => {
+                  const p = `shiftPatterns[${i}]`;
+                  const job = splitIssues(issuesAt(issues, `${p}.jobLabel`));
+                  const start = splitIssues(issuesAt(issues, `${p}.start`));
+                  const end = splitIssues(issuesAt(issues, `${p}.end`));
+                  const pct = splitIssues(issuesAt(issues, `${p}.onCallPct`));
+                  const rest = sortBySeverity(issuesWithin(issues, p, SHOWN.map((f) => `${p}.${f}`)));
+                  const name = `${r.jobLabel.trim() || 'shift'} on ${WEEKDAYS.find((d) => d.value === r.day)?.label ?? r.day}`;
+                  return (
+                    <li key={r.key} className="rounded-xl border border-line bg-paper-raised p-3">
+                      <div className={`grid grid-cols-2 gap-3 lg:items-start ${GRID}`}>
+                        <CellInput
+                          compact
+                          className="col-span-2 lg:col-span-1"
+                          label="Job"
+                          list={`${listId}-jobs`}
+                          placeholder="e.g. Cafe"
+                          value={r.jobLabel}
+                          onChange={(e) => setRow(i, { jobLabel: e.target.value })}
+                          error={job.error}
+                          notes={job.notes}
+                        />
+                        <CellSelect
+                          compact
+                          className="col-span-2 lg:col-span-1"
+                          label="Day"
+                          value={r.day}
+                          options={WEEKDAYS.map((d) => ({ value: d.value, label: d.label }))}
+                          onChange={(v) => setRow(i, { day: v as Weekday })}
+                        />
+                        <CellInput compact label="Starts" type="time" value={r.start} onChange={(e) => setRow(i, { start: e.target.value })} error={start.error} notes={start.notes} />
+                        <CellInput compact label="Ends" type="time" value={r.end} onChange={(e) => setRow(i, { end: e.target.value })} error={end.error} notes={end.notes} />
+                        <div className="col-span-2 flex justify-end lg:col-span-1">
+                          <IconButton label={`Remove ${name}`} tone="danger" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>
+                            <Icon name="trash" size={18} />
+                          </IconButton>
+                        </div>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-1">
+                        <CheckRow
+                          label="Off-campus job"
+                          hint="Counts toward the 24 h limit for international students."
+                          checked={r.offCampus}
+                          onChange={(offCampus) => setRow(i, { offCampus })}
+                        />
+                        <CheckRow label="On call" checked={r.onCall} onChange={(onCall) => setRow(i, { onCall })} />
+                        {r.onCall ? (
+                          <CellInput
+                            className="w-44"
+                            label="Time it usually blocks %"
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={100}
+                            value={String(r.onCallPct ?? 100)}
+                            onChange={(e) => setRow(i, { onCallPct: e.target.value === '' ? undefined : Number(e.target.value) })}
+                            error={pct.error}
+                            notes={pct.notes}
+                          />
+                        ) : null}
+                        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => repeat(i)} aria-label={`Repeat ${name} on the next day`}>
+                          Same shift, next day
+                        </Button>
+                      </div>
+                      <IssueNotes issues={rest} className="mt-2" />
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          <Button variant="secondary" size="sm" className="mt-3" icon={<Icon name="plus" size={16} />} onClick={addShift}>
+            {rows.length ? 'Add another shift' : 'Add a shift'}
+          </Button>
+          <p className="mt-2 text-sm text-ink-muted">Several jobs? Give each shift its job name, like Cafe or Library.</p>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react';
+import { goalTemplates, type GoalTemplate } from '../../lib/engine';
+import type { Goal, GoalType } from '../../types';
+import { Button, Card, ErrorState, Icon } from '../ui';
+import { CellInput, CellSelect, Chevron, IconButton, IssueNotes, SectionTitle } from './cells';
+import { issuesAt, issuesWithin, splitIssues } from './issues';
+import { MAX_GOALS, defaultGoalEndDate, newKey } from './model';
+import { TermFields } from './TermFields';
+import type { StepProps } from './types';
+
+const TYPE_LABEL: Record<GoalType, string> = { academic: 'Academic', career: 'Career', work: 'Work', personal: 'Personal' };
+const TYPE_OPTIONS = (Object.keys(TYPE_LABEL) as GoalType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }));
+
+function loadTemplates(): { templates: GoalTemplate[]; error: boolean } {
+  try {
+    return { templates: goalTemplates(), error: false };
+  } catch {
+    return { templates: [], error: true };
+  }
+}
+
+function focusSoon(id: string, fallbackId?: string) {
+  // After React re-renders the list, keep keyboard focus on the moved goal.
+  setTimeout(() => {
+    const el = document.getElementById(id) as HTMLButtonElement | null;
+    if (el && !el.disabled) el.focus();
+    else if (fallbackId) document.getElementById(fallbackId)?.focus();
+  }, 0);
+}
+
+/** Step 1: term dates, then pick 1–4 goals from templates and rank them. */
+export function GoalsStep(props: StepProps) {
+  const { draft, update, issues } = props;
+  const [{ templates, error: templatesError }, setLoaded] = useState(loadTemplates);
+  const [announcement, setAnnouncement] = useState('');
+  const goals = draft.goals;
+  const full = goals.length >= MAX_GOALS;
+  const descriptions = useMemo(() => new Map(templates.map((t) => [`goal:${t.key}`, t.description])), [templates]);
+
+  const setGoals = (fn: (goals: Goal[]) => Goal[]) => update((d) => ({ ...d, goals: fn(d.goals) }));
+
+  function toggleTemplate(t: GoalTemplate) {
+    const id = `goal:${t.key}`;
+    if (goals.some((g) => g.id === id)) {
+      setGoals((gs) => gs.filter((g) => g.id !== id));
+      setAnnouncement(`Removed ${t.title}.`);
+      return;
+    }
+    if (full) return;
+    setGoals((gs) => [
+      ...gs,
+      { id, type: t.type, title: t.title, target: t.target, priority: 1, endDate: defaultGoalEndDate(t.title, draft.term) },
+    ]);
+    setAnnouncement(`Added ${t.title} as goal ${goals.length + 1}.`);
+  }
+
+  function addCustom() {
+    if (full) return;
+    const id = newKey('goal:custom');
+    setGoals((gs) => [...gs, { id, type: 'personal', title: '', target: '', priority: 1, endDate: draft.term.end }]);
+    setTimeout(() => document.getElementById(`${id}-title`)?.focus(), 0);
+  }
+
+  function move(index: number, delta: -1 | 1) {
+    const to = index + delta;
+    if (to < 0 || to >= goals.length) return;
+    const goal = goals[index];
+    setGoals((gs) => {
+      const next = [...gs];
+      [next[index], next[to]] = [next[to], next[index]];
+      return next;
+    });
+    setAnnouncement(`Moved ${goal.title || 'goal'} to position ${to + 1} of ${goals.length}.`);
+    focusSoon(`${goal.id}-${delta < 0 ? 'up' : 'down'}`, `${goal.id}-${delta < 0 ? 'down' : 'up'}`);
+  }
+
+  function editGoal(id: string, patch: Partial<Goal>) {
+    setGoals((gs) => gs.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  }
+
+  const listIssues = issuesAt(issues, 'goals');
+
+  return (
+    <div className="space-y-6">
+      <TermFields {...props} />
+
+      <section aria-labelledby="goal-picker-title">
+        <SectionTitle
+          description="Pick 1 to 4. Juggle uses them to decide what gets time first when a week is tight."
+        >
+          <span id="goal-picker-title">What do you want from this term?</span>
+        </SectionTitle>
+        <p className="mb-3 text-sm font-bold text-ink" aria-live="polite">
+          {goals.length} of {MAX_GOALS} picked
+          {full ? <span className="font-normal text-ink-soft"> · Remove one to pick another.</span> : null}
+        </p>
+
+        {templatesError ? (
+          <ErrorState
+            title="Goal suggestions didn't load"
+            message="You can still write your own goals below."
+            onRetry={() => setLoaded(loadTemplates())}
+          />
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {templates.map((t) => {
+              const picked = goals.some((g) => g.id === `goal:${t.key}`);
+              return (
+                <li key={t.key}>
+                  <button
+                    type="button"
+                    aria-pressed={picked}
+                    disabled={!picked && full}
+                    onClick={() => toggleTemplate(t)}
+                    className={`flex h-full min-h-11 w-full items-start gap-3 rounded-2xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                      picked
+                        ? 'border-brand-700 bg-brand-50 shadow-[inset_0_0_0_1px_var(--color-brand-700)]'
+                        : 'border-line bg-paper-raised hover:border-line-strong hover:bg-paper'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                        picked ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong text-transparent'
+                      }`}
+                    >
+                      <Icon name="check" size={14} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-bold text-ink-muted">{TYPE_LABEL[t.type]}</span>
+                      <span className="block font-bold text-ink">{t.title}</span>
+                      <span className="mt-1 block text-sm text-ink-soft">{t.description}</span>
+                      <span className="sr-only">{picked ? '(picked)' : ''}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-3"
+          disabled={full}
+          icon={<Icon name="plus" size={16} />}
+          onClick={addCustom}
+        >
+          Write your own goal
+        </Button>
+      </section>
+
+      <section aria-labelledby="goal-rank-title">
+        <SectionTitle description="Most important first. Use the arrows to change the order.">
+          <span id="goal-rank-title">Your goals, in order</span>
+        </SectionTitle>
+        <p className="sr-only" aria-live="polite">
+          {announcement}
+        </p>
+        <IssueNotes issues={listIssues} className="mb-3" />
+        {goals.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+            No goals picked yet. Choose one above to start.
+          </p>
+        ) : (
+          <ol className="space-y-3">
+            {goals.map((g, i) => {
+              const prefix = `goals[${i}]`;
+              const title = splitIssues(issuesAt(issues, `${prefix}.title`));
+              const target = splitIssues(issuesAt(issues, `${prefix}.target`));
+              const endDate = splitIssues(issuesAt(issues, `${prefix}.endDate`));
+              const rest = issuesWithin(issues, prefix, [`${prefix}.title`, `${prefix}.target`, `${prefix}.endDate`]);
+              const custom = !descriptions.has(g.id);
+              return (
+                <Card as="li" key={g.id} className="p-3! sm:p-4!" aria-label={`Goal ${i + 1}: ${g.title || 'new goal'}`}>
+                  <div className="flex items-start gap-3">
+                    <span className="nums mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 font-bold text-white" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                        <CellInput
+                          id={`${g.id}-title`}
+                          label="Goal"
+                          value={g.title}
+                          placeholder="e.g. Run a half marathon in November"
+                          onChange={(e) => editGoal(g.id, { title: e.target.value })}
+                          error={title.error}
+                          notes={title.notes}
+                        />
+                        {custom ? (
+                          <CellSelect
+                            label="Kind of goal"
+                            value={g.type}
+                            options={TYPE_OPTIONS}
+                            onChange={(v) => editGoal(g.id, { type: v as GoalType })}
+                          />
+                        ) : (
+                          <div className="text-sm text-ink-soft sm:pt-6">{TYPE_LABEL[g.type]} goal</div>
+                        )}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <CellInput
+                          label="Target (with a number)"
+                          value={g.target}
+                          placeholder="e.g. 10 applications"
+                          onChange={(e) => editGoal(g.id, { target: e.target.value })}
+                          error={target.error}
+                          notes={target.notes}
+                        />
+                        <CellInput
+                          label="By"
+                          type="date"
+                          value={g.endDate}
+                          onChange={(e) => editGoal(g.id, { endDate: e.target.value })}
+                          error={endDate.error}
+                          notes={endDate.notes}
+                        />
+                      </div>
+                      {descriptions.get(g.id) ? <p className="text-sm text-ink-muted">{descriptions.get(g.id)}</p> : null}
+                      <IssueNotes issues={rest} />
+                    </div>
+                    <div className="flex shrink-0 flex-col gap-2">
+                      <IconButton id={`${g.id}-up`} label={`Move ${g.title || 'goal'} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                        <Chevron direction="up" />
+                      </IconButton>
+                      <IconButton
+                        id={`${g.id}-down`}
+                        label={`Move ${g.title || 'goal'} down`}
+                        disabled={i === goals.length - 1}
+                        onClick={() => move(i, 1)}
+                      >
+                        <Chevron direction="down" />
+                      </IconButton>
+                      <IconButton
+                        label={`Remove ${g.title || 'goal'}`}
+                        tone="danger"
+                        onClick={() => {
+                          setGoals((gs) => gs.filter((x) => x.id !== g.id));
+                          setAnnouncement(`Removed ${g.title || 'goal'}.`);
+                        }}
+                      >
+                        <Icon name="trash" size={18} />
+                      </IconButton>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}
