@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules
+dist
+dev-dist
+*.tsbuildinfo
+
+# Secrets: never commit these
+.env
+.env.local
+.env.*.local
+
+# Vercel
+.vercel
+
+# Per-person Claude Code lock (each teammate has their own)
+.claude/settings.local.json
+
+# Logs and editor files
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea

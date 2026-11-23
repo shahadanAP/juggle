@@ -1,0 +1,388 @@
+// Juggle shared types. Owned by Shahadan; everyone codes against these.
+// Change only after the group agrees (post in the group chat first).
+
+export type ISODate = string;      // 'YYYY-MM-DD'
+export type ISODateTime = string;  // UTC ISO string, e.g. '2026-10-21T18:00:00Z'
+export type HHMM = string;         // local wall-clock time, e.g. '09:30'
+export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
+
+/** A slot that repeats every week, in the user's local time zone. */
+export interface WeeklySlot {
+  day: Weekday;
+  start: HHMM;
+  end: HHMM;
+  recurrence?: 'weekly' | 'biweekly'; // default weekly; biweekly = weeks 1, 3, 5... (e.g. labs)
+}
+
+// ---------- Profile and goals ----------
+
+export interface Profile {
+  timezone: string;            // IANA zone, default 'America/Edmonton'
+  sleepStart: HHMM;            // e.g. '23:00'
+  sleepEnd: HHMM;              // e.g. '07:00'
+  livingTimeH: number;         // weekly hours for meals, chores (default 21)
+  socialReserveH: number;      // weekly free time we never fill (default 7)
+  commuteH: number;            // weekly commute hours (default 5)
+  slack: number;               // safety margin 0..1 (default 0.10)
+  maxFlexHoursPerDay: number;  // cap on study blocks per day (default 6)
+  intlWorkCap: boolean;        // true = warn when off-campus work > 24 h in a week
+  preferredStudyStart: HHMM;   // default '08:00'
+  preferredStudyEnd: HHMM;     // default '22:00'
+  notifications: NotificationPrefs;
+}
+
+export interface NotificationPrefs {
+  email: boolean;              // master switch
+  crunch: boolean;             // a week newly turns red (max 1 per week)
+  deadlines: boolean;          // deliverable due in 3 days
+  weeklyReview: boolean;       // Sunday review reminder
+}
+
+export type GoalType = 'academic' | 'career' | 'work' | 'personal';
+
+export interface Goal {
+  id: string;
+  type: GoalType;
+  title: string;               // e.g. '10 internship applications by Nov 30'
+  target: string;              // measurable target, e.g. '10 applications'
+  priority: 1 | 2 | 3 | 4;     // 1 = most important
+  endDate: ISODate;
+}
+
+// ---------- Courses ----------
+
+export type DeliverableType = 'quiz' | 'assignment' | 'case_report' | 'project' | 'midterm' | 'final';
+
+export interface Deliverable {
+  id: string;
+  courseId: string;
+  title: string;
+  type: DeliverableType;
+  due: ISODateTime | null;     // null when status is 'TBA'
+  weightPct: number;           // 0..100
+  status: 'scheduled' | 'TBA' | 'done';
+  userSharePct?: number;       // group projects: the student's share of the work (default 100)
+  softDeadline?: boolean;      // rolling / "open until filled" postings (PRD Appendix F)
+}
+
+export interface Course {
+  id: string;
+  code: string;                // e.g. 'FNCE 341'
+  name: string;
+  credits: number;             // usually 3
+  difficulty: 'easy' | 'normal' | 'hard';
+  targetBand: 'A' | 'B' | 'C';
+  classMeetings: WeeklySlot[];
+  deliverables: Deliverable[];
+}
+
+// ---------- Work and personal time ----------
+
+export interface ShiftPattern extends WeeklySlot {
+  jobLabel: string;            // e.g. 'Cafe'
+  offCampus: boolean;          // only off-campus hours count toward the 24 h cap
+  onCallPct?: number;          // on-call shifts block this % of their time (default 100)
+}
+
+export interface Shift {
+  id: string;
+  jobLabel: string;
+  offCampus: boolean;
+  start: ISODateTime;
+  end: ISODateTime;
+  confirmed: boolean;          // true = from the real roster; false = projected
+}
+
+export interface ProtectedBlock extends WeeklySlot {
+  id: string;
+  label: string;               // e.g. 'Sunday family time'. Never moved by the scheduler.
+}
+
+export interface ApplicationTask {
+  id: string;
+  company: string;
+  role: string;
+  deadline: ISODateTime;
+  hours: number;               // default 2.5 per tailored application
+  stage: PipelineStage;        // internship pipeline board (FR-12)
+  url?: string;
+  notes?: string;
+  submittedAt?: ISODateTime | null;
+  source?: 'manual' | 'paste' | 'url' | 'playbook' | 'pack';
+}
+
+export type PipelineStage = 'researching' | 'applied' | 'interview' | 'offer' | 'rejected';
+
+// ---------- Planner input and output ----------
+
+export interface PlannerInput {
+  semesterStart: ISODate;      // a Monday
+  semesterEnd: ISODate;
+  breakWeeks: ISODate[];       // Mondays of no-class weeks (e.g. reading week)
+  profile: Profile;
+  goals: Goal[];
+  courses: Course[];
+  shiftPatterns: ShiftPattern[];
+  shifts: Shift[];             // confirmed shifts override the pattern for their week
+  protectedBlocks: ProtectedBlock[];
+  applications: ApplicationTask[];
+  oneOffEvents: OneOffEvent[]; // e.g. an interview the student added
+  checkins: CheckIn[];         // daily check-ins (FR-24)
+  weeklyReviews: WeeklyReview[]; // Sunday reviews (FR-10)
+  pace: Partial<Record<PaceKey, number>>; // learned pace multipliers, 0.6..1.8 (FR-10)
+  grades: GradeEntry[];        // marks entered so far (FR-13)
+}
+
+export type PaceKey = DeliverableType | 'upkeep' | 'application';
+
+export interface CheckIn {
+  date: ISODate;
+  results: Record<string, 'done' | 'partly' | 'not_done'>; // key = PlanBlock id
+}
+
+export interface WeeklyReview {
+  weekStart: ISODate;
+  results: Record<string, 'done' | 'partial' | 'skipped'>; // key = PlanBlock id
+  actualHours: Record<string, number>;                      // key = task id
+}
+
+export interface GradeEntry {
+  deliverableId: string;
+  scorePct: number;            // 0..100
+}
+
+export interface OneOffEvent {
+  id: string;
+  title: string;
+  start: ISODateTime;
+  end: ISODateTime;
+}
+
+export type LoadStatus = 'green' | 'amber' | 'red';
+
+export interface WeekLoad {
+  weekStart: ISODate;          // Monday
+  weekNumber: number;          // 1 = first week of term
+  capacityH: number;           // free hours for flexible work
+  demandH: number;             // hours of work needed
+  load: number;                // demandH / capacityH
+  status: LoadStatus;          // green <= 0.85 < amber <= 1.0 < red
+  confidence: 'confirmed' | 'estimated';
+  sameDayFlags: ISODate[];     // days with 2+ graded items due
+  offCampusH: number;          // off-campus work hours that week
+  overWorkCap: boolean;        // offCampusH > 24 and profile.intlWorkCap is on
+  topItems: string[];          // short labels, e.g. ['FNCE 341 Midterm', '3 applications']
+}
+
+export interface PlanBlock {
+  id: string;                  // stable: same input gives the same id
+  taskId: string;
+  title: string;               // e.g. 'FNCE 341 midterm prep'
+  kind: 'study' | 'application' | 'buffer';
+  start: ISODateTime;
+  end: ISODateTime;
+  pinned: boolean;             // pinned blocks are never moved
+  done: boolean;
+}
+
+export interface UnplacedItem {
+  taskId: string;
+  title: string;
+  hours: number;
+  reason: string;              // plain English, e.g. 'No free time before Oct 21 6 pm'
+}
+
+export interface UnplacedOption {
+  kind: 'reduce_goal' | 'shift_message' | 'lower_target' | 'use_social_reserve';
+  text: string;                // e.g. 'Drop 2 placeholder applications this week (frees 5 h)'
+  hoursFreed: number;
+}
+
+export interface ScheduleResult {
+  blocks: PlanBlock[];
+  unplaced: UnplacedItem[];
+  options: UnplacedOption[];   // ranked fixes when something is unplaced (PRD B step 6)
+}
+
+export interface WhatIfResult {  // FR-11: nothing is saved
+  before: WeekLoad[];
+  after: WeekLoad[];
+  diff: RebalanceDiff;
+}
+
+// ---------- Rebalance ----------
+
+export type ChangeEvent =
+  | { type: 'add_event'; event: OneOffEvent }
+  | { type: 'add_shift'; shift: Shift }
+  | { type: 'confirm_week_shifts'; weekStart: ISODate; shifts: Shift[] }
+  | { type: 'checkin'; checkin: CheckIn }               // carry-over of unfinished work (FR-24)
+  | { type: 'remove_event'; eventId: string }
+  | { type: 'edit_deliverable'; deliverable: Deliverable };
+
+export interface MovedBlock {
+  blockId: string;
+  title: string;
+  from: { start: ISODateTime; end: ISODateTime };
+  to: { start: ISODateTime; end: ISODateTime };
+}
+
+export interface RebalanceDiff {
+  moved: MovedBlock[];
+  added: PlanBlock[];
+  removed: PlanBlock[];
+  protectedTouched: boolean;   // must always be false
+}
+
+export interface RebalanceResult {
+  schedule: ScheduleResult;
+  diff: RebalanceDiff;
+}
+
+/** A "See fixes" suggestion for a red week (Crunch Radar). */
+export interface FixSuggestion {
+  weekStart: ISODate;          // the red week this helps
+  taskId: string;
+  text: string;                // e.g. 'Start FNCE 341 midterm prep in week 7 (moves 4 h)'
+  hoursMoved: number;
+  toWeekStart: ISODate;        // the green week the hours move into
+}
+
+/** Everything we save per user in Supabase (one row per user). */
+export type PlanTier = 'free' | 'pro' | 'licensed';
+
+export interface UserState {
+  tier: PlanTier;
+  upgradeIntentAt: ISODateTime | null; // 'Upgrade' tapped during the free pilot
+  input: PlannerInput;
+  schedule: ScheduleResult | null;
+  lastRebalance: { before: ScheduleResult; result: RebalanceResult; explanation: ExplainResponse | null } | null;
+}
+
+// ---------- AI endpoints (api/) ----------
+
+/** Body of POST /api/ai/syllabus. Send either a PDF (base64) or pasted text. */
+export interface SyllabusRequest {
+  fileBase64?: string;         // PDF only, under 4 MB
+  text?: string;               // pasted syllabus text
+  termHint?: string;           // e.g. 'Fall 2026, starts 2026-09-01' (helps resolve dates without a year)
+}
+
+/** Body of POST /api/ai/posting (stretch). Response is an ApplicationTask without id. */
+export interface PostingRequest {
+  text: string;                // pasted job posting
+}
+
+/** Output of POST /api/ai/syllabus. Same shape as PRD Appendix G.2. */
+export interface ExtractedSyllabus {
+  course_code: string;
+  course_name: string;
+  credits: number;
+  class_meetings: { day: Weekday; start: HHMM; end: HHMM; recurrence: 'weekly' | 'biweekly' }[];
+  deliverables: {
+    title: string;
+    type: DeliverableType;
+    due: ISODateTime | null;
+    status?: 'TBA';
+    weight_pct: number;
+    confidence: number;        // 0..1; under 0.8 gets highlighted for the student
+  }[];
+  weights_sum_pct: number;
+  warnings: string[];
+}
+
+/** Body of POST /api/ai/explain. */
+export interface ExplainRequest {
+  change: ChangeEvent;
+  diff: RebalanceDiff;
+  goals: Goal[];
+}
+
+/** Response of POST /api/ai/explain. */
+export interface ExplainResponse {
+  text: string;                // 3 sentences or fewer
+  source: 'llm' | 'template';  // 'template' = AI was slow or failed
+}
+
+/** POST /api/ai/roster — read the student's own row from a roster photo/screenshot. */
+export interface RosterRequest {
+  imageBase64: string;         // PNG or JPEG, under 3 MB, already cropped to the student's row if possible
+  mimeType: 'image/png' | 'image/jpeg';
+  rosterName: string;          // the name as it appears on the roster
+  weekStart: ISODate;
+}
+export interface ExtractedRoster {
+  shifts: { date: ISODate; start: HHMM; end: HHMM; confidence: number }[];
+  warnings: string[];
+}
+
+/** POST /api/ai/draft — manager shift-change message (FR-15) or application follow-up (FR-12). */
+export interface DraftRequest {
+  kind: 'manager_shift_change' | 'application_follow_up';
+  context: Record<string, string>; // e.g. { managerName, dates, reason } or { company, role, appliedOn }
+}
+export interface DraftResponse {
+  subject?: string;
+  body: string;
+  source: 'llm' | 'template';
+}
+
+/** Mock interview (FR-09). */
+export interface InterviewQuestionsRequest { role: string; company?: string; count: number; }
+export interface InterviewQuestionsResponse { questions: string[]; }
+export interface InterviewScoreRequest { role: string; question: string; answer: string; }
+export interface InterviewScore {
+  structure: 1 | 2 | 3 | 4 | 5;  // STAR structure
+  specificity: 1 | 2 | 3 | 4 | 5;
+  relevance: 1 | 2 | 3 | 4 | 5;
+  clarity: 1 | 2 | 3 | 4 | 5;
+  rewrite: string;               // one suggested improvement
+}
+
+/** Grade tracker (FR-13). */
+export interface GradeStatus {
+  courseId: string;
+  currentPct: number | null;     // weighted average of marks so far
+  weightDonePct: number;         // how much of the course is graded
+  neededOnRemainingPct: number | null; // average needed on the rest to reach the target band; null if done
+  onTrack: boolean;
+}
+
+/** Notification planning (FR-08). Decided by code, sent by api/integrations. */
+export interface PlannedNotification {
+  kind: 'crunch' | 'deadline_soon' | 'weekly_review' | 'checkin_nudge';
+  key: string;                   // dedupe key, e.g. 'crunch:2026-10-26'
+  subject: string;
+  body: string;
+}
+
+/** Semester retrospective (FR-18). */
+export interface Retrospective {
+  plannedH: number;
+  doneH: number;
+  completionPct: number;
+  goals: { goalId: string; title: string; hit: boolean; note: string }[];
+  estimateAccuracy: { key: PaceKey; plannedH: number; actualH: number }[];
+}
+
+/** Career-centre dashboard (FR-16): numbers only when 10+ opted-in students. */
+export interface CohortStats {
+  cohortId: string;
+  members: number;
+  onTrackPct: number | null;     // null when members < 10
+  crunchWeeks: ISODate[];        // empty when members < 10
+}
+
+/** Accountability buddy (FR-19): only weekly completion % is shared. */
+export interface BuddyView {
+  displayName: string;
+  weekStart: ISODate;
+  completionPct: number;
+}
+
+/** Recruiting calendar pack (FR-17). Every date must have a real source. */
+export interface RecruitingPack {
+  id: string;
+  title: string;                 // e.g. 'Calgary accounting recruiting, Fall 2026'
+  items: { company: string; role: string; deadline: ISODateTime; sourceUrl: string }[];
+}

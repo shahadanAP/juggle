@@ -1,0 +1,3 @@
+# Keep LF line endings for everyone (Windows, macOS, Linux) to avoid whole-file diffs.
+* text=auto eol=lf
+*.png binary

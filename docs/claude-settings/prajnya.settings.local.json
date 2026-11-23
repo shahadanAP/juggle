@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/src/pages/**)",
+      "Edit(/src/components/**)",
+      "Edit(/src/lib/**)",
+      "Edit(/src/types/**)",
+      "Edit(/src/App.tsx)",
+      "Edit(/src/main.tsx)",
+      "Edit(/src/index.css)",
+      "Edit(/index.html)",
+      "Edit(/public/**)",
+      "Edit(/supabase/**)",
+      "Edit(/package.json)",
+      "Edit(/package-lock.json)",
+      "Edit(/vite.config.ts)",
+      "Edit(/vitest.config.ts)",
+      "Edit(/tsconfig*.json)",
+      "Edit(/vercel.json)",
+      "Edit(/.env.example)",
+      "Edit(/.gitignore)",
+      "Edit(/.github/**)",
+      "Edit(/PROJECT.md)",
+      "Edit(/AGENTS.md)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/src/logic/**)",
+      "Edit(/api/ai/**)",
+      "Edit(/api/integrations/**)",
+      "Edit(/tests/**)",
+      "Edit(/seed/**)",
+      "Edit(/README.md)",
+      "Edit(/LICENSE)",
+      "Edit(/docs/**)"
+    ]
+  }
+}
