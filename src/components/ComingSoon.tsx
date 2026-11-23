@@ -1,8 +1,13 @@
+import { Card, PageHeader } from './ui';
+
+/** Simple placeholder page for routes that aren't built yet. */
 export function ComingSoon({ title }: { title: string }) {
   return (
-    <section className="space-y-2">
-      <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="text-slate-600">Coming soon.</p>
-    </section>
+    <div className="animate-rise">
+      <PageHeader title={title} />
+      <Card tone="quiet">
+        <p className="text-ink-soft">Coming soon.</p>
+      </Card>
+    </div>
   );
 }

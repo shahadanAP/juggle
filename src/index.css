@@ -1,16 +1,105 @@
 @import "tailwindcss";
 
+/*
+ * Juggle design tokens. Direction: a calm paper planner.
+ * Warm paper background, deep teal ink for actions, quiet rules and generous spacing.
+ * Status colours are never used alone: StatusBadge always pairs them with an icon and a word.
+ */
 @theme {
+  --font-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+
+  /* Brand teal (theme colour #0f766e) */
   --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-200: #99f6e4;
   --color-brand-600: #0d9488;
   --color-brand-700: #0f766e;
   --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+
+  /* Paper and ink */
+  --color-paper: #f7f5f0;
+  --color-paper-raised: #fffdf8;
+  --color-paper-sunk: #efebe2;
+  --color-line: #e2ddd1;
+  --color-line-strong: #cdc6b6;
+  --color-ink: #1d2422;
+  --color-ink-soft: #4a5450;
+  --color-ink-muted: #6b7470;
+
+  /* Status: OK / Tight / Overloaded (always with icon + word) */
+  --color-ok: #17633a;
+  --color-ok-bg: #e7f4ea;
+  --color-ok-line: #a9d5b5;
+  --color-tight: #8a4b06;
+  --color-tight-bg: #fdf1dc;
+  --color-tight-line: #ebc27e;
+  --color-over: #a52222;
+  --color-over-bg: #fbe9e7;
+  --color-over-line: #e7aaa3;
+
+  /* Info */
+  --color-info: #1f4f7a;
+  --color-info-bg: #e8f0f7;
+  --color-info-line: #b3cbe0;
+
+  --animate-rise: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-top: 5rem;
 }
 
 body {
-  @apply bg-white text-slate-900 antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  /* A very faint planner dot grid. */
+  background-image: radial-gradient(circle at 1px 1px, rgb(29 36 34 / 0.06) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+/* Tabular numbers wherever hours and percentages line up. */
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus everywhere, never on mouse click. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand-700);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
