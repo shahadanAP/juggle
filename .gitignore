@@ -21,3 +21,6 @@ dev-dist
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# Supabase CLI local cache
+supabase/.temp
