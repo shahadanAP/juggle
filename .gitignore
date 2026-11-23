@@ -6,8 +6,8 @@ dev-dist
 
 # Secrets: never commit these
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Vercel
 .vercel

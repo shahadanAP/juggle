@@ -17,3 +17,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # Fails the PR if an API key, token or private key is committed anywhere in its history.
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
