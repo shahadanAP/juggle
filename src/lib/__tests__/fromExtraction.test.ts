@@ -54,7 +54,7 @@ describe('courseFromExtraction', () => {
 });
 
 describe('shiftsFromRoster', () => {
-  it('converts local wall times to UTC across the DST change (Sun Nov 1 2026, Edmonton)', () => {
+  it('converts local wall times to UTC across the DST change (Sun Nov 1 2026, Denver; Alberta no longer changes clocks)', () => {
     const roster: ExtractedRoster = {
       shifts: [
         { date: '2026-10-31', start: '09:00', end: '17:00', confidence: 0.9 }, // MDT, UTC-6
@@ -62,7 +62,7 @@ describe('shiftsFromRoster', () => {
       ],
       warnings: [],
     };
-    const shifts = shiftsFromRoster(roster, '2026-10-26', 'America/Edmonton', 'Cafe', true);
+    const shifts = shiftsFromRoster(roster, '2026-10-26', 'America/Denver', 'Cafe', true);
     expect(shifts).toEqual([
       {
         id: 'roster:2026-10-26:cafe:2026-10-31T09:00',
@@ -85,7 +85,7 @@ describe('shiftsFromRoster', () => {
 
   it('handles an overnight shift that spans the DST change (9 real hours)', () => {
     const roster: ExtractedRoster = { shifts: [{ date: '2026-10-31', start: '22:00', end: '06:00', confidence: 1 }], warnings: [] };
-    const [s] = shiftsFromRoster(roster, '2026-10-26', 'America/Edmonton', 'Bar', false);
+    const [s] = shiftsFromRoster(roster, '2026-10-26', 'America/Denver', 'Bar', false);
     expect(s.start).toBe('2026-11-01T04:00:00Z');
     expect(s.end).toBe('2026-11-01T13:00:00Z');
   });
@@ -99,8 +99,8 @@ describe('shiftsFromRoster', () => {
       ],
       warnings: [],
     };
-    const a = shiftsFromRoster(roster, '2026-11-02', 'America/Edmonton', 'Kensington Cafe', true);
-    expect(a).toEqual(shiftsFromRoster(roster, '2026-11-02', 'America/Edmonton', 'Kensington Cafe', true));
+    const a = shiftsFromRoster(roster, '2026-11-02', 'America/Denver', 'Kensington Cafe', true);
+    expect(a).toEqual(shiftsFromRoster(roster, '2026-11-02', 'America/Denver', 'Kensington Cafe', true));
     expect(a.map((s) => s.start)).toEqual(['2026-11-04T00:00:00Z', '2026-11-06T00:00:00Z']);
     expect(a[0].id).toBe('roster:2026-11-02:kensington-cafe:2026-11-03T17:00');
   });

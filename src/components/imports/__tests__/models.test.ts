@@ -19,7 +19,7 @@ import { diffSchedules, planChange, replan, taskHours } from '../planChange';
 import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors } from '../postingModel';
 import { blankRosterRow, confirmedShifts, isOvernight, manualRows, otherShifts, rosterErrors, rowsFromRoster, weekFromQuery, type RosterRow } from '../rosterModel';
 
-const TZ = 'America/Edmonton';
+const TZ = 'America/Denver'; // still changes clocks; Alberta stays on UTC-6 from Nov 2026
 const SIZE = { w: 1000, h: 500 };
 
 beforeEach(() => {

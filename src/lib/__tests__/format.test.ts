@@ -26,10 +26,10 @@ describe('format', () => {
     expect(formatPercent(0.85)).toBe('85%');
   });
 
-  it('shows UTC instants in Calgary time, across DST', () => {
+  it('shows UTC instants in local time, across DST', () => {
     expect(formatDate('2026-10-22T00:00:00Z')).toBe('Wed, Oct 21');
     expect(formatTime('2026-10-22T00:00:00Z')).toBe('6 pm');
-    expect(formatTime('2026-11-21T01:30:00Z')).toBe('6:30 pm');
+    expect(formatTime('2026-11-21T01:30:00Z', 'America/Denver')).toBe('6:30 pm'); // a zone that still changes clocks
     expect(formatDayTime('2026-10-22T15:00:00Z')).toBe('Thu 9 am');
     expect(formatDateTime('2026-10-22T00:00:00Z')).toBe('Wed, Oct 21, 6 pm');
     expect(formatTimeRange('2026-10-22T00:00:00Z', '2026-10-22T02:00:00Z')).toBe('6 – 8 pm');
@@ -45,7 +45,7 @@ describe('format', () => {
 
   it('converts between local and UTC', () => {
     expect(localToUtcIso('2026-10-21', '18:00')).toBe('2026-10-22T00:00:00Z');
-    expect(localToUtcIso('2026-11-20', '18:00')).toBe('2026-11-21T01:00:00Z');
+    expect(localToUtcIso('2026-11-20', '18:00', 'America/Denver')).toBe('2026-11-21T01:00:00Z');
     expect(toLocalDate('2026-10-22T00:00:00Z')).toBe('2026-10-21');
     expect(weekStartOf('2026-11-01T20:00:00Z')).toBe('2026-10-26');
     expect(weekStartOf('2026-11-02')).toBe('2026-11-02');

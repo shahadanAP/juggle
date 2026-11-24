@@ -185,8 +185,8 @@ describe('interview helpers', () => {
 
   it('is DST-safe and treats sleep, classes and pinned blocks as busy, study blocks as movable', () => {
     const input = testInput();
-    // After Nov 1 Calgary is UTC-7.
-    expect(practiceEvent({ date: '2026-11-03', time: '12:00' }, 'A', 'x', 'America/Edmonton').start).toBe('2026-11-03T19:00:00Z');
+    // Denver still changes clocks: UTC-7 after Nov 1.
+    expect(practiceEvent({ date: '2026-11-03', time: '12:00' }, 'A', 'x', 'America/Denver').start).toBe('2026-11-03T19:00:00Z');
     const now = '2026-10-20T16:00:00Z';
     const s = testSchedule();
     const thu = { date: '2026-10-22', time: '14:00' }; // the Thu prep block
