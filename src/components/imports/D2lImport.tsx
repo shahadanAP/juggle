@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { importIcs } from '../../lib/api';
 import { parseICS } from '../../lib/engine';
-import { formatHours, todayIso } from '../../lib/format';
+import { formatDate, formatHours, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { Deliverable, UserState } from '../../types';
 import { CellInput, CellSelect, CheckRow, IconButton } from '../onboarding/cells';
@@ -32,7 +32,7 @@ import { useRead } from './useRead';
 const MANUAL = 'You can open the calendar file instead, or type the items in.';
 const MAX_ICS_BYTES = 2 * 1024 * 1024;
 const GRID =
-  'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1.35fr)_minmax(0,1.1fr)_minmax(0,0.75fr)_2.75rem]';
+  'lg:gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.7fr)_2.75rem]';
 
 type Table = D2lRead & { source: 'feed' | 'file' | 'manual' };
 
@@ -367,7 +367,6 @@ function D2lConfirm({
               {rows.map((r, i) => {
                 const name = r.title.trim() || `item ${i + 1}`;
                 const check = needsWeight(r);
-                const off = !r.include;
                 return (
                   <li key={r.key} data-check={check || undefined} className={rowSurface(check)}>
                     <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -388,12 +387,18 @@ function D2lConfirm({
                       ) : null}
                     </div>
                     {check ? <CheckStrip>Fill in the weight from your syllabus.</CheckStrip> : null}
-                    <div role="group" aria-label={name} className={`grid grid-cols-2 gap-3 lg:items-start ${GRID}`}>
-                      <CellSelect compact className="col-span-2 sm:col-span-1" label="Course" value={r.courseId} options={courseOptions} disabled={off} onChange={(courseId) => setRow(r.key, { courseId })} error={errors[`${r.key}.courseId`]} />
-                      <CellInput compact className="col-span-2 sm:col-span-1" label="Item" value={r.title} disabled={off} placeholder="Quiz 2" onChange={(e) => setRow(r.key, { title: e.target.value })} error={errors[`${r.key}.title`]} />
-                      <CellSelect compact className="col-span-2 sm:col-span-1" label="Type" value={r.type} options={DELIVERABLE_TYPES} disabled={off} onChange={(v) => setRow(r.key, { type: v as D2lRow['type'] })} />
-                      <CellInput compact label="Due date" type="date" value={r.dueDate} disabled={off} onChange={(e) => setRow(r.key, { dueDate: e.target.value })} error={errors[`${r.key}.dueDate`]} />
-                      <CellInput compact label="Time" type="time" value={r.dueTime} disabled={off} onChange={(e) => setRow(r.key, { dueTime: e.target.value })} error={errors[`${r.key}.dueTime`]} />
+                    {!r.include ? (
+                      <p className="text-sm break-words text-ink-soft">
+                        <span className="font-bold text-ink">{name}</span>
+                        {[courses.find((c) => c.id === r.courseId)?.code, r.dueDate ? formatDate(r.dueDate) : ''].filter(Boolean).map((t) => `, ${t}`)}
+                      </p>
+                    ) : null}
+                    <div role="group" aria-label={name} hidden={!r.include} className={r.include ? `grid grid-cols-2 gap-3 lg:items-start ${GRID}` : undefined}>
+                      <CellSelect compact className="col-span-2 sm:col-span-1" label="Course" value={r.courseId} options={courseOptions} onChange={(courseId) => setRow(r.key, { courseId })} error={errors[`${r.key}.courseId`]} />
+                      <CellInput compact className="col-span-2 sm:col-span-1" label="Item" value={r.title} placeholder="Quiz 2" onChange={(e) => setRow(r.key, { title: e.target.value })} error={errors[`${r.key}.title`]} />
+                      <CellSelect compact className="col-span-2 sm:col-span-1" label="Type" value={r.type} options={DELIVERABLE_TYPES} onChange={(v) => setRow(r.key, { type: v as D2lRow['type'] })} />
+                      <CellInput compact label="Due date" type="date" value={r.dueDate} onChange={(e) => setRow(r.key, { dueDate: e.target.value })} error={errors[`${r.key}.dueDate`]} />
+                      <CellInput compact label="Time" type="time" value={r.dueTime} onChange={(e) => setRow(r.key, { dueTime: e.target.value })} error={errors[`${r.key}.dueTime`]} />
                       <CellInput
                         compact
                         label="Weight %"
@@ -403,7 +408,6 @@ function D2lConfirm({
                         max={100}
                         step="any"
                         value={r.weightPct}
-                        disabled={off}
                         onChange={(e) => setRow(r.key, { weightPct: e.target.value })}
                         error={errors[`${r.key}.weightPct`]}
                       />

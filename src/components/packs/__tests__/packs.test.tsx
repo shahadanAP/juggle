@@ -53,10 +53,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('PackPicker', () => {
-  it('lists items with sources, links only web addresses, and adds once', () => {
+  it('lists items with sources, links only web addresses, and adds once', async () => {
     const spy = vi.fn();
     render(<Harness spy={spy} />);
-    const link = screen.getByRole('link', { name: /Source: atb.example.com/ });
+    const link = await screen.findByRole('link', { name: /Source: atb.example.com/ });
     expect(link).toHaveAttribute('href', 'https://www.atb.example.com/careers');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
     expect(screen.getAllByRole('link')).toHaveLength(1);
@@ -71,17 +71,17 @@ describe('PackPicker', () => {
     expect(screen.getAllByText(/In your plan/)).toHaveLength(2);
   });
 
-  it('has empty, unavailable and failed states', () => {
+  it('has empty, unavailable and failed states', async () => {
     engine.recruitingPacks.mockReturnValue([]);
     const { unmount } = render(<Harness />);
-    expect(screen.getByText(/No recruiting packs yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No recruiting packs yet/)).toBeInTheDocument();
     unmount();
 
     engine.recruitingPacks.mockImplementation(() => {
       throw new Error('not implemented: recruitingPacks');
     });
     const second = render(<Harness />);
-    expect(screen.getByText("Recruiting packs aren't available right now")).toBeInTheDocument();
+    expect(await screen.findByText("Recruiting packs aren't available right now")).toBeInTheDocument();
     engine.recruitingPacks.mockReturnValue([PACK]);
     fireEvent.click(screen.getByRole('button', { name: 'Load packs again' }));
     expect(screen.getByText('Calgary finance')).toBeInTheDocument();

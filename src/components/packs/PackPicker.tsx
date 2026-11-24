@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { applyPack, recruitingPacks } from '../../lib/engine';
 import { DEFAULT_TIMEZONE, formatDate, nowIso } from '../../lib/format';
 import type { PlannerInput, RecruitingPack } from '../../types';
 import { hostLabel, safeHttpUrl } from '../imports/links';
-import { Banner, Button, Card, Icon } from '../ui';
+import { Banner, Button, Card, Icon, LoadingState } from '../ui';
 import { isInPlan } from './packModel';
 
 export interface PackPickerProps {
@@ -12,34 +12,38 @@ export interface PackPickerProps {
   onApply(next: PlannerInput): void;
 }
 
-type Loaded = { packs: RecruitingPack[] } | { packs: null };
-
-function load(): Loaded {
+function load(): RecruitingPack[] | 'unavailable' {
   try {
-    return { packs: recruitingPacks() };
+    return recruitingPacks();
   } catch {
-    return { packs: null };
+    return 'unavailable';
   }
 }
 
 /** Recruiting packs (FR-17): lists `recruitingPacks()` with source links; "Add" uses `applyPack`. */
 export function PackPicker({ input, onApply }: PackPickerProps) {
-  const [attempt, setAttempt] = useState(0);
+  const [packs, setPacks] = useState<RecruitingPack[] | 'loading' | 'unavailable'>('loading');
   const [failed, setFailed] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const status = useRef<HTMLDivElement>(null);
-  // `attempt` re-runs it on "Load packs again".
-  const { packs } = useMemo(() => (attempt >= 0 ? load() : { packs: null }), [attempt]);
   const tz = input.profile.timezone || DEFAULT_TIMEZONE;
   const now = Date.parse(nowIso());
 
-  if (!packs) {
+  // Loaded after mount, not while rendering: in dev the first call can switch on the "Preview data" badge.
+  useEffect(() => {
+    const t = setTimeout(() => setPacks(load()), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (packs === 'loading') return <LoadingState label="Loading recruiting packs…" rows={1} />;
+
+  if (packs === 'unavailable') {
     return (
       <Banner
         tone="info"
         title="Recruiting packs aren't available right now"
         action={
-          <Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+          <Button size="sm" variant="secondary" onClick={() => setPacks(load())}>
             Load packs again
           </Button>
         }
