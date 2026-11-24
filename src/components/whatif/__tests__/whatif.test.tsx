@@ -203,7 +203,7 @@ describe('what-if helpers', () => {
     // Saturday's usual 10–5 shift blocks 8 h; Sunday 8 am – 4 pm ends as family time starts.
     expect(suggestSlot(input, '2026-11-02', 8, NOW)).toEqual({ date: '2026-11-08', start: '08:00' });
     expect(suggestSlot(input, '2026-10-19', 2, '2026-10-26T04:30:00Z')).toEqual({ date: '2026-10-25', start: '10:00' }); // nothing left this week
-    const at = shiftTimes('2026-11-08', '08:00', 8, 'America/Edmonton')!;
+    const at = shiftTimes('2026-11-08', '08:00', 8, 'America/Denver')!;
     expect(clashes(input, '2026-11-02', at)).toEqual([]);
   });
 
@@ -220,7 +220,7 @@ describe('what-if helpers', () => {
       { id: 'fin', courseId: 'c1', title: 'Final', type: 'final', due: null, weightPct: 40, status: 'TBA' },
       { id: 'mid', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-30T18:00:00Z', weightPct: 30, status: 'scheduled' },
     ];
-    const tz = 'America/Edmonton';
+    const tz = 'America/Denver';
     const options = movableDeliverables(input, NOW);
     expect(options.map((o) => o.deliverable.id)).toEqual(['mid', 'fin']);
     expect(validateDue({ deliverableId: 'mid', date: '2026-10-30', time: '12:00' }, options, tz, NOW).date).toMatch(/current date/);

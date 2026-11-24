@@ -3,7 +3,7 @@ import type { CheckIn, PlanBlock, RebalanceResult, ScheduleResult } from '../../
 import { testInput } from '../../week/__tests__/weekFixture';
 import { addDays, blocksOn, carryLine, carrySummary, checkinNow, dueOn, isEvening, missedCheckins } from '../todayModel';
 
-const TZ = 'America/Edmonton';
+const TZ = 'America/Denver'; // still changes clocks
 
 function block(id: string, start: string, hours = 1, extra: Partial<PlanBlock> = {}): PlanBlock {
   const end = new Date(Date.parse(start) + hours * 3_600_000).toISOString().replace('.000Z', 'Z');

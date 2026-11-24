@@ -1,5 +1,5 @@
 /**
- * Test-only data and harness for the week screen. Week 7 = Oct 19–25, 2026 (Calgary is UTC-6 until Nov 1).
+ * Test-only data and harness for the week screen. Week 7 = Oct 19–25, 2026 (UTC-6 until Nov 1).
  * Uses the real AppProvider + reducer; tests mock src/lib/engine, src/lib/api and src/lib/supabase.
  */
 import { render } from '@testing-library/react';
@@ -9,7 +9,8 @@ import { AppProvider, useApp, type AppContextValue } from '../../../lib/appState
 import { Week } from '../../../pages/Week';
 import type { PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../../types';
 
-export const TZ = 'America/Edmonton';
+// Denver still changes clocks, so these tests cover DST. (Alberta stays on UTC-6 from Nov 2026.)
+export const TZ = 'America/Denver';
 
 export function testInput(): PlannerInput {
   return {

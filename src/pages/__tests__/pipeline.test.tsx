@@ -35,7 +35,7 @@ import { draftMessage } from '../../lib/api';
 import { buildPlanSchedule, followUpsDue, moveStage, rebalance } from '../../lib/engine';
 import { localToUtcIso } from '../../lib/format';
 import type { ApplicationTask, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
-import { movedResult, testInput } from '../../components/week/__tests__/weekFixture';
+import { TZ, movedResult, testInput } from '../../components/week/__tests__/weekFixture';
 import { Pipeline } from '../Pipeline';
 import { app, renderPage } from './planHarness';
 
@@ -210,7 +210,7 @@ describe('Pipeline board', () => {
     fireEvent.change(within(dialog).getByLabelText(/Posting link/), { target: { value: '' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add application' }));
     // 23:59 in the student's zone, whatever its offset is.
-    expect(app.current?.state?.input.applications[0]).toMatchObject({ company: 'Suncor', stage: 'researching', deadline: localToUtcIso('2026-11-05', '23:59') });
+    expect(app.current?.state?.input.applications[0]).toMatchObject({ company: 'Suncor', stage: 'researching', deadline: localToUtcIso('2026-11-05', '23:59', TZ) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Suncor, Finance intern' }));
     dialog = screen.getByRole('dialog');
