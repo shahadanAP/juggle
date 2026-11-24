@@ -8,6 +8,7 @@ vi.mock('../supabase', () => ({
 }));
 
 import { ApiError, explainStream, extractSyllabus, request, templateExplanation } from '../api';
+import { onWellbeing } from '../wellbeing';
 
 const req: ExplainRequest = {
   change: { type: 'add_event', event: { id: 'e1', title: 'RBC interview', start: '2026-11-24T16:00:00Z', end: '2026-11-24T17:00:00Z' } },
@@ -80,6 +81,23 @@ describe('templateExplanation', () => {
 });
 
 describe('explainStream', () => {
+  it('raises wellbeing once when the stream carries the flag', async () => {
+    const raised = vi.fn();
+    const off = onWellbeing(raised);
+    const fetchImpl = abortableFetch(() =>
+      sseResponse([
+        'data: {"text":"A","wellbeing":true}\n\n',
+        'event: done\ndata: {"text":"A.","source":"llm","wellbeing":true}\n\n',
+      ]),
+    );
+    await explainStream(req, () => {}, undefined, { fetchImpl });
+    expect(raised).toHaveBeenCalledTimes(1);
+    const plain = abortableFetch(() => sseResponse(['event: done\ndata: {"text":"A.","source":"llm"}\n\n']));
+    await explainStream(req, () => {}, undefined, { fetchImpl: plain });
+    expect(raised).toHaveBeenCalledTimes(1);
+    off();
+  });
+
   it('streams tokens, then resolves with the final JSON', async () => {
     const fetchImpl = abortableFetch(() =>
       sseResponse([

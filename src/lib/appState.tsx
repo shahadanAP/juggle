@@ -5,6 +5,7 @@
  */
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import { autoSyncGoogle, cancelGoogleSync } from '../components/settings/googleSync';
 import type { ChangeEvent, ExplainResponse, ISODateTime, PlannerInput, RebalanceResult, ScheduleResult, UserState } from '../types';
 import {
   appReducer,
@@ -167,6 +168,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await saveState(cur.state);
       dispatch({ type: 'SAVE_SUCCEEDED', revision });
+      // An accepted rebalance is now on the server, so a connected Google Calendar can be updated.
+      // Fire and forget: it never throws and Accept never waits for it.
+      const uid = cur.session?.user.id ?? null;
+      if (cur.acceptedRevision !== null && uid && latest.current.session?.user.id === uid) autoSyncGoogle(uid);
     } catch (err) {
       dispatch({ type: 'SAVE_FAILED', message: message(err, "Couldn't save your latest change. Try again.") });
     } finally {
@@ -189,6 +194,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [flushSave]);
+
+  // A Google Calendar sync belongs to one account: stop it when that account signs out or changes.
+  const sessionUserId = store.session?.user.id ?? null;
+  useEffect(() => cancelGoogleSync, [sessionUserId]);
 
   const startDemo = useCallback(async (): Promise<boolean> => {
     dispatch({ type: 'DEMO_LOADING' });
@@ -222,6 +231,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     await flushSave();
+    cancelGoogleSync();
     if (supabase) {
       try {
         await supabase.auth.signOut();
@@ -277,6 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteData = useCallback(async () => {
     await deleteMyData();
+    cancelGoogleSync();
     clearLocal(latest.current.session?.user.id ?? null);
     dispatch({ type: 'DATA_DELETED' });
   }, []);
