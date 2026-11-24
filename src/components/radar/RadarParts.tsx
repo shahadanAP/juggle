@@ -56,6 +56,11 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
         <ButtonLink to="/week" variant="secondary" size="sm" icon={<Icon name="plus" size={16} />}>
           Something came up
         </ButtonLink>
+        {semesterOver ? null : (
+          <ButtonLink to="/what-if" variant="ghost" size="sm" icon={<Icon name="compare" size={16} />}>
+            What if
+          </ButtonLink>
+        )}
       </div>
     </section>
   );

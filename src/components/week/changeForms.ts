@@ -181,6 +181,11 @@ export function valuesFromChange(change: ChangeEvent, input: PlannerInput): Form
   }
 }
 
+/** Whether "Something came up" has a form for this change (check-ins and moved due dates don't). */
+export function hasForm(change: ChangeEvent): boolean {
+  return CHANGE_KINDS.some((k) => k.kind === change.type);
+}
+
 // ---------- validation ----------
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

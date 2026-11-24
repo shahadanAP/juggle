@@ -5,6 +5,7 @@ import { formatWeekLabel, nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
+import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
 import { changeFor } from './rebalanceChanges';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
@@ -177,13 +178,17 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             undoRebalance();
             setNotice({ tone: 'info', text: 'Back to your previous plan.' });
           }}
-          onEdit={() => {
-            const change = remembered?.change;
-            if (!change) return;
-            undoRebalance();
-            setNotice(null);
-            sheet.current?.open(change);
-          }}
+          onEdit={
+            remembered && !hasForm(remembered.change)
+              ? null
+              : () => {
+                  const change = remembered?.change;
+                  if (!change) return;
+                  undoRebalance();
+                  setNotice(null);
+                  sheet.current?.open(change);
+                }
+          }
         />
       ) : null}
 

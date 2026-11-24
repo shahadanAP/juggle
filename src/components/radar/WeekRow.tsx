@@ -1,4 +1,5 @@
 import { forwardRef, useId, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Icon, StatusBadge } from '../ui';
 import { formatDate, formatHours, formatPercent, formatWeekLabel } from '../../lib/format';
 import type { ISODate, WeekLoad } from '../../types';
@@ -27,6 +28,8 @@ export interface WeekRowProps {
   /** Shown for upcoming red weeks with suggestions. */
   fixesOpen: boolean;
   onToggleFixes?: () => void;
+  /** Show "Message your manager" (overloaded weeks, when the student has a job). */
+  showMessageLink?: boolean;
   /** The expanded fix panel (rendered under the row). */
   fixPanel?: ReactNode;
 }
@@ -47,7 +50,7 @@ function SameDayFlag({ date, items, tz }: { date: ISODate; items: string[] | und
 
 /** One week of the Crunch Radar: label, status, bar, hours, flags, and (red weeks) top items + fixes. */
 export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
-  { week, timing, tz, dueByDate, fixesOpen, onToggleFixes, fixPanel },
+  { week, timing, tz, dueByDate, fixesOpen, onToggleFixes, showMessageLink, fixPanel },
   ref,
 ) {
   const headingId = useId();
@@ -123,23 +126,35 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
         </div>
       ) : null}
 
-      {onToggleFixes ? (
-        <button
-          type="button"
-          onClick={onToggleFixes}
-          aria-expanded={fixesOpen}
-          aria-controls={panelId}
-          className="mt-3 -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-brand-800 hover:bg-brand-50"
-        >
-          {fixesOpen ? 'Hide fixes' : 'See fixes'}
-          <Icon
-            name="arrow-right"
-            size={16}
-            className={`transition-transform ${fixesOpen ? 'rotate-90' : ''}`}
-          />
-          <span className="sr-only"> for week {week.weekNumber}</span>
-        </button>
-      ) : null}
+      <div className="-ml-2 flex flex-wrap items-center gap-x-2">
+        {onToggleFixes ? (
+          <button
+            type="button"
+            onClick={onToggleFixes}
+            aria-expanded={fixesOpen}
+            aria-controls={panelId}
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-brand-800 hover:bg-brand-50"
+          >
+            {fixesOpen ? 'Hide fixes' : 'See fixes'}
+            <Icon
+              name="arrow-right"
+              size={16}
+              className={`transition-transform ${fixesOpen ? 'rotate-90' : ''}`}
+            />
+            <span className="sr-only"> for week {week.weekNumber}</span>
+          </button>
+        ) : null}
+        {showMessageLink ? (
+          <Link
+            to={`/message?week=${week.weekStart}`}
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-brand-800 hover:bg-brand-50"
+          >
+            <Icon name="message" size={16} />
+            Message your manager
+            <span className="sr-only"> about week {week.weekNumber}</span>
+          </Link>
+        ) : null}
+      </div>
       {onToggleFixes ? <div id={panelId}>{fixesOpen ? fixPanel : null}</div> : null}
     </li>
   );

@@ -42,8 +42,11 @@ function forecastErrorMessage(err: unknown): string {
  * (`buildPlanSchedule(input, { from: now, locked })`) and saved with `setSchedule`. The previous
  * schedule is kept on an undo stack in this screen, so the latest Apply can be undone at once.
  * The planner input is never changed, so Undo restores the plan exactly.
+ *
+ * `scrollToCurrent`: bring the current week into view on load. Home turns it off, because the Today card
+ * sits above and would be scrolled away (earlier weeks are folded, so the current week is the first row).
  */
-export function Radar() {
+export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean }) {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
@@ -106,10 +109,10 @@ export function Radar() {
   const currentRow = useRef<HTMLLIElement | null>(null);
   const scrolled = useRef(false);
   useEffect(() => {
-    if (scrolled.current || !currentRow.current) return;
+    if (!scrollToCurrent || scrolled.current || !currentRow.current) return;
     scrolled.current = true;
     currentRow.current.scrollIntoView?.({ block: 'nearest' });
-  }, [weeks]);
+  }, [weeks, scrollToCurrent]);
 
   const toggleWeek = useCallback((weekStart: ISODate) => {
     setOpenWeeks((prev) => {
@@ -239,6 +242,7 @@ export function Radar() {
   }
 
   const pastOpen = showPast || semesterOver;
+  const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
 
   const renderRow = (week: WeekLoad) => {
     const timing = weekTiming(week.weekStart, currentWeekStart);
@@ -254,6 +258,7 @@ export function Radar() {
         dueByDate={dueByDate}
         fixesOpen={open}
         onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
+        showMessageLink={canFix && hasJob}
         fixPanel={
           canFix && open ? (
             <FixList
