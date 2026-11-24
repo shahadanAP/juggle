@@ -99,3 +99,13 @@ On any error or after 8 s it uses `templateExplanation(req)` (`source: 'template
 `courseFromExtraction(extracted, { id?, difficulty?, targetBand? })` and
 `shiftsFromRoster(extracted, weekStart, timezone, jobLabel, offCampus)` (local wall time → UTC, DST-safe,
 stable ids). Use them after the student confirms the table.
+
+## Added for Phases 2–4
+
+- `updateState(fn)` from `useApp()`: pure update of the whole `UserState` (e.g. input + schedule in one step).
+- `localData.ts`: small per-device data outside `UserState` (scope = `user?.id` when signed in, else `null`;
+  the demo keeps it in memory only). Keys that hold a link secret start with `secret:` (never exported).
+  Cleared by "Delete my data".
+- `wellbeing.ts`: `api.ts` raises it for any response with `wellbeing: true`; `WellbeingHost` shows resources.
+- `engine.ts` has dev-only preview mocks for every Phase 2–4 function (`__preview__/mocksLater.ts`).
+- Screens are lazy-loaded in `App.tsx`; pages not in the main nav are listed in `pages/More.tsx`.

@@ -26,6 +26,7 @@ import type {
 } from '../types';
 import { createSseParser, interpretExplainEvent } from './sse';
 import { supabase } from './supabase';
+import { hasWellbeingFlag, raiseWellbeing } from './wellbeing';
 
 // ---------- Errors ----------
 
@@ -176,7 +177,9 @@ export async function request<T>(
     }
     if (res.status === 204) return undefined as T;
     try {
-      return (await res.json()) as T;
+      const parsed = (await res.json()) as T;
+      if (hasWellbeingFlag(parsed)) raiseWellbeing();
+      return parsed;
     } catch {
       if (timedOut) throw new ApiError(MESSAGES.timeout, { code: 'timeout', endpoint });
       throw new ApiError(MESSAGES.bad_response, { code: 'bad_response', status: res.status, endpoint });
@@ -341,7 +344,9 @@ export async function explainStream(
     const contentType = res.headers.get('content-type') ?? '';
     if (!contentType.includes('text/event-stream') || !res.body) {
       // The server answered with plain JSON (e.g. it chose the template path itself).
-      const parsed = asExplainResponse(await res.json());
+      const body: unknown = await res.json();
+      if (hasWellbeingFlag(body)) raiseWellbeing();
+      const parsed = asExplainResponse(body);
       if (!parsed) return fallback();
       onText(parsed.text);
       return parsed;

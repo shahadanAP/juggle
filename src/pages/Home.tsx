@@ -1,4 +1,5 @@
 import { ErrorState, LoadingState } from '../components/ui';
+import { TodayCard } from '../components/today/TodayCard';
 import { useApp } from '../lib/appState';
 import { Landing } from './Landing';
 import { Radar } from './Radar';
@@ -10,5 +11,11 @@ export function Home() {
   if (loadError) {
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
-  return state ? <Radar /> : <Landing />;
+  if (!state) return <Landing />;
+  return (
+    <>
+      <TodayCard />
+      <Radar />
+    </>
+  );
 }

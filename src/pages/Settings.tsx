@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Banner, Button, ButtonLink, Card, Icon, LoadingState, PageHeader } from '../components/ui';
+import { SETTINGS_SECTIONS } from '../components/settings';
 import { useApp } from '../lib/appState';
 
 function SaveLine() {
@@ -87,6 +88,10 @@ export function Settings() {
           </>
         )}
       </Card>
+
+      {SETTINGS_SECTIONS.map((Section, i) => (
+        <Section key={i} />
+      ))}
 
       <Card title="Your data" description="Your plan belongs to you. Take it with you or remove it any time.">
         <div className="space-y-5">

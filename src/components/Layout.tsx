@@ -2,12 +2,15 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useApp } from '../lib/appState';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
+import { WellbeingHost } from './wellbeing/WellbeingHost';
 import { Banner, Button, Icon, type IconName } from './ui';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Home', icon: 'home' },
   { to: '/week', label: 'Week', icon: 'calendar' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
+  { to: '/pipeline', label: 'Pipeline', icon: 'briefcase' },
+  { to: '/grades', label: 'Grades', icon: 'chart' },
+  { to: '/more', label: 'More', icon: 'more' },
 ];
 
 /** The Juggle wordmark: three balls in an arc. */
@@ -55,6 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
+      <WellbeingHost />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-paper-raised focus:px-4 focus:py-3 focus:font-bold"
@@ -126,7 +130,7 @@ export function Layout({ children }: { children: ReactNode }) {
           aria-label="Main"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper-raised/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:hidden"
         >
-          <ul className="grid grid-cols-3">
+          <ul className="grid grid-cols-5">
             {NAV.map((item) => (
               <li key={item.to}>
                 <NavLink

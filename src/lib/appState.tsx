@@ -20,6 +20,7 @@ import {
 import { loadDemoInput } from './demo';
 import { buildPlanSchedule, engineReady, rebalance, reportPreviewUse } from './engine';
 import { nowIso } from './format';
+import { clearLocal, exportLocal } from './localData';
 import { deleteMyData, exportMyData, loadState, saveState, setTrackingEnabled, track } from './store';
 import { supabase } from './supabase';
 
@@ -59,6 +60,8 @@ export interface AppContextValue {
   createPlan(input: PlannerInput, schedule?: ScheduleResult | null): void;
   /** Immutable, pure update of the planner input: `updateInput(i => ({ ...i, goals }))`. Safe to call several times in a row. */
   updateInput(fn: (input: PlannerInput) => PlannerInput): void;
+  /** Immutable, pure update of the whole UserState (e.g. `upgradeIntentAt`, or input + schedule in one step). */
+  updateState(fn: (state: UserState) => UserState): void;
   setSchedule(schedule: ScheduleResult | null): void;
   /**
    * Runs `rebalance()` for a change, applies the new input + schedule immediately and keeps the
@@ -238,6 +241,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'INPUT_TRANSFORMED', fn });
   }, []);
 
+  const updateState = useCallback((fn: (state: UserState) => UserState) => {
+    dispatch({ type: 'STATE_TRANSFORMED', fn });
+  }, []);
+
   const setSchedule = useCallback((schedule: ScheduleResult | null) => {
     dispatch({ type: 'SCHEDULE_SET', schedule });
   }, []);
@@ -270,13 +277,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteData = useCallback(async () => {
     await deleteMyData();
+    clearLocal(latest.current.session?.user.id ?? null);
     dispatch({ type: 'DATA_DELETED' });
   }, []);
 
   const exportData = useCallback(() => {
     const cur = latest.current.state;
     if (!cur) return;
-    exportMyData(cur);
+    const { mode, session } = latest.current;
+    exportMyData(cur, mode === 'signedIn' ? exportLocal(session?.user.id ?? null) : {});
     void track('data_exported');
   }, []);
 
@@ -301,6 +310,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reloadState: load,
       createPlan,
       updateInput,
+      updateState,
       setSchedule,
       applyRebalance,
       setRebalanceExplanation,
@@ -318,6 +328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       load,
       createPlan,
       updateInput,
+      updateState,
       setSchedule,
       applyRebalance,
       setRebalanceExplanation,

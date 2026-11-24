@@ -63,6 +63,7 @@ export type AppAction =
   | { type: 'INPUT_UPDATED'; input: PlannerInput }
   /** `fn` must be pure (React may call reducers twice in dev). */
   | { type: 'INPUT_TRANSFORMED'; fn: (input: PlannerInput) => PlannerInput }
+  | { type: 'STATE_TRANSFORMED'; fn: (state: UserState) => UserState }
   | { type: 'SCHEDULE_SET'; schedule: ScheduleResult | null }
   | { type: 'REBALANCE_APPLIED'; before: ScheduleResult; input: PlannerInput; result: RebalanceResult }
   | { type: 'REBALANCE_EXPLAINED'; explanation: ExplainResponse }
@@ -157,6 +158,9 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
     case 'INPUT_TRANSFORMED':
       if (!s.state) return s;
       return edited(s, { ...s.state, input: a.fn(s.state.input) });
+    case 'STATE_TRANSFORMED':
+      if (!s.state) return s;
+      return edited(s, a.fn(s.state));
     case 'SCHEDULE_SET':
       if (!s.state) return s;
       return edited(s, { ...s.state, schedule: a.schedule });

@@ -71,13 +71,18 @@ export async function deleteMyData(): Promise<void> {
 }
 
 /** The JSON document a student downloads from Settings. */
-export function buildExport(state: UserState, exportedAt: string = new Date().toISOString()) {
-  return { app: 'Juggle', version: 1, exportedAt, state };
+export function buildExport(
+  state: UserState,
+  exportedAt: string = new Date().toISOString(),
+  thisDevice: Record<string, unknown> = {},
+) {
+  const doc = { app: 'Juggle', version: 1, exportedAt, state };
+  return Object.keys(thisDevice).length > 0 ? { ...doc, thisDevice } : doc;
 }
 
 /** Downloads the state as `juggle-export-YYYY-MM-DD.json`. Works without Supabase. */
-export function exportMyData(state: UserState): void {
-  const doc = buildExport(state);
+export function exportMyData(state: UserState, thisDevice: Record<string, unknown> = {}): void {
+  const doc = buildExport(state, undefined, thisDevice);
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

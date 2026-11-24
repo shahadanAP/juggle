@@ -15,7 +15,7 @@ import type { ISODateTime, PlanBlock, PlannerInput, ScheduleResult } from '../ty
 
 export type { GoalTemplate, Issue } from '../playbooks/types';
 
-type Mocks = typeof import('./__preview__/mocks');
+type Mocks = typeof import('./__preview__/mocks') & typeof import('./__preview__/mocksLater');
 
 /** True when `err` is a teammate's placeholder error (message starts with "not implemented"). */
 export function isNotImplemented(err: unknown): boolean {
@@ -52,9 +52,9 @@ const mocked = new Set<string>();
 const listeners = new Set<() => void>();
 
 const ready: Promise<void> = import.meta.env.DEV
-  ? import('./__preview__/mocks')
-      .then((m) => {
-        mocks = m;
+  ? Promise.all([import('./__preview__/mocks'), import('./__preview__/mocksLater')])
+      .then(([m, later]) => {
+        mocks = { ...m, ...later };
       })
       .catch(() => {
         /* no mocks: real functions only */
@@ -113,8 +113,8 @@ export const buildScheduleSimple = wrap('buildScheduleSimple', logic.buildSchedu
 export const buildSchedule = wrap('buildSchedule', logic.buildSchedule, () => mocks?.buildSchedule);
 export const rebalance = wrap('rebalance', logic.rebalance, () => mocks?.rebalance);
 export const suggestFixes = wrap('suggestFixes', logic.suggestFixes, () => mocks?.suggestFixes);
-export const updatePace = wrap('updatePace', logic.updatePace, none);
-export const whatIf = wrap('whatIf', logic.whatIf, none);
+export const updatePace = wrap('updatePace', logic.updatePace, () => mocks?.updatePace);
+export const whatIf = wrap('whatIf', logic.whatIf, () => mocks?.whatIf);
 
 /**
  * The best scheduler available: the full `buildSchedule` when it exists, otherwise the Phase 1
@@ -140,12 +140,12 @@ export const emptyPlannerInput = wrap('emptyPlannerInput', playbooks.emptyPlanne
 export const applyPlaybooks = wrap('applyPlaybooks', playbooks.applyPlaybooks, () => mocks?.applyPlaybooks);
 export const validateInput = wrap('validateInput', playbooks.validateInput, () => mocks?.validateInput);
 export const workCapMessages = wrap('workCapMessages', playbooks.workCapMessages, () => mocks?.workCapMessages);
-export const toICS = wrap('toICS', playbooks.toICS, none);
-export const gradeStatus = wrap('gradeStatus', playbooks.gradeStatus, none);
-export const moveStage = wrap('moveStage', playbooks.moveStage, none);
-export const followUpsDue = wrap('followUpsDue', playbooks.followUpsDue, none);
-export const parseICS = wrap('parseICS', playbooks.parseICS, none);
-export const deliverablesFromCalendar = wrap('deliverablesFromCalendar', playbooks.deliverablesFromCalendar, none);
-export const recruitingPacks = wrap('recruitingPacks', playbooks.recruitingPacks, none);
-export const applyPack = wrap('applyPack', playbooks.applyPack, none);
-export const retrospective = wrap('retrospective', playbooks.retrospective, none);
+export const toICS = wrap('toICS', playbooks.toICS, () => mocks?.toICS);
+export const gradeStatus = wrap('gradeStatus', playbooks.gradeStatus, () => mocks?.gradeStatus);
+export const moveStage = wrap('moveStage', playbooks.moveStage, () => mocks?.moveStage);
+export const followUpsDue = wrap('followUpsDue', playbooks.followUpsDue, () => mocks?.followUpsDue);
+export const parseICS = wrap('parseICS', playbooks.parseICS, () => mocks?.parseICS);
+export const deliverablesFromCalendar = wrap('deliverablesFromCalendar', playbooks.deliverablesFromCalendar, () => mocks?.deliverablesFromCalendar);
+export const recruitingPacks = wrap('recruitingPacks', playbooks.recruitingPacks, () => mocks?.recruitingPacks);
+export const applyPack = wrap('applyPack', playbooks.applyPack, () => mocks?.applyPack);
+export const retrospective = wrap('retrospective', playbooks.retrospective, () => mocks?.retrospective);
