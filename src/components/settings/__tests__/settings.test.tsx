@@ -202,9 +202,18 @@ describe('Google Calendar', () => {
     expect(isGoogleConnected('u1')).toBe(true);
   });
 
-  it('clears the connection on 401 and says so calmly; waits for saves', async () => {
+  it('keeps the connection when the Juggle session expired (401)', async () => {
     setGoogleConnected('u1', true);
     m.googleSync.mockRejectedValueOnce(new ApiError('x', { code: 'unauthorized', status: 401, endpoint: 'e' }));
+    render(ui());
+    click(screen.getByRole('button', { name: 'Sync now' }));
+    expect(await screen.findByText(/Sign in to Juggle again/)).toBeInTheDocument();
+    expect(isGoogleConnected('u1')).toBe(true);
+  });
+
+  it('clears the connection when Google access is gone (403) and says so calmly; waits for saves', async () => {
+    setGoogleConnected('u1', true);
+    m.googleSync.mockRejectedValueOnce(new ApiError('x', { code: 'forbidden', status: 403, endpoint: 'e' }));
     const view = render(ui());
     click(screen.getByRole('button', { name: 'Sync now' }));
     expect(await screen.findByText(/needs connecting again/)).toBeInTheDocument();

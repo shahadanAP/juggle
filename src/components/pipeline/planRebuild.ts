@@ -6,6 +6,7 @@
  * has already seen moves. Only the future, unfinished blocks of the tasks that changed are released,
  * and `buildPlanSchedule` places whatever is still needed in the free time.
  */
+import { isCarry, keepCarried } from '../../lib/carry';
 import { buildPlanSchedule } from '../../lib/engine';
 import { hoursBetween } from '../../lib/format';
 import type { ApplicationTask, ISODateTime, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
@@ -18,7 +19,7 @@ export function needsPlanTime(app: ApplicationTask): boolean {
 }
 
 /** True when a block belongs to one of these applications (including carried-over work). */
-export function isApplicationBlock(block: PlanBlock, appIds: ReadonlySet<string>): boolean {
+export function isApplicationBlock(block: Pick<PlanBlock, 'taskId'>, appIds: ReadonlySet<string>): boolean {
   for (const id of appIds) {
     if (block.taskId === `app:${id}` || block.taskId.startsWith(`carry:app:${id}#`)) return true;
   }
@@ -53,6 +54,8 @@ const total = (blocks: PlanBlock[]) => blocks.reduce((s, b) => s + hoursBetween(
 
 /**
  * Rebuilds `schedule` for `next`, releasing only the future blocks matched by `release`.
+ * Carried-over check-in work can't be recreated from the input, so it is released only when `drop` says
+ * it is no longer needed.
  * Never throws: if planning isn't available it returns the old schedule minus the blocks matched by
  * `drop` (work that is no longer needed), with `stale: true`.
  */
@@ -60,10 +63,11 @@ export function rebuildPlan(
   next: PlannerInput,
   schedule: ScheduleResult | null,
   now: ISODateTime,
-  opts: { release: (b: PlanBlock) => boolean; drop?: (b: PlanBlock) => boolean },
+  opts: { release: (b: PlanBlock) => boolean; drop?: (b: Pick<PlanBlock, 'taskId'>) => boolean },
 ): RebuildResult {
   if (!schedule) return { schedule: null, stale: false, hoursBefore: 0, hoursAfter: 0 };
-  const released = schedule.blocks.filter((b) => isFuture(b, now) && opts.release(b));
+  const gone = (x: Pick<PlanBlock, 'taskId'>) => opts.drop?.(x) ?? false;
+  const released = schedule.blocks.filter((b) => isFuture(b, now) && opts.release(b) && (!isCarry(b) || gone(b)));
   const releasedIds = new Set(released.map((b) => b.id));
   const releasedTasks = new Set(released.map((b) => b.taskId));
   const locked = schedule.blocks.filter((b) => !releasedIds.has(b.id));
@@ -71,7 +75,7 @@ export function rebuildPlan(
   const hoursBefore = total(released);
   const hoursIn = (blocks: PlanBlock[]) => total(blocks.filter((b) => releasedTasks.has(b.taskId) && !lockedIds.has(b.id)));
   try {
-    const built = buildPlanSchedule(next, { from: now, locked });
+    const built = keepCarried(schedule, buildPlanSchedule(next, { from: now, locked }), locked, gone);
     return { schedule: built, stale: false, hoursBefore, hoursAfter: hoursIn(built.blocks) };
   } catch {
     const blocks = opts.drop ? schedule.blocks.filter((b) => !(isFuture(b, now) && opts.drop?.(b))) : schedule.blocks;

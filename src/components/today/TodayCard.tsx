@@ -180,11 +180,15 @@ function TodayView({ state }: { state: UserState }) {
             setJustSaved(false);
             setAccepted({ date: pendingCheckin.date, line });
           }}
-          onEdit={() => {
-            undoRebalance();
-            setJustSaved(false);
-            openForm(pendingCheckin.results);
-          }}
+          onEdit={
+            pendingCheckin.date === today
+              ? () => {
+                  undoRebalance();
+                  setJustSaved(false);
+                  openForm(pendingCheckin.results);
+                }
+              : undefined
+          }
           onUndo={() => {
             undoRebalance();
             setJustSaved(false);

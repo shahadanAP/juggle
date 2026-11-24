@@ -6,6 +6,7 @@ import { dueItemsByDate, fixesByWeek, plural, summarize, weekTiming } from '../c
 import { WeekRow } from '../components/radar/WeekRow';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
 import { useApp } from '../lib/appState';
+import { keepCarried } from '../lib/carry';
 import {
   buildPlanSchedule,
   computeWeeklyLoad,
@@ -140,7 +141,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
           setStatusByKey((s) => ({ ...s, [key]: { kind: 'error', message: result.reason } }));
           return;
         }
-        const next = buildPlanSchedule(input, { from: now, locked: result.plan.locked });
+        const next = keepCarried(base, buildPlanSchedule(input, { from: now, locked: result.plan.locked }), []);
         if (!movedBlocksKept(next, result.plan.moved)) throw new Error('The rebuilt plan dropped the moved prep.');
         setSchedule(next);
         setUndoStack((stack) => [...stack, { key, prev: schedule }]);

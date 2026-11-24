@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useApp } from '../../lib/appState';
+import { keepCarried } from '../../lib/carry';
 import { buildPlanSchedule, isNotImplemented, updatePace } from '../../lib/engine';
 import { formatDate, formatHours, formatTimeRange, formatWeekLabel, nowIso, todayIso, weekStartOf } from '../../lib/format';
 import { track } from '../../lib/store';
@@ -11,6 +12,7 @@ import { tzOf, weekNumberOf } from '../week/weekModel';
 import { diffLines } from '../week/weekText';
 import {
   PACE_LABEL,
+  answeredHours,
   blocksInWeek,
   buildReview,
   countsHours,
@@ -144,16 +146,17 @@ function ReviewForm({
   const blocks = useMemo(() => blocksInWeek(schedule, weekStart, tz), [schedule, weekStart, tz]);
   const groups = useMemo(() => taskGroups(blocks), [blocks]);
   const [answers, setAnswers] = useState<Record<string, ReviewAnswer | undefined>>(() => prefillAnswers(input, blocks));
-  const [hours, setHours] = useState<Record<string, string>>(() =>
-    Object.fromEntries(groups.map((g) => [g.taskId, String(Math.round(g.plannedH * 10) / 10)])),
-  );
+  /** Only what the student typed; until then a task's hours follow its done and partial blocks. */
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
   const thisWeek = weekStart === weekStartOf(today, tz);
   const answeredCount = blocks.filter((b) => answers[b.id]).length;
-  const badHours = (g: TaskGroup) => countsHours(g, answers) && parseHours(hours[g.taskId] ?? '') === null;
+  const hoursFor = (g: TaskGroup) => typed[g.taskId] ?? String(Math.round((countsHours(g, answers) ? answeredHours(g, answers) : g.plannedH) * 10) / 10);
+  const hours = Object.fromEntries(groups.map((g) => [g.taskId, hoursFor(g)]));
+  const badHours = (g: TaskGroup) => countsHours(g, answers) && parseHours(hoursFor(g)) === null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -223,7 +226,7 @@ function ReviewForm({
                 }
                 hint={
                   counted
-                    ? `Planned: ${formatHours(g.plannedH)}. Change it only if the work took more or less time.`
+                    ? `Planned for these blocks: ${formatHours(answeredHours(g, answers))}. Change it only if the work took more or less time.`
                     : 'Counted once a block is done or partial.'
                 }
                 type="number"
@@ -232,10 +235,10 @@ function ReviewForm({
                 max={100}
                 step={0.5}
                 className="nums max-w-32"
-                value={hours[g.taskId] ?? ''}
+                value={hoursFor(g)}
                 disabled={!counted}
                 error={tried && badHours(g) ? 'Enter hours between 0 and 100.' : undefined}
-                onChange={(e) => setHours((h) => ({ ...h, [g.taskId]: e.target.value }))}
+                onChange={(e) => setTyped((h) => ({ ...h, [g.taskId]: e.target.value }))}
               />
             </div>
           </Card>
@@ -283,7 +286,7 @@ function saveReview(state: UserState, schedule: ScheduleResult, review: WeeklyRe
       const locked = lockedForPace(input, ticked, changes, now);
       const rebuilt = buildPlanSchedule(input, { from: now, locked });
       if (!keepsLocked(rebuilt, locked)) throw new Error('The rebuilt plan moved a locked block.');
-      next = rebuilt;
+      next = keepCarried(ticked, rebuilt, locked);
       replan = 'done';
     } catch {
       replan = 'failed';
@@ -371,7 +374,7 @@ function ReviewedCard({ review, blocks, tz, justSaved }: { review: WeeklyReview;
                 {review.actualHours[g.taskId] !== undefined ? (
                   <span className="nums font-normal text-ink-soft">
                     {' '}
-                    · {formatHours(review.actualHours[g.taskId])} (planned {formatHours(g.plannedH)})
+                    · {formatHours(review.actualHours[g.taskId])} (planned {formatHours(answeredHours(g, review.results))})
                   </span>
                 ) : null}
               </p>

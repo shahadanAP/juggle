@@ -16,7 +16,8 @@ export interface CheckInResultProps {
   /** Move focus here (right after saving, not on a later visit). */
   focus: boolean;
   onAccept: (line: string) => void;
-  onEdit: () => void;
+  /** Omitted when the check-in is from an earlier day (its blocks aren't on the form any more). */
+  onEdit?: () => void;
   onUndo: () => void;
 }
 
@@ -68,9 +69,11 @@ export function CheckInResult({ input, checkin, result, today, canUndo, focus, o
         </Button>
         {canUndo ? (
           <>
-            <Button size="sm" variant="secondary" onClick={onEdit}>
-              Change answers
-            </Button>
+            {onEdit ? (
+              <Button size="sm" variant="secondary" onClick={onEdit}>
+                Change answers
+              </Button>
+            ) : null}
             <Button size="sm" variant="ghost" onClick={onUndo} icon={<Icon name="arrow-left" size={16} />}>
               Undo
             </Button>

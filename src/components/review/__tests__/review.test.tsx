@@ -15,7 +15,7 @@ import { buildPlanSchedule, updatePace } from '../../../lib/engine';
 import { Review } from '../../../pages/Review';
 import type { PlanBlock, PlannerInput, ScheduleResult, WeeklyReview } from '../../../types';
 import { app, renderWithPlan, testInput } from '../../week/__tests__/weekFixture';
-import { defaultReviewWeek, lockedForPace, paceWords, parseHours, prefillAnswers } from '../reviewModel';
+import { buildReview, defaultReviewWeek, lockedForPace, paceWords, parseHours, prefillAnswers, taskGroups } from '../reviewModel';
 
 const mockPace = vi.mocked(updatePace);
 const mockBuild = vi.mocked(buildPlanSchedule);
@@ -156,6 +156,13 @@ describe('Weekly review', () => {
 });
 
 describe('review helpers', () => {
+  it('counts only done and partial blocks as hours worked unless the student typed a number', () => {
+    const blocks = [PAST, { ...PAST, id: 'prep:mid#4' }, { ...PAST, id: 'prep:mid#5' }];
+    const answers = { 'prep:mid#1': 'done', 'prep:mid#4': 'skipped' } as const;
+    expect(buildReview('2026-10-19', taskGroups(blocks), answers, {}).actualHours).toEqual({ 'prep:mid': 2 });
+    expect(buildReview('2026-10-19', taskGroups(blocks), answers, { 'prep:mid': '3' }).actualHours).toEqual({ 'prep:mid': 3 });
+  });
+
   it('puts pace in words', () => {
     expect(paceWords(1)).toBe('the standard time');
     expect(paceWords(1.2)).toBe('20% more than standard');
@@ -173,6 +180,9 @@ describe('review helpers', () => {
   it('prefills from check-ins and done blocks, and reads hours safely', () => {
     const i = { ...input(), checkins: [{ date: '2026-10-20', results: { 'prep:mid#1': 'partly' as const } }] };
     expect(prefillAnswers(i, [PAST, { ...PAST_APP, done: true }, FUTURE_MID])).toEqual({ 'prep:mid#1': 'partial', 'app:rbc#1': 'done' });
+    // A check-in from another day says nothing about a block that was moved here.
+    const moved = { ...i, checkins: [{ date: '2026-10-19', results: { 'prep:mid#1': 'not_done' as const } }] };
+    expect(prefillAnswers(moved, [PAST])).toEqual({});
     expect(parseHours('2,5')).toBe(2.5);
     expect(parseHours('-1')).toBeNull();
     expect(parseHours('')).toBeNull();

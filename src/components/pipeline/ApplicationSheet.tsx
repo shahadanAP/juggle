@@ -30,7 +30,7 @@ export function ApplicationSheet({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const errs = validateForm(form, todayIso(tz));
+    const errs = validateForm(form, todayIso(tz), app);
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       requestAnimationFrame(() => {

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { useApp } from '../../lib/appState';
+import { Fragment, type ReactNode } from 'react';
+import { useApp, usePlanKey } from '../../lib/appState';
 import type { UserState } from '../../types';
 import { Banner, Button, ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader } from '../ui';
 
@@ -18,6 +18,7 @@ export function PlanGate({
   children: (state: UserState) => ReactNode;
 }) {
   const { ready, stateLoading, loadError, reloadState, state } = useApp();
+  const planKey = usePlanKey();
   if (!ready || stateLoading) return <LoadingState label={loadingLabel} rows={4} />;
   if (loadError) return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   if (!state) {
@@ -39,7 +40,8 @@ export function PlanGate({
       </div>
     );
   }
-  return <>{children(state)}</>;
+  // A different account (or the demo) starts fresh, so nothing typed for one plan reaches another.
+  return <Fragment key={planKey}>{children(state)}</Fragment>;
 }
 
 /**

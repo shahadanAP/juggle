@@ -1,10 +1,11 @@
 import { WhatIfScreen } from '../components/whatif/WhatIfScreen';
 import { ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui';
-import { useApp } from '../lib/appState';
+import { useApp, usePlanKey } from '../lib/appState';
 
 /** What-if `/what-if` (Task 10). The screen lives in src/components/whatif/. */
 export function WhatIf() {
   const { ready, stateLoading, loadError, reloadState, state } = useApp();
+  const planKey = usePlanKey();
   if (!ready || stateLoading) return <LoadingState label="Loading your plan…" />;
   if (loadError) return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
 
@@ -29,5 +30,5 @@ export function WhatIf() {
     );
   }
 
-  return <WhatIfScreen state={state} />;
+  return <WhatIfScreen key={planKey} state={state} />;
 }

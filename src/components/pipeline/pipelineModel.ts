@@ -49,13 +49,15 @@ export function appsByStage(apps: ApplicationTask[]): Record<PipelineStage, Appl
 
 /**
  * Moves a card with the playbook's `moveStage`, plus two things around it:
- * - Back to Researching means it hasn't been sent, so the sent date is cleared (and prep hours
- *   restored), otherwise the planner would keep skipping it.
+ * - Back to Researching means it hasn't been sent, so the sent date is cleared, otherwise the planner
+ *   would keep skipping it.
+ * - The student's prep hours are kept (the planner already skips sent applications), so moving back
+ *   plans the same time again.
  * - Straight to Interview means it was sent, so it passes through Applied first to free its hours.
  */
 export function moveApplication(app: ApplicationTask, stage: PipelineStage, now: ISODateTime): ApplicationTask {
   const from = stage === 'interview' && app.stage === 'researching' && !app.submittedAt ? moveStage(app, 'applied', now) : app;
-  const moved = moveStage(from, stage, now);
+  const moved = { ...moveStage(from, stage, now), hours: app.hours };
   if (stage !== 'researching') return moved;
   return { ...moved, submittedAt: null, hours: moved.hours > 0 ? moved.hours : DEFAULT_HOURS };
 }
@@ -135,7 +137,7 @@ export function formFromApp(app: ApplicationTask, tz: string): AppForm {
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && DateTime.fromISO(v).isValid;
 
-export function validateForm(form: AppForm, today: ISODate): AppFormErrors {
+export function validateForm(form: AppForm, today: ISODate, existing: ApplicationTask | null = null): AppFormErrors {
   const e: AppFormErrors = {};
   if (!form.company.trim()) e.company = 'Add the company name.';
   if (!form.role.trim()) e.role = 'Add the role.';
@@ -146,6 +148,9 @@ export function validateForm(form: AppForm, today: ISODate): AppFormErrors {
   } else if (form.appliedOn) {
     if (!isDate(form.appliedOn)) e.appliedOn = 'Choose a date.';
     else if (form.appliedOn > today) e.appliedOn = "This date hasn't happened yet.";
+  } else if (form.stage === 'interview' && existing?.submittedAt) {
+    // Without a sent date the planner would plan prep time for it again.
+    e.appliedOn = 'Keep a date here, so Juggle knows this was sent.';
   }
   if (form.url.trim() && !safeUrl(form.url)) e.url = 'Use a full link that starts with https://';
   return e;
@@ -178,6 +183,8 @@ export function appFromForm(form: AppForm, existing: ApplicationTask | null, id:
   if (form.stage !== 'researching' && form.appliedOn) {
     const same = app.submittedAt && toLocalDate(app.submittedAt, tz) === form.appliedOn;
     if (!same) app = { ...app, submittedAt: localToUtcIso(form.appliedOn, '12:00', tz) };
+  } else if (form.stage !== 'researching' && existing?.submittedAt && existing.stage === form.stage) {
+    app = { ...app, submittedAt: null }; // the student cleared the date
   }
   return app;
 }

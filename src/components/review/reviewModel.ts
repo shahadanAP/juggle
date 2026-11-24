@@ -64,13 +64,18 @@ export function defaultReviewWeek(weeks: ISODate[], today: ISODate): ISODate | n
 
 const FROM_CHECKIN: Record<CheckIn['results'][string], ReviewAnswer> = { done: 'done', partly: 'partial', not_done: 'skipped' };
 
-/** Start from what's already known: blocks marked done and this week's check-ins. */
+/**
+ * Start from what's already known: blocks marked done, and check-ins from the block's own day. (A check-in
+ * can move a block to a later day with the same id; the old answer says nothing about the new time.)
+ */
 export function prefillAnswers(input: PlannerInput, blocks: PlanBlock[]): Record<string, ReviewAnswer> {
-  const checkins: CheckIn['results'] = Object.assign({}, ...input.checkins.map((c) => c.results)) as CheckIn['results'];
+  const tz = tzOf(input);
   const out: Record<string, ReviewAnswer> = {};
   for (const b of blocks) {
+    const day = toLocalDate(b.start, tz);
+    const answer = input.checkins.filter((c) => c.date === day && c.results[b.id]).at(-1)?.results[b.id];
     if (b.done) out[b.id] = 'done';
-    else if (checkins[b.id]) out[b.id] = FROM_CHECKIN[checkins[b.id]];
+    else if (answer) out[b.id] = FROM_CHECKIN[answer];
   }
   return out;
 }
@@ -78,6 +83,12 @@ export function prefillAnswers(input: PlannerInput, blocks: PlanBlock[]): Record
 /** Hours only count for a task the student worked on (at least one block done or partial). */
 export function countsHours(group: TaskGroup, answers: Record<string, ReviewAnswer | undefined>): boolean {
   return group.blocks.some((b) => answers[b.id] === 'done' || answers[b.id] === 'partial');
+}
+
+/** Planned hours of the blocks answered done or partial (blank and skipped ones aren't counted). */
+export function answeredHours(group: TaskGroup, answers: Record<string, ReviewAnswer | undefined>): number {
+  const worked = group.blocks.filter((b) => answers[b.id] === 'done' || answers[b.id] === 'partial');
+  return Math.round(worked.reduce((s, b) => s + hoursBetween(b.start, b.end), 0) * 100) / 100;
 }
 
 /** A typed hours value, or null when it isn't a sensible number (0–100 h). */
@@ -99,7 +110,7 @@ export function buildReview(
       const a = answers[b.id];
       if (a) results[b.id] = a;
     }
-    if (countsHours(g, answers)) actualHours[g.taskId] = parseHours(hours[g.taskId] ?? '') ?? g.plannedH;
+    if (countsHours(g, answers)) actualHours[g.taskId] = parseHours(hours[g.taskId] ?? '') ?? answeredHours(g, answers);
   }
   return { weekStart, results, actualHours };
 }

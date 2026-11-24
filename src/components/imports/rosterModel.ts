@@ -137,7 +137,7 @@ function span(row: RosterRow): Span | null {
 export function rosterErrors(rows: RosterRow[], others: OtherShift[], weekStart: ISODate): Record<string, string> {
   const errors: Record<string, string> = {};
   const days = daysOfWeek(weekStart);
-  if (rows.length === 0 && !others.some((o) => o.keep)) errors.rows = 'Add at least one shift to confirm this week.';
+  if (rows.length === 0 && !others.some((o) => o.keep)) errors.rows = "Juggle can't mark a whole week off yet, so this week keeps its estimated shifts. Add a shift to confirm it.";
   rows.forEach((r, i) => {
     if (!days.includes(r.date)) errors[`${r.key}.date`] = 'Pick a day in this week.';
     if (!isValidTime(r.start)) errors[`${r.key}.start`] = 'Enter a start time.';

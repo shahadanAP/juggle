@@ -88,12 +88,14 @@ export function setGoogleConnected(uid: string, connected: boolean): void {
 
 // ---------- syncing ----------
 
+const SIGN_IN = 'Sign in to Juggle again, then sync. Your Google connection is kept.';
 const RECONNECT = 'Google Calendar needs connecting again.';
 const FAILED = "Google Calendar wasn't updated. Your Juggle plan is safe. You can try again later.";
 const NOT_READY = "Google Calendar sync isn't available yet. Your Juggle plan is safe.";
 
 function failureMessage(code: ApiErrorCode | null): string {
-  if (code === 'unauthorized' || code === 'forbidden') return RECONNECT;
+  if (code === 'unauthorized') return SIGN_IN;
+  if (code === 'forbidden') return RECONNECT;
   if (code === 'not_found' || code === 'bad_response') return NOT_READY;
   return FAILED;
 }
@@ -108,7 +110,8 @@ async function syncOnce(signal: AbortSignal): Promise<{ outcome: GoogleOutcome; 
     const code = isApiError(err) ? err.code : null;
     return {
       outcome: { ok: false, message: failureMessage(code) },
-      lostAccess: code === 'unauthorized' || code === 'forbidden',
+      // 401 = the Juggle session; 403 = Google access was revoked (TODO confirm with Tristan).
+      lostAccess: code === 'forbidden',
     };
   }
 }

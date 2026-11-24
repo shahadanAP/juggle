@@ -354,6 +354,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
+/** React key for screens with their own drafts or undo: changes with the account and when the demo starts or ends. */
+export function usePlanKey(): string {
+  const { mode, user } = useApp();
+  return mode === 'signedIn' ? (user?.id ?? 'signedIn') : mode;
+}
+
 /** Access app state and actions. Must be used inside <AppProvider>. */
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);

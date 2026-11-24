@@ -1,10 +1,11 @@
 import { WeekScreen } from '../components/week';
 import { ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui';
-import { useApp } from '../lib/appState';
+import { useApp, usePlanKey } from '../lib/appState';
 
 /** This week `/week` (Phase 1 Tasks 4–5). The screen lives in src/components/week/. */
 export function Week() {
   const { ready, stateLoading, loadError, reloadState, state } = useApp();
+  const planKey = usePlanKey();
   if (!ready || stateLoading) return <LoadingState label="Loading your week…" />;
   if (loadError) return <ErrorState title="Your week didn't load" message={loadError} onRetry={() => void reloadState()} />;
 
@@ -28,5 +29,5 @@ export function Week() {
     );
   }
 
-  return <WeekScreen state={state} />;
+  return <WeekScreen key={planKey} state={state} />;
 }

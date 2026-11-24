@@ -282,6 +282,18 @@ describe('Pipeline board', () => {
     expect(stageSelect(/ATB/)).toBeEnabled();
   });
 
+  it('starts fresh when the demo replaces the plan, so a draft never lands in the wrong plan', async () => {
+    renderPage(<Pipeline />, '/pipeline', input(), schedule());
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Add application' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await act(async () => {
+      await app.current?.startDemo();
+    });
+    expect(app.current?.mode).toBe('demo');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('explains when there is no plan yet', async () => {
     renderPage(<Pipeline />, '/pipeline', null);
     expect(await screen.findByText('No plan yet')).toBeInTheDocument();

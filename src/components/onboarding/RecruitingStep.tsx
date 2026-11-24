@@ -68,7 +68,7 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <CellInput id={`${a.id}-company`} label="Company" value={a.company} placeholder="e.g. ATB Financial" onChange={(e) => setApp(i, { company: e.target.value })} error={company.error} notes={company.notes} />
                   <CellInput label="Role" value={a.role} placeholder="e.g. Summer analyst" onChange={(e) => setApp(i, { role: e.target.value })} error={role.error} notes={role.notes} />
-                  <CellInput label="Deadline" type="date" value={a.deadline} onChange={(e) => setApp(i, { deadline: e.target.value })} error={deadline.error} notes={deadline.notes} />
+                  <CellInput label="Deadline" type="date" value={a.deadline} onChange={(e) => setApp(i, { deadline: e.target.value, time: undefined })} error={deadline.error} notes={deadline.notes} />
                   <CellInput
                     label="Hours to prepare"
                     type="number"
