@@ -134,6 +134,8 @@ describe('This week', () => {
     expect(draft.value).toContain('Sat, Oct 24 (10 am – 5 pm)');
     expect(draft.value).toContain('7 h');
     expect(within(card).getByText(/never sends it/)).toBeInTheDocument();
+    expect(within(card).queryByText(/coming soon/i)).not.toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Get a fuller draft' })).toHaveAttribute('href', '/message?week=2026-10-19');
 
     fireEvent.change(draft, { target: { value: 'Edited message' } });
     await act(async () => {
@@ -241,6 +243,7 @@ describe('Something came up', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Confirm this week/ }));
     const rows = within(dialog).getAllByRole('group', { name: /^Shift \d/ });
     expect(rows).toHaveLength(2);
+    expect(within(dialog).getByRole('link', { name: 'Read it from a photo' })).toHaveAttribute('href', '/import/roster?week=2026-10-19');
     expect(within(rows[0]).getByLabelText('Day')).toHaveValue('2026-10-20');
     expect(within(rows[0]).getByLabelText('Start')).toHaveValue('17:00');
     expect(within(rows[1]).getByLabelText('Day')).toHaveValue('2026-10-24');

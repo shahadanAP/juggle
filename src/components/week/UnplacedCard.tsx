@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { formatHours } from '../../lib/format';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
-import { Button, Card, Icon } from '../ui';
+import { Button, ButtonLink, Card, Icon } from '../ui';
 import { managerDraft } from './weekText';
 
 export interface UnplacedCardProps {
@@ -64,7 +64,7 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
                   </div>
                 </div>
                 {o.kind === 'shift_message' && draftFor === i ? (
-                  <ManagerDraftPanel initial={managerDraft(input, weekStart, o)} onClose={() => setDraftFor(null)} />
+                  <ManagerDraftPanel initial={managerDraft(input, weekStart, o)} weekStart={weekStart} onClose={() => setDraftFor(null)} />
                 ) : null}
               </li>
             ))}
@@ -76,7 +76,7 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
 }
 
 /** Editable message + Copy. Juggle never sends it. */
-export function ManagerDraftPanel({ initial, onClose }: { initial: string; onClose: () => void }) {
+export function ManagerDraftPanel({ initial, weekStart, onClose }: { initial: string; weekStart?: ISODate; onClose: () => void }) {
   const id = useId();
   const [text, setText] = useState(initial);
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -98,7 +98,7 @@ export function ManagerDraftPanel({ initial, onClose }: { initial: string; onClo
         Message your manager
       </label>
       <p id={`${id}-hint`} className="text-sm text-ink-muted">
-        A starting point you can edit. Juggle never sends it for you. Smarter AI drafts are coming soon.
+        A starting point you can edit. Juggle never sends it for you.
       </p>
       <textarea
         id={id}
@@ -115,6 +115,11 @@ export function ManagerDraftPanel({ initial, onClose }: { initial: string; onClo
         <Button size="sm" onClick={() => void onCopy()} icon={<Icon name={copy === 'copied' ? 'check' : 'download'} size={16} />}>
           {copy === 'copied' ? 'Copied' : 'Copy message'}
         </Button>
+        {weekStart ? (
+          <ButtonLink size="sm" variant="secondary" to={`/message?week=${weekStart}`}>
+            Get a fuller draft
+          </ButtonLink>
+        ) : null}
         <Button size="sm" variant="ghost" onClick={onClose}>
           Close
         </Button>

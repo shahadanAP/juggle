@@ -3,7 +3,7 @@
  * Uses the real AppProvider + reducer; tests mock src/lib/engine, src/lib/api and src/lib/supabase.
  */
 import { render } from '@testing-library/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppProvider, useApp, type AppContextValue } from '../../../lib/appState';
 import { Week } from '../../../pages/Week';
@@ -114,7 +114,7 @@ export function movedResult(): RebalanceResult {
 /** Holds the latest useApp() value for assertions. */
 export const app: { current: AppContextValue | null } = { current: null };
 
-function Seed({ input, schedule }: { input: PlannerInput | null; schedule: ScheduleResult | null }) {
+function Seed({ input, schedule, children }: { input: PlannerInput | null; schedule: ScheduleResult | null; children: ReactNode }) {
   const ctx = useApp();
   app.current = ctx;
   const seeded = useRef(false);
@@ -125,17 +125,24 @@ function Seed({ input, schedule }: { input: PlannerInput | null; schedule: Sched
     }
   }, [ctx, input, schedule]);
   if (!ctx.ready || (input && !ctx.state)) return <p>Seeding…</p>;
-  return <Week />;
+  return children;
+}
+
+/** Render any screen with a plan (or none) under the real AppProvider. */
+export function renderWithPlan(ui: ReactNode, input: PlannerInput | null, schedule: ScheduleResult | null, path = '/') {
+  app.current = null;
+  return render(
+    <AppProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Seed input={input} schedule={schedule}>
+          {ui}
+        </Seed>
+      </MemoryRouter>
+    </AppProvider>,
+  );
 }
 
 /** Render /week with a plan (or none). */
 export function renderWeek(input: PlannerInput | null = testInput(), schedule: ScheduleResult | null = testSchedule()) {
-  app.current = null;
-  return render(
-    <AppProvider>
-      <MemoryRouter initialEntries={['/week']}>
-        <Seed input={input} schedule={schedule} />
-      </MemoryRouter>
-    </AppProvider>,
-  );
+  return renderWithPlan(<Week />, input, schedule, '/week');
 }

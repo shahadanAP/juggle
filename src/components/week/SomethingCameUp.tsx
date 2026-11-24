@@ -1,4 +1,5 @@
 import { useId, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { formatDate, formatTimeRange, todayIso } from '../../lib/format';
 import type { ChangeEvent, ISODate, PlannerInput, RebalanceResult } from '../../types';
@@ -156,7 +157,7 @@ const KIND_ICON: Record<ChangeKind, 'plus' | 'trash' | 'calendar' | 'check-circl
   confirm_week_shifts: 'check-circle',
 };
 
-function TimeRow({
+export function TimeRow({
   values,
   errors,
   prefix = '',
@@ -202,7 +203,7 @@ function TimeRow({
   );
 }
 
-function EventForm({ values, errors, onChange }: { values: EventValues; errors: Errors; onChange: (v: EventValues) => void }) {
+export function EventForm({ values, errors, onChange }: { values: EventValues; errors: Errors; onChange: (v: EventValues) => void }) {
   return (
     <>
       <TextInput
@@ -218,7 +219,7 @@ function EventForm({ values, errors, onChange }: { values: EventValues; errors: 
   );
 }
 
-function RemoveForm({
+export function RemoveForm({
   input,
   values,
   errors,
@@ -274,7 +275,7 @@ function RemoveForm({
   );
 }
 
-function JobPicker({
+export function JobPicker({
   input,
   value,
   newJob,
@@ -343,6 +344,13 @@ function RosterForm({ input, values, errors, onChange }: { input: PlannerInput; 
         Week of {formatDate(values.weekStart, tz, { weekday: false })}. We filled in your usual shifts; change them to match the real roster.
         These replace the estimates for this week.
       </p>
+      <Link
+        to={`/import/roster?week=${values.weekStart}`}
+        className="-mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-800 underline underline-offset-2"
+      >
+        <Icon name="camera" size={18} />
+        Read it from a photo
+      </Link>
       <datalist id={listId}>
         {jobLabels(input).map((j) => (
           <option key={j} value={j} />
