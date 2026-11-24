@@ -105,6 +105,10 @@ export interface ApplicationRow {
   deadline: string; // local 'YYYY-MM-DD'
   url: string;
   hours: string;
+  /** Local due time when it isn't 11:59 pm (recruiting packs). */
+  time?: HHMM;
+  /** Where the row came from; typed rows leave it out. */
+  source?: ApplicationTask['source'];
 }
 
 export interface Draft {
@@ -442,13 +446,38 @@ function toApplication(row: ApplicationRow, timezone: string): ApplicationTask {
     id: row.id,
     company: row.company.trim(),
     role: row.role.trim(),
-    deadline: isValidDate(row.deadline) ? localToUtcIso(row.deadline, '23:59', timezone) : '',
+    deadline: isValidDate(row.deadline) ? localToUtcIso(row.deadline, row.time && isValidTime(row.time) ? row.time : '23:59', timezone) : '',
     hours: Number.isFinite(hours) && hours > 0 ? hours : 2.5,
     stage: 'researching',
-    source: 'manual',
+    source: row.source ?? 'manual',
   };
   if (row.url.trim()) app.url = row.url.trim();
   return app;
+}
+
+/** An application (e.g. from a recruiting pack) as a row of the Recruiting step. */
+export function rowFromApplication(app: ApplicationTask, timezone: string): ApplicationRow {
+  const due = DateTime.fromISO(app.deadline, { zone: 'utc' }).setZone(timezone);
+  return {
+    id: app.id,
+    company: app.company,
+    role: app.role,
+    deadline: due.isValid ? (due.toISODate() ?? '') : '',
+    ...(due.isValid ? { time: due.toFormat('HH:mm') } : {}),
+    url: app.url ?? '',
+    hours: String(app.hours),
+    source: app.source ?? 'pack',
+  };
+}
+
+/** Adds applications the draft doesn't have yet (same id, or same company and role). */
+export function addApplicationRows(rows: ApplicationRow[], apps: ApplicationTask[], timezone: string): ApplicationRow[] {
+  const key = (a: { company: string; role: string }) => `${a.company.trim()}|${a.role.trim()}`.toLowerCase();
+  const out = [...rows];
+  for (const app of apps) {
+    if (!out.some((r) => r.id === app.id || key(r) === key(app))) out.push(rowFromApplication(app, timezone));
+  }
+  return out;
 }
 
 /** The draft as a PlannerInput built on `emptyPlannerInput(term)`. Throws if the playbooks aren't available. */

@@ -1,4 +1,10 @@
-import type { PlannerInput } from '../../types';
+import { useMemo, useRef, useState } from 'react';
+import { applyPack, recruitingPacks } from '../../lib/engine';
+import { DEFAULT_TIMEZONE, formatDate, nowIso } from '../../lib/format';
+import type { PlannerInput, RecruitingPack } from '../../types';
+import { hostLabel, safeHttpUrl } from '../imports/links';
+import { Banner, Button, Card, Icon } from '../ui';
+import { isInPlan } from './packModel';
 
 export interface PackPickerProps {
   input: PlannerInput;
@@ -6,7 +12,160 @@ export interface PackPickerProps {
   onApply(next: PlannerInput): void;
 }
 
+type Loaded = { packs: RecruitingPack[] } | { packs: null };
+
+function load(): Loaded {
+  try {
+    return { packs: recruitingPacks() };
+  } catch {
+    return { packs: null };
+  }
+}
+
 /** Recruiting packs (FR-17): lists `recruitingPacks()` with source links; "Add" uses `applyPack`. */
-export function PackPicker(_props: PackPickerProps) {
-  return null;
+export function PackPicker({ input, onApply }: PackPickerProps) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const status = useRef<HTMLDivElement>(null);
+  // `attempt` re-runs it on "Load packs again".
+  const { packs } = useMemo(() => (attempt >= 0 ? load() : { packs: null }), [attempt]);
+  const tz = input.profile.timezone || DEFAULT_TIMEZONE;
+  const now = Date.parse(nowIso());
+
+  if (!packs) {
+    return (
+      <Banner
+        tone="info"
+        title="Recruiting packs aren't available right now"
+        action={
+          <Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+            Load packs again
+          </Button>
+        }
+      >
+        You can add applications yourself in the meantime.
+      </Banner>
+    );
+  }
+
+  if (packs.length === 0) {
+    return (
+      <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+        No recruiting packs yet. You can add applications yourself.
+      </p>
+    );
+  }
+
+  function add(pack: RecruitingPack) {
+    setFailed(null);
+    try {
+      const next = applyPack(input, pack.id);
+      const count = next.applications.length - input.applications.length;
+      onApply(next);
+      setMessage(
+        count > 0 ? `Added ${count} ${count === 1 ? 'application' : 'applications'} from "${pack.title}".` : `Everything in "${pack.title}" is already in your plan.`,
+      );
+      // The Add button may be gone now: keep keyboard focus here.
+      setTimeout(() => status.current?.focus(), 0);
+    } catch {
+      setMessage(null);
+      setFailed(pack.id);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div ref={status} tabIndex={-1} className="focus:outline-none" aria-live="polite">
+        {message ? (
+          <Banner tone="success" onDismiss={() => setMessage(null)}>
+            {message}
+          </Banner>
+        ) : null}
+      </div>
+      <ul className="space-y-3">
+        {packs.map((pack) => {
+          const missing = pack.items.filter((i) => !isInPlan(input, i)).length;
+          const someAdded = missing < pack.items.length;
+          return (
+            <Card as="li" key={pack.id} className="p-3! sm:p-4!">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0">
+                  <h3 className="font-bold break-words text-ink">{pack.title}</h3>
+                  <p className="nums text-sm text-ink-soft">
+                    {pack.items.length} {pack.items.length === 1 ? 'deadline' : 'deadlines'}
+                    {someAdded && missing > 0 ? ` · ${pack.items.length - missing} already in your plan` : ''}
+                  </p>
+                </div>
+                {pack.items.length === 0 ? null : missing === 0 ? (
+                  <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-ok">
+                    <Icon name="check-circle" size={18} />
+                    Added
+                  </p>
+                ) : (
+                  <Button size="sm" variant="secondary" icon={<Icon name="plus" size={16} />} onClick={() => add(pack)} aria-label={`Add pack: ${pack.title}`}>
+                    {someAdded ? `Add the other ${missing}` : 'Add pack'}
+                  </Button>
+                )}
+              </div>
+              {failed === pack.id ? (
+                <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-ink-soft">
+                  <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-tight" />
+                  <span>This pack couldn&apos;t be added. Your applications haven&apos;t changed. Try again.</span>
+                </p>
+              ) : null}
+              {pack.items.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-muted">Nothing in this pack yet.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-line border-t border-line">
+                  {pack.items.map((item, i) => {
+                    const href = safeHttpUrl(item.sourceUrl);
+                    return (
+                      <li key={`${item.company}|${item.role}|${i}`} className="flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="break-words text-ink">
+                            <span className="font-bold">{item.company}</span>, {item.role}
+                          </p>
+                          <p className="text-ink-soft">
+                            Due {formatDate(item.deadline, tz, { year: true })}
+                            {Date.parse(item.deadline) < now ? ' · This date has passed' : ''}
+                            {isInPlan(input, item) ? (
+                              <span className="font-bold text-ok">
+                                {' · '}
+                                <Icon name="check" size={14} className="inline" /> In your plan
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                        {href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 font-bold text-brand-800 underline underline-offset-4"
+                          >
+                            <Icon name="link" size={16} className="shrink-0" />
+                            <span className="min-w-0 break-all">
+                              Source: {hostLabel(href)}
+                              <span className="sr-only">
+                                {' '}
+                                for {item.company}, {item.role} (opens in a new tab)
+                              </span>
+                            </span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex min-h-11 items-center text-ink-muted">No source link</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+          );
+        })}
+      </ul>
+      <p className="text-sm text-ink-muted">Dates can change. Check the source before you rely on one.</p>
+    </div>
+  );
 }

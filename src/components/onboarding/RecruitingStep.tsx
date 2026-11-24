@@ -1,10 +1,22 @@
+import { useMemo } from 'react';
+import type { PlannerInput } from '../../types';
+import { PackPicker } from '../packs/PackPicker';
 import { Button, Card, Icon } from '../ui';
-import { CellInput, IconButton, IssueNotes } from './cells';
+import { CellInput, IconButton, IssueNotes, SectionTitle } from './cells';
 import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
-import { blankApplication, type ApplicationRow } from './model';
+import { addApplicationRows, blankApplication, draftToInput, type ApplicationRow, type Draft } from './model';
 import type { StepProps } from './types';
 
 const SHOWN = ['company', 'role', 'deadline', 'url', 'hours'];
+
+/** The draft as a planner input for the pack picker, or null if the playbooks aren't available. */
+function packInput(draft: Draft): PlannerInput | null {
+  try {
+    return draftToInput(draft);
+  } catch {
+    return null;
+  }
+}
 
 /** Step 5: applications the student already knows about (optional). */
 export function RecruitingStep({ draft, update, issues }: StepProps) {
@@ -12,6 +24,9 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
   const setApps = (fn: (a: ApplicationRow[]) => ApplicationRow[]) => update((d) => ({ ...d, applications: fn(d.applications) }));
   const setApp = (i: number, patch: Partial<ApplicationRow>) => setApps((as) => as.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const careerGoal = draft.goals.find((g) => g.type === 'career');
+
+  const tz = draft.profile.timezone;
+  const input = useMemo(() => packInput(draft), [draft]);
 
   function add() {
     const row = blankApplication();
@@ -93,6 +108,15 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
       <Button variant="secondary" size="sm" icon={<Icon name="plus" size={16} />} onClick={add}>
         {apps.length ? 'Add another application' : 'Add an application'}
       </Button>
+
+      {input ? (
+        <section aria-label="Recruiting packs" className="border-t border-line pt-5">
+          <SectionTitle description="Deadlines for a group of employers, each with its source. Adding a pack puts its applications in the list above, where you can change or remove them.">
+            Recruiting packs
+          </SectionTitle>
+          <PackPicker input={input} onApply={(next) => setApps((as) => addApplicationRows(as, next.applications, tz))} />
+        </section>
+      ) : null}
     </div>
   );
 }
