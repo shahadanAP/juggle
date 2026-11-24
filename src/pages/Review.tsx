@@ -1,5 +1,32 @@
-import { ComingSoon } from '../components/ComingSoon';
+import { ReviewScreen } from '../components/review/ReviewScreen';
+import { ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader } from '../components/ui';
+import { useApp } from '../lib/appState';
 
+/** Weekly review `/review` (Task 9). The screen lives in src/components/review/. */
 export function Review() {
-  return <ComingSoon title="Weekly review" />;
+  const { ready, stateLoading, loadError, reloadState, state } = useApp();
+  if (!ready || stateLoading) return <LoadingState label="Loading your review…" />;
+  if (loadError) return <ErrorState title="Your review didn't load" message={loadError} onRetry={() => void reloadState()} />;
+
+  if (!state) {
+    return (
+      <div className="animate-rise">
+        <PageHeader kicker="Weekly review" title="How did the week go?" />
+        <EmptyState
+          title="No plan yet"
+          description="Set up your semester, or try the demo, to review your weeks here."
+          action={
+            <>
+              <ButtonLink to="/start">Build my plan</ButtonLink>
+              <ButtonLink to="/" variant="secondary">
+                Try the demo
+              </ButtonLink>
+            </>
+          }
+        />
+      </div>
+    );
+  }
+
+  return <ReviewScreen state={state} />;
 }
