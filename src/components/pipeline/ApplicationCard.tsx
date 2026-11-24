@@ -150,7 +150,7 @@ export function ApplicationCard({
             to={`/interview?${interviewQuery}`}
             aria-label={`Practise interview for ${name}`}
           >
-            Practise interview
+            Practise
           </ButtonLink>
         ) : null}
         <Button size="sm" variant="ghost" className="px-3!" disabled={paused} aria-label={`Edit ${name}`} onClick={onEdit}>

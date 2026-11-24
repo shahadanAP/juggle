@@ -50,7 +50,10 @@ export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => voi
 
   const placeGhost = useCallback(() => {
     const s = session.current;
-    if (s && ghost.current) ghost.current.style.transform = `translate(${s.x + 12}px, ${s.y + 12}px)`;
+    const el = ghost.current;
+    if (!s || !el) return;
+    const x = Math.max(8, Math.min(s.x + 12, window.innerWidth - el.offsetWidth - 8));
+    el.style.transform = `translate(${x}px, ${s.y + 12}px)`;
   }, []);
 
   const ghostRef = useCallback(
@@ -92,9 +95,7 @@ export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => voi
         ev.preventDefault();
         const over = stageAt(s.x, s.y);
         if (over !== s.over) s.over = over;
-        setDrag((cur) =>
-          cur && cur.over === over ? cur : { appId: s.appId, label: s.label, over },
-        );
+        setDrag((cur) => (cur && cur.over === over ? cur : { appId: s.appId, label: s.label, over }));
         placeGhost();
       };
       const stop = () => {

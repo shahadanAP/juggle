@@ -170,24 +170,25 @@ function CourseCard({
   const doneOf = totalWeight > 0 ? totalWeight : 100;
 
   return (
-    <Card
-      title={course.code}
-      description={course.name}
-      actions={
+    <Card>
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg leading-snug font-semibold text-ink">{course.code}</h2>
+          <p className="mt-0.5 text-sm text-ink-muted">{course.name}</p>
+        </div>
         <Select
           label={
             <>
               Target <span className="sr-only">for {course.code}</span>
             </>
           }
-          containerClassName="w-24"
+          containerClassName="w-24 shrink-0"
           value={course.targetBand}
           disabled={paused}
           options={(['A', 'B', 'C'] as const).map((b) => ({ value: b, label: b }))}
           onChange={(e) => onTarget(e.target.value as Course['targetBand'])}
         />
-      }
-    >
+      </div>
       {course.deliverables.length === 0 ? (
         <p className="text-sm text-ink-soft">
           No graded items yet. Add them from the course outline to track this course.

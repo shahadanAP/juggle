@@ -306,25 +306,26 @@ export function PipelineBoard({ state }: { state: UserState }) {
             tabIndex={-1}
             className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 rounded-xl shadow-[0_8px_28px_-12px_rgb(29_36_34/0.45)] focus:outline-none sm:bottom-4"
           >
-            <Banner
-              tone={notice.tone}
-              onDismiss={() => setNotice(null)}
-              action={
-                <>
-                  {staleInput === input && notice.tone === 'warning' ? (
-                    <Button size="sm" variant="secondary" onClick={retryPlan}>
-                      Replan now
-                    </Button>
-                  ) : null}
-                  {undoable ? (
-                    <Button size="sm" variant="ghost" icon={<Icon name="arrow-left" size={16} />} onClick={undo} aria-label={`Undo: ${top.text}`}>
-                      {notice.tone === 'info' ? 'Undo previous' : 'Undo'}
-                    </Button>
-                  ) : null}
-                </>
-              }
-            >
-              {notice.text}
+            <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
+              <p>{notice.text}</p>
+              <div className="mt-1 flex flex-wrap gap-2 empty:hidden">
+                {staleInput === input && notice.tone === 'warning' ? (
+                  <Button size="sm" variant="secondary" onClick={retryPlan}>
+                    Replan now
+                  </Button>
+                ) : null}
+                {undoable ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Icon name="arrow-left" size={16} />}
+                    onClick={undo}
+                    aria-label={`Undo: ${top.text}`}
+                  >
+                    {notice.tone === 'info' ? 'Undo the one before' : 'Undo'}
+                  </Button>
+                ) : null}
+              </div>
             </Banner>
           </div>
         ) : null}

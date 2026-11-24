@@ -51,22 +51,16 @@ export function PlanChangeNotice({ className = '' }: { className?: string }) {
   const { canUndo, acceptRebalance, undoRebalance } = useApp();
   if (!canUndo) return null;
   return (
-    <Banner
-      tone="info"
-      className={className}
-      title="A plan change is waiting for you"
-      action={
-        <>
-          <Button size="sm" variant="secondary" onClick={acceptRebalance}>
-            Accept it
-          </Button>
-          <Button size="sm" variant="ghost" onClick={undoRebalance}>
-            Undo it
-          </Button>
-        </>
-      }
-    >
-      Accept or undo it first. Undoing it later would also undo anything you change here.
+    <Banner tone="info" className={className} title="A plan change is waiting for you">
+      <p>Accept or undo it first. Undoing it later would also undo anything you change here.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={acceptRebalance}>
+          Accept it
+        </Button>
+        <Button size="sm" variant="ghost" onClick={undoRebalance}>
+          Undo it
+        </Button>
+      </div>
     </Banner>
   );
 }
