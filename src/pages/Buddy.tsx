@@ -1,5 +1,8 @@
-import { ComingSoon } from '../components/ComingSoon';
+import { useParams } from 'react-router-dom';
+import { BuddyScreen } from '../components/buddy/BuddyScreen';
 
+/** Public `/buddy/:token`: weekly progress someone chose to share. */
 export function Buddy() {
-  return <ComingSoon title="Weekly progress" />;
+  const { token = '' } = useParams();
+  return <BuddyScreen key={token} token={token} />;
 }
