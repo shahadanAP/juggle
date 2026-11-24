@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Banner, Button, ButtonLink, Card, Icon, LoadingState, PageHeader } from '../components/ui';
 import { SETTINGS_SECTIONS } from '../components/settings';
+import { activeConnections } from '../components/settings/device';
 import { useApp } from '../lib/appState';
 
 function SaveLine() {
@@ -28,8 +29,12 @@ export function Settings() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [wipes, setWipes] = useState(0);
 
   if (!ready) return <LoadingState label="Loading settings…" rows={2} />;
+
+  // What deleting doesn't turn off, as far as this device knows.
+  const stillOn = confirming && mode === 'signedIn' && user ? activeConnections(user.id) : [];
 
   async function onDelete() {
     setDeleting(true);
@@ -38,6 +43,7 @@ export function Settings() {
       await deleteData();
       setDeleted(true);
       setConfirming(false);
+      setWipes((n) => n + 1);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Couldn't delete your data. Nothing was removed; try again.");
     } finally {
@@ -89,8 +95,9 @@ export function Settings() {
         )}
       </Card>
 
+      {/* Remount per account (and after "Delete my data"), so nothing held in memory outlives it. */}
       {SETTINGS_SECTIONS.map((Section, i) => (
-        <Section key={i} />
+        <Section key={`${mode}:${user?.id ?? ''}:${wipes}:${i}`} />
       ))}
 
       <Card title="Your data" description="Your plan belongs to you. Take it with you or remove it any time.">
@@ -120,8 +127,10 @@ export function Settings() {
             <div className="border-t border-line pt-5">
               <h3 className="font-bold text-ink">Delete my data</h3>
               <p className="max-w-prose text-sm text-ink-soft">
-                Removes your saved plan from Juggle. Usage records (which features you used) are removed separately
-                for now: ask the team and we&apos;ll clear them.
+                Removes your saved plan from Juggle, and what Juggle keeps for you on this device. It doesn&apos;t remove
+                your sign-in, usage records (which features you used), email history, subscription record or groups you
+                created, and it doesn&apos;t turn off links, Google Calendar, group membership or assistant tokens. Turn off
+                what you can above first, and ask the team to clear the rest.
               </p>
 
               {deleted ? (
@@ -143,6 +152,12 @@ export function Settings() {
                   <p className="mt-1 text-sm text-ink-soft">
                     This can&apos;t be undone. You may want to export your data first.
                   </p>
+                  {stillOn.length > 0 ? (
+                    <p className="mt-2 text-sm text-ink">
+                      <span className="font-bold">Still on:</span> {stillOn.join(', ')}. Turn off what you can above
+                      first: after deleting, this device no longer knows about them.
+                    </p>
+                  ) : null}
                   <div className="mt-4 flex flex-wrap gap-3">
                     <Button variant="danger" onClick={onDelete} loading={deleting} loadingText="Deleting…" icon={<Icon name="trash" size={18} />}>
                       Delete permanently

@@ -23,10 +23,12 @@ export interface AppStoreState {
   savedRevision: number;
   saveStatus: SaveStatus;
   saveError: string | null;
+  /** Revision of the last accepted rebalance until a save includes it (then Google Calendar can sync), else null. */
+  acceptedRevision: number | null;
   /** In-memory undo for the last rebalance: the input before it (the schedule is in `state.lastRebalance.before`). */
   undoInput: PlannerInput | null;
   /** What to go back to when the demo ends. */
-  beforeDemo: Pick<AppStoreState, 'mode' | 'state' | 'revision' | 'savedRevision' | 'undoInput'> | null;
+  beforeDemo: Pick<AppStoreState, 'mode' | 'state' | 'revision' | 'savedRevision' | 'undoInput' | 'acceptedRevision'> | null;
   demoStatus: DemoStatus;
 }
 
@@ -41,6 +43,7 @@ export const initialAppState: AppStoreState = {
   savedRevision: 0,
   saveStatus: 'idle',
   saveError: null,
+  acceptedRevision: null,
   undoInput: null,
   beforeDemo: null,
   demoStatus: 'idle',
@@ -120,6 +123,7 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
         savedRevision: 0,
         saveStatus: 'idle',
         saveError: null,
+        acceptedRevision: null,
         undoInput: null,
       };
     case 'STATE_LOAD_FAILED':
@@ -135,8 +139,16 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
         beforeDemo:
           s.mode === 'demo'
             ? s.beforeDemo
-            : { mode: s.mode, state: s.state, revision: s.revision, savedRevision: s.savedRevision, undoInput: s.undoInput },
+            : {
+                mode: s.mode,
+                state: s.state,
+                revision: s.revision,
+                savedRevision: s.savedRevision,
+                undoInput: s.undoInput,
+                acceptedRevision: s.acceptedRevision,
+              },
         state: a.state,
+        acceptedRevision: null,
         undoInput: null,
         saveError: null,
       };
@@ -146,7 +158,7 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
       return { ...s, demoStatus: 'error' };
     case 'DEMO_EXITED': {
       if (s.mode !== 'demo') return s;
-      const back = s.beforeDemo ?? { mode: 'anonymous', state: null, revision: 0, savedRevision: 0, undoInput: null };
+      const back = s.beforeDemo ?? { mode: 'anonymous', state: null, revision: 0, savedRevision: 0, undoInput: null, acceptedRevision: null };
       return { ...s, ...back, mode: back.mode === 'demo' ? 'anonymous' : back.mode, beforeDemo: null, demoStatus: 'idle' };
     }
 
@@ -182,7 +194,11 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
       return edited(s, { ...s.state, lastRebalance: { ...s.state.lastRebalance, explanation: a.explanation } });
     case 'REBALANCE_ACCEPTED':
       if (!s.state?.lastRebalance) return s;
-      return edited(s, { ...s.state, lastRebalance: null }, { undoInput: null });
+      return edited(
+        s,
+        { ...s.state, lastRebalance: null },
+        { undoInput: null, acceptedRevision: s.mode === 'signedIn' ? s.revision + 1 : null },
+      );
     case 'REBALANCE_UNDONE':
       if (!canUndo(s) || !s.state?.lastRebalance || !s.undoInput) return s;
       return edited(
@@ -192,13 +208,18 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
       );
 
     case 'DATA_DELETED':
-      return { ...s, state: null, revision: 0, savedRevision: 0, saveStatus: 'idle', saveError: null, undoInput: null };
+      return { ...s, state: null, revision: 0, savedRevision: 0, saveStatus: 'idle', saveError: null, acceptedRevision: null, undoInput: null };
 
     case 'SAVE_STARTED':
       return { ...s, saveStatus: 'saving', saveError: null };
     case 'SAVE_SUCCEEDED': {
       const savedRevision = Math.max(s.savedRevision, a.revision);
-      return { ...s, savedRevision, saveStatus: savedRevision >= s.revision ? 'saved' : 'pending' };
+      return {
+        ...s,
+        savedRevision,
+        saveStatus: savedRevision >= s.revision ? 'saved' : 'pending',
+        acceptedRevision: s.acceptedRevision !== null && s.acceptedRevision <= a.revision ? null : s.acceptedRevision,
+      };
     }
     case 'SAVE_FAILED':
       return { ...s, saveStatus: 'error', saveError: a.message };

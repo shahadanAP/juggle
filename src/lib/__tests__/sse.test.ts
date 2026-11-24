@@ -76,4 +76,14 @@ describe('interpretExplainEvent', () => {
     expect(interpretExplainEvent(ev('[DONE]'))).toEqual({ kind: 'ignore' });
     expect(interpretExplainEvent(ev(''))).toEqual({ kind: 'ignore' });
   });
+
+  it('carries the wellbeing flag only when it is true', () => {
+    expect(interpretExplainEvent(ev('{"text":"Done.","source":"llm","wellbeing":true}'))).toEqual({
+      kind: 'final',
+      response: { text: 'Done.', source: 'llm' },
+      wellbeing: true,
+    });
+    expect(interpretExplainEvent(ev('{"wellbeing":true}', 'done'))).toEqual({ kind: 'ignore', wellbeing: true });
+    expect(interpretExplainEvent(ev('{"text":"Done.","source":"llm","wellbeing":"yes"}'))).not.toHaveProperty('wellbeing');
+  });
 });

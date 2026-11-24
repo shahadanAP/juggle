@@ -3,6 +3,7 @@
  * `/api/ai/explain` stream events. No I/O here, so it is easy to unit-test.
  */
 import type { ExplainResponse } from '../types';
+import { hasWellbeingFlag } from './wellbeing';
 
 export interface SseEvent {
   event: string; // 'message' when the server sends no `event:` line
@@ -76,11 +77,15 @@ export function createSseParser(): SseParser {
   };
 }
 
-export type ExplainStreamPart =
+export type ExplainStreamPart = (
   | { kind: 'token'; text: string }
   | { kind: 'final'; response: ExplainResponse }
   | { kind: 'error'; message: string }
-  | { kind: 'ignore' };
+  | { kind: 'ignore' }
+) & {
+  /** Set only when the event's JSON carried `wellbeing: true` (show support resources). */
+  wellbeing?: true;
+};
 
 const FINAL_EVENT_NAMES = new Set(['done', 'final', 'result', 'complete']);
 
@@ -109,27 +114,32 @@ export function interpretExplainEvent(ev: SseEvent): ExplainStreamPart {
   }
 
   if (isRecord(parsed)) {
-    const source = parsed.source;
-    const text = parsed.text;
-    const looksFinal =
-      typeof text === 'string' &&
-      (source === 'llm' || source === 'template' || FINAL_EVENT_NAMES.has(ev.event));
-    if (looksFinal) {
-      return {
-        kind: 'final',
-        response: { text: (text as string).trim(), source: source === 'template' ? 'template' : 'llm' },
-      };
-    }
-    if (typeof parsed.error === 'string') return { kind: 'error', message: parsed.error };
-    for (const key of ['text', 'token', 'delta'] as const) {
-      const v = parsed[key];
-      if (typeof v === 'string') return { kind: 'token', text: v };
-    }
-    return { kind: 'ignore' };
+    const part = interpretRecord(parsed, ev.event);
+    return hasWellbeingFlag(parsed) ? { ...part, wellbeing: true } : part;
   }
 
   if (FINAL_EVENT_NAMES.has(ev.event)) return { kind: 'ignore' };
   // A plain-text token (also covers JSON strings like "\"hello\"" decoded to a string).
   if (typeof parsed === 'string') return { kind: 'token', text: parsed };
   return raw === '' ? { kind: 'ignore' } : { kind: 'token', text: raw };
+}
+
+function interpretRecord(parsed: Record<string, unknown>, eventName: string): ExplainStreamPart {
+  const source = parsed.source;
+  const text = parsed.text;
+  const looksFinal =
+    typeof text === 'string' &&
+    (source === 'llm' || source === 'template' || FINAL_EVENT_NAMES.has(eventName));
+  if (looksFinal) {
+    return {
+      kind: 'final',
+      response: { text: (text as string).trim(), source: source === 'template' ? 'template' : 'llm' },
+    };
+  }
+  if (typeof parsed.error === 'string') return { kind: 'error', message: parsed.error };
+  for (const key of ['text', 'token', 'delta'] as const) {
+    const v = parsed[key];
+    if (typeof v === 'string') return { kind: 'token', text: v };
+  }
+  return { kind: 'ignore' };
 }

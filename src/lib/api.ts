@@ -357,10 +357,15 @@ export async function explainStream(
     const parser = createSseParser();
     let textSoFar = '';
     const got: { final: ExplainResponse | null } = { final: null };
+    let wellbeingRaised = false;
 
     const handle = (events: ReturnType<typeof parser.push>) => {
       for (const ev of events) {
         const part = interpretExplainEvent(ev);
+        if (part.wellbeing && !wellbeingRaised) {
+          wellbeingRaised = true;
+          raiseWellbeing();
+        }
         if (part.kind === 'token') {
           textSoFar += part.text;
           onText(textSoFar);
@@ -432,9 +437,20 @@ export function createCalendarToken(opts: RequestOptions = {}) {
   return request<CalendarTokenResponse>('POST', '/api/integrations/calendar/token', {}, opts);
 }
 
+/**
+ * TODO confirm with Tristan. PILOT_UNLOCK is a server setting the browser can't see, so the response
+ * may say so: `checkout: true` or `pilotUnlock: false` sends the student to Stripe Checkout (test
+ * mode). With neither field the pilot is treated as on.
+ */
+export interface UpgradeIntentResponse {
+  upgradeIntentAt: ISODateTime;
+  checkout?: boolean;
+  pilotUnlock?: boolean;
+}
+
 /** POST /api/integrations/upgrade-intent: records that "Upgrade" was tapped (pilot KPI). */
 export function recordUpgradeIntent(opts: RequestOptions = {}) {
-  return request<{ upgradeIntentAt: ISODateTime }>('POST', '/api/integrations/upgrade-intent', {}, opts); // TODO confirm with Tristan
+  return request<UpgradeIntentResponse>('POST', '/api/integrations/upgrade-intent', {}, opts); // TODO confirm with Tristan
 }
 
 /** POST /api/integrations/stripe/checkout (test mode only) → Stripe Checkout URL. TODO confirm with Tristan. */
@@ -511,4 +527,9 @@ export function importIcs(url: string, opts: RequestOptions = {}) {
 /** POST /api/integrations/mcp/token: personal read-only AI-assistant token. TODO confirm with Tristan. */
 export function createMcpToken(opts: RequestOptions = {}) {
   return request<{ token: string; url: string }>('POST', '/api/integrations/mcp/token', {}, opts);
+}
+
+/** DELETE /api/integrations/mcp/token: turn off the personal AI-assistant token. TODO confirm with Tristan. */
+export function revokeMcpToken(opts: RequestOptions = {}) {
+  return request<void>('DELETE', '/api/integrations/mcp/token', undefined, opts);
 }
