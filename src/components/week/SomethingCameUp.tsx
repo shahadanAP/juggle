@@ -111,13 +111,11 @@ export function ChangeSheet({ input, weekStart, initialChange, initialKind, onSu
               <button
                 type="button"
                 onClick={() => choose(k.kind)}
-                className="flex min-h-16 w-full items-start gap-3 rounded-2xl border border-line bg-paper px-4 py-3 text-left transition-colors hover:border-brand-700 hover:bg-brand-50"
+                className="pressable flex min-h-16 w-full items-start gap-3 rounded-control border border-line bg-paper px-4 py-3 text-left hover:border-brand-700 hover:bg-brand-50"
               >
-                <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-800">
-                  <Icon name={KIND_ICON[k.kind]} size={18} />
-                </span>
+                <Icon name={KIND_ICON[k.kind]} size={18} className="mt-0.5 shrink-0 text-brand-800" />
                 <span className="min-w-0">
-                  <span className="block font-bold text-ink">{k.title}</span>
+                  <span className="block font-medium text-ink">{k.title}</span>
                   <span className="block text-sm text-ink-soft">{k.text}</span>
                 </span>
               </button>
@@ -234,17 +232,17 @@ export function RemoveForm({
   const name = useId();
   const events = [...input.oneOffEvents].sort((a, b) => a.start.localeCompare(b.start));
   if (events.length === 0) {
-    return <p className="rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">You haven&apos;t added any events yet, so there&apos;s nothing to remove.</p>;
+    return <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">You haven&apos;t added any events yet, so there&apos;s nothing to remove.</p>;
   }
   return (
     <fieldset aria-describedby={errors.eventId ? `${name}-error` : undefined}>
-      <legend className="mb-2 text-sm font-bold text-ink">Which event is cancelled?</legend>
+      <legend className="mb-2 text-sm font-medium text-ink">Which event is cancelled?</legend>
       <div className="space-y-2">
         {events.map((ev) => (
           <label
             key={ev.id}
-            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 ${
-              values.eventId === ev.id ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised'
+            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-3.5 py-2.5 transition-colors ${
+              values.eventId === ev.id ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised hover:bg-paper-sunk'
             }`}
           >
             <input
@@ -257,7 +255,7 @@ export function RemoveForm({
               className="mt-1 h-4 w-4 accent-brand-700"
             />
             <span className="min-w-0">
-              <span className="block font-bold text-ink">{ev.title}</span>
+              <span className="block font-medium text-ink">{ev.title}</span>
               <span className="block text-sm text-ink-soft">
                 {formatDate(ev.start, tz)}, {formatTimeRange(ev.start, ev.end, tz)}
               </span>
@@ -266,9 +264,9 @@ export function RemoveForm({
         ))}
       </div>
       {errors.eventId ? (
-        <p id={`${name}-error`} className="mt-1.5 text-sm font-bold text-over">
-          <span aria-hidden="true">! </span>
-          {errors.eventId}
+        <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-over">
+          <span aria-hidden="true">!</span>
+          <span>{errors.eventId}</span>
         </p>
       ) : null}
     </fieldset>
@@ -346,7 +344,7 @@ function RosterForm({ input, values, errors, onChange }: { input: PlannerInput; 
       </p>
       <Link
         to={`/import/roster?week=${values.weekStart}`}
-        className="-mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-800 underline underline-offset-2"
+        className="-mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-800 underline underline-offset-2"
       >
         <Icon name="camera" size={18} />
         Read it from a photo
@@ -357,15 +355,15 @@ function RosterForm({ input, values, errors, onChange }: { input: PlannerInput; 
         ))}
       </datalist>
       {values.rows.length === 0 ? (
-        <p className="rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">No shifts listed for this week.</p>
+        <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">No shifts listed for this week.</p>
       ) : (
         <ol className="space-y-3">
           {values.rows.map((r, i) => (
-            <li key={r.key} className="rounded-2xl border border-line bg-paper p-3.5">
+            <li key={r.key} className="rounded-card border border-line bg-paper p-4">
               <fieldset>
                 <legend className="sr-only">Shift {i + 1}</legend>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-ink" aria-hidden="true">
+                  <p className="text-sm font-semibold text-ink" aria-hidden="true">
                     Shift {i + 1}
                   </p>
                   <Button
@@ -401,9 +399,9 @@ function RosterForm({ input, values, errors, onChange }: { input: PlannerInput; 
         </ol>
       )}
       {errors.rows ? (
-        <p role="alert" className="text-sm font-bold text-over">
-          <span aria-hidden="true">! </span>
-          {errors.rows}
+        <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over">
+          <span aria-hidden="true">!</span>
+          <span>{errors.rows}</span>
         </p>
       ) : null}
       <Button

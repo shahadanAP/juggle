@@ -24,10 +24,10 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
     >
       <ul className="space-y-2" aria-label="Work that didn't fit">
         {schedule.unplaced.map((u) => (
-          <li key={u.taskId} className="flex items-start gap-3 rounded-xl border border-tight-line bg-tight-bg/50 px-3 py-2.5">
+          <li key={u.taskId} className="flex items-start gap-3 rounded-control border border-tight-line bg-tight-bg/50 px-3 py-2.5">
             <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-tight" />
             <div className="min-w-0">
-              <p className="font-bold text-ink">
+              <p className="font-medium text-ink">
                 {u.title} <span className="nums font-normal text-ink-soft">· {formatHours(u.hours)}</span>
               </p>
               <p className="text-sm text-ink-soft">{u.reason}</p>
@@ -38,12 +38,12 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
 
       {schedule.options.length > 0 ? (
         <>
-          <h3 className="mt-5 mb-2 font-bold text-ink">Options, best first</h3>
+          <h3 className="mt-6 mb-2 font-semibold text-ink">Options, best first</h3>
           <ol className="space-y-2">
             {schedule.options.map((o, i) => (
-              <li key={`${o.kind}-${i}`} className="rounded-xl border border-line bg-paper px-3 py-2.5">
+              <li key={`${o.kind}-${i}`} className="rounded-control border border-line bg-paper px-3 py-2.5">
                 <div className="flex items-start gap-3">
-                  <span className="nums inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper-sunk text-xs font-bold text-ink-soft" aria-hidden="true">
+                  <span className="nums inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper-sunk text-xs font-medium text-ink-soft" aria-hidden="true">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -94,7 +94,7 @@ export function ManagerDraftPanel({ initial, weekStart, onClose }: { initial: st
 
   return (
     <section aria-label="Message your manager" className="mt-3 space-y-2 border-t border-line pt-3">
-      <label htmlFor={id} className="block text-sm font-bold text-ink">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         Message your manager
       </label>
       <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -109,10 +109,10 @@ export function ManagerDraftPanel({ initial, weekStart, onClose }: { initial: st
           setCopy('idle');
         }}
         rows={7}
-        className="block w-full rounded-xl border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink focus:outline-none focus-visible:border-brand-700"
+        className="block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => void onCopy()} icon={<Icon name={copy === 'copied' ? 'check' : 'download'} size={16} />}>
+        <Button size="sm" onClick={() => void onCopy()} icon={<Icon name={copy === 'copied' ? 'check' : 'copy'} size={16} />}>
           {copy === 'copied' ? 'Copied' : 'Copy message'}
         </Button>
         {weekStart ? (

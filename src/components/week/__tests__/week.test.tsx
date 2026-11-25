@@ -74,7 +74,7 @@ describe('This week', () => {
     expect(within(tue).getByText('est.')).toBeInTheDocument();
     expect(within(tue).getByText('5 – 9 pm')).toBeInTheDocument();
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
-    expect(within(day(/^Sun/)).getByText('🔒 Sunday family time')).toBeInTheDocument();
+    expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
     expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();

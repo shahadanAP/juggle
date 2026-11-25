@@ -58,7 +58,7 @@ export function WeekScreen({ state }: { state: UserState }) {
 
   if (buildError) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="This week" title="Your week" />
         <ErrorState title="Your week couldn't be planned" message={buildError} onRetry={() => {
             setBuildError(null);
@@ -109,7 +109,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       <PageHeader
         kicker={weekStart === current ? 'This week' : 'Your week'}
         title={formatWeekLabel(weekNumber, weekStart)}
@@ -208,8 +208,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
 
       {pending ? (
         <p className="text-sm text-ink-soft">
-          Blocks marked <span className="font-bold text-tight">Moved</span> or <span className="font-bold text-ok">New</span> changed with
-          this update. Pinning is paused until you accept or undo it.
+          Blocks marked <span className="font-medium text-brand-800">Moved</span> or <span className="font-medium text-brand-800">New</span>{' '}
+          changed with this update. Pinning is paused until you accept or undo it.
         </p>
       ) : null}
 
