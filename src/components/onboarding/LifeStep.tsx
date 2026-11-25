@@ -8,7 +8,7 @@ import type { StepProps } from './types';
 const PROFILE_FIELDS = ['sleepStart', 'sleepEnd', 'preferredStudyStart', 'preferredStudyEnd', 'intlWorkCap'];
 const BLOCK_GRID = 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]';
 
-/** Step 4: sleep, preferred study hours, protected time (🔒) and the international-student work limit. */
+/** Step 4: sleep, preferred study hours, protected time (lock icon) and the international-student work limit. */
 export function LifeStep({ draft, update, issues }: StepProps) {
   const p = draft.profile;
   const setProfile = (patch: Partial<Profile>) => update((d) => ({ ...d, profile: { ...d.profile, ...patch } }));
@@ -61,16 +61,17 @@ export function LifeStep({ draft, update, issues }: StepProps) {
 
       <Card
         title={
-          <>
-            <span aria-hidden="true">🔒 </span>Protected time
-          </>
+          <span className="inline-flex items-center gap-2">
+            <Icon name="lock" size={18} className="shrink-0 text-ink-soft" />
+            Protected time
+          </span>
         }
         headingLevel={3}
         description="Time that's yours: family, faith, sport, rest. Juggle never moves it or plans over it."
       >
         <IssueNotes issues={sortBySeverity(issuesAt(issues, 'protectedBlocks'))} className="mb-3" />
         {wantsFamilyTime ? (
-          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-paper-sunk px-3 py-2 text-sm text-ink-soft">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-control bg-paper-sunk px-4 py-2 text-sm text-ink-soft">
             <span>You picked a personal goal. Protect the time for it here.</span>
             <Button
               size="sm"
@@ -82,7 +83,7 @@ export function LifeStep({ draft, update, issues }: StepProps) {
           </div>
         ) : null}
         {blocks.length > 0 ? (
-          <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${BLOCK_GRID}`}>
+          <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${BLOCK_GRID}`}>
             <span>What</span>
             <span>Day</span>
             <span>Starts</span>
@@ -98,9 +99,9 @@ export function LifeStep({ draft, update, issues }: StepProps) {
             const end = splitIssues(issuesAt(issues, `${prefix}.end`));
             const rest = sortBySeverity(issuesWithin(issues, prefix, [`${prefix}.label`, `${prefix}.start`, `${prefix}.end`]));
             return (
-              <li key={b.id} className="rounded-xl border border-line bg-paper p-3">
-                <p className="mb-2 text-sm font-bold text-ink lg:hidden">
-                  <span aria-hidden="true">🔒 </span>
+              <li key={b.id} className="rounded-control border border-line bg-paper p-3">
+                <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm font-medium text-ink lg:hidden">
+                  <Icon name="lock" size={16} className="shrink-0 text-ink-soft" />
                   {b.label.trim() || 'New protected time'}
                   <span className="font-normal text-ink-soft">
                     {' '}

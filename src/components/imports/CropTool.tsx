@@ -133,14 +133,14 @@ export function CropTool({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="font-bold text-ink">Crop to your own row</h3>
-        <p className="text-sm text-ink-soft">
+        <h3 className="font-semibold text-ink">Crop to your own row</h3>
+        <p className="mt-1 text-sm text-ink-soft">
           Keep your row and the days above it if you can. Coworkers&apos; rows stay on your device.
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Zoom">
-        <span className="text-sm font-bold text-ink" aria-hidden="true">
+        <span className="text-sm font-medium text-ink" aria-hidden="true">
           Zoom
         </span>
         {ZOOMS.map((z) => (
@@ -150,7 +150,7 @@ export function CropTool({
             aria-pressed={zoom === z}
             aria-label={`Zoom ${z} times`}
             onClick={() => setZoom(z)}
-            className={`nums min-h-11 min-w-11 rounded-xl border px-2 text-sm font-bold ${
+            className={`nums min-h-11 min-w-11 rounded-control border px-2 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] ${
               zoom === z ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper-sunk'
             }`}
           >
@@ -159,7 +159,7 @@ export function CropTool({
         ))}
       </div>
 
-      <div className="max-h-[60dvh] overflow-auto rounded-xl border border-line-strong bg-paper-sunk p-9">
+      <div className="max-h-[60dvh] overflow-auto rounded-card border border-line-strong bg-paper-sunk p-9">
         <div className="relative" style={{ width: `${zoom * 100}%` }}>
           <img
             ref={img}
@@ -173,7 +173,8 @@ export function CropTool({
           {pos ? (
             <>
               <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div className="absolute shadow-[0_0_0_9999px_rgb(29_36_34/0.55)]" style={pos} />
+                {/* Not a decorative shadow: a 9999px spread dims everything outside the crop. */}
+                <div className="absolute shadow-[0_0_0_9999px_rgb(17_24_39/0.55)]" style={pos} />
               </div>
               <div className="absolute" style={pos}>
                 <button
@@ -190,7 +191,7 @@ export function CropTool({
                     className={`absolute flex h-11 w-11 touch-none items-center justify-center ${HANDLE_POS[corner]}`}
                     {...gripProps(corner)}
                   >
-                    <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-white bg-brand-700 shadow" />
+                    <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-white bg-brand-700 shadow-card" />
                   </button>
                 ))}
               </div>
@@ -202,7 +203,7 @@ export function CropTool({
       {rect && size ? (
         <>
           <fieldset>
-            <legend className="text-sm font-bold text-ink">Or set the crop with numbers</legend>
+            <legend className="text-sm font-medium text-ink">Or set the crop with numbers</legend>
             <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {EDGES.map(({ edge, label }) => (
                 <PercentInput key={edge} label={label} value={edgePercent(rect, edge, size)} onCommit={(n) => setRect(withEdgePercent(rect, edge, n, size))} />

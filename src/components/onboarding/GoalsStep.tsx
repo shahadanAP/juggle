@@ -90,7 +90,7 @@ export function GoalsStep(props: StepProps) {
         >
           <span id="goal-picker-title">What do you want from this term?</span>
         </SectionTitle>
-        <p className="mb-3 text-sm font-bold text-ink" aria-live="polite">
+        <p className="mb-3 text-sm font-medium text-ink" aria-live="polite">
           {goals.length} of {MAX_GOALS} picked
           {full ? <span className="font-normal text-ink-soft"> · Remove one to pick another.</span> : null}
         </p>
@@ -112,23 +112,23 @@ export function GoalsStep(props: StepProps) {
                     aria-pressed={picked}
                     disabled={!picked && full}
                     onClick={() => toggleTemplate(t)}
-                    className={`flex h-full min-h-11 w-full items-start gap-3 rounded-2xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                    className={`pressable flex h-full min-h-11 w-full items-start gap-3 rounded-card border p-4 text-left disabled:cursor-not-allowed disabled:opacity-55 ${
                       picked
-                        ? 'border-brand-700 bg-brand-50 shadow-[inset_0_0_0_1px_var(--color-brand-700)]'
-                        : 'border-line bg-paper-raised hover:border-line-strong hover:bg-paper'
+                        ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700 ring-inset'
+                        : 'border-line bg-paper-raised shadow-card hover:border-line-strong'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                        picked ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong text-transparent'
+                      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+                        picked ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-transparent'
                       }`}
                     >
                       <Icon name="check" size={14} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-xs font-bold text-ink-muted">{TYPE_LABEL[t.type]}</span>
-                      <span className="block font-bold text-ink">{t.title}</span>
+                      <span className="block text-xs font-medium text-ink-muted">{TYPE_LABEL[t.type]}</span>
+                      <span className="mt-0.5 block font-semibold text-ink">{t.title}</span>
                       <span className="mt-1 block text-sm text-ink-soft">{t.description}</span>
                       <span className="sr-only">{picked ? '(picked)' : ''}</span>
                     </span>
@@ -159,7 +159,7 @@ export function GoalsStep(props: StepProps) {
         </p>
         <IssueNotes issues={listIssues} className="mb-3" />
         {goals.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+          <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
             No goals picked yet. Choose one above to start.
           </p>
         ) : (
@@ -174,7 +174,7 @@ export function GoalsStep(props: StepProps) {
               return (
                 <Card as="li" key={g.id} className="p-3! sm:p-4!" aria-label={`Goal ${i + 1}: ${g.title || 'new goal'}`}>
                   <div className="flex items-start gap-3">
-                    <span className="nums mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 font-bold text-white" aria-hidden="true">
+                    <span className="nums inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line-strong font-semibold text-ink" aria-hidden="true">
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1 space-y-3">
@@ -196,7 +196,7 @@ export function GoalsStep(props: StepProps) {
                             onChange={(v) => editGoal(g.id, { type: v as GoalType })}
                           />
                         ) : (
-                          <div className="text-sm text-ink-soft sm:pt-6">{TYPE_LABEL[g.type]} goal</div>
+                          <div className="text-sm text-ink-soft sm:flex sm:min-h-11 sm:items-center sm:self-end">{TYPE_LABEL[g.type]} goal</div>
                         )}
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">

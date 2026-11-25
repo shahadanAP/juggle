@@ -2,7 +2,7 @@
 
 /** Surface for one row; rows to check get a tint and a thick edge (always with an icon and a word too). */
 export function rowSurface(check: boolean): string {
-  return `rounded-xl border p-3 ${check ? 'border-tight-line border-l-4 border-l-tight bg-tight-bg/70' : 'border-line bg-paper'}`;
+  return `rounded-control border p-3 ${check ? 'border-tight-line border-l-4 border-l-tight bg-tight-bg/70' : 'border-line bg-paper'}`;
 }
 
 /** Focuses the first control marked invalid inside `root` after the next paint. */

@@ -4,7 +4,7 @@ import { extractRoster } from '../../lib/api';
 import { formatWeekLabel, formatWeekRange } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ChangeEvent, ISODate, RebalanceResult, UserState } from '../../types';
-import { Banner, Button, ButtonLink, Card, Icon, Select, TextInput, Toggle } from '../ui';
+import { Banner, Button, ButtonLink, Card, Select, TextInput, Toggle } from '../ui';
 import { RebalanceCard } from '../week/RebalanceCard';
 import { changeFor, rememberChange } from '../week/rebalanceChanges';
 import { jobLabels, jobOffCampus, tzOf, weekNumberOf } from '../week/weekModel';
@@ -221,7 +221,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
 
   if (stage === 'done' && confirming) {
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <div ref={section} tabIndex={-1} className="focus:outline-none">
           <Card title="Your roster is in the plan" description={`${confirming.job}, ${formatWeekRange(confirming.weekStart)}`}>
@@ -240,7 +240,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
   if (stage === 'review' && own) {
     const remembered = changeFor(own.result);
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <RebalanceCard
           input={input}
@@ -264,7 +264,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
 
   if (stage === 'confirm' && confirming) {
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <PendingChangeBanner />
         {notice ? <Banner tone="info">{notice}</Banner> : null}
@@ -296,7 +296,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
 
   const weeks = weekChoices(input, weekStart);
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-5">
       {header}
       <PendingChangeBanner />
       <div ref={section} tabIndex={-1} className="space-y-5 focus:outline-none">
@@ -305,7 +305,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
             <FileField
               id={`${ids}-photo`}
               label="Roster photo"
-              hint="PNG or JPEG."
+              hint="PNG or JPEG"
               accept="image/png,image/jpeg,.png,.jpg,.jpeg"
               disabled={read.loading}
               error={photoError ?? errors.photo}
@@ -325,13 +325,13 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
               />
             ) : null}
             {crop ? (
-              <figure className="rounded-xl border border-line bg-paper p-3">
-                <img src={crop.dataUrl} alt="Your cropped roster row" className="max-h-64 w-full rounded-lg object-contain" />
+              <figure className="rounded-control border border-line bg-paper p-3">
+                <img src={crop.dataUrl} alt="Your cropped roster row" className="max-h-64 w-full rounded object-contain" />
                 <figcaption className="mt-2 text-sm text-ink-soft">
-                  <span className="font-bold text-ink">This is exactly what Juggle sends</span> ({formatBytes(crop.bytes)}) when you tap Read my
+                  <span className="font-medium text-ink">This is exactly what Juggle sends</span> ({formatBytes(crop.bytes)}) when you tap Read my
                   shifts. Juggle doesn&apos;t store it.
                 </figcaption>
-                <Button size="sm" variant="secondary" className="mt-2" disabled={read.loading} onClick={() => setCrop(null)}>
+                <Button size="sm" variant="secondary" className="mt-3" disabled={read.loading} onClick={() => setCrop(null)}>
                   Change the crop
                 </Button>
               </figure>
@@ -394,7 +394,7 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
         </Card>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void readRoster()} loading={read.loading} loadingText="Reading your shifts…" icon={<Icon name="sparkle" size={18} />}>
+          <Button onClick={() => void readRoster()} loading={read.loading} loadingText="Reading your shifts…">
             Read my shifts
           </Button>
           {read.loading ? (

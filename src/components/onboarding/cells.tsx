@@ -24,7 +24,7 @@ export function IssueNotes({ issues, id, className = '' }: { issues: Issue[]; id
           <li key={`${issue.field}-${i}`} className={`flex items-start gap-1.5 text-sm ${s.cls}`}>
             <Icon name={s.icon} size={16} className="mt-0.5 shrink-0" />
             <span>
-              <span className="font-bold">{s.word}:</span> <span className="text-ink-soft">{issue.message}</span>
+              <span className="font-semibold">{s.word}:</span> <span className="text-ink-soft">{issue.message}</span>
             </span>
           </li>
         );
@@ -59,17 +59,17 @@ export function Cell({ label, error, notes = [], compact = false, className = ''
   const notesId = notes.length ? `${id}-notes` : undefined;
   return (
     <div className={`min-w-0 ${className}`}>
-      <label htmlFor={id} className={`mb-1 block text-xs font-bold text-ink-soft ${compact ? 'lg:sr-only' : ''}`}>
+      <label htmlFor={id} className={`mb-1.5 block text-sm font-medium text-ink ${compact ? 'lg:sr-only' : ''}`}>
         {label}
       </label>
       {children({ id, describedBy: [errorId, notesId].filter(Boolean).join(' ') || undefined, invalid: !!error })}
       {error ? (
-        <p id={errorId} className="mt-1 flex items-start gap-1.5 text-sm font-bold text-over">
+        <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-over">
           <span aria-hidden="true">!</span>
           <span>{error}</span>
         </p>
       ) : null}
-      <IssueNotes issues={notes} id={notesId} className="mt-1" />
+      <IssueNotes issues={notes} id={notesId} className="mt-1.5" />
     </div>
   );
 }
@@ -152,7 +152,7 @@ export function CheckRow({
   const auto = useId();
   return (
     <div className={className}>
-      <label htmlFor={`k${auto}`} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-ink">
+      <label htmlFor={`k${auto}`} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-ink">
         <input
           id={`k${auto}`}
           type="checkbox"
@@ -191,7 +191,7 @@ export function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-paper-raised disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-paper-raised transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${
         tone === 'danger' ? 'text-over hover:bg-over-bg' : 'text-ink-soft hover:bg-paper-sunk'
       }`}
     >
@@ -213,8 +213,8 @@ export function Chevron({ direction }: { direction: 'up' | 'down' }) {
 export function SectionTitle({ children, description }: { children: ReactNode; description?: ReactNode }) {
   return (
     <div className="mb-3">
-      <h3 className="font-display text-lg leading-snug font-semibold text-ink">{children}</h3>
-      {description ? <p className="mt-0.5 text-sm text-ink-soft">{description}</p> : null}
+      <h3 className="text-lg leading-snug font-semibold text-ink">{children}</h3>
+      {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
     </div>
   );
 }

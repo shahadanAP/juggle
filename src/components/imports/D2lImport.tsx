@@ -66,7 +66,7 @@ export function D2lImport({ state }: { state: UserState }) {
 
   if (input.courses.length === 0) {
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <EmptyState
           title="No courses yet"
@@ -162,7 +162,7 @@ export function D2lImport({ state }: { state: UserState }) {
     const hours = taskHours(plan.applied.after.schedule, added.map((d) => `prep:${d.id}`));
     const courseCount = new Set(added.map((d) => d.courseId)).size;
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <AddedPanel
           title={`${plural(added.length, 'graded item')} added`}
@@ -193,7 +193,7 @@ export function D2lImport({ state }: { state: UserState }) {
 
   if (table) {
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <PendingChangeBanner />
         {notice ? <Banner tone="info">{notice}</Banner> : null}
@@ -216,15 +216,15 @@ export function D2lImport({ state }: { state: UserState }) {
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-5">
       {header}
       <PendingChangeBanner />
       <div ref={stageRef} tabIndex={-1} className="focus:outline-none">
         <Card>
           <div className="space-y-4">
-            <div className="rounded-xl bg-paper-sunk/70 px-3.5 py-3 text-sm text-ink-soft">
-              <p className="font-bold text-ink">Where to find the link</p>
-              <p>In D2L, open Calendar, then Settings, and turn on calendar feeds. Choose Subscribe, pick All Calendars, and copy the link.</p>
+            <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">
+              <p className="font-medium text-ink">Where to find the link</p>
+              <p className="mt-1">In D2L, open Calendar, then Settings, and turn on calendar feeds. Choose Subscribe, pick All Calendars, and copy the link.</p>
             </div>
             <TextInput
               id={`${ids}-url`}
@@ -319,7 +319,7 @@ function D2lConfirm({
             <Banner tone="info" title={`${table.total - table.unmatched.length} of ${plural(table.total, 'event')} matched a course`}>
               {table.unmatched.length > 0 ? (
                 <details>
-                  <summary className="min-h-11 cursor-pointer py-2.5 font-bold text-ink">
+                  <summary className="min-h-11 cursor-pointer py-2.5 font-medium text-ink">
                     {table.unmatched.length === 1 ? "1 event didn't match a course and isn't listed below" : `${table.unmatched.length} events didn't match a course and aren't listed below`}
                   </summary>
                   <ul className="list-disc space-y-0.5 pl-4">
@@ -339,21 +339,21 @@ function D2lConfirm({
           ) : null}
 
           {rows.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+            <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
               No events matched your courses ({courses.map((c) => c.code).join(', ')}).
             </p>
           ) : null}
           {noWeight > 0 ? (
             <p className="text-sm text-ink-soft">
               {noWeight === 1 ? '1 ticked item has' : `${noWeight} ticked items have`} no weight yet, marked{' '}
-              <span className="font-bold text-tight">Check</span>. D2L calendars don&apos;t include weights, so copy them from your syllabus. Juggle
+              <span className="font-semibold text-tight">Check</span>. D2L calendars don&apos;t include weights, so copy them from your syllabus. Juggle
               plans little prep for items without one.
             </p>
           ) : null}
 
           <section aria-label="Calendar items">
             {rows.length > 0 ? (
-              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${GRID}`}>
+              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${GRID}`}>
                 <span>Course</span>
                 <span>Item</span>
                 <span>Type</span>
@@ -389,7 +389,7 @@ function D2lConfirm({
                     {check ? <CheckStrip>Fill in the weight from your syllabus.</CheckStrip> : null}
                     {!r.include ? (
                       <p className="text-sm break-words text-ink-soft">
-                        <span className="font-bold text-ink">{name}</span>
+                        <span className="font-medium text-ink">{name}</span>
                         {[courses.find((c) => c.id === r.courseId)?.code, r.dueDate ? formatDate(r.dueDate) : ''].filter(Boolean).map((t) => `, ${t}`)}
                       </p>
                     ) : null}
@@ -430,7 +430,7 @@ function D2lConfirm({
             <section aria-label="Weights after adding" className="space-y-1">
               {weightTotals(rows, courses).map(({ course, total }) => (
                 <div key={course.id} className="flex flex-wrap items-center gap-x-2 text-sm">
-                  <span className="font-bold text-ink">{course.code}:</span>
+                  <span className="font-medium text-ink">{course.code}:</span>
                   <WeightsTotal total={total} />
                 </div>
               ))}

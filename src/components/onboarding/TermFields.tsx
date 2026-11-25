@@ -39,8 +39,8 @@ export function TermFields({ draft, update, issues }: StepProps) {
       </div>
 
       <fieldset className="mt-4">
-        <legend className="text-xs font-bold text-ink-soft">Break weeks (no classes)</legend>
-        <p className="text-sm text-ink-muted">Pick the Monday of each week off, like reading week.</p>
+        <legend className="text-sm font-medium text-ink">Break weeks (no classes)</legend>
+        <p className="mt-1 text-sm text-ink-muted">Pick the Monday of each week off, like reading week.</p>
         <IssueNotes issues={breakRest} className="mt-2" />
         <ul className="mt-2 space-y-2">
           {term.breakWeeks.map((week, i) => {
@@ -56,7 +56,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
                   error={s.error}
                   notes={s.notes}
                 />
-                <div className="pt-5">
+                <div className="pt-6.5">
                   <IconButton
                     label={`Remove break week ${i + 1}`}
                     tone="danger"

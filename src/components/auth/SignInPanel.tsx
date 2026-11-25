@@ -63,11 +63,11 @@ export function SignInPanel() {
   }
 
   return (
-    <Card title="Sign in" description="Save your plan and use it on any device." headingLevel={2}>
+    <Card title="Sign in" description="Save your plan and use it on any device" headingLevel={2}>
       {sentTo ? (
         <div className="space-y-3">
           <Banner tone="success" title="Check your inbox">
-            We sent a sign-in link to <span className="font-bold break-all text-ink">{sentTo}</span>. Open it on this
+            We sent a sign-in link to <span className="font-semibold break-all text-ink">{sentTo}</span>. Open it on this
             device to continue.
           </Banner>
           <Button variant="ghost" size="sm" onClick={() => setSentTo(null)}>
@@ -93,7 +93,7 @@ export function SignInPanel() {
         </form>
       )}
 
-      <div className="my-4 flex items-center gap-3 text-xs font-bold text-ink-muted" aria-hidden="true">
+      <div className="my-4 flex items-center gap-3 text-sm text-ink-muted" aria-hidden="true">
         <span className="h-px flex-1 bg-line" />
         or
         <span className="h-px flex-1 bg-line" />

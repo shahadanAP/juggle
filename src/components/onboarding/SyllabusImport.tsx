@@ -3,7 +3,7 @@ import { extractSyllabus, isApiError } from '../../lib/api';
 import { track } from '../../lib/store';
 import type { ExtractedSyllabus } from '../../types';
 import { Banner, Button, Icon } from '../ui';
-import { controlClass } from './styles';
+import { FILE_INPUT, SEGMENTED, controlClass, segmentClass } from './styles';
 import { MAX_PDF_BYTES } from './model';
 
 type Source = 'pdf' | 'text';
@@ -123,9 +123,7 @@ export function SyllabusImport({
         setInputError(null);
       }}
       disabled={loading}
-      className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-bold transition-colors ${
-        source === value ? 'bg-paper-raised text-ink shadow-[0_1px_2px_rgb(29_36_34/0.12)]' : 'text-ink-soft hover:text-ink'
-      }`}
+      className={segmentClass(source === value)}
     >
       {label}
     </button>
@@ -135,18 +133,18 @@ export function SyllabusImport({
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 rounded-xl bg-paper-sunk p-1" role="group" aria-label="How to add the syllabus">
+      <div className={SEGMENTED} role="group" aria-label="How to add the syllabus">
         {tab('pdf', 'Upload PDF')}
         {tab('text', 'Paste text')}
       </div>
 
       {source === 'pdf' ? (
         <div>
-          <label htmlFor={`${ids}-file`} className="block text-sm font-bold text-ink">
+          <label htmlFor={`${ids}-file`} className="block text-sm font-medium text-ink">
             Syllabus PDF
           </label>
           <p id={`${ids}-file-hint`} className="text-sm text-ink-muted">
-            Up to 3 MB.
+            Up to 3 MB
           </p>
           <input
             id={`${ids}-file`}
@@ -156,7 +154,7 @@ export function SyllabusImport({
             aria-describedby={[`${ids}-file-hint`, errorId].filter(Boolean).join(' ')}
             aria-invalid={inputError ? true : undefined}
             onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-            className="mt-1.5 block w-full rounded-xl border border-dashed border-line-strong bg-paper-raised p-2 text-sm text-ink-soft file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:font-bold file:text-brand-800"
+            className={FILE_INPUT}
           />
           {file ? (
             <p className="mt-1.5 text-sm text-ink-soft">
@@ -167,7 +165,7 @@ export function SyllabusImport({
         </div>
       ) : (
         <div>
-          <label htmlFor={`${ids}-text`} className="block text-sm font-bold text-ink">
+          <label htmlFor={`${ids}-text`} className="block text-sm font-medium text-ink">
             Syllabus text
           </label>
           <p id={`${ids}-text-hint`} className="text-sm text-ink-muted">
@@ -187,14 +185,14 @@ export function SyllabusImport({
       )}
 
       {inputError ? (
-        <p id={errorId} className="flex items-start gap-1.5 text-sm font-bold text-over">
+        <p id={errorId} className="flex items-start gap-1.5 text-sm font-medium text-over">
           <span aria-hidden="true">!</span>
           <span>{inputError}</span>
         </p>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => void read()} loading={loading} loadingText="Reading syllabus…" icon={<Icon name="sparkle" size={18} />}>
+        <Button onClick={() => void read()} loading={loading} loadingText="Reading syllabus…">
           Read syllabus
         </Button>
         {loading ? (

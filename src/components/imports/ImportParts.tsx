@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { Banner, Button, ButtonLink, Card, Icon, PageHeader } from '../ui';
 import { diffLines, unchangedLine, type DiffTag } from '../week/weekText';
+import { FILE_INPUT, SEGMENTED, segmentClass } from '../onboarding/styles';
 import type { Failure } from './failure';
 import type { PlanChange } from './planChange';
 
@@ -10,7 +11,7 @@ import type { PlanChange } from './planChange';
 export function ImportHeader({ title, lead }: { title: string; lead: string }) {
   return (
     <div>
-      <Link to="/import" className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-brand-800 hover:bg-brand-50">
+      <Link to="/import" className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-medium text-brand-800 transition-colors hover:bg-brand-50">
         <Icon name="arrow-left" size={16} />
         Add to your plan
       </Link>
@@ -23,7 +24,7 @@ export function ImportHeader({ title, lead }: { title: string; lead: string }) {
 export function FormError({ id, children }: { id?: string; children: ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} role="alert" className="flex items-start gap-1.5 text-sm font-bold text-over">
+    <p id={id} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over">
       <span aria-hidden="true">!</span>
       <span>{children}</span>
     </p>
@@ -63,7 +64,7 @@ export function Choice<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-paper-sunk p-1" role="group" aria-label={label}>
+    <div className={SEGMENTED} role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -71,9 +72,7 @@ export function Choice<T extends string>({
           aria-pressed={value === o.value}
           disabled={disabled}
           onClick={() => onChange(o.value)}
-          className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-bold transition-colors ${
-            value === o.value ? 'bg-paper-raised text-ink shadow-[0_1px_2px_rgb(29_36_34/0.12)]' : 'text-ink-soft hover:text-ink'
-          }`}
+          className={segmentClass(value === o.value)}
         >
           {o.label}
         </button>
@@ -102,7 +101,7 @@ export function FileField({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-bold text-ink">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       <p id={`${id}-hint`} className="text-sm text-ink-muted">
@@ -119,7 +118,7 @@ export function FileField({
           const file = e.target.files?.[0];
           if (file) onPick(file);
         }}
-        className="mt-1.5 block w-full rounded-xl border border-dashed border-line-strong bg-paper-raised p-2 text-sm text-ink-soft file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:font-bold file:text-brand-800"
+        className={FILE_INPUT}
       />
       {error ? (
         <div className="mt-1.5">
@@ -137,7 +136,7 @@ export function CheckStrip({ children, action }: { children: ReactNode; action?:
       <p className="flex items-start gap-1.5 text-sm text-ink">
         <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-tight" />
         <span>
-          <span className="font-bold text-tight">Check</span> <span className="text-ink-soft">{children}</span>
+          <span className="font-semibold text-tight">Check</span> <span className="text-ink-soft">{children}</span>
         </span>
       </p>
       {action}
@@ -178,6 +177,9 @@ export function PendingChangeBanner() {
   );
 }
 
+/** Sentence-case words for the diff tags, so the list reads as text rather than shouting. */
+const TAG_WORD: Record<DiffTag, string> = { MOVED: 'Moved', ADDED: 'Added', REMOVED: 'Removed', UNCHANGED: 'Unchanged' };
+
 const TAG_STYLE: Record<DiffTag, string> = {
   MOVED: 'border-tight-line bg-tight-bg text-tight',
   ADDED: 'border-ok-line bg-ok-bg text-ok',
@@ -217,30 +219,30 @@ export function AddedPanel({
   ];
 
   return (
-    <Card className="animate-rise">
-      <div className="mb-3 flex items-start gap-3">
-        <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok">
+    <Card>
+      <div className="mb-4 flex items-start gap-3">
+        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok">
           <Icon name="check-circle" size={18} />
         </span>
         <div className="min-w-0">
-          <h2 ref={heading} tabIndex={-1} className="font-display text-lg leading-snug font-semibold text-ink focus:outline-none">
+          <h2 ref={heading} tabIndex={-1} className="text-lg leading-snug font-semibold text-ink focus:outline-none">
             {title}
           </h2>
-          <div className="mt-0.5 text-sm text-ink-soft">{summary}</div>
+          <div className="mt-1 text-sm text-ink-soft">{summary}</div>
         </div>
       </div>
-      <ul className="space-y-1.5" aria-label="What changed in your plan">
+      <ul className="space-y-2" aria-label="What changed in your plan">
         {rows.map((l) => (
           <li key={l.key} className="flex items-start gap-2.5 text-sm">
-            <span className={`mt-px inline-flex w-[5.75rem] shrink-0 justify-center rounded border px-1.5 py-0.5 text-[0.7rem] font-bold tracking-wide ${TAG_STYLE[l.tag]}`}>
-              {l.tag}
+            <span className={`inline-flex w-24 shrink-0 justify-center rounded-md border px-1.5 py-0.5 text-xs font-medium ${TAG_STYLE[l.tag]}`}>
+              {TAG_WORD[l.tag]}
             </span>{' '}
-            <span className="min-w-0 pt-0.5 text-ink">{l.text}</span>
+            <span className="min-w-0 text-ink">{l.text}</span>
           </li>
         ))}
       </ul>
       {lines.length > SHOW_FIRST ? (
-        <Button variant="ghost" size="sm" className="mt-1" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+        <Button variant="ghost" size="sm" className="mt-2" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
           {showAll ? 'Show fewer' : `Show all ${lines.length} changes`}
         </Button>
       ) : null}

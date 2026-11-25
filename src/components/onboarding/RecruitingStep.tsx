@@ -49,7 +49,7 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
       <IssueNotes issues={sortBySeverity(issuesAt(issues, 'applications'))} />
 
       {apps.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+        <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
           No applications yet.
         </p>
       ) : (
