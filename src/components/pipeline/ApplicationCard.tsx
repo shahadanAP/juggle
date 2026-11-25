@@ -47,13 +47,13 @@ export function ApplicationCard({
     <li
       data-app-card={app.id}
       onPointerDown={paused ? undefined : (e) => onDragStart(e, false)}
-      className={`min-w-0 rounded-xl border bg-paper-raised p-3 shadow-[0_1px_0_rgb(29_36_34/0.04)] lg:cursor-grab ${
+      className={`min-w-0 rounded-lg border bg-paper-raised p-3 shadow-card transition-opacity duration-150 lg:cursor-grab ${
         dragging ? 'border-dashed border-brand-700 opacity-50' : 'border-line'
       }`}
     >
       <div className="flex items-start gap-1">
         <div className="min-w-0 flex-1">
-          <h3 className="leading-snug font-bold break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
+          <h3 className="leading-snug font-medium break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
         {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to". */}
@@ -69,8 +69,8 @@ export function ApplicationCard({
                   onDragStart(e, true);
                 }
           }
-          className={`-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-lg text-ink-muted select-none ${
-            paused ? 'opacity-40' : 'cursor-grab hover:bg-paper-sunk'
+          className={`-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-150 select-none ${
+            paused ? 'opacity-40' : 'cursor-grab hover:bg-paper-sunk hover:text-ink-soft active:cursor-grabbing'
           }`}
         >
           <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
@@ -92,7 +92,7 @@ export function ApplicationCard({
       ) : null}
 
       {followUpDue ? (
-        <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-tight-line bg-tight-bg px-2 py-0.5 text-xs font-bold text-tight">
+        <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-tight-line bg-tight-bg px-2 py-0.5 text-xs font-medium text-tight">
           <Icon name="bell" size={14} />
           Follow-up due
         </p>
@@ -105,7 +105,7 @@ export function ApplicationCard({
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-bold text-brand-800 underline underline-offset-2"
+          className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-control px-1 text-sm font-medium text-brand-800 underline underline-offset-2 transition-colors duration-150 hover:text-brand-900"
         >
           <Icon name="link" size={16} />
           <span>

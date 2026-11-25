@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-const LINK = 'font-bold text-brand-800 underline underline-offset-2';
+const LINK = 'font-medium text-brand-800 underline underline-offset-2';
 
 const SECTIONS: { title: string; items: ReactNode[] }[] = [
   {
@@ -61,10 +61,10 @@ const SECTIONS: { title: string; items: ReactNode[] }[] = [
 /** Shown until docs/privacy.md is in the repo. Written from the app's code and database schema. */
 export function PrivacySummary() {
   return (
-    <div className="max-w-prose space-y-6">
+    <div className="max-w-prose space-y-8">
       {SECTIONS.map((s) => (
         <section key={s.title}>
-          <h2 className="font-display text-xl font-semibold text-ink">{s.title}</h2>
+          <h2 className="text-lg font-semibold text-ink">{s.title}</h2>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink-soft">
             {s.items.map((item, n) => (
               <li key={n}>{item}</li>

@@ -23,7 +23,7 @@ export function PlanGate({
   if (loadError) return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker={kicker} title={title} />
         <EmptyState
           title="No plan yet"

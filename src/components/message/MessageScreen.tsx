@@ -38,7 +38,7 @@ export function MessageScreen({ state }: { state: UserState }) {
 
   if (input.shiftPatterns.length === 0 && input.shifts.length === 0) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <EmptyState
           icon="message"
@@ -59,7 +59,7 @@ export function MessageScreen({ state }: { state: UserState }) {
 
   if (!week) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <EmptyState
           icon="calendar"
@@ -72,7 +72,7 @@ export function MessageScreen({ state }: { state: UserState }) {
   }
 
   return (
-    <div className="animate-rise">
+    <div>
       {header}
       <MessageForm
         state={state}
@@ -159,10 +159,10 @@ function MessageForm({
           </div>
 
           {shifts.length === 0 ? (
-            <p className="rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">No upcoming shifts that week. Pick another week to ask about.</p>
+            <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">No upcoming shifts that week. Pick another week to ask about.</p>
           ) : (
             <fieldset aria-describedby={error ? errorId : undefined}>
-              <legend className="mb-2 text-sm font-bold text-ink">Which shifts?</legend>
+              <legend className="mb-2 text-sm font-medium text-ink">Which shifts?</legend>
               <div className="space-y-2">
                 {shifts.map((s) => {
                   const key = shiftKey(s);
@@ -170,8 +170,8 @@ function MessageForm({
                   return (
                     <label
                       key={key}
-                      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 ${
-                        on ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised'
+                      className={`pressable flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-4 py-3 ${
+                        on ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised hover:border-ink-muted'
                       } ${s.confirmed ? '' : 'border-dashed'}`}
                     >
                       <input
@@ -190,7 +190,7 @@ function MessageForm({
                         className="mt-1 h-4 w-4 accent-brand-700"
                       />
                       <span className="min-w-0">
-                        <span className="block font-bold text-ink">{shiftText(s, tz)}</span>
+                        <span className="nums block font-medium text-ink">{shiftText(s, tz)}</span>
                         <span className="block text-sm text-ink-soft">
                           {s.jobLabel}
                           {s.confirmed ? '' : ' · est. (from your usual week)'}
@@ -201,9 +201,9 @@ function MessageForm({
                 })}
               </div>
               {error ? (
-                <p id={errorId} role="alert" className="mt-1.5 text-sm font-bold text-over">
-                  <span aria-hidden="true">! </span>
-                  {error}
+                <p id={errorId} role="alert" className="mt-2 flex items-start gap-1.5 text-sm font-medium text-over">
+                  <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+                  <span>{error}</span>
                 </p>
               ) : null}
               {jobs.size > 1 ? (

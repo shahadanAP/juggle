@@ -47,7 +47,7 @@ function DownloadIcs() {
     <div className="mb-5 border-b border-line pb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-prose">
-          <h3 className="font-bold text-ink">Download a calendar file</h3>
+          <h3 className="font-medium text-ink">Download a calendar file</h3>
           <p className="text-sm text-ink-soft">A copy of your plan as it is now. It doesn&apos;t update by itself.</p>
         </div>
         <Button
@@ -105,7 +105,7 @@ function FeedLinkPanel({ uid }: { uid: string }) {
 
   return (
     <div>
-      <h3 className="font-bold text-ink">Subscribe link</h3>
+      <h3 className="font-medium text-ink">Subscribe link</h3>
       <p className="max-w-prose text-sm text-ink-soft">
         Add this link to Google, Apple or Outlook Calendar and it follows your plan. Google Calendar can take hours to
         refresh, so this app is the real-time view.

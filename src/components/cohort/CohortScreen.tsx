@@ -91,7 +91,7 @@ export function CohortScreen({ id }: { id: string }) {
 
 function Dashboard({ stats }: { stats: CohortShown }) {
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Career centre" lead="Group totals for students who chose to join. No student is ever shown on their own." />
       {!stats.enough ? (
         <EmptyState
@@ -108,12 +108,12 @@ function Dashboard({ stats }: { stats: CohortShown }) {
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <Card title="Students">
-              <p className="nums font-display text-4xl font-semibold text-ink">{stats.members}</p>
-              <p className="text-sm text-ink-soft">joined this group</p>
+              <p className="nums text-[32px] leading-none font-semibold tracking-[-0.02em] text-ink">{stats.members}</p>
+              <p className="mt-2 text-sm text-ink-soft">joined this group</p>
             </Card>
             <Card title="On track this week">
-              <p className="nums font-display text-4xl font-semibold text-ink">{stats.onTrackPct}%</p>
-              <p className="text-sm text-ink-soft">did at least 65% of last week&apos;s blocks and missed no deadline</p>
+              <p className="nums text-[32px] leading-none font-semibold tracking-[-0.02em] text-ink">{stats.onTrackPct}%</p>
+              <p className="mt-2 text-sm text-ink-soft">did at least 65% of last week&apos;s blocks and missed no deadline</p>
             </Card>
           </div>
           <Card title="Crunch weeks" description="Weeks that are overloaded across the group.">
@@ -121,7 +121,7 @@ function Dashboard({ stats }: { stats: CohortShown }) {
               <ul className="divide-y divide-line">
                 {stats.weeks.map((w) => (
                   <li key={w} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2">
-                    <span className="nums font-bold text-ink">{w}</span>
+                    <span className="nums font-medium text-ink">{w}</span>
                     <StatusBadge status="red" size="sm" />
                   </li>
                 ))}

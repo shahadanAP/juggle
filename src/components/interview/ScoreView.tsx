@@ -4,31 +4,53 @@ import type { InterviewScore } from '../../types';
 import { Button } from '../ui';
 import { RUBRIC, average, score1, type HistoryEntry } from './interviewModel';
 
-/** The rubric: each row has its name, "4 of 5" and a bar; then one suggested rewrite. */
+/**
+ * The lowest part of the rubric, the one to work on next. None when every part scores the same
+ * (nothing stands out) or when the lowest is already a 5.
+ */
+function focusKey(score: InterviewScore): (typeof RUBRIC)[number]['key'] | null {
+  const values = RUBRIC.map((r) => score[r.key]);
+  const low = Math.min(...values);
+  if (low >= 5 || values.every((v) => v === low)) return null;
+  return RUBRIC.find((r) => score[r.key] === low)?.key ?? null;
+}
+
+/**
+ * The rubric: each row has its name, "4 of 5" and five steps; then one suggested rewrite.
+ * Steps are neutral ink; only the part to work on next takes the pen blue, and says so in words.
+ */
 export function ScoreView({ score }: { score: InterviewScore }) {
+  const focus = focusKey(score);
   return (
-    <div className="space-y-4">
-      <ul className="space-y-3" aria-label="Feedback scores">
-        {RUBRIC.map((r) => (
-          <li key={r.key}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-bold text-ink">{r.label}</span>
-              <span className="nums font-bold text-ink">
-                {score[r.key]} <span className="font-normal text-ink-soft">of 5</span>
-              </span>
-            </div>
-            <div aria-hidden="true" className="mt-1 grid grid-cols-5 gap-0.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <span key={n} className={`h-2 rounded-[3px] ${n <= score[r.key] ? 'bg-brand-700' : 'bg-paper-sunk'}`} />
-              ))}
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">{r.hint}</p>
-          </li>
-        ))}
+    <div className="space-y-6">
+      <ul className="space-y-4" aria-label="Feedback scores">
+        {RUBRIC.map((r) => {
+          const isFocus = r.key === focus;
+          return (
+            <li key={r.key}>
+              <div className="flex items-baseline gap-3">
+                <span className="font-medium text-ink">{r.label}</span>
+                {isFocus ? <span className="text-xs font-medium text-brand-800">Work on this next</span> : null}
+                <span className="nums ml-auto font-medium text-ink">
+                  {score[r.key]} <span className="font-normal text-ink-muted">of 5</span>
+                </span>
+              </div>
+              <div aria-hidden="true" className="mt-2 grid grid-cols-5 gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <span
+                    key={n}
+                    className={`h-2 rounded-[2px] ${n <= score[r.key] ? (isFocus ? 'bg-brand-700' : 'bg-ink-muted') : 'bg-paper-sunk'}`}
+                  />
+                ))}
+              </div>
+              <p className="mt-1 text-sm text-ink-muted">{r.hint}</p>
+            </li>
+          );
+        })}
       </ul>
       {score.rewrite ? (
-        <div className="rounded-xl bg-paper-sunk/70 px-3.5 py-3">
-          <h3 className="text-sm font-bold text-ink">One way to say it</h3>
+        <div className="rounded-control bg-paper-sunk/70 px-4 py-3">
+          <h3 className="text-sm font-medium text-ink">One way to say it</h3>
           <p className="mt-1 break-words whitespace-pre-line text-ink">{score.rewrite}</p>
         </div>
       ) : null}
@@ -69,7 +91,7 @@ export function ScoreTrend({ entries, tz }: { entries: HistoryEntry[]; tz: strin
           return (
             <g key={n}>
               <line x1={PAD.l} x2={W - PAD.r} y1={y} y2={y} stroke="var(--color-line)" strokeWidth="1" />
-              <text x={PAD.l - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="var(--color-ink-muted)">
+              <text x={PAD.l - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="var(--color-ink-muted)" className="nums">
                 {n}
               </text>
             </g>
@@ -83,7 +105,7 @@ export function ScoreTrend({ entries, tz }: { entries: HistoryEntry[]; tz: strin
           <circle key={p.e.id} cx={p.x} cy={p.y} r={p.e.id === shown?.e.id ? 5 : 4} fill="var(--color-brand-700)" stroke="var(--color-paper-raised)" strokeWidth="2" />
         ))}
         {last ? (
-          <text x={last.x + 9} y={last.y + 4} fontSize="12" fontWeight="700" fill="var(--color-ink)">
+          <text x={last.x + 9} y={last.y + 4} fontSize="12" fontWeight="600" fill="var(--color-ink)" className="nums">
             {score1(last.avg)}
           </text>
         ) : null}
@@ -101,7 +123,7 @@ export function ScoreTrend({ entries, tz }: { entries: HistoryEntry[]; tz: strin
         ))}
       </svg>
       {shown ? (
-        <p className="nums text-sm text-ink-soft" aria-hidden="true">
+        <p className="nums mt-2 text-sm text-ink-soft" aria-hidden="true">
           {formatDate(shown.e.date, tz)} · {shown.e.role} · average {score1(shown.avg)} of 5
         </p>
       ) : null}
@@ -121,18 +143,18 @@ export function ScoreTrend({ entries, tz }: { entries: HistoryEntry[]; tz: strin
           <caption className="sr-only">Scores for each answer, newest first</caption>
           <thead>
             <tr className="border-b border-line text-ink-soft">
-              <th scope="col" className="py-2 pr-3 font-bold">
+              <th scope="col" className="py-2 pr-3 font-medium">
                 Date
               </th>
-              <th scope="col" className="py-2 pr-3 font-bold">
+              <th scope="col" className="py-2 pr-3 font-medium">
                 Role
               </th>
               {RUBRIC.map((r) => (
-                <th key={r.key} scope="col" className="py-2 pr-3 text-right font-bold">
+                <th key={r.key} scope="col" className="py-2 pr-3 text-right font-medium">
                   {r.label}
                 </th>
               ))}
-              <th scope="col" className="py-2 text-right font-bold">
+              <th scope="col" className="py-2 text-right font-medium">
                 Average
               </th>
             </tr>
@@ -147,7 +169,7 @@ export function ScoreTrend({ entries, tz }: { entries: HistoryEntry[]; tz: strin
                     {e[r.key]}
                   </td>
                 ))}
-                <td className="py-2 text-right font-bold">{score1(average(e))}</td>
+                <td className="py-2 text-right font-medium text-ink">{score1(average(e))}</td>
               </tr>
             ))}
           </tbody>

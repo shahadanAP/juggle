@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { createCohort, joinCohort, leaveCohort } from '../../lib/api';
 import { writeLocal } from '../../lib/localData';
-import { Button, ButtonLink, TextInput } from '../ui';
+import { Button, ButtonLink, Icon, TextInput } from '../ui';
 import { KEYS, readCreated, readJoined, type CreatedCohort, type JoinedCohort } from './device';
 import { AccountCard, ActionError, CopyField } from './shared';
 import { UnusableAnswer, useAction } from './useAction';
@@ -83,13 +83,13 @@ function JoinPanel({ uid }: { uid: string }) {
 
   return (
     <section aria-labelledby="cohort-join">
-      <h3 id="cohort-join" className="font-bold text-ink">
+      <h3 id="cohort-join" className="font-medium text-ink">
         Join with a code
       </h3>
       {joined.length > 0 ? (
-        <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+        <ul className="mt-2 divide-y divide-line rounded-control border border-line">
           {joined.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-1">
               <span className="min-w-0 break-words text-ink">{c.name ?? 'Career-centre group'}</span>
               <Button
                 variant="ghost"
@@ -150,8 +150,8 @@ function JoinPanel({ uid }: { uid: string }) {
             </span>
           </label>
           {consentError ? (
-            <p id={`${consentId}-error`} className="mt-1 flex items-start gap-1.5 text-sm font-bold text-over">
-              <span aria-hidden="true">!</span>
+            <p id={`${consentId}-error`} className="mt-1 flex items-start gap-1.5 text-sm font-medium text-over">
+              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
               <span>{consentError}</span>
             </p>
           ) : null}
@@ -206,7 +206,7 @@ function CreatePanel({ uid }: { uid: string }) {
 
   return (
     <section aria-labelledby="cohort-create" className="border-t border-line pt-5">
-      <h3 id="cohort-create" className="font-bold text-ink">
+      <h3 id="cohort-create" className="font-medium text-ink">
         For advisors
       </h3>
       <p className="max-w-prose text-sm text-ink-soft">
@@ -215,8 +215,8 @@ function CreatePanel({ uid }: { uid: string }) {
       {created.length > 0 ? (
         <ul className="mt-3 space-y-4">
           {created.map((c) => (
-            <li key={c.id} className="space-y-3 rounded-xl border border-line p-3.5">
-              <p className="font-bold break-words text-ink">{c.name}</p>
+            <li key={c.id} className="space-y-3 rounded-control border border-line p-4">
+              <p className="font-medium break-words text-ink">{c.name}</p>
               <CopyField label={`Join code for ${c.name}`} value={c.joinCode} />
               <ButtonLink to={`/cohort/${encodeURIComponent(c.id)}`} variant="secondary" size="sm">
                 Open dashboard

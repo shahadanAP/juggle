@@ -120,7 +120,7 @@ function GooglePanel({ uid }: { uid: string }) {
   const last = status.last;
   return (
     <div>
-      <p className="flex items-center gap-2 text-sm font-bold text-ink">
+      <p className="flex items-center gap-2 text-sm font-medium text-ink">
         <Icon name={status.connected ? 'check-circle' : 'info'} size={18} className={status.connected ? 'text-ok' : 'text-ink-muted'} />
         {status.connected ? 'Connected on this device' : 'Not connected on this device'}
       </p>

@@ -58,14 +58,14 @@ export function Settings() {
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Settings" />
 
       <Card title="Account">
         {mode === 'signedIn' ? (
           <>
             <p className="text-ink-soft">
-              Signed in as <span className="font-bold break-all text-ink">{user?.email ?? 'your account'}</span>
+              Signed in as <span className="font-medium break-all text-ink">{user?.email ?? 'your account'}</span>
             </p>
             <SaveLine />
             <div className="mt-4">
@@ -104,7 +104,7 @@ export function Settings() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 max-w-prose">
-              <h3 className="font-bold text-ink">Export my data</h3>
+              <h3 className="font-medium text-ink">Export my data</h3>
               <p className="text-sm text-ink-soft">Download everything in your plan as a JSON file.</p>
             </div>
             <Button
@@ -125,7 +125,7 @@ export function Settings() {
 
           {mode === 'signedIn' ? (
             <div className="border-t border-line pt-5">
-              <h3 className="font-bold text-ink">Delete my data</h3>
+              <h3 className="font-medium text-ink">Delete my data</h3>
               <p className="max-w-prose text-sm text-ink-soft">
                 Removes your saved plan from Juggle, and what Juggle keeps for you on this device. It doesn&apos;t remove
                 your sign-in, usage records (which features you used), email history, subscription record or groups you
@@ -145,8 +145,8 @@ export function Settings() {
               ) : null}
 
               {confirming ? (
-                <div className="mt-3 rounded-xl border border-over-line bg-over-bg/60 p-4" role="group" aria-labelledby="confirm-delete-title">
-                  <p id="confirm-delete-title" className="font-bold text-ink">
+                <div className="mt-3 rounded-control border border-over-line bg-over-bg/60 p-4" role="group" aria-labelledby="confirm-delete-title">
+                  <p id="confirm-delete-title" className="font-medium text-ink">
                     Delete your saved plan?
                   </p>
                   <p className="mt-1 text-sm text-ink-soft">
@@ -154,7 +154,7 @@ export function Settings() {
                   </p>
                   {stillOn.length > 0 ? (
                     <p className="mt-2 text-sm text-ink">
-                      <span className="font-bold">Still on:</span> {stillOn.join(', ')}. Turn off what you can above
+                      <span className="font-medium">Still on:</span> {stillOn.join(', ')}. Turn off what you can above
                       first: after deleting, this device no longer knows about them.
                     </p>
                   ) : null}

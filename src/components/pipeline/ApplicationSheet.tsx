@@ -142,7 +142,7 @@ export function ApplicationSheet({
               maxLength={2000}
               value={form.notes}
               onChange={(e) => set({ notes: e.target.value })}
-              className="block w-full rounded-xl border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink focus:outline-none focus-visible:border-brand-700"
+              className="block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700"
             />
           )}
         </Field>
