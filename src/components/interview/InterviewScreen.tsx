@@ -63,7 +63,7 @@ export function InterviewScreen({ state }: { state: UserState }) {
   }
 
   return (
-    <div className="animate-rise">
+    <div>
       <PageHeader
         kicker="Mock interview"
         title={session ? session.role : 'Practise your answers'}
@@ -338,7 +338,7 @@ function Session({
     const scored = answers.filter((a) => a.score);
     return (
       <Card>
-        <h2 ref={heading} tabIndex={-1} className="font-display text-lg font-semibold text-ink focus:outline-none">
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
           Round finished
         </h2>
         <p className="mt-1 text-ink-soft">
@@ -362,23 +362,23 @@ function Session({
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="nums text-sm font-bold text-brand-800">
+        <p className="nums text-sm font-medium text-ink-soft">
           Question {index + 1} of {total}
         </p>
         {session.company ? <p className="text-sm text-ink-soft">{session.company}</p> : null}
       </div>
       {session.generic ? (
-        <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-paper-sunk/70 px-3 py-2 text-sm text-ink-soft">
+        <p className="mt-3 flex items-start gap-2 rounded-control bg-paper-sunk/70 px-3 py-2 text-sm text-ink-soft">
           <Icon name="info" size={16} className="mt-0.5 shrink-0" />
           General practice questions, not written for this role.
         </p>
       ) : null}
-      <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-xl leading-snug font-semibold break-words text-ink focus:outline-none">
+      <h2 ref={heading} tabIndex={-1} className="mt-3 text-xl leading-snug font-semibold text-balance break-words text-ink focus:outline-none">
         {answer.question}
       </h2>
 
       <div className="mt-4 space-y-1.5">
-        <label htmlFor={answer.id} className="block text-sm font-bold text-ink">
+        <label htmlFor={answer.id} className="block text-sm font-medium text-ink">
           Your answer
         </label>
         <textarea
@@ -392,7 +392,7 @@ function Session({
             patch(answer.id, { text: e.target.value });
             setError(null);
           }}
-          className="block w-full rounded-xl border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink focus:outline-none focus-visible:border-brand-700 read-only:opacity-70"
+          className="block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700 read-only:opacity-70"
         />
         <p id={`${answer.id}-hint`} className="text-sm text-ink-muted">
           Try one real example: the situation, what you did, and what happened. Leave out personal details about other people.
@@ -418,15 +418,15 @@ function Session({
 
       <div role="status" aria-live="polite">
         {answer.score ? (
-          <div className="mt-5 border-t border-line pt-4">
-            <h3 className="mb-3 font-bold text-ink">Feedback</h3>
+          <div className="mt-6 border-t border-line pt-4">
+            <h3 className="mb-4 font-semibold text-ink">Feedback</h3>
             {stale ? <p className="mb-3 text-sm text-ink-soft">You changed your answer since this feedback.</p> : null}
             <ScoreView score={answer.score} />
           </div>
         ) : null}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
         <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => go(index - 1)} icon={<Icon name="arrow-left" size={16} />}>
           Previous
         </Button>
