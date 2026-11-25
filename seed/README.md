@@ -5,8 +5,13 @@ Demo and test students for Juggle. Every file except `cohort.json` is a complete
 All people, employers and postings are made up.
 
 **Term (Fall 2026, UCalgary):** `semesterStart` 2026-08-31, `semesterEnd` 2026-12-18 (last exam
-day), reading break week 2026-11-09. Week 9 = Oct 26 – Nov 1. Times are UTC, written from Calgary
-local time (UTC−6 until Nov 1, UTC−7 after).
+day), reading break week 2026-11-09. Week 9 = Oct 26 – Nov 1. Times are UTC, converted from
+Calgary local time with the IANA time-zone database (luxon), never a hard-coded offset.
+
+**Time-zone note:** current tz data (2026e, shipped with Node 24 and macOS) has Alberta **staying
+on UTC−6 after Nov 1, 2026**, with no fall-back. So 6 pm Nov 20 = `2026-11-21T00:00:00Z`, not the
+`01:00Z` the task files assumed. Code that uses luxon with `America/Edmonton` gets this right
+automatically.
 
 The expected numbers below come from a hand calculation with the formulas in
 `docs/tasks/abdul.md`. `tests/calibration.test.ts` (Task 4) checks them against the real
