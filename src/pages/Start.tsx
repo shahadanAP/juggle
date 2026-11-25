@@ -7,7 +7,7 @@ export function Start() {
   const { ready, stateLoading, loadError, reloadState } = useApp();
 
   return (
-    <div className="animate-rise">
+    <div>
       <PageHeader kicker="Set up" title="Build your plan" lead="Goals, courses, work, life and recruiting. About 10 minutes, and your answers are kept as you go." />
       {!ready || stateLoading ? (
         <LoadingState label="Getting setup ready…" rows={3} />

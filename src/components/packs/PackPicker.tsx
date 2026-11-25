@@ -55,7 +55,7 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
 
   if (packs.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+      <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
         No recruiting packs yet. You can add applications yourself.
       </p>
     );
@@ -95,14 +95,14 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
             <Card as="li" key={pack.id} className="p-3! sm:p-4!">
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
-                  <h3 className="font-bold break-words text-ink">{pack.title}</h3>
+                  <h3 className="font-semibold break-words text-ink">{pack.title}</h3>
                   <p className="nums text-sm text-ink-soft">
                     {pack.items.length} {pack.items.length === 1 ? 'deadline' : 'deadlines'}
                     {someAdded && missing > 0 ? ` · ${pack.items.length - missing} already in your plan` : ''}
                   </p>
                 </div>
                 {pack.items.length === 0 ? null : missing === 0 ? (
-                  <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-ok">
+                  <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ok">
                     <Icon name="check-circle" size={18} />
                     Added
                   </p>
@@ -128,13 +128,13 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
                       <li key={`${item.company}|${item.role}|${i}`} className="flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm">
                         <div className="min-w-0">
                           <p className="break-words text-ink">
-                            <span className="font-bold">{item.company}</span>, {item.role}
+                            <span className="font-medium">{item.company}</span>, {item.role}
                           </p>
                           <p className="text-ink-soft">
                             Due {formatDate(item.deadline, tz, { year: true })}
                             {Date.parse(item.deadline) < now ? ' · This date has passed' : ''}
                             {isInPlan(input, item) ? (
-                              <span className="font-bold text-ok">
+                              <span className="font-medium text-ok">
                                 {' · '}
                                 <Icon name="check" size={14} className="inline" /> In your plan
                               </span>
@@ -146,7 +146,7 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 font-bold text-brand-800 underline underline-offset-4"
+                            className="inline-flex min-h-11 max-w-full items-center gap-1.5 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 transition-colors hover:decoration-brand-800"
                           >
                             <Icon name="link" size={16} className="shrink-0" />
                             <span className="min-w-0 break-all">

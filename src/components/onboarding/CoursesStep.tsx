@@ -71,7 +71,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
       <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
 
       <section aria-labelledby="courses-list-title">
-        <h3 id="courses-list-title" className="font-display text-lg font-semibold text-ink">
+        <h3 id="courses-list-title" className="text-lg leading-snug font-semibold text-ink">
           Saved courses
         </h3>
         <div aria-live="polite">
@@ -95,7 +95,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
           ) : null}
         </div>
         {draft.courses.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+          <p className="mt-3 rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
             No courses yet. Add one below from your syllabus or by hand.
           </p>
         ) : (
@@ -108,7 +108,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
                 <Card as="li" key={c.id} className="p-3! sm:p-4!">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h4 className="font-bold text-ink">
+                      <h4 className="font-semibold text-ink">
                         {c.code}
                         {c.name ? <span className="font-normal text-ink-soft"> · {c.name}</span> : null}
                       </h4>
@@ -119,7 +119,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
                       <p className="text-sm text-ink-muted">{meetingSummary(c)}</p>
                     </div>
                     {isEditing ? (
-                      <p className="text-sm font-bold text-brand-800">Editing below</p>
+                      <p className="text-sm font-medium text-ink-soft">Editing below</p>
                     ) : (
                       <div className="flex gap-2">
                         <Button

@@ -190,7 +190,7 @@ export function OnboardingWizard() {
   const stepsWithErrors = stepErrors.map((n, i) => ({ n, i })).filter((x) => x.n > 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {mode === 'demo' ? (
         <Banner tone="info" title="You're in the demo">
           Building your own plan closes Priya&apos;s demo. Nothing from her semester is copied into yours.
@@ -253,8 +253,8 @@ export function OnboardingWizard() {
               type="button"
               aria-current={i === step ? 'step' : undefined}
               onClick={() => goTo(i)}
-              className={`min-h-11 rounded-full border px-3.5 text-sm font-bold ${
-                i === step ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft'
+              className={`pressable min-h-11 rounded-control border px-3.5 text-sm font-medium ${
+                i === step ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper'
               }`}
             >
               {name}
@@ -265,7 +265,7 @@ export function OnboardingWizard() {
       ) : null}
       {draft.visited > step ? (
         <p className="hidden text-sm sm:block">
-          <button type="button" className="min-h-11 font-bold text-brand-800 underline underline-offset-4" onClick={() => goTo(draft.visited)}>
+          <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 transition-colors hover:decoration-brand-800" onClick={() => goTo(draft.visited)}>
             Continue where you left off: {STEP_NAMES[draft.visited]}
           </button>
         </p>
@@ -292,11 +292,11 @@ export function OnboardingWizard() {
         </Card>
       ) : null}
 
-      <section aria-labelledby="step-title" className="animate-rise" key={step}>
-        <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-2xl font-semibold text-ink focus:outline-none">
+      <section aria-labelledby="step-title" key={step}>
+        <h2 id="step-title" ref={heading} tabIndex={-1} className="text-2xl leading-tight font-semibold text-ink focus:outline-none">
           {STEPS[step].title}
         </h2>
-        <p className="mt-1 mb-5 text-ink-soft">{STEPS[step].lead}</p>
+        <p className="mt-2 mb-6 text-ink-soft">{STEPS[step].lead}</p>
         <div ref={stepBody}>
           <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} />
         </div>
@@ -307,13 +307,13 @@ export function OnboardingWizard() {
       ) : null}
 
       {blockedNotice && stepErrors[step] > 0 ? (
-        <p id="step-blocked" tabIndex={-1} role="alert" className="flex items-start gap-1.5 text-sm font-bold text-over focus:outline-none">
+        <p id="step-blocked" tabIndex={-1} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over focus:outline-none">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>Fix the {stepErrors[step] === 1 ? 'item' : `${stepErrors[step]} items`} marked above to continue.</span>
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
         {step > 0 ? (
           <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={() => goTo(step - 1)}>
             Back
@@ -322,7 +322,7 @@ export function OnboardingWizard() {
           <span />
         )}
         {isLast ? (
-          <Button onClick={buildPlan} loading={build.status === 'building'} loadingText="Building your plan…" icon={<Icon name="sparkle" size={18} />}>
+          <Button onClick={buildPlan} loading={build.status === 'building'} loadingText="Building your plan…">
             Build my plan
           </Button>
         ) : (
