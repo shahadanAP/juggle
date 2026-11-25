@@ -81,7 +81,7 @@ describe('What if', () => {
     expect(within(before).getAllByRole('listitem')).toHaveLength(1);
     expect(within(before).getByText('Tight')).toBeInTheDocument();
     expect(within(after).getByText('Overloaded')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'What changed' })).toHaveTextContent('MOVED FNCE 341 midterm prep · Thu 2 pm → Sat 9 am');
+    expect(screen.getByRole('list', { name: 'What changed' })).toHaveTextContent('Moved: FNCE 341 midterm prep, Thu 2 pm to Sat 9 am');
     fireEvent.click(screen.getByRole('button', { name: 'Show all 3 weeks' }));
     expect(within(before).getAllByRole('listitem')).toHaveLength(3);
 

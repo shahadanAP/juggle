@@ -84,10 +84,17 @@ describe('diff and drafts', () => {
   it('writes diff lines and the unchanged protected line', () => {
     const input = testInput();
     expect(diffLines(movedResult(), input)).toEqual([
-      { tag: 'MOVED', key: 'm:prep:fnce#1', text: 'FNCE 341 midterm prep · Thu 2 pm → Sat 9 am' },
+      {
+        tag: 'MOVED',
+        key: 'm:prep:fnce#1',
+        text: 'FNCE 341 midterm prep · Thu 2 pm → Sat 9 am',
+        title: 'FNCE 341 midterm prep',
+        from: 'Thu 2 pm',
+        to: 'Sat 9 am',
+      },
     ]);
-    expect(unchangedLine(input)).toBe('🔒 Sunday family time');
-    expect(unchangedLine({ ...input, protectedBlocks: [] })).toBe('🔒 Your sleep hours');
+    expect(unchangedLine(input)).toBe('Sunday family time');
+    expect(unchangedLine({ ...input, protectedBlocks: [] })).toBe('Your sleep hours');
   });
 
   it('drafts a manager message for the named job, with dates and hours', () => {
