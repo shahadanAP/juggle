@@ -1,8 +1,8 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
 
 const CONTROL =
-  'block w-full min-h-11 rounded-xl border bg-paper-raised px-3.5 text-base text-ink placeholder:text-ink-muted ' +
-  'focus:outline-none focus-visible:border-brand-700 disabled:opacity-60';
+  'block w-full min-h-11 rounded-control border bg-paper-raised px-3.5 text-base text-ink placeholder:text-ink-muted ' +
+  'transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700 disabled:opacity-60';
 
 export interface FieldIds {
   id: string;
@@ -37,7 +37,7 @@ export function Field({ label, hint, error, id, hideLabel, className = '', child
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'block text-sm font-bold text-ink'}>
+      <label htmlFor={fieldId} className={hideLabel ? 'sr-only' : 'block text-sm font-medium text-ink'}>
         {label}
       </label>
       {hint ? (
@@ -47,7 +47,7 @@ export function Field({ label, hint, error, id, hideLabel, className = '', child
       ) : null}
       {children({ id: fieldId, describedBy, invalid: !!error })}
       {error ? (
-        <p id={errorId} className="flex items-start gap-1.5 text-sm font-bold text-over">
+        <p id={errorId} className="flex items-start gap-1.5 text-sm font-medium text-over">
           <span aria-hidden="true">!</span>
           <span>{error}</span>
         </p>
@@ -101,7 +101,7 @@ export function Select({ label, hint, error, id, hideLabel, containerClassName, 
           id={f.id}
           aria-describedby={f.describedBy}
           aria-invalid={f.invalid || undefined}
-          className={`${CONTROL} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20fill='none'%20stroke='%234a5450'%20stroke-width='2'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M6%209l6%206%206-6'/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_0.9rem_center] bg-no-repeat pr-10 ${f.invalid ? 'border-over' : 'border-line-strong'} ${className}`}
+          className={`${CONTROL} appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20fill='none'%20stroke='%234b5565'%20stroke-width='2'%20viewBox='0%200%2024%2024'%3E%3Cpath%20d='M6%209l6%206%206-6'/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_0.9rem_center] bg-no-repeat pr-10 ${f.invalid ? 'border-over' : 'border-line-strong'} ${className}`}
           {...rest}
         >
           {options.map((o) => (
@@ -134,7 +134,7 @@ export function Toggle({ label, description, checked, onChange, disabled, id, cl
   return (
     <div className={`flex min-h-11 items-start justify-between gap-4 ${className}`}>
       <div className="min-w-0 pt-2">
-        <label htmlFor={toggleId} className="block text-base font-bold text-ink">
+        <label htmlFor={toggleId} className="block text-base font-medium text-ink">
           {label}
         </label>
         {description ? (
@@ -155,12 +155,12 @@ export function Toggle({ label, description, checked, onChange, disabled, id, cl
       >
         <span
           aria-hidden="true"
-          className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors ${
+          className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-150 ${
             checked ? 'border-brand-700 bg-brand-700' : 'border-line-strong bg-paper-sunk'
           }`}
         >
           <span
-            className={`absolute h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            className={`absolute h-5 w-5 rounded-full bg-white shadow-card transition-transform duration-200 ease-out ${
               checked ? 'translate-x-[1.45rem]' : 'translate-x-1'
             }`}
           />

@@ -21,7 +21,7 @@ export function ProgressSteps({ steps, current, onStepClick, className = '' }: P
   return (
     <nav aria-label="Setup progress" className={className}>
       <p className="text-sm text-ink-soft">
-        <span className="font-bold text-ink">
+        <span className="font-semibold text-ink">
           Step {safe + 1} of {total}
         </span>
         <span aria-hidden="true"> · </span>
@@ -35,7 +35,7 @@ export function ProgressSteps({ steps, current, onStepClick, className = '' }: P
         aria-valuenow={safe + 1}
         aria-valuetext={`Step ${safe + 1} of ${total}: ${steps[safe]}`}
       >
-        <div className="h-full rounded-full bg-brand-700 transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        <div className="h-full origin-left rounded-full bg-brand-700 transition-transform duration-300 ease-out" style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
       <ol className="mt-3 hidden gap-2 sm:flex">
         {steps.map((step, i) => {
@@ -44,7 +44,7 @@ export function ProgressSteps({ steps, current, onStepClick, className = '' }: P
             <>
               <span
                 aria-hidden="true"
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                   state === 'done'
                     ? 'bg-brand-700 text-white'
                     : state === 'current'
@@ -64,7 +64,7 @@ export function ProgressSteps({ steps, current, onStepClick, className = '' }: P
                 <button
                   type="button"
                   onClick={() => onStepClick(i)}
-                  className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm hover:bg-paper-sunk"
+                  className="flex min-h-11 w-full items-center gap-2 rounded-control text-left text-sm transition-colors hover:bg-paper-sunk"
                 >
                   {content}
                 </button>

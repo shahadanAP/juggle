@@ -9,7 +9,7 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   description?: ReactNode;
   /** Buttons or links shown at the top-right (stacks under the title on phones). */
   actions?: ReactNode;
-  /** 'plain' (default) or 'quiet' (sunk paper, no border) for secondary content. */
+  /** 'plain' (default) or 'quiet' (sunk surface, no border) for secondary content. */
   tone?: 'plain' | 'quiet';
   as?: 'section' | 'div' | 'article' | 'li';
 }
@@ -30,14 +30,14 @@ export function Card({
   const surface =
     tone === 'quiet'
       ? 'bg-paper-sunk/70'
-      : 'border border-line bg-paper-raised shadow-[0_1px_0_rgb(29_36_34/0.04),0_8px_24px_-18px_rgb(29_36_34/0.25)]';
+      : 'border border-line bg-paper-raised shadow-card';
   return (
-    <Tag className={`rounded-2xl p-4 sm:p-5 ${surface} ${className}`} {...rest}>
+    <Tag className={`rounded-card p-4 sm:p-5 ${surface} ${className}`} {...rest}>
       {title || actions ? (
         <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            {title ? <H className="font-display text-lg leading-snug font-semibold text-ink">{title}</H> : null}
-            {description ? <p className="mt-0.5 text-sm text-ink-muted">{description}</p> : null}
+            {title ? <H className="text-[17px] leading-snug font-semibold text-ink">{title}</H> : null}
+            {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
         </div>

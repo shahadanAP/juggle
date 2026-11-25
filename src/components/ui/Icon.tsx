@@ -20,6 +20,7 @@ export type IconName =
   | 'trash'
   | 'sparkle'
   | 'plus'
+  | 'bolt'
   | 'camera'
   | 'upload'
   | 'copy'
@@ -98,6 +99,7 @@ const PATHS: Record<IconName, ReactNode> = {
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
   sparkle: <path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bolt: <path d="M13 3L5.5 13.5H12L11 21l7.5-10.5H12z" />,
   camera: <><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   upload: <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />,
   copy: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" /><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></>,

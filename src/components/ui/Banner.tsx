@@ -30,11 +30,11 @@ export function Banner({ tone = 'info', title, children, action, onDismiss, clas
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border px-3.5 py-3 ${t.cls} ${className}`}
+      className={`flex flex-wrap items-start gap-x-3 gap-y-2 rounded-control border px-4 py-3 ${t.cls} ${className}`}
     >
       <Icon name={t.icon} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1 text-sm leading-relaxed text-ink">
-        {title ? <p className="font-bold">{title}</p> : null}
+        {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div className={title ? 'mt-0.5 text-ink-soft' : ''}>{children}</div> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
@@ -42,7 +42,7 @@ export function Banner({ tone = 'info', title, children, action, onDismiss, clas
         <button
           type="button"
           onClick={onDismiss}
-          className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-soft hover:bg-black/5"
+          className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-soft transition-colors hover:bg-black/5"
           aria-label="Dismiss"
         >
           <Icon name="x" size={18} />
