@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { Icon } from './Icon';
 
 const CONTROL =
   'block w-full min-h-11 rounded-control border bg-paper-raised px-3.5 text-base text-ink placeholder:text-ink-muted ' +
@@ -48,7 +49,7 @@ export function Field({ label, hint, error, id, hideLabel, className = '', child
       {children({ id: fieldId, describedBy, invalid: !!error })}
       {error ? (
         <p id={errorId} className="flex items-start gap-1.5 text-sm font-medium text-over">
-          <span aria-hidden="true">!</span>
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : null}
