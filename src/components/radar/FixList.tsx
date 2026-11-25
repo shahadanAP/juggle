@@ -29,7 +29,7 @@ function targetLabel(fix: FixSuggestion, weeksByStart: Map<ISODate, WeekLoad>): 
 
 function Guidance({ text }: { text: string }) {
   return (
-    <li className="rounded-xl border border-line bg-paper px-3.5 py-3">
+    <li className="rounded-control border border-line bg-paper px-3 py-3">
       <p className="text-sm text-ink">{text}</p>
       <p className="mt-1 text-sm text-ink-soft">
         This week lists the unplaced hours with ranked options, like trimming a goal or asking to swap a shift.
@@ -65,8 +65,8 @@ export function FixList({
   }
 
   return (
-    <div id={id} className="mt-3 border-t border-line pt-3">
-      <h4 className="text-sm font-bold text-ink">Ways to start earlier</h4>
+    <div id={id} className="mt-3 border-t border-line pt-4">
+      <h4 className="text-sm font-semibold text-ink">Ways to start earlier</h4>
       {fixes.length === 0 ? (
         <ul className="mt-2">
           <Guidance text="No earlier week has room for this week's prep." />
@@ -86,16 +86,16 @@ export function FixList({
             const targetShort = targetWeek ? `Week ${targetWeek.weekNumber}` : 'that week';
             const justApplied = status?.kind === 'applied';
             return (
-              <li key={key} className="rounded-xl border border-line bg-paper px-3.5 py-3">
+              <li key={key} className="rounded-control border border-line bg-paper px-3 py-3">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-ink">{fix.text}</p>
+                    <p className="text-sm font-medium text-ink">{fix.text}</p>
                     <p className="nums mt-0.5 text-sm text-ink-soft">
                       Moves {formatHours(fix.hoursMoved)} into {target}
                     </p>
                   </div>
                   {pinned > 0 && !justApplied ? (
-                    <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-ok">
+                    <p className="nums inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ok">
                       <Icon name="check-circle" size={18} />
                       {formatHours(pinned)} pinned in {targetShort}
                     </p>

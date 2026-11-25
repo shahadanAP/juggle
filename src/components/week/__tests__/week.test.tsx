@@ -74,7 +74,7 @@ describe('This week', () => {
     expect(within(tue).getByText('est.')).toBeInTheDocument();
     expect(within(tue).getByText('5 – 9 pm')).toBeInTheDocument();
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
-    expect(within(day(/^Sun/)).getByText('🔒 Sunday family time')).toBeInTheDocument();
+    expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
     expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();
@@ -299,8 +299,8 @@ describe('Rebalance card', () => {
     await addInterview();
     const card = screen.getByRole('region', { name: 'Your plan changed' });
     const lines = within(card).getByRole('list', { name: 'What changed' });
-    expect(lines).toHaveTextContent('MOVED FNCE 341 midterm prep · Thu 2 pm → Sat 9 am');
-    expect(lines).toHaveTextContent('UNCHANGED 🔒 Sunday family time');
+    expect(lines).toHaveTextContent('Moved: FNCE 341 midterm prep · Thu 2 pm → Sat 9 am');
+    expect(lines).toHaveTextContent('Unchanged: Sunday family time (protected time, never moved)');
     expect(within(card).getByText('Writing explanation…')).toBeInTheDocument();
     expect(within(card).getByText(/You added RBC interview/)).toBeInTheDocument();
     expect(card.querySelector('h2')).toHaveFocus();

@@ -11,7 +11,7 @@ export function Review() {
 
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="Weekly review" title="How did the week go?" />
         <EmptyState
           title="No plan yet"

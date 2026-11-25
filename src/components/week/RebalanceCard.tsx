@@ -70,47 +70,45 @@ export function RebalanceCard({
   const text = explanation?.text ?? streamed;
   const writing = !explanation && !!change;
 
+  const { moved, added, removed } = result.diff;
+  const counts = [
+    moved.length > 0 ? `${moved.length} moved` : null,
+    added.length > 0 ? `${added.length} added` : null,
+    removed.length > 0 ? `${removed.length} removed` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
-    <section
-      aria-labelledby="rebalance-title"
-      className="animate-rise rounded-2xl border border-brand-700/40 bg-paper-raised p-4 shadow-[0_1px_0_rgb(29_36_34/0.04),0_12px_32px_-20px_rgb(15_118_110/0.45)] sm:p-5"
-    >
-      <div className="mb-3 flex items-start gap-3">
-        <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-800">
-          <Icon name="refresh" size={18} />
-        </span>
-        <div className="min-w-0">
-          <h2 ref={heading} id="rebalance-title" tabIndex={-1} className="font-display text-lg leading-snug font-semibold text-ink focus:outline-none">
-            Your plan changed
-          </h2>
-          {summary ? <p className="mt-0.5 text-sm text-ink-soft">{summary}</p> : null}
-        </div>
-      </div>
+    <section aria-labelledby="rebalance-title" className="rounded-card border border-brand-200 bg-paper-raised p-4 shadow-card sm:p-5">
+      <h2 ref={heading} id="rebalance-title" tabIndex={-1} className="text-lg leading-snug font-semibold text-ink focus:outline-none">
+        Your plan changed
+      </h2>
+      {summary ? <p className="mt-1 text-sm text-ink-soft">{summary}</p> : null}
 
       {result.diff.protectedTouched ? (
-        <Banner tone="error" title="Protected time was changed" className="mb-3">
+        <Banner tone="error" title="Protected time was changed" className="mt-4">
           This shouldn&apos;t happen. Undo this change to keep your protected time, and let us know.
         </Banner>
       ) : null}
 
-      <DiffList lines={lines} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />
+      <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 className="text-sm font-semibold text-ink">In your plan</h3>
+          {counts ? <p className="nums text-[13px] text-ink-muted">{counts}</p> : null}
+        </div>
+        <DiffList lines={lines} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />
+      </div>
 
       {change || explanation ? (
-        <div className="mt-4 rounded-xl bg-paper-sunk/70 px-3.5 py-3" aria-live="polite" aria-busy={writing || undefined}>
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-ink-muted">
-            <Icon name="sparkle" size={14} />
-            Why
-          </p>
-          {text ? (
-            <p className="text-ink">{text}</p>
-          ) : (
-            <p className="animate-shimmer text-ink-soft">Writing explanation…</p>
-          )}
+        <div className="mt-4 border-l-2 border-line-strong pl-3" aria-live="polite" aria-busy={writing || undefined}>
+          <p className="mb-1 text-[13px] font-medium text-ink-muted">Why</p>
+          {text ? <p className="text-ink">{text}</p> : <p className="animate-shimmer text-ink-soft">Writing explanation…</p>}
           {explanation?.source === 'template' ? <p className="mt-1.5 text-xs text-ink-muted">Standard explanation</p> : null}
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         <Button onClick={onAccept} icon={<Icon name="check" size={18} />}>
           Accept
         </Button>

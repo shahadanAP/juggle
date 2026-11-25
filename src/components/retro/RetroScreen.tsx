@@ -41,7 +41,7 @@ export function RetroScreen({ state }: { state: UserState }) {
   const data = view.data;
   if (!data) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <ErrorState title="Your look-back didn't load" message={view.error} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
@@ -50,7 +50,7 @@ export function RetroScreen({ state }: { state: UserState }) {
 
   if (data.plannedH <= 0 && data.doneH <= 0 && data.estimateAccuracy.length === 0) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <EmptyState
           icon="star"
@@ -72,7 +72,7 @@ export function RetroScreen({ state }: { state: UserState }) {
   const pct = Number.isFinite(data.completionPct) ? Math.round(data.completionPct) : 0;
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       {header}
       <Card title="Hours">
         <dl className="nums grid grid-cols-3 gap-3">
@@ -80,7 +80,7 @@ export function RetroScreen({ state }: { state: UserState }) {
           <Stat label="Done" value={formatHours(data.doneH)} />
           <Stat label="Completed" value={`${pct}%`} />
         </dl>
-        <div role="img" aria-label={`${pct}% of planned hours done`} className="mt-4 h-3 overflow-hidden rounded-full bg-paper-sunk">
+        <div role="img" aria-label={`${pct}% of planned hours done`} className="mt-4 h-2.5 overflow-hidden rounded-full bg-paper-sunk">
           <div className="h-full rounded-full bg-brand-700" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
         </div>
         <p className="mt-2 text-sm text-ink-soft">Only hours you checked in or reviewed count as done, so the real number may be higher.</p>
@@ -94,11 +94,11 @@ export function RetroScreen({ state }: { state: UserState }) {
             {data.goals.map((g) => (
               <li key={g.goalId} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-ink">{g.title}</p>
+                  <p className="font-medium text-ink">{g.title}</p>
                   <p className="text-sm text-ink-soft">{g.note}</p>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-bold whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold whitespace-nowrap ${
                     g.hit ? 'border-ok-line bg-ok-bg text-ok' : 'border-line-strong bg-paper-sunk text-ink-soft'
                   }`}
                 >
@@ -115,7 +115,7 @@ export function RetroScreen({ state }: { state: UserState }) {
         {data.estimateAccuracy.length === 0 ? (
           <p className="text-sm text-ink-soft">
             Review a week and the comparison shows up here.{' '}
-            <Link to="/review" className="inline-flex min-h-11 items-center font-bold text-brand-800 underline underline-offset-2">
+            <Link to="/review" className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-2">
               Weekly review
             </Link>
           </p>
@@ -123,7 +123,7 @@ export function RetroScreen({ state }: { state: UserState }) {
           <ul className="divide-y divide-line">
             {data.estimateAccuracy.map((e) => (
               <li key={e.key} className="py-2.5 first:pt-0 last:pb-0">
-                <p className="font-bold text-ink">{PACE_LABEL[e.key] ?? e.key}</p>
+                <p className="font-medium text-ink">{PACE_LABEL[e.key] ?? e.key}</p>
                 <p className="nums text-sm text-ink-soft">
                   Planned {formatHours(e.plannedH)}, took {formatHours(e.actualH)}. {accuracyWords(e.plannedH, e.actualH)}
                 </p>
@@ -138,9 +138,9 @@ export function RetroScreen({ state }: { state: UserState }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col-reverse">
+    <div className="flex flex-col-reverse gap-1">
       <dt className="text-sm text-ink-soft">{label}</dt>
-      <dd className="font-display text-2xl font-semibold text-ink">{value}</dd>
+      <dd className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink">{value}</dd>
     </div>
   );
 }

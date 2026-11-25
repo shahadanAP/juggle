@@ -35,7 +35,7 @@ export function CheckInResult({ input, checkin, result, today, canUndo, focus, o
 
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <h3 ref={heading} tabIndex={-1} className="flex items-center gap-2 font-bold text-ink focus:outline-none">
+      <h3 ref={heading} tabIndex={-1} className="flex items-center gap-2 font-semibold text-ink focus:outline-none">
         <Icon name="check-circle" size={18} className="shrink-0 text-ok" />
         Checked in: {answerCounts(checkin.results)}
       </h3>
@@ -45,7 +45,7 @@ export function CheckInResult({ input, checkin, result, today, canUndo, focus, o
       {summary.unplacedH > 0 ? (
         <p className="mt-1 text-sm text-ink-soft">
           Juggle won&apos;t drop it.{' '}
-          <Link to="/week" className="inline-flex min-h-11 items-center font-bold text-brand-800 underline underline-offset-2">
+          <Link to="/week" className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-2">
             See the options on This week
           </Link>
         </p>
@@ -57,7 +57,7 @@ export function CheckInResult({ input, checkin, result, today, canUndo, focus, o
       ) : null}
       {lines.length > 0 ? (
         <details className="mt-2">
-          <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold text-brand-800">
+          <summary className="nums min-h-11 cursor-pointer py-2.5 text-sm font-medium text-brand-800">
             What changed ({lines.length})
           </summary>
           <DiffList lines={lines} className="mt-1" />

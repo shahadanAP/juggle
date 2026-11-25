@@ -73,7 +73,7 @@ export function clashes(input: PlannerInput, weekStart: ISODate, at: { start: IS
   const e = Date.parse(at.end);
   return itemsForWeek(input, null, weekStart)
     .filter((i) => s < Date.parse(i.end) && Date.parse(i.start) < e)
-    .map((i) => (i.kind === 'protected' ? `🔒 ${i.title}` : i.kind === 'shift' ? `your ${i.title} shift` : i.title));
+    .map((i) => (i.kind === 'protected' ? `protected time (${i.title})` : i.kind === 'shift' ? `your ${i.title} shift` : i.title));
 }
 
 /** A day and start time in the week where the hours fit around everything fixed; Saturday 10 am if nothing fits. */

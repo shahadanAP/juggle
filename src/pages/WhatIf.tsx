@@ -11,7 +11,7 @@ export function WhatIf() {
 
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="What if" title="Try a change first" />
         <EmptyState
           icon="compare"

@@ -35,7 +35,7 @@ function forecastErrorMessage(err: unknown): string {
 
 /**
  * Crunch Radar (`/`, home once there's a plan). One row per week from `computeWeeklyLoad`, with
- * status (icon + word), load bar, hours, "est.", ⚡ same-day flags, and for upcoming red weeks the top
+ * status (icon + word), load bar, hours, "est.", same-day flags (bolt icon), and for upcoming red weeks the top
  * items plus "See fixes" from `suggestFixes`.
  *
  * Apply a fix: the moved prep chunks are pinned into free time in the earlier week (see
@@ -198,10 +198,10 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
   const previewHint =
     import.meta.env.DEV && usingMocks ? (
-      <p className="mb-4 flex items-start gap-2 rounded-xl border border-dashed border-tight-line bg-tight-bg/60 px-3.5 py-2.5 text-sm text-ink-soft">
-        <Icon name="sparkle" size={16} className="mt-0.5 shrink-0 text-tight" />
+      <p className="mb-6 flex items-start gap-2 rounded-control border border-dashed border-line-strong bg-paper-sunk px-3 py-2 text-sm text-ink-soft">
+        <Icon name="info" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
         <span>
-          <span className="font-bold text-ink">Preview data.</span> Some planning code isn&apos;t merged yet, so these
+          <span className="font-medium text-ink">Preview data</span>: some planning code isn&apos;t merged yet, so these
           weeks come from sample estimates (dev builds only).
         </span>
       </p>
@@ -209,7 +209,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
   if (isEmpty || !input) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <EmptyState
           title="No weeks to forecast yet"
@@ -222,7 +222,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
   if (forecast.error) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <ErrorState title="Your forecast didn't load" message={forecast.error} onRetry={() => setAttempt((n) => n + 1)} />
       </div>
@@ -231,7 +231,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
   if (weeks.length === 0) {
     return (
-      <div className="animate-rise">
+      <div>
         {header}
         <EmptyState
           title="No weeks to forecast yet"
@@ -245,6 +245,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
   const pastOpen = showPast || semesterOver;
   const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
 
+  const firstAhead = aheadWeeks[0]?.weekStart;
   const renderRow = (week: WeekLoad) => {
     const timing = weekTiming(week.weekStart, currentWeekStart);
     const canFix = week.status === 'red' && timing !== 'past';
@@ -260,6 +261,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
         fixesOpen={open}
         onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
         showMessageLink={canFix && hasJob}
+        labelLine={week.weekStart === firstAhead}
         fixPanel={
           canFix && open ? (
             <FixList
@@ -280,18 +282,20 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
   };
 
   return (
-    <div className="animate-rise">
+    <div>
       {header}
       {previewHint}
-      <div className="space-y-4">
+      <div className="space-y-6">
         <RadarSummary summary={summary} semesterOver={semesterOver} />
         <WorkCapBanner messages={capMessages} />
-        <RadarLegend />
 
         <section aria-labelledby="radar-weeks-title">
-          <h2 id="radar-weeks-title" className="mb-3 font-display text-lg font-semibold text-ink">
-            Week by week
-          </h2>
+          <div className="mb-4 space-y-2">
+            <h2 id="radar-weeks-title" className="text-lg font-semibold text-ink">
+              Week by week
+            </h2>
+            <RadarLegend />
+          </div>
 
           {pastWeeks.length > 0 && !semesterOver ? (
             <button
@@ -299,9 +303,9 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
               onClick={() => setShowPast((v) => !v)}
               aria-expanded={pastOpen}
               aria-controls="radar-past-weeks"
-              className="mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-ink-soft hover:bg-paper-sunk -ml-2"
+              className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper-sunk"
             >
-              <Icon name="arrow-right" size={16} className={`transition-transform ${pastOpen ? 'rotate-90' : ''}`} />
+              <Icon name="arrow-right" size={16} className={`transition-transform duration-150 ease-out ${pastOpen ? 'rotate-90' : ''}`} />
               {pastOpen ? 'Hide earlier weeks' : `Show ${plural(pastWeeks.length, 'earlier week')}`}
             </button>
           ) : null}
@@ -321,7 +325,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
         </section>
 
         {aheadWeeks.length > 0 ? (
-          <p className="text-center text-sm text-ink-muted">
+          <p className="nums text-center text-sm text-ink-muted">
             Last week of term: {formatWeekLabel(weeks[weeks.length - 1].weekNumber, weeks[weeks.length - 1].weekStart)}
           </p>
         ) : null}

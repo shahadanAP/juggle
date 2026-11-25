@@ -62,7 +62,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
 
   if (!schedule || !weekStart) {
     return (
-      <div className="animate-rise">
+      <div>
         {HEADER}
         <EmptyState
           title="Nothing to review yet"
@@ -82,7 +82,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       {HEADER}
       <Select
         label="Week to review"
@@ -247,7 +247,7 @@ function ReviewForm({
 
       {error ? <ErrorState title="Your review wasn't saved" message={error} /> : null}
       {/* Stays in reach on a long list (above the phone's bottom navigation). */}
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap gap-2 rounded-2xl border border-line bg-paper-raised p-2.5 shadow-[0_8px_24px_-12px_rgb(29_36_34/0.35)] sm:bottom-4">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap gap-2 rounded-card border border-line bg-paper-raised p-2 shadow-float sm:bottom-4">
         <Button type="submit" size="sm" icon={<Icon name="check" size={16} />}>
           Save review
         </Button>
@@ -315,16 +315,16 @@ function SavedCard({ saved, input, onUndo }: { saved: SavedReview; input: Planne
   const lines = saved.diff ? diffLines({ schedule: saved.schedule, diff: saved.diff }, input) : [];
   const changed = saved.changes.length > 0;
   return (
-    <section aria-labelledby="review-saved" className="rounded-2xl border border-ok-line bg-ok-bg/60 p-4 sm:p-5">
-      <h2 ref={heading} id="review-saved" tabIndex={-1} className="flex items-center gap-2 font-display text-lg font-semibold text-ink focus:outline-none">
+    <section aria-labelledby="review-saved" className="rounded-card border border-ok-line bg-ok-bg/50 p-4 sm:p-5">
+      <h2 ref={heading} id="review-saved" tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-ink focus:outline-none">
         <Icon name="check-circle" className="shrink-0 text-ok" />
-        {changed ? "Next week's estimates adjusted." : 'Review saved.'}
+        {changed ? "Next week's estimates adjusted" : 'Review saved'}
       </h2>
       {changed ? (
         <ul className="mt-2 space-y-1.5" aria-label="Estimates that changed">
           {saved.changes.map((c) => (
             <li key={c.key} className="text-ink">
-              <span className="font-bold">{PACE_LABEL[c.key]}:</span> {paceWords(c.from)} → {paceWords(c.to)}
+              <span className="font-medium">{PACE_LABEL[c.key]}:</span> {paceWords(c.from)} → {paceWords(c.to)}
             </li>
           ))}
         </ul>
@@ -333,7 +333,7 @@ function SavedCard({ saved, input, onUndo }: { saved: SavedReview; input: Planne
       )}
       {saved.replan === 'done' ? (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-bold text-ink">In your plan</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">In your plan</h3>
           <DiffList lines={lines} />
         </div>
       ) : null}
@@ -369,7 +369,7 @@ function ReviewedCard({ review, blocks, tz, justSaved }: { review: WeeklyReview;
         <ul className="divide-y divide-line">
           {groups.map((g) => (
             <li key={g.taskId} className="py-2.5">
-              <p className="font-bold text-ink">
+              <p className="font-medium text-ink">
                 {g.title}
                 {review.actualHours[g.taskId] !== undefined ? (
                   <span className="nums font-normal text-ink-soft">

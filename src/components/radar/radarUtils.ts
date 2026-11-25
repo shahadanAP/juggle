@@ -10,7 +10,7 @@ export function weekTiming(weekStart: ISODate, currentWeekStart: ISODate): WeekT
   return 'upcoming';
 }
 
-/** Titles of graded items due on each local date (for the ⚡ same-day flags). */
+/** Titles of graded items due on each local date (for the same-day flags). */
 export function dueItemsByDate(input: PlannerInput): Map<ISODate, string[]> {
   const tz = input.profile.timezone;
   const map = new Map<ISODate, string[]>();

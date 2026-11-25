@@ -83,7 +83,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
 
   if (weeks.length === 0) {
     return (
-      <div className="animate-rise">
+      <div>
         {HEADER}
         <EmptyState
           icon="compare"
@@ -184,7 +184,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
   const lines = preview ? diffLines({ schedule: state.schedule ?? { blocks: [], unplaced: [], options: [] }, diff: preview.result.diff }, input) : [];
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       {HEADER}
 
       {waiting && applied ? (
@@ -206,7 +206,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
         />
       ) : (
         <Banner tone="info">
-          <span className="font-bold">Nothing here is saved.</span> Your plan changes only if you tap Apply, and you can undo that too.
+          <span className="font-medium">Nothing here is saved.</span> Your plan changes only if you tap Apply, and you can undo that too.
         </Banner>
       )}
       {notice ? (
@@ -216,7 +216,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
       ) : null}
 
       <section aria-labelledby="whatif-pick">
-        <h2 id="whatif-pick" className="mb-3 font-display text-lg font-semibold text-ink">
+        <h2 id="whatif-pick" className="mb-3 text-lg font-semibold text-ink">
           What would change?
         </h2>
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -228,13 +228,13 @@ export function WhatIfScreen({ state }: { state: UserState }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => choose(k.kind)}
-                  className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
+                  className={`pressable flex min-h-16 w-full items-center gap-3 rounded-control border px-4 py-3 text-left ${
                     on ? 'border-brand-700 bg-brand-50' : 'border-line bg-paper-raised hover:border-brand-700 hover:bg-brand-50'
                   }`}
                 >
                   <Icon name={k.icon} size={20} className="shrink-0 text-brand-800" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-ink">{k.title}</span>
+                    <span className="block font-medium text-ink">{k.title}</span>
                     <span className="block text-sm text-ink-soft">{k.text}</span>
                   </span>
                   {on ? <Icon name="check" size={18} className="shrink-0 text-brand-800" /> : null}
@@ -277,21 +277,21 @@ export function WhatIfScreen({ state }: { state: UserState }) {
       {problem ? <ErrorState title={problem.title} message={problem.message} /> : null}
 
       {preview ? (
-        <section aria-labelledby="whatif-result" className="rounded-2xl border border-brand-700/40 bg-paper-raised p-4 sm:p-5">
-          <h2 ref={resultHeading} id="whatif-result" tabIndex={-1} className="font-display text-lg font-semibold text-ink focus:outline-none">
+        <section aria-labelledby="whatif-result" className="rounded-card border border-brand-200 bg-paper-raised p-4 shadow-card sm:p-5">
+          <h2 ref={resultHeading} id="whatif-result" tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
             Before and after
           </h2>
-          <p className="mt-0.5 text-sm text-ink-soft">{preview.summary} Not saved.</p>
-          <ul className="mt-2 mb-4 space-y-1" aria-label="In short">
+          <p className="mt-1 text-sm text-ink-soft">{preview.summary} Not saved.</p>
+          <ul className="mt-3 mb-4 space-y-1" aria-label="In short">
             {comparisonLines(pairWeeks(preview.result.before, preview.result.after)).map((l) => (
-              <li key={l} className="nums font-bold text-ink">
+              <li key={l} className="nums font-medium text-ink">
                 {l}
               </li>
             ))}
           </ul>
           <CompareRadar before={preview.result.before} after={preview.result.after} />
 
-          <h3 className="mt-5 mb-2 font-display text-base font-semibold text-ink">What would move in your plan</h3>
+          <h3 className="mt-6 mb-2 text-sm font-semibold text-ink">What would move in your plan</h3>
           {preview.result.diff.protectedTouched ? (
             <Banner tone="error" title="Protected time would change" className="mb-3">
               This shouldn&apos;t happen, so this change can&apos;t be applied. Please let us know.
@@ -459,7 +459,7 @@ function DueForm({ input, values, errors, onChange }: { input: PlannerInput; val
   const tz = tzOf(input);
   const options: DueOption[] = movableDeliverables(input, nowIso());
   if (options.length === 0) {
-    return <p className="rounded-xl bg-paper-sunk px-4 py-3 text-ink-soft">No upcoming graded items to move.</p>;
+    return <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">No upcoming graded items to move.</p>;
   }
   const picked = options.find((o) => o.deliverable.id === values.deliverableId)?.deliverable;
   return (
@@ -516,12 +516,12 @@ function AppliedCard({
     heading.current?.focus();
   }, [result]);
   return (
-    <section aria-labelledby="whatif-applied" className="rounded-2xl border border-ok-line bg-ok-bg/60 p-4 sm:p-5">
-      <h2 ref={heading} id="whatif-applied" tabIndex={-1} className="flex items-center gap-2 font-display text-lg font-semibold text-ink focus:outline-none">
+    <section aria-labelledby="whatif-applied" className="rounded-card border border-ok-line bg-ok-bg/50 p-4 sm:p-5">
+      <h2 ref={heading} id="whatif-applied" tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-ink focus:outline-none">
         <Icon name="check-circle" className="shrink-0 text-ok" />
         Applied to your plan
       </h2>
-      <p className="mt-0.5 mb-3 text-sm text-ink-soft">{summary}</p>
+      <p className="mt-1 mb-4 text-sm text-ink-soft">{summary}</p>
       <DiffList lines={diffLines(result, input)} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" onClick={onKeep} icon={<Icon name="check" size={16} />}>

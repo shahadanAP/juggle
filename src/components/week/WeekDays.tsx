@@ -4,12 +4,16 @@ import { Icon } from '../ui';
 import type { WeekItem } from './weekModel';
 import { itemKindLabel } from './weekText';
 
+/**
+ * Each kind has its own left rule, like coloured tabs in a planner, but every item also prints its
+ * kind as a word. Only study blocks (the plan Juggle made, which you can pin) carry the pen blue.
+ */
 const SURFACE: Record<WeekItem['kind'], string> = {
   block: 'border-l-brand-700 bg-paper-raised',
-  class: 'border-l-info bg-info-bg/60',
-  shift: 'border-l-tight bg-tight-bg/50',
-  protected: 'border-l-ink-soft bg-paper-sunk',
-  event: 'border-l-over bg-over-bg/50',
+  class: 'border-l-ink-soft bg-paper-raised',
+  shift: 'border-l-ink-muted bg-paper-sunk/60',
+  protected: 'border-l-line-strong bg-paper-sunk',
+  event: 'border-l-ink bg-paper-raised',
 };
 
 export interface WeekDaysProps {
@@ -36,17 +40,17 @@ export function WeekDays({ days, tz, today, movedFrom, addedIds, pinDisabled, on
           <section
             key={day.date}
             aria-labelledby={headId}
-            className={`min-w-0 rounded-2xl md:rounded-xl md:border md:p-1.5 ${isToday ? 'md:border-brand-700/50 md:bg-brand-50/40' : 'md:border-line md:bg-paper/60'}`}
+            className={`min-w-0 md:rounded-card md:border md:p-2 ${isToday ? 'md:border-brand-200 md:bg-paper-raised md:shadow-card' : 'md:border-line md:bg-paper-raised/50'}`}
           >
-            <h3 id={headId} className="mb-2 flex items-baseline gap-2 px-1 md:flex-col md:gap-0">
-              <span className="font-display text-base font-semibold text-ink md:text-sm">{formatDate(day.date, tz, { weekday: true }).split(',')[0]}</span>{' '}
-              <span className="text-sm text-ink-soft md:text-xs">{formatDate(day.date, tz, { weekday: false })}</span>{' '}
-              {isToday ? (
-                <span className="rounded-full bg-brand-700 px-2 py-0.5 text-xs font-bold text-white md:mt-1 md:self-start">Today</span>
-              ) : null}
+            <h3 id={headId} className="mb-2 flex items-baseline gap-2 px-1 md:flex-col md:gap-0.5">
+              <span className="text-base font-semibold text-ink md:text-sm">
+                <span className={isToday ? 'highlight' : undefined}>{formatDate(day.date, tz, { weekday: true }).split(',')[0]}</span>
+              </span>{' '}
+              <span className="nums text-sm text-ink-soft md:text-xs">{formatDate(day.date, tz, { weekday: false })}</span>{' '}
+              {isToday ? <span className="text-sm font-medium text-ink md:text-xs">Today</span> : null}
             </h3>
             {day.items.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line-strong px-3 py-3 text-sm text-ink-muted">Free day. Nothing planned.</p>
+              <p className="rounded-control border border-dashed border-line-strong px-3 py-3 text-sm text-ink-muted">Free day. Nothing planned.</p>
             ) : (
               <ul className="space-y-1.5">
                 {day.items.map((item) => (
@@ -87,29 +91,30 @@ function ItemCard({
 }) {
   const projected = item.kind === 'shift' && item.projected;
   const changed = !!movedFrom || added;
-  const border = projected ? 'border-dashed border-line-strong' : changed ? 'border-tight-line' : 'border-line';
+  const border = projected ? 'border-dashed border-line-strong' : changed ? 'border-brand-200' : 'border-line';
   return (
     <div
-      className={`rounded-xl border border-l-4 px-3 py-2 md:px-2 ${border} ${SURFACE[item.kind]} ${changed ? 'ring-2 ring-tight-line/60' : ''}`}
+      className={`rounded-control border border-l-[3px] px-3 py-2 md:px-2 ${border} ${SURFACE[item.kind]} ${changed ? 'ring-2 ring-brand-100' : ''}`}
       data-kind={item.kind}
     >
       {/* Phones: details left, Pin on the right. Desktop columns: Pin under the details. */}
       <div className="flex items-start justify-between gap-2 md:block">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-bold text-ink-soft">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-ink-muted">
             <span>{itemKindLabel(item)}</span>
-            {projected ? <span className="rounded border border-dashed border-line-strong px-1 font-bold text-ink-muted">est.</span> : null}
-            {movedFrom ? <span className="rounded bg-tight-bg px-1 text-tight">Moved</span> : null}
-            {added ? <span className="rounded bg-ok-bg px-1 text-ok">New</span> : null}
+            {projected ? <span className="rounded-[4px] border border-dashed border-line-strong px-1 text-ink-muted">est.</span> : null}
+            {movedFrom ? <span className="rounded-[4px] bg-brand-50 px-1 text-brand-800">Moved</span> : null}
+            {added ? <span className="rounded-[4px] bg-brand-50 px-1 text-brand-800">New</span> : null}
           </p>
-          <p className="mt-0.5 text-sm leading-snug font-bold break-words text-ink">
-            {item.kind === 'protected' ? `🔒 ${item.title}` : item.title}
+          <p className="mt-0.5 text-sm leading-snug font-medium break-words text-ink">
+            {item.kind === 'protected' ? <Icon name="lock" size={14} className="mr-1 inline -translate-y-px text-ink-muted" /> : null}
+            {item.title}
           </p>
           <p className="nums text-sm text-ink-soft md:text-xs">{formatTimeRange(item.start, item.end, tz)}</p>
           {item.kind === 'class' ? <p className="truncate text-xs text-ink-muted">{item.detail}</p> : null}
           {movedFrom ? <p className="text-xs text-ink-soft">Was {formatDayTime(movedFrom, tz)}</p> : null}
           {item.kind === 'block' && item.block.pinned && !item.block.done ? (
-            <p className="mt-0.5 text-xs font-bold text-brand-800">Pinned — Juggle won&apos;t move this</p>
+            <p className="mt-0.5 text-xs font-medium text-brand-800">Pinned — Juggle won&apos;t move this</p>
           ) : null}
         </div>
         {item.kind === 'block' ? (
@@ -123,7 +128,7 @@ function ItemCard({
 function PinControl({ block, disabled, onToggle }: { block: PlanBlock; disabled: boolean; onToggle: () => void }) {
   if (block.done) {
     return (
-      <p className="flex shrink-0 items-center gap-1 pt-0.5 text-xs font-bold text-ok md:mt-1">
+      <p className="flex shrink-0 items-center gap-1 pt-0.5 text-xs font-medium text-ok md:mt-1">
         <Icon name="check" size={12} />
         Done
       </p>
@@ -136,7 +141,7 @@ function PinControl({ block, disabled, onToggle }: { block: PlanBlock; disabled:
       disabled={disabled}
       aria-label={`${block.pinned ? 'Unpin' : 'Pin'} ${block.title}`}
       title={disabled ? 'Accept or undo the change first' : undefined}
-      className="-my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-bold text-brand-800 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 md:-mx-1 md:my-0 md:justify-start md:px-1 md:text-xs"
+      className="-my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-control px-2 text-sm font-medium text-brand-800 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 md:-mx-1 md:my-0 md:justify-start md:px-1 md:text-xs"
     >
       {block.pinned ? 'Unpin' : 'Pin'}
     </button>

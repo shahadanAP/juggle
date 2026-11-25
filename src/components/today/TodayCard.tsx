@@ -132,13 +132,13 @@ function TodayView({ state }: { state: UserState }) {
   return (
     <section
       aria-labelledby="today-title"
-      className="mb-8 rounded-2xl border border-line bg-paper-raised p-4 shadow-[0_1px_0_rgb(29_36_34/0.04),0_8px_24px_-18px_rgb(29_36_34/0.25)] sm:p-5"
+      className="mb-8 rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="today-title" className="font-display text-xl leading-snug font-semibold text-ink">
+        <h2 id="today-title" className="text-xl leading-snug font-semibold text-ink">
           Today, {formatDate(today, tz)}
         </h2>
-        <a href="#crunch-radar" className="inline-flex min-h-11 items-center text-sm font-bold text-brand-800 underline underline-offset-2">
+        <a href="#crunch-radar" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-800 underline underline-offset-2">
           To the radar
         </a>
       </div>
@@ -221,10 +221,10 @@ function TodayView({ state }: { state: UserState }) {
       ) : null}
 
       {!pendingCheckin && !showForm ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
           {checkedIn ? (
             <p className="min-w-0 text-sm text-ink">
-              <span className="inline-flex items-center gap-1.5 font-bold text-ok">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ok">
                 <Icon name="check-circle" size={18} />
                 Checked in today
               </span>
@@ -268,7 +268,7 @@ function statusWord(item: WeekItem, answers: Record<string, CheckInAnswer>): str
 function DayList({ items, tz, now, answers }: { items: WeekItem[]; tz: string; now: string; answers: Record<string, CheckInAnswer> }) {
   const [showAll, setShowAll] = useState(false);
   if (items.length === 0) {
-    return <p className="rounded-xl border border-dashed border-line-strong px-3 py-3 text-sm text-ink-muted">Nothing planned today.</p>;
+    return <p className="rounded-control border border-dashed border-line-strong px-3 py-3 text-sm text-ink-muted">Nothing planned today.</p>;
   }
   // What's on now and next first; the rest of the day is one tap away.
   const ahead = items.filter((i) => Date.parse(i.end) > Date.parse(now));
@@ -286,14 +286,15 @@ function DayList({ items, tz, now, answers }: { items: WeekItem[]; tz: string; n
                   {formatTimeRange(item.start, item.end, tz)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block leading-snug font-bold break-words ${past ? 'text-ink-soft' : 'text-ink'}`}>
-                    {item.kind === 'protected' ? `🔒 ${item.title}` : item.title}
+                  <span className={`block leading-snug font-medium break-words ${past ? 'text-ink-soft' : 'text-ink'}`}>
+                    {item.kind === 'protected' ? <Icon name="lock" size={14} className="mr-1 inline -translate-y-px text-ink-muted" /> : null}
+                    {item.title}
                   </span>
                   <span className="text-xs text-ink-muted">
                     {itemKindLabel(item)}
                     {item.kind === 'shift' && item.projected ? ' · est.' : ''}
                     {status ? (
-                      <span className="font-bold text-ink-soft">
+                      <span className="font-medium text-ink-soft">
                         {' '}
                         · {status === 'Done' ? <Icon name="check" size={12} className="mr-0.5 inline -translate-y-px" /> : null}
                         {status}
@@ -318,12 +319,12 @@ function DayList({ items, tz, now, answers }: { items: WeekItem[]; tz: string; n
 function DueList({ title, items, tz }: { title: string; items: DueItem[]; tz: string }) {
   if (items.length === 0) return null;
   return (
-    <div className="mt-3">
-      <h3 className="text-sm font-bold text-ink">{title}</h3>
-      <ul className="mt-1 space-y-1">
+    <div className="mt-4">
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <ul className="mt-2 space-y-1">
         {items.map((d) => (
           <li key={d.key} className="flex items-start gap-2 text-sm text-ink">
-            <Icon name="bell" size={16} className="mt-0.5 shrink-0 text-tight" />
+            <Icon name="bell" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
             <span>
               {d.title} <span className="nums text-ink-soft">· {formatTime(d.due, tz)}</span>
             </span>

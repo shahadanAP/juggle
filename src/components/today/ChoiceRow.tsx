@@ -22,7 +22,7 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
           return (
             <label
               key={o.value}
-              className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-1.5 text-sm leading-tight sm:px-3 font-bold transition-colors ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-2 text-sm leading-tight font-medium transition-colors sm:px-3 ${
                 on ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper-sunk'
               }`}
             >
@@ -41,9 +41,9 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
         })}
       </div>
       {error ? (
-        <p id={errorId} className="mt-1 text-sm font-bold text-over">
-          <span aria-hidden="true">! </span>
-          {error}
+        <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-over">
+          <span aria-hidden="true">!</span>
+          <span>{error}</span>
         </p>
       ) : null}
     </fieldset>

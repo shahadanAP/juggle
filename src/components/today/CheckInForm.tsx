@@ -49,10 +49,10 @@ export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel 
 
   return (
     <form ref={form} onSubmit={submit} noValidate aria-labelledby="checkin-title" className="mt-4 border-t border-line pt-4">
-      <h3 ref={heading} id="checkin-title" tabIndex={-1} className="font-bold text-ink focus:outline-none">
+      <h3 ref={heading} id="checkin-title" tabIndex={-1} className="font-semibold text-ink focus:outline-none">
         How did today go?
       </h3>
-      <p className="mt-0.5 text-sm text-ink-soft">Unfinished work gets new time later. Blocks still ahead can be left blank.</p>
+      <p className="mt-1 text-sm text-ink-soft">Unfinished work gets new time later. Blocks still ahead can be left blank.</p>
       {error ? <ErrorState title="Your check-in wasn't saved" message={error} className="mt-3" /> : null}
       <div className="mt-3 space-y-4">
         {blocks.map((b) => (
@@ -60,7 +60,7 @@ export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel 
             key={b.id}
             legend={
               <>
-                <span className="font-bold">{b.title}</span>{' '}
+                <span className="font-medium">{b.title}</span>{' '}
                 <span className="nums text-ink-soft">{formatTimeRange(b.start, b.end, tz)}</span>
                 {ahead(b) ? <span className="text-ink-muted"> · still ahead</span> : null}
               </>

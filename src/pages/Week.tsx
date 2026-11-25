@@ -11,7 +11,7 @@ export function Week() {
 
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="This week" title="Your week" />
         <EmptyState
           title="No plan yet"
