@@ -246,7 +246,7 @@ function CourseCard({
 
           {done !== null && status ? (
             <div className="mt-4">
-              <StandingBar status={status} total={doneOf} band={course.targetBand} />
+              {status.currentPct != null ? <StandingBar status={status} total={doneOf} band={course.targetBand} /> : null}
               <p className="nums mt-2 text-sm text-ink-soft">
                 {pct(done)} of the course graded
                 {status.currentPct != null ? ` · average so far ${pct(status.currentPct)}` : ''}
@@ -417,7 +417,8 @@ function MessageTitle({ message, highlight }: { message: GradeMessage; highlight
 
 /**
  * Where the course stands, as one bar for the whole course: marks earned so far (pen blue), the part
- * still to come, and the part already lost, with a tick at the target's cut-off. The sentence above
+ * still to come, and the part already lost, with a tick at the target's cut-off. Shown once there is
+ * a mark (before that, the sentence says it all). The sentence above
  * and the line below say the same in words, so the bar is hidden from screen readers.
  */
 function StandingBar({ status, total, band }: { status: GradeStatus; total: number; band: Course['targetBand'] }) {
@@ -437,27 +438,27 @@ function StandingBar({ status, total, band }: { status: GradeStatus; total: numb
             {band}
           </span>
         ) : null}
-        <div className="flex h-2 overflow-hidden rounded-[4px] bg-paper-sunk">
+        <div className="flex h-2 overflow-hidden rounded-[4px] bg-line">
           <span className="h-full bg-brand-700" style={{ width: at(earned) }} />
           <span className="h-full" style={{ width: at(remaining) }} />
-          <span className="h-full bg-line-strong" style={{ width: at(lost) }} />
+          <span className="h-full bg-ink-muted/40" style={{ width: at(lost) }} />
         </div>
         {cutoff != null ? (
           <span className="absolute -bottom-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: at(cutoff) }} />
         ) : null}
       </div>
-      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-[2px] bg-brand-700" />
           Earned
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-[2px] border border-line-strong bg-paper-sunk" />
+          <span className="h-2 w-2 rounded-[2px] bg-line" />
           Still to come
         </span>
         {lost > 0.05 ? (
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-[2px] bg-line-strong" />
+            <span className="h-2 w-2 rounded-[2px] bg-ink-muted/40" />
             Lost
           </span>
         ) : null}
