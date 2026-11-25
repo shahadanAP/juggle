@@ -94,7 +94,7 @@ function BuddyPanel({ uid }: { uid: string }) {
             value={`${window.location.origin}/buddy/${encodeURIComponent(link.token)}`}
             hint={
               <>
-                Shared as <span className="font-bold break-words text-ink">{link.displayName}</span>. Send it yourself; Juggle
+                Shared as <span className="font-medium break-words text-ink">{link.displayName}</span>. Send it yourself; Juggle
                 doesn&apos;t message anyone.
               </>
             }

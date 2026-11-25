@@ -89,7 +89,7 @@ export function CopyField({ label, value, hint, secret = false }: { label: strin
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-bold text-ink">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       {hint ? (
@@ -107,7 +107,7 @@ export function CopyField({ label, value, hint, secret = false }: { label: strin
         }}
         autoComplete="off"
         spellCheck={false}
-        className="nums block min-h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-base text-ink"
+        className="nums block min-h-11 w-full rounded-control border border-line bg-paper-sunk/60 px-3.5 text-base text-ink"
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => void copy()} icon={<Icon name="copy" size={16} />} aria-label={`Copy ${label}`}>
@@ -155,9 +155,9 @@ export function ConfirmPanel({
       tabIndex={-1}
       role="group"
       aria-labelledby={id}
-      className="mt-3 rounded-xl border border-tight-line bg-tight-bg/60 p-4 focus:outline-none"
+      className="mt-3 rounded-control border border-tight-line bg-tight-bg/60 p-4 focus:outline-none"
     >
-      <p id={id} className="font-bold text-ink">
+      <p id={id} className="font-medium text-ink">
         {title}
       </p>
       <p className="mt-1 text-sm text-ink-soft">{text}</p>
