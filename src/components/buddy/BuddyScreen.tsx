@@ -53,11 +53,11 @@ export function BuddyScreen({ token }: { token: string }) {
   }
   const { name, week, pct } = result.view;
   return (
-    <div className="animate-rise">
+    <div>
       <PageHeader title={<span className="break-words">{name}</span>} kicker="Weekly progress" lead={`Week of ${week}`} />
       <Card>
         <p className="text-ink">
-          <span className="nums font-display text-5xl font-semibold">{pct}%</span>{' '}
+          <span className="nums text-[40px] leading-none font-semibold tracking-[-0.02em]">{pct}%</span>{' '}
           <span className="text-ink-soft">of planned blocks done</span>
         </p>
         <div
@@ -66,9 +66,9 @@ export function BuddyScreen({ token }: { token: string }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
-          className="mt-4 h-3 overflow-hidden rounded-full bg-paper-sunk"
+          className="mt-4 h-2 overflow-hidden rounded-[4px] bg-paper-sunk"
         >
-          <div className="h-full rounded-full bg-brand-700" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-brand-700" style={{ width: `${pct}%` }} />
         </div>
       </Card>
     </div>
