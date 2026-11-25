@@ -3,12 +3,12 @@ import type { DraftResponse } from '../../types';
 import { Button, Icon, TextInput } from '../ui';
 
 const AREA =
-  'block w-full rounded-xl border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink focus:outline-none focus-visible:border-brand-700';
+  'block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700';
 
 /** Shown while a draft is being written; the template is one tap away. */
 export function DraftWriting({ onUseTemplate }: { onUseTemplate: () => void }) {
   return (
-    <div className="rounded-xl bg-paper-sunk/70 px-3.5 py-3">
+    <div className="rounded-control bg-paper-sunk/70 px-4 py-3">
       <p role="status" aria-busy="true" className="animate-shimmer text-ink-soft">
         Writing a draft…
       </p>
@@ -95,7 +95,7 @@ export function DraftEditor({
         </div>
       ) : null}
       <div className="space-y-1.5">
-        <label htmlFor={id} className="block text-sm font-bold text-ink">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
           {label}
         </label>
         <textarea
