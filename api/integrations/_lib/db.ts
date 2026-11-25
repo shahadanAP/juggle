@@ -1,0 +1,168 @@
+// Service-role Supabase client (server only; bypasses row-level security) and typed table helpers.
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { PlanTier, UserState } from '../../../src/types/index.js';
+import { HttpError, requireEnv } from './http.js';
+
+// ---------- Row types (mirror supabase/schema.sql) ----------
+
+export type TokenKind = 'ics' | 'buddy' | 'mcp';
+
+export interface UserStateRow {
+  user_id: string;
+  state: UserState;
+  updated_at: string;
+}
+
+export interface AccessTokenRow {
+  token: string;
+  user_id: string;
+  kind: TokenKind;
+  display_name: string | null;
+  created_at: string;
+  revoked: boolean;
+}
+
+export interface NotificationLogRow {
+  user_id: string;
+  key: string;
+  sent_at: string;
+}
+
+export interface SubscriptionRow {
+  user_id: string;
+  tier: PlanTier;
+  stripe_customer_id: string | null;
+  status: string | null;
+  updated_at: string;
+}
+
+export interface GoogleTokenRow {
+  user_id: string;
+  refresh_token: string;
+  calendar_id: string | null;
+  updated_at: string;
+}
+
+export interface CohortRow {
+  id: string;
+  name: string;
+  join_code: string;
+  owner_id: string;
+  created_at: string;
+}
+
+export interface CohortMemberRow {
+  cohort_id: string;
+  user_id: string;
+  opted_in: boolean;
+  joined_at: string;
+}
+
+export interface EventRow {
+  id: number;
+  user_id: string | null;
+  name: string;
+  props: Record<string, unknown> | null;
+  created_at: string;
+}
+
+// ---------- Client ----------
+
+let client: SupabaseClient | null = null;
+
+export function getDb(): SupabaseClient {
+  if (!client) {
+    client = createClient(requireEnv('SUPABASE_URL'), requireEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return client;
+}
+
+/** Tests inject a fake client here; pass null to reset. */
+export function __setDbForTests(fake: SupabaseClient | null): void {
+  client = fake;
+}
+
+/** Throws a plain 500 if Supabase returned an error (the raw error is never sent or logged). */
+function check<T>(result: { data: T; error: unknown }): T {
+  if (result.error) throw new HttpError(500, 'Database error.');
+  return result.data;
+}
+
+// ---------- Helpers ----------
+
+/** True when the database answers. */
+export async function pingDb(): Promise<boolean> {
+  try {
+    const { error } = await getDb().from('user_state').select('user_id', { head: true, count: 'exact' }).limit(1);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function getUserState(userId: string): Promise<UserState | null> {
+  const data = check(
+    await getDb().from('user_state').select('state').eq('user_id', userId).maybeSingle(),
+  ) as { state: UserState } | null;
+  return data ? data.state : null;
+}
+
+export async function saveUserState(userId: string, state: UserState): Promise<void> {
+  check(
+    await getDb()
+      .from('user_state')
+      .upsert({ user_id: userId, state, updated_at: new Date().toISOString() }),
+  );
+}
+
+export async function listUserStates(): Promise<Pick<UserStateRow, 'user_id' | 'state'>[]> {
+  const data = check(await getDb().from('user_state').select('user_id, state'));
+  return (data ?? []) as Pick<UserStateRow, 'user_id' | 'state'>[];
+}
+
+export async function getSentKeys(userId: string): Promise<string[]> {
+  const data = check(await getDb().from('notification_log').select('key').eq('user_id', userId));
+  return ((data ?? []) as Pick<NotificationLogRow, 'key'>[]).map((r) => r.key);
+}
+
+export async function logNotification(userId: string, key: string): Promise<void> {
+  check(
+    await getDb()
+      .from('notification_log')
+      .upsert({ user_id: userId, key }, { onConflict: 'user_id,key', ignoreDuplicates: true }),
+  );
+}
+
+export async function getSubscription(userId: string): Promise<SubscriptionRow | null> {
+  return check(
+    await getDb().from('subscriptions').select('*').eq('user_id', userId).maybeSingle(),
+  ) as SubscriptionRow | null;
+}
+
+export async function upsertSubscription(
+  row: Pick<SubscriptionRow, 'user_id' | 'tier'> & Partial<Pick<SubscriptionRow, 'stripe_customer_id' | 'status'>>,
+): Promise<void> {
+  check(await getDb().from('subscriptions').upsert({ ...row, updated_at: new Date().toISOString() }));
+}
+
+export async function getGoogleToken(userId: string): Promise<GoogleTokenRow | null> {
+  return check(
+    await getDb().from('google_tokens').select('*').eq('user_id', userId).maybeSingle(),
+  ) as GoogleTokenRow | null;
+}
+
+export async function upsertGoogleToken(
+  row: Pick<GoogleTokenRow, 'user_id' | 'refresh_token'> & Partial<Pick<GoogleTokenRow, 'calendar_id'>>,
+): Promise<void> {
+  check(await getDb().from('google_tokens').upsert({ ...row, updated_at: new Date().toISOString() }));
+}
+
+export async function deleteGoogleToken(userId: string): Promise<void> {
+  check(await getDb().from('google_tokens').delete().eq('user_id', userId));
+}
+
+export async function logEvent(userId: string, name: string, props?: Record<string, unknown>): Promise<void> {
+  check(await getDb().from('events').insert({ user_id: userId, name, props: props ?? null }));
+}
