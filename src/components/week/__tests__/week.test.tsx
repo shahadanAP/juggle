@@ -299,8 +299,8 @@ describe('Rebalance card', () => {
     await addInterview();
     const card = screen.getByRole('region', { name: 'Your plan changed' });
     const lines = within(card).getByRole('list', { name: 'What changed' });
-    expect(lines).toHaveTextContent('Moved: FNCE 341 midterm prep, Thu 2 pm to Sat 9 am');
-    expect(lines).toHaveTextContent('Unchanged: Sunday family time, Protected time, never moved');
+    expect(lines).toHaveTextContent('Moved: FNCE 341 midterm prep · Thu 2 pm → Sat 9 am');
+    expect(lines).toHaveTextContent('Unchanged: Sunday family time (protected time, never moved)');
     expect(within(card).getByText('Writing explanation…')).toBeInTheDocument();
     expect(within(card).getByText(/You added RBC interview/)).toBeInTheDocument();
     expect(card.querySelector('h2')).toHaveFocus();

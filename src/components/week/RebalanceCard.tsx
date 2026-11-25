@@ -94,7 +94,7 @@ export function RebalanceCard({
 
       <div className="mt-4">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-          <h3 className="text-sm font-semibold text-ink">What moved</h3>
+          <h3 className="text-sm font-semibold text-ink">In your plan</h3>
           {counts ? <p className="nums text-[13px] text-ink-muted">{counts}</p> : null}
         </div>
         <DiffList lines={lines} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />

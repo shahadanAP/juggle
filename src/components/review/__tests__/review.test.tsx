@@ -92,7 +92,7 @@ describe('Weekly review', () => {
     });
     expect(screen.getByRole('heading', { name: "Next week's estimates adjusted" })).toHaveFocus();
     expect(screen.getByRole('list', { name: 'Estimates that changed' })).toHaveTextContent('Midterms: the standard time → 15% more than standard');
-    expect(screen.getByRole('list', { name: 'What changed' })).toHaveTextContent('Moved: FNCE midterm prep, Tue 9 am to Thu 9 am');
+    expect(screen.getByRole('list', { name: 'What changed' })).toHaveTextContent('Moved: FNCE midterm prep · Tue 9 am → Thu 9 am');
 
     const locked = mockBuild.mock.calls[0][1].locked!.map((b) => b.id);
     expect(locked).toEqual(['prep:old#1', 'prep:mid#1', 'app:rbc#1', 'app:rbc#2', 'prep:mid#3']);

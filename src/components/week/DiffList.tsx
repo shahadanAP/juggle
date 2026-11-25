@@ -48,23 +48,25 @@ export function DiffList({ lines, unchanged, className = '' }: DiffListProps) {
 const ROW = 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 px-3 py-2.5 text-sm';
 const TAG = 'flex items-center gap-1.5 self-start pt-px text-[13px] text-ink-muted';
 
+/**
+ * One change. Screen readers (and text search) get the whole line in one piece, e.g.
+ * "Moved: FNCE 341 midterm prep · Thu 2 pm → Sat 9 am"; the laid-out columns are visual only.
+ */
 function DiffRow({ line }: { line: DiffLine }) {
   const { tag, title, from, to, text } = line;
   return (
     <li className={ROW} data-tag={tag}>
-      <span className={TAG}>
+      <span className="sr-only">{`${TAG_WORD[tag]}: ${text}`}</span>
+      <span aria-hidden="true" className={TAG}>
         {TAG_WORD[tag]}
-        <span className="sr-only">: </span>
       </span>
       {title ? (
-        <span className="min-w-0">
+        <span aria-hidden="true" className="min-w-0">
           <span className={`block font-medium break-words ${tag === 'REMOVED' ? 'text-ink-soft' : 'text-ink'}`}>{title}</span>
-          <span className="sr-only">, </span>
           {from && to ? (
             <span className="nums mt-0.5 flex flex-wrap items-center gap-x-1.5">
               <span className="text-ink-muted line-through decoration-ink-muted/60">{from}</span>
               <Icon name="arrow-right" size={14} className="shrink-0 text-ink-muted" />
-              <span className="sr-only"> to </span>
               <span className="font-medium text-ink">{to}</span>
             </span>
           ) : to ? (
@@ -74,7 +76,9 @@ function DiffRow({ line }: { line: DiffLine }) {
           ) : null}
         </span>
       ) : (
-        <span className="min-w-0 text-ink">{text}</span>
+        <span aria-hidden="true" className="min-w-0 text-ink">
+          {text}
+        </span>
       )}
     </li>
   );
@@ -83,14 +87,13 @@ function DiffRow({ line }: { line: DiffLine }) {
 function UnchangedRow({ text }: { text: string }) {
   return (
     <li className={`${ROW} bg-paper-sunk/50`} data-tag="UNCHANGED">
-      <span className={TAG}>
+      <span className="sr-only">{`${TAG_WORD.UNCHANGED}: ${text} (protected time, never moved)`}</span>
+      <span aria-hidden="true" className={TAG}>
         <Icon name="lock" size={14} className="shrink-0" />
         {TAG_WORD.UNCHANGED}
-        <span className="sr-only">: </span>
       </span>
-      <span className="min-w-0">
+      <span aria-hidden="true" className="min-w-0">
         <span className="block font-medium break-words text-ink">{text}</span>
-        <span className="sr-only">, </span>
         <span className="mt-0.5 block text-ink-muted">Protected time, never moved</span>
       </span>
     </li>
