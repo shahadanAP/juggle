@@ -23,22 +23,13 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
     detail = `All ${plural(ahead.length, 'remaining week')} fit in your free time.`;
   }
 
+  const alarm = red.length > 0 && !semesterOver;
   return (
-    <section
-      aria-labelledby="radar-summary-title"
-      className="rounded-2xl border border-line bg-paper-raised p-4 shadow-[0_1px_0_rgb(29_36_34/0.04),0_8px_24px_-18px_rgb(29_36_34/0.25)] sm:p-5"
-    >
+    <section aria-labelledby="radar-summary-title" className="rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-5">
       <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-            red.length > 0 && !semesterOver ? 'bg-over-bg text-over' : 'bg-ok-bg text-ok'
-          }`}
-        >
-          <Icon name={red.length > 0 && !semesterOver ? 'alert' : 'check-circle'} />
-        </span>
+        <Icon name={alarm ? 'alert' : 'check-circle'} size={20} className={`mt-1 shrink-0 ${alarm ? 'text-over' : 'text-ok'}`} />
         <div className="min-w-0">
-          <h2 id="radar-summary-title" className="font-display text-xl leading-snug font-semibold text-ink">
+          <h2 id="radar-summary-title" className="text-xl leading-snug font-semibold text-balance text-ink">
             {title}
           </h2>
           <p className="mt-1 text-sm text-ink-soft">{detail}</p>
@@ -66,11 +57,11 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
   );
 }
 
-/** A compact key for the row symbols. */
+/** A compact key for the row symbols, set as a quiet caption under the list heading. */
 export function RadarLegend() {
   return (
-    <section aria-label="Legend" className="rounded-xl bg-paper-sunk/70 px-3.5 py-3">
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-soft">
+    <section aria-label="Legend">
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-soft">
         <li className="flex items-center gap-1.5">
           <StatusBadge status="green" size="sm" />
           <span>fits with room</span>
@@ -88,12 +79,12 @@ export function RadarLegend() {
           <span>usual shifts, roster not in yet</span>
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden="true">⚡</span>
+          <Icon name="bolt" size={16} className="shrink-0 text-ink-soft" />
           <span>2+ things due the same day</span>
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block h-3.5 w-0.5 rounded-full bg-ink/55" />
-          <span>line = all your free time</span>
+          <span aria-hidden="true" className="inline-block h-4 w-0.5 rounded-full bg-ink" />
+          <span>line: all your free time</span>
         </li>
       </ul>
     </section>
@@ -118,7 +109,7 @@ export function WorkCapBanner({ messages }: { messages: string[] }) {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center font-bold break-all text-brand-800 underline underline-offset-2"
+            className="inline-flex min-h-11 items-center font-medium break-all text-brand-800 underline underline-offset-2"
           >
             {url.includes('canada.ca') ? 'IRCC: working off campus as a student' : url}
             <span className="sr-only"> (opens in a new tab)</span>

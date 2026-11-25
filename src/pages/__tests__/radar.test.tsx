@@ -252,14 +252,16 @@ describe('Crunch Radar', () => {
     expect(engine.suggestFixes).not.toHaveBeenCalled();
   });
 
-  it('shows the est. badge with an accessible explanation, and ⚡ same-day flags with the date', () => {
+  it('shows the est. badge with an accessible explanation, and same-day flags (bolt icon) with the date', () => {
     const { container } = renderRadar();
     const amber = row(container, '2026-10-05');
     expect(within(amber).getByText('est.')).toBeInTheDocument();
     expect(amber).toHaveTextContent('est. (estimated from your usual shifts until the real roster is in)');
     expect(within(row(container, '2026-10-12')).queryByText('est.')).not.toBeInTheDocument();
 
-    expect(within(amber).getByText('⚡')).toBeInTheDocument();
+    const flag = amber.querySelector('[data-flag="same-day"]')!;
+    expect(flag.querySelector('svg')).not.toBeNull();
+    expect(flag).toHaveTextContent('Same-day deadlines: 2 things due Thu, Oct 8');
     expect(amber).toHaveTextContent('2 things due Thu, Oct 8');
   });
 
