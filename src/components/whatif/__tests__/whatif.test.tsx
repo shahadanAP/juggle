@@ -127,7 +127,7 @@ describe('What if', () => {
     fireEvent.change(screen.getByLabelText('Week'), { target: { value: '2026-10-26' } });
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Start'), { target: { value: '12:00' } });
-    expect(screen.getByText(/It overlaps 🔒 Sunday family time/)).toBeInTheDocument();
+    expect(screen.getByText(/It overlaps protected time \(Sunday family time\)/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
     // Nov 1 is the clock change: noon is UTC-7, and the shift is still 8 h.
     expect(mockWhatIf.mock.calls[0][2]).toMatchObject({ shift: { start: '2026-11-01T19:00:00Z', end: '2026-11-02T03:00:00Z' } });

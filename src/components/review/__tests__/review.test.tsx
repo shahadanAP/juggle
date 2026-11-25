@@ -90,7 +90,7 @@ describe('Weekly review', () => {
       results: { 'prep:mid#1': 'done', 'app:rbc#1': 'skipped' },
       actualHours: { 'prep:mid': 3 }, // a task that was only skipped says nothing about pace
     });
-    expect(screen.getByRole('heading', { name: "Next week's estimates adjusted." })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: "Next week's estimates adjusted" })).toHaveFocus();
     expect(screen.getByRole('list', { name: 'Estimates that changed' })).toHaveTextContent('Midterms: the standard time → 15% more than standard');
     expect(screen.getByRole('list', { name: 'What changed' })).toHaveTextContent('Moved: FNCE midterm prep, Tue 9 am to Thu 9 am');
 
