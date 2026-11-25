@@ -31,20 +31,20 @@ const GROUPS: { title: string; items: { to: string; label: string; text: string;
 /** `/more`: every screen that isn't in the main navigation. */
 export function More() {
   return (
-    <div className="animate-rise space-y-7">
+    <div className="space-y-8">
       <PageHeader title="More" />
       {GROUPS.map((g, n) => (
         <section key={g.title} aria-labelledby={`more-group-${n}`}>
-          <h2 id={`more-group-${n}`} className="mb-2 font-display text-lg font-semibold text-ink">
+          <h2 id={`more-group-${n}`} className="mb-2 text-sm font-medium text-ink-soft">
             {g.title}
           </h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-paper-raised">
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
             {g.items.map((i) => (
               <li key={i.to}>
-                <Link to={i.to} className="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-paper-sunk">
-                  <Icon name={i.icon} size={22} className="shrink-0 text-brand-800" />
+                <Link to={i.to} className="pressable flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-paper-sunk active:bg-paper-sunk">
+                  <Icon name={i.icon} size={20} className="shrink-0 text-ink-muted" />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-ink">{i.label}</span>
+                    <span className="block font-medium text-ink">{i.label}</span>
                     <span className="block text-sm text-ink-soft">{i.text}</span>
                   </span>
                   <Icon name="arrow-right" size={18} className="shrink-0 text-ink-muted" />

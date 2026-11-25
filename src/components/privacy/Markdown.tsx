@@ -31,7 +31,7 @@ function inline(text: string): ReactNode[] {
       out.push(<SafeLink key={key} href={m[3]} text={inline(m[2])} />);
     } else if (m[4] ?? m[5]) {
       out.push(
-        <strong key={key} className="font-bold text-ink">
+        <strong key={key} className="font-semibold text-ink">
           {inline(m[4] ?? m[5])}
         </strong>,
       );
@@ -47,7 +47,7 @@ function inline(text: string): ReactNode[] {
   return out;
 }
 
-const LINK = 'font-bold break-words text-brand-800 underline underline-offset-2';
+const LINK = 'font-medium break-words text-brand-800 underline underline-offset-2';
 
 function SafeLink({ href, text }: { href: string; text: ReactNode }) {
   const safe = safeHref(href);
@@ -170,9 +170,9 @@ function blocks(source: string): ReactNode[] {
 
 /** The page owns the h1, so "#" and "##" are both h2. */
 function MdHeading({ level, text }: { level: number; text: string }) {
-  if (level <= 2) return <h2 className="pt-2 font-display text-xl font-semibold text-ink">{inline(text)}</h2>;
-  if (level === 3) return <h3 className="pt-1 font-bold text-ink">{inline(text)}</h3>;
-  return <h4 className="font-bold text-ink">{inline(text)}</h4>;
+  if (level <= 2) return <h2 className="pt-4 text-xl font-semibold text-ink">{inline(text)}</h2>;
+  if (level === 3) return <h3 className="pt-2 font-semibold text-ink">{inline(text)}</h3>;
+  return <h4 className="font-medium text-ink">{inline(text)}</h4>;
 }
 
 function MdTable({ head, rows }: { head: string[]; rows: string[][] }) {
@@ -182,7 +182,7 @@ function MdTable({ head, rows }: { head: string[]; rows: string[][] }) {
         <thead>
           <tr>
             {head.map((h, n) => (
-              <th key={n} scope="col" className="border-b border-line-strong px-2 py-2 font-bold text-ink">
+              <th key={n} scope="col" className="border-b border-line-strong px-2 py-2 font-medium text-ink">
                 {inline(h)}
               </th>
             ))}

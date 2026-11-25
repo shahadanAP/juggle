@@ -11,7 +11,7 @@ export function Privacy() {
   const source = (Object.values(docs)[0] ?? '').trim();
   if (!source) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader title="Privacy" lead="A short summary of what Juggle stores, why, and how to remove it." />
         <PrivacySummary />
       </div>
@@ -19,7 +19,7 @@ export function Privacy() {
   }
   const { title, body } = splitTitle(source);
   return (
-    <div className="animate-rise">
+    <div>
       <PageHeader title={title ?? 'Privacy'} />
       <Markdown source={body} />
     </div>
