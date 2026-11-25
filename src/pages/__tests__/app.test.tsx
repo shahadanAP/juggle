@@ -14,7 +14,7 @@ describe('App (no Supabase)', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: /one calm plan/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /overloaded weeks/ })).toBeInTheDocument();
     expect(screen.getByText(/Sign-in isn.t available in this build/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
@@ -26,7 +26,7 @@ describe('App (no Supabase)', () => {
     expect(within(navs[0]).getByRole('link', { name: /Week/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
-    expect(await screen.findByRole('heading', { level: 1, name: /one calm plan/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /overloaded weeks/ })).toBeInTheDocument();
   });
 
   it('settings without a plan explains there is nothing to export', async () => {
