@@ -27,7 +27,7 @@ function validTime(v: unknown): string | null {
 export function PricingScreen() {
   const { mode, user } = useApp();
   return (
-    <div className="animate-rise space-y-6">
+    <div className="space-y-6">
       <PageHeader title="Pricing" lead="Juggle is free during the pilot. Tapping Upgrade tells us Pro is worth building." />
       <div className="grid items-start gap-4 md:grid-cols-3">
         <PlanCard
@@ -66,7 +66,7 @@ export function PricingScreen() {
 function Price({ amount, per }: { amount: string; per?: string }) {
   return (
     <p className="text-ink">
-      <span className="nums font-display text-3xl font-semibold">{amount}</span>
+      <span className="nums text-[32px] leading-none font-semibold tracking-[-0.02em]">{amount}</span>
       {per ? <span className="text-sm text-ink-soft"> {per}</span> : null}
     </p>
   );
@@ -91,12 +91,12 @@ function PlanCard({
       <ul className="mt-4 space-y-2">
         {features.map((f) => (
           <li key={f} className="flex items-start gap-2 text-sm text-ink-soft">
-            <Icon name="check" size={16} className="mt-0.5 shrink-0 text-brand-700" />
+            <Icon name="check" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
             <span>{f}</span>
           </li>
         ))}
       </ul>
-      {footer ? <div className="mt-5">{footer}</div> : null}
+      {footer ? <div className="mt-6">{footer}</div> : null}
     </Card>
   );
 }
@@ -144,18 +144,18 @@ function ProCard() {
       name="Pro"
       price={billing === 'yearly' ? <Price amount="CA$39" per="per year" /> : <Price amount="CA$5.99" per="per month" />}
       badge={
-        <span className="rounded-full border border-line-strong px-2.5 py-1 text-xs font-bold text-ink-soft">Test payments only</span>
+        <span className="rounded-[6px] bg-paper-sunk px-2 py-1 text-xs font-medium text-ink-soft">Test payments only</span>
       }
       features={['Everything in Free', 'AI explanations without the weekly limit', 'Syllabus readings without the term limit']}
       footer={
         <div className="space-y-3">
           <fieldset className="space-y-2" disabled={busy !== null}>
-            <legend className="mb-1 text-sm font-bold text-ink">Billing</legend>
+            <legend className="mb-2 text-sm font-medium text-ink">Billing</legend>
             {options.map((o) => (
               <label
                 key={o.value}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 ${
-                  billing === o.value ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised'
+                className={`pressable flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-4 ${
+                  billing === o.value ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised hover:border-ink-muted'
                 }`}
               >
                 <input
@@ -166,7 +166,7 @@ function ProCard() {
                   onChange={() => setBilling(o.value)}
                   className="h-5 w-5 accent-brand-700"
                 />
-                <span className="text-ink">{o.label}</span>
+                <span className="nums text-ink">{o.label}</span>
               </label>
             ))}
           </fieldset>
