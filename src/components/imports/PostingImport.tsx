@@ -112,7 +112,7 @@ export function PostingImport({ state }: { state: UserState }) {
     const app = plan.applied.after.input.applications.find((a) => a.id === draft.id);
     const hours = taskHours(plan.applied.after.schedule, [`app:${draft.id}`]);
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <AddedPanel
           title={`${draft.company.trim()} is in your plan`}
@@ -152,7 +152,7 @@ export function PostingImport({ state }: { state: UserState }) {
 
   if (draft) {
     return (
-      <div className="animate-rise space-y-5">
+      <div className="space-y-5">
         {header}
         <PendingChangeBanner />
         {notice ? <Banner tone="info">{notice}</Banner> : null}
@@ -179,7 +179,7 @@ export function PostingImport({ state }: { state: UserState }) {
 
   const errorId = inputError ? `${ids}-error` : undefined;
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-5">
       {header}
       <PendingChangeBanner />
       <div ref={stageRef} tabIndex={-1} className="focus:outline-none">
@@ -201,7 +201,7 @@ export function PostingImport({ state }: { state: UserState }) {
             />
             {source === 'paste' ? (
               <div>
-                <label htmlFor={`${ids}-text`} className="block text-sm font-bold text-ink">
+                <label htmlFor={`${ids}-text`} className="block text-sm font-medium text-ink">
                   Posting text
                 </label>
                 <p id={`${ids}-hint`} className="text-sm text-ink-muted">
@@ -220,7 +220,7 @@ export function PostingImport({ state }: { state: UserState }) {
               </div>
             ) : (
               <div>
-                <label htmlFor={`${ids}-url`} className="block text-sm font-bold text-ink">
+                <label htmlFor={`${ids}-url`} className="block text-sm font-medium text-ink">
                   Posting link
                 </label>
                 <p id={`${ids}-hint`} className="text-sm text-ink-muted">
@@ -243,7 +243,7 @@ export function PostingImport({ state }: { state: UserState }) {
             )}
             <FormError id={errorId}>{inputError}</FormError>
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => void readPosting()} loading={read.loading} loadingText="Reading posting…" icon={<Icon name="sparkle" size={18} />}>
+              <Button onClick={() => void readPosting()} loading={read.loading} loadingText="Reading posting…">
                 Read posting
               </Button>
               {read.loading ? (
@@ -343,7 +343,7 @@ function PostingForm({
             <p className="flex items-start gap-1.5 text-sm text-ink-soft">
               <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-tight" />
               <span>
-                <span className="font-bold text-tight">Check:</span> this date has passed, so Juggle won&apos;t plan time for it.
+                <span className="font-semibold text-tight">Check:</span> this date has passed, so Juggle won&apos;t plan time for it.
               </span>
             </p>
           ) : null}

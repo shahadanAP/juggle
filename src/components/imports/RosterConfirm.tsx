@@ -81,14 +81,14 @@ export function RosterConfirm({
           ) : null}
           {checkCount > 0 ? (
             <p className="text-sm text-ink-soft">
-              {checkCount === 1 ? '1 row is' : `${checkCount} rows are`} marked <span className="font-bold text-tight">Check</span>. Juggle
+              {checkCount === 1 ? '1 row is' : `${checkCount} rows are`} marked <span className="font-semibold text-tight">Check</span>. Juggle
               wasn&apos;t sure about {checkCount === 1 ? 'it' : 'them'}.
             </p>
           ) : null}
 
           <section aria-label="Your shifts">
             {rows.length > 0 ? (
-              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${GRID}`}>
+              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${GRID}`}>
                 <span>Day</span>
                 <span>Starts</span>
                 <span>Ends</span>
@@ -137,11 +137,11 @@ export function RosterConfirm({
           </section>
 
           {others.length > 0 ? (
-            <section aria-labelledby="other-shifts-title" className="rounded-xl bg-paper-sunk/70 p-3">
-              <h3 id="other-shifts-title" className="text-sm font-bold text-ink">
+            <section aria-labelledby="other-shifts-title" className="rounded-control bg-paper-sunk/70 p-4">
+              <h3 id="other-shifts-title" className="text-sm font-semibold text-ink">
                 Your other shifts that week
               </h3>
-              <p className="text-sm text-ink-soft">
+              <p className="mt-1 text-sm text-ink-soft">
                 Confirming marks the whole week as your real roster. Keep the ones you&apos;re working.
               </p>
               <ul className="mt-1">
@@ -150,7 +150,7 @@ export function RosterConfirm({
                     <CheckRow
                       label={
                         <span className="font-normal">
-                          <span className="font-bold">{o.shift.jobLabel}</span>, {formatDate(o.shift.start, tz)}, {formatTimeRange(o.shift.start, o.shift.end, tz)}
+                          <span className="font-medium">{o.shift.jobLabel}</span>, {formatDate(o.shift.start, tz)}, {formatTimeRange(o.shift.start, o.shift.end, tz)}
                           {o.estimated ? <span className="text-ink-muted"> (est., from your usual week)</span> : null}
                         </span>
                       }

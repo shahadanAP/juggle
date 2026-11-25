@@ -20,7 +20,7 @@ export function ImportHub() {
 
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader title={TITLE} />
         <EmptyState
           title="No plan yet"
@@ -47,7 +47,7 @@ export function ImportHub() {
 
   if (kind) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader title={TITLE} />
         <EmptyState
           title="That import doesn't exist"
@@ -59,18 +59,18 @@ export function ImportHub() {
   }
 
   return (
-    <div className="animate-rise">
+    <div>
       <PageHeader title={TITLE} lead="Juggle reads it, you check it. Nothing changes until you confirm, and you can undo it." />
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-paper-raised">
+      <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
         {CHOICES.map((c) => (
           <li key={c.to}>
-            <Link to={c.to} className="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-paper-sunk">
-              <Icon name={c.icon} size={22} className="shrink-0 text-brand-800" />
+            <Link to={c.to} className="group pressable flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-paper active:bg-paper-sunk">
+              <Icon name={c.icon} className="shrink-0 text-ink-soft" />
               <span className="min-w-0 flex-1">
-                <span className="block font-bold text-ink">{c.title}</span>
-                <span className="block text-sm text-ink-soft">{c.text}</span>
+                <span className="block font-medium text-ink">{c.title}</span>
+                <span className="mt-0.5 block text-sm text-ink-soft">{c.text}</span>
               </span>
-              <Icon name="arrow-right" size={18} className="shrink-0 text-ink-muted" />
+              <Icon name="arrow-right" size={18} className="shrink-0 text-ink-muted transition-[transform,color] duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-ink" />
             </Link>
           </li>
         ))}
