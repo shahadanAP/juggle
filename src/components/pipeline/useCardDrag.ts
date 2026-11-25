@@ -26,6 +26,36 @@ interface Session {
   end: () => void;
 }
 
+/** The same ease-out curve as `--ease-out` in index.css. */
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const SETTLE_MS = 240;
+// `--shadow-float` and `--shadow-card` from index.css, spelled out because keyframes can't read variables everywhere.
+const SHADOW_FLOAT = '0 8px 24px rgb(17 24 39 / 0.08), 0 1px 2px rgb(17 24 39 / 0.06)';
+const SHADOW_CARD = '0 1px 2px rgb(17 24 39 / 0.05), 0 0 0 rgb(17 24 39 / 0)';
+
+/**
+ * After a pointer drop, the card glides from where the lifted copy was to its place in the list
+ * (its new column, or back where it started). Skipped for reduced motion and for hidden columns.
+ */
+function settle(appId: string, from: DOMRect | null) {
+  if (!from || typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  requestAnimationFrame(() => {
+    const card = [...document.querySelectorAll<HTMLElement>('[data-app-card]')].find((el) => el.dataset.appCard === appId);
+    if (!card || typeof card.animate !== 'function') return;
+    const to = card.getBoundingClientRect();
+    if (to.width === 0 || to.height === 0) return;
+    const dx = from.left - to.left;
+    const dy = from.top - to.top;
+    card.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(1.02)`, boxShadow: SHADOW_FLOAT },
+        { transform: 'none', boxShadow: SHADOW_CARD },
+      ],
+      { duration: SETTLE_MS, easing: EASE_OUT },
+    );
+  });
+}
+
 function stageAt(x: number, y: number): PipelineStage | null {
   const el = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-drop-stage]');
   return (el?.dataset.dropStage as PipelineStage | undefined) ?? null;
@@ -36,7 +66,8 @@ function stageAt(x: number, y: number): PipelineStage | null {
  * - Touch and pen drag from the handle only (it has `touch-action: none`), so swiping anywhere else on
  *   a card still scrolls the page.
  * - Mouse drags from anywhere on the card that isn't a control.
- * Drop targets are elements with `data-drop-stage`. Escape cancels.
+ * Drop targets are elements with `data-drop-stage`. Escape cancels (with no animation: it's a key press).
+ * The lifted copy follows the pointer; on release the card settles into place on the ease-out curve.
  * Dragging is a shortcut: every card also has a "Move to" select.
  */
 export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => void) {
@@ -90,6 +121,7 @@ export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => voi
           if (Math.hypot(s.x - s.startX, s.y - s.startY) < THRESHOLD_PX) return;
           s.active = true;
           document.body.style.userSelect = 'none';
+          document.body.style.cursor = 'grabbing';
           window.getSelection?.()?.removeAllRanges();
         }
         ev.preventDefault();
@@ -107,8 +139,10 @@ export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => voi
         const s = session.current;
         if (!s || ev.pointerId !== s.pointerId) return;
         const target = s.active ? stageAt(ev.clientX, ev.clientY) : null;
+        const lifted = s.active ? (ghost.current?.getBoundingClientRect() ?? null) : null;
         stop();
         if (target && target !== s.from) drop.current(s.appId, target);
+        settle(s.appId, lifted);
       };
       const onCancel = (ev: PointerEvent) => {
         if (ev.pointerId === session.current?.pointerId) stop();
@@ -138,6 +172,7 @@ export function useCardDrag(onDrop: (appId: string, stage: PipelineStage) => voi
           window.removeEventListener('pointercancel', onCancel);
           window.removeEventListener('keydown', onKey);
           document.body.style.userSelect = '';
+          document.body.style.cursor = '';
         },
       };
     },

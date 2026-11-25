@@ -194,10 +194,19 @@ export function PipelineBoard({ state }: { state: UserState }) {
   );
 
   return (
-    <div className="animate-rise">
+    <div>
       {header}
       <div className="space-y-4">
         <PlanChangeNotice />
+
+        {followUps.ids.size > 0 ? (
+          <p className="text-sm text-ink-soft">
+            <span className="highlight nums font-medium text-ink">
+              {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`}
+            </span>{' '}
+            in Applied
+          </p>
+        ) : null}
 
         {followUps.failed && apps.some((a) => a.stage === 'applied') ? (
           <p className="text-sm text-ink-soft">Follow-up reminders aren&apos;t available right now. Your cards are fine.</p>
@@ -213,7 +222,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
           <>
             {/* Phones and tablets: one stage at a time. The tabs stay in view and accept dragged cards. */}
             <div className="sticky top-[calc(3.8rem+env(safe-area-inset-top))] z-20 -mx-4 bg-paper/95 px-4 py-2 backdrop-blur-sm lg:hidden">
-              <div role="group" aria-label="Stage" className="grid grid-cols-6 gap-1.5 sm:grid-cols-5">
+              <div role="group" aria-label="Stage" className="grid grid-cols-6 gap-2 sm:grid-cols-5">
                 {STAGES.map((s, i) => (
                   <button
                     key={s.value}
@@ -221,18 +230,18 @@ export function PipelineBoard({ state }: { state: UserState }) {
                     data-drop-stage={s.value}
                     aria-pressed={stage === s.value}
                     onClick={() => setStage(s.value)}
-                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-1 text-sm font-bold transition-colors sm:col-span-1 ${
+                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-1 text-sm font-medium transition-colors duration-150 sm:col-span-1 ${
                       i < 3 ? 'col-span-2' : 'col-span-3'
                     } ${
                       drag?.over === s.value
                         ? 'border-brand-700 bg-brand-100 text-brand-900'
                         : stage === s.value
                           ? 'border-brand-700 bg-brand-50 text-brand-800'
-                          : 'border-line bg-paper-raised text-ink-soft'
+                          : 'border-line bg-paper-raised text-ink-soft hover:border-line-strong'
                     }`}
                   >
                     {s.label}
-                    <span className="nums font-normal">
+                    <span className="nums font-normal text-ink-muted">
                       {byStage[s.value].length}
                       <span className="sr-only"> {byStage[s.value].length === 1 ? 'application' : 'applications'}</span>
                     </span>
@@ -250,21 +259,21 @@ export function PipelineBoard({ state }: { state: UserState }) {
                     key={s.value}
                     aria-labelledby={`stage-${s.value}`}
                     data-drop-stage={s.value}
-                    className={`min-w-0 rounded-2xl p-2.5 transition-colors ${
+                    className={`min-w-0 rounded-card p-2 transition-colors duration-150 ${
                       over ? 'bg-brand-100 outline-2 outline-brand-700 outline-dashed' : 'bg-paper-sunk/70'
                     } ${stage === s.value ? '' : 'hidden lg:block'}`}
                   >
-                    <h2 id={`stage-${s.value}`} className="mb-2 flex items-baseline justify-between gap-2 px-1 font-display text-base font-semibold text-ink">
+                    <h2 id={`stage-${s.value}`} className="flex items-baseline justify-between gap-2 px-2 pt-1 pb-2 text-[15px] font-semibold text-ink">
                       {s.label}
-                      <span className="nums text-sm font-normal text-ink-soft">
+                      <span className="nums text-sm font-normal text-ink-muted">
                         {list.length}
                         <span className="sr-only"> {list.length === 1 ? 'application' : 'applications'}</span>
                       </span>
                     </h2>
                     {list.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-line-strong px-3 py-4 text-sm text-ink-soft">{s.empty}</p>
+                      <p className="rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-ink-muted">{s.empty}</p>
                     ) : (
-                      <ul className="space-y-2.5">
+                      <ul className="space-y-2">
                         {list.map((app) => (
                           <ApplicationCard
                             key={app.id}
@@ -304,7 +313,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
           <div
             ref={noticeRef}
             tabIndex={-1}
-            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 rounded-xl shadow-[0_8px_28px_-12px_rgb(29_36_34/0.45)] focus:outline-none sm:bottom-4"
+            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 rounded-control bg-paper-raised shadow-float focus:outline-none sm:bottom-4"
           >
             <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
               <p>{notice.text}</p>
@@ -336,7 +345,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
             <div
               ref={ghostRef}
               aria-hidden="true"
-              className="pointer-events-none fixed top-0 left-0 z-50 max-w-56 rounded-xl border border-brand-700 bg-paper-raised px-3 py-2 text-sm font-bold text-ink shadow-lg"
+              className="pointer-events-none fixed top-0 left-0 z-50 max-w-56 scale-[1.02] rounded-control border border-brand-700 bg-paper-raised px-3 py-2 text-sm font-medium text-ink shadow-float"
             >
               {drag.label}
               <span className="block font-normal text-ink-soft">{drag.over ? `Move to ${STAGE_LABEL[drag.over]}` : 'Drop on a stage'}</span>
