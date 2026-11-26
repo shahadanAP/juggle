@@ -1,6 +1,6 @@
 // The full scheduler (PRD Appendix B): a 30-minute grid, least slack first, a break after two blocks
 // in a row, and every hour that doesn't fit reported as unplaced. Locked blocks never move.
-import type { ISODate, ISODateTime, PlanBlock, PlannerInput } from '../types';
+import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
 import type { Interval } from './busy.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
 import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
@@ -8,7 +8,7 @@ import { handledHours } from './progress.js';
 import { bySlack, chunksFor, type Chunk } from './slack.js';
 import { studySlots } from './slots.js';
 import { schedulerTasks, type SchedulerTask } from './tasks.js';
-import { instantMs, localDateOf, zoneOf } from './time.js';
+import { deadlineText, instantMs, localDateOf, toIso, zoneOf } from './time.js';
 
 const MAX_PER_TASK_PER_DAY = 2;
 const EPS = 1e-6;
@@ -70,3 +70,59 @@ export function chunksToPlace(input: PlannerInput, draft: Draft, tasks: Schedule
 
 export const tasksFrom = (input: PlannerInput, fromMs: number) =>
   schedulerTasks(input).filter((t) => t.dueMs > fromMs);
+
+function nextId(ids: Set<string>, taskId: string): string {
+  let n = 1;
+  while (ids.has(`${taskId}#${n}`)) n += 1;
+  ids.add(`${taskId}#${n}`);
+  return `${taskId}#${n}`;
+}
+
+/** Places what it can, earliest spot first. Returns the blocks that didn't fit. */
+function placeAll(draft: Draft, chunks: Chunk[], rulesFor: (task: SchedulerTask) => Rules): Chunk[] {
+  return chunks.filter((chunk) => {
+    const spot = findSpot(draft.grid, chunk, rulesFor(chunk.task));
+    if (!spot) return true;
+    reserve(draft.grid, chunk.task.id, spot.date, spot.span);
+    const { task } = chunk;
+    const [start, end] = [toIso(spot.span.startMs), toIso(spot.span.endMs)];
+    const block = { id: nextId(draft.ids, task.id), taskId: task.id, title: task.title, kind: task.kind };
+    draft.blocks.push({ ...block, start, end, pinned: false, done: false });
+    return false;
+  });
+}
+
+/** One entry per task for the minutes that didn't fit, in deadline order. */
+function unplacedFrom(left: Chunk[], tasks: SchedulerTask[], zone: string): UnplacedItem[] {
+  const minutes = new Map<string, number>();
+  for (const c of left) minutes.set(c.task.id, (minutes.get(c.task.id) ?? 0) + c.minutes);
+  return tasks.flatMap((t) => {
+    const m = minutes.get(t.id);
+    if (!m) return [];
+    return [{ taskId: t.id, title: t.title, hours: m / 60, reason: `No free study time before ${deadlineText(t.dueMs, zone)}` }];
+  });
+}
+
+const byStart = (a: PlanBlock, b: PlanBlock) =>
+  instantMs(a.start) - instantMs(b.start) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; locked?: PlanBlock[] }): ScheduleResult {
+  const fromMs = instantMs(opts.from);
+  const tasks = tasksFrom(input, fromMs);
+  const untilMs = Math.max(fromMs, ...tasks.map((t) => t.dueMs));
+  const draft = startDraft(input, fromMs, untilMs, opts.locked ?? []);
+  const maxDayHours = input.profile.maxFlexHoursPerDay;
+  const rules = (spread: boolean, start: (t: SchedulerTask) => number) => (t: SchedulerTask) => ({
+    earliestMs: Math.max(fromMs, start(t)),
+    dueMs: t.dueMs,
+    maxDayHours,
+    spread,
+  });
+  let left = chunksToPlace(input, draft, tasks, opts.from);
+  left = placeAll(draft, left, rules(true, (t) => t.windowStartMs));
+  // No room: pull forward up to two lead windows, then allow more than two blocks of a task a day.
+  left = placeAll(draft, left, rules(true, (t) => t.extendedStartMs));
+  left = placeAll(draft, left, rules(false, (t) => t.extendedStartMs));
+  const unplaced = unplacedFrom(left, tasks, zoneOf(input));
+  return { blocks: draft.blocks.sort(byStart), unplaced, options: [] };
+}
