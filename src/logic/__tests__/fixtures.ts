@@ -1,7 +1,6 @@
 // Test-only builders. The default student is the PRD capacity example: 40.5 free hours a week.
 import type { Course, Deliverable, PlannerInput, Shift } from '../../types';
 
-
 export const ZONE = 'America/Edmonton';
 
 /** 13 hours of class a week. */
