@@ -7,6 +7,7 @@ import type {
   Deliverable,
   DeliverableType,
   ISODate,
+  ISODateTime,
   PaceKey,
   PlannerInput,
 } from '../types';
@@ -31,6 +32,7 @@ const LEAD_DAYS: Record<DeliverableType, number> = {
   final: 21,
 };
 const UPKEEP_H_PER_CREDIT = 0.55;
+const WEEKLY_LEAD_DAYS = 7;
 const BREAK_UPKEEP_FACTOR = 0.3;
 const APPLICATION_LEAD_DAYS = 7;
 const RECRUITING_BUFFER_H = 3;
@@ -45,6 +47,8 @@ export interface WorkItem {
   label: string;
   hours: number;
   dueDate: ISODate; // the spread ends the day before this date
+  dueAt: ISODateTime | null; // exact deadline; null = the start of dueDate
+  leadDays: number; // the work window opens this many days before dueDate
   days: { date: ISODate; hours: number }[];
 }
 
@@ -110,6 +114,8 @@ function prepItems(input: PlannerInput): WorkItem[] {
           label: `${course.code} ${d.title}${d.status === 'TBA' ? ' (TBA)' : ''}`,
           hours,
           dueDate,
+          dueAt: d.status === 'TBA' ? null : d.due,
+          leadDays: LEAD_DAYS[d.type],
           days: rampDays(dueDate, LEAD_DAYS[d.type], hours).map((day) => ({ ...day, date: inTerm(input, day.date) })),
         },
       ];
@@ -126,7 +132,9 @@ function upkeepItems(input: PlannerInput): WorkItem[] {
         kind: 'upkeep',
         label: `${course.code} weekly coursework`,
         hours,
-        dueDate: addDays(week, 7),
+        dueDate: addDays(week, WEEKLY_LEAD_DAYS),
+        dueAt: null,
+        leadDays: WEEKLY_LEAD_DAYS,
         days: [{ date: inTerm(input, week), hours }],
       };
     }),
@@ -148,6 +156,8 @@ function applicationItems(input: PlannerInput): WorkItem[] {
         label: `${a.company} application`,
         hours,
         dueDate,
+        dueAt: a.deadline || null,
+        leadDays: APPLICATION_LEAD_DAYS,
         days: Array.from({ length: APPLICATION_LEAD_DAYS }, (_, k) => ({
           date: inTerm(input, addDays(dueDate, k - APPLICATION_LEAD_DAYS)),
           hours: hours / APPLICATION_LEAD_DAYS,
@@ -168,7 +178,9 @@ function bufferItems(input: PlannerInput): WorkItem[] {
       kind: 'buffer',
       label: 'Recruiting time',
       hours: RECRUITING_BUFFER_H,
-      dueDate: addDays(week, 7),
+      dueDate: addDays(week, WEEKLY_LEAD_DAYS),
+      dueAt: null,
+      leadDays: WEEKLY_LEAD_DAYS,
       days: [{ date: inTerm(input, week), hours: RECRUITING_BUFFER_H }],
     }));
 }
