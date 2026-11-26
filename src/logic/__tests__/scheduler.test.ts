@@ -140,3 +140,35 @@ describe('buildScheduleSimple: locked blocks', () => {
     expect(result.blocks.filter((b) => dayOf(b) === '2026-10-21')).toEqual([pinned]);
   });
 });
+
+describe('buildScheduleSimple: full windows', () => {
+  /** An event covering the whole 14-day window before the midterm. */
+  const away = { id: 'trip', title: 'Away', start: '2026-10-14T06:00:00Z', end: '2026-10-28T18:00:00Z' };
+
+  it('starts one lead window earlier when the window is full', () => {
+    const { blocks, unplaced } = buildScheduleSimple(oneExam({ oneOffEvents: [away] }), { from: '2026-09-28T06:00:00Z' });
+    expect(blocks).toHaveLength(8);
+    expect(blocks.every((b) => b.start >= '2026-09-30T06:00:00Z' && b.end <= away.start)).toBe(true);
+    expect(unplaced).toEqual([]);
+  });
+
+  it('does not reach back before the from time', () => {
+    const { blocks, unplaced } = buildScheduleSimple(oneExam({ oneOffEvents: [away] }), { from: FROM });
+    expect(blocks).toHaveLength(4); // Mon Oct 12 and Tue Oct 13
+    expect(unplaced[0].hours).toBe(4);
+  });
+
+  it('accounts for every hour of a busy student, placed or unplaced', () => {
+    const input = student({
+      courses: [course({ deliverables: [deliverable()] })],
+      profile: { ...student().profile, maxFlexHoursPerDay: 1 },
+    });
+    const { blocks, unplaced } = buildScheduleSimple(input, { from: '2026-08-31T06:00:00Z' });
+    const total = (taskId: string) =>
+      blocks.filter((b) => b.taskId === taskId).length +
+      unplaced.filter((u) => u.taskId === taskId).reduce((a, u) => a + u.hours, 0);
+    expect(total('prep:d1')).toBe(8);
+    expect(total('upkeep:c1:2026-10-19')).toBe(2);
+    expect(total('upkeep:c1:2026-11-09')).toBe(1); // reading week
+  });
+});
