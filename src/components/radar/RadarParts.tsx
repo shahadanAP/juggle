@@ -102,14 +102,14 @@ function ForecastStrip({ weeks }: { weeks: WeekLoad[] }) {
   const lineTop = (1 - 1 / BAR_MAX) * 100;
   return (
     <div ref={ref} aria-hidden="true" className="min-w-0">
-      <div className="relative flex h-20 items-end gap-1 sm:gap-1.5">
+      <div className="relative flex h-20 items-end gap-1.5 sm:w-56">
         <span className="absolute inset-x-0 border-t border-dashed border-ink/40" style={{ top: `${lineTop}%` }} />
         {shown.map((w, i) => {
           const h = Math.max(0.08, Math.min(w.load, BAR_MAX) / BAR_MAX);
           return (
             <span
               key={w.weekStart}
-              className={`w-3 rounded-t-[4px] sm:w-3.5 ${STRIP[w.status]} ${i === 0 ? 'outline-2 outline-offset-2 outline-brand-700' : ''}`}
+              className={`min-w-2 max-w-6 flex-1 rounded-t-[4px] ${STRIP[w.status]} ${i === 0 ? 'outline-2 outline-offset-2 outline-brand-700' : ''}`}
               style={{
                 height: `${h * 100}%`,
                 transformOrigin: 'bottom',

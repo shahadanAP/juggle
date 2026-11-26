@@ -257,7 +257,7 @@ function TodayView({ state }: { state: UserState }) {
         {!pendingCheckin && !showForm ? (
           <div
             className={`mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-card px-4 py-3 ${
-              checkedIn ? 'bg-ok-bg/70' : 'bg-highlight-soft/60'
+              checkedIn ? 'bg-ok-bg/70' : canCheckIn ? 'bg-highlight-soft/70' : 'bg-paper-sunk/70'
             }`}
           >
             {checkedIn ? (
