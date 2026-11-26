@@ -59,3 +59,22 @@ describe('countedShare', () => {
     expect(countedShare(input, block(), NOW)).toBe(1);
   });
 });
+
+describe('countedShare with a reused block id', () => {
+  /** A new block on Wednesday that took the id of Monday's. */
+  const reused = block(ahead);
+  const later = instantMs('2026-10-22T18:00:00Z');
+
+  it('does not treat a new block as done because of an old check-in', () => {
+    expect(countedShare(checkedIn('done'), reused, later)).toBe(0);
+  });
+
+  it('does not drop a planned block because of an old "not done"', () => {
+    expect(countedShare(checkedIn('not_done'), reused, NOW)).toBe(1);
+  });
+
+  it('ignores a review of an earlier week', () => {
+    const nextWeek = block({ start: '2026-10-27T15:00:00Z', end: '2026-10-27T16:00:00Z' });
+    expect(countedShare(reviewed('done'), nextWeek, instantMs('2026-11-01T18:00:00Z'))).toBe(0);
+  });
+});
