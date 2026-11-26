@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PlannerInput } from '../../types';
+import type { ApplicationTask, PlannerInput } from '../../types';
 import { buildWorkItems, prepHours, rampDays, upkeepHours, weightFactor } from '../demand';
 import { weeklyCapacity } from '../index';
 import { course, deliverable, shift, student } from './fixtures';
@@ -13,6 +13,16 @@ const sum = (days: { hours: number }[]) => days.reduce((a, d) => a + d.hours, 0)
 /** A student with no classes, work or protected time, so one thing can be measured at a time. */
 const bare = (over: Partial<PlannerInput> = {}) =>
   student({ courses: [], shiftPatterns: [], protectedBlocks: [], ...over });
+
+const application = (over: Partial<ApplicationTask> = {}): ApplicationTask => ({
+  id: 'a1',
+  company: 'ATB',
+  role: 'Intern',
+  deadline: '2026-10-30T18:00:00Z',
+  hours: 2.8,
+  stage: 'researching',
+  ...over,
+});
 
 describe('weeklyCapacity', () => {
   it('reproduces the PRD example: 40.5 h', () => {
@@ -151,5 +161,38 @@ describe('demand', () => {
     const rolling = deliverable({ due: null, softDeadline: true });
     const item = itemFor(bare({ courses: [course({ deliverables: [rolling] })] }), 'prep:d1')!;
     expect(item.dueDate).toBe('2026-09-21');
+  });
+
+  it('spreads an application evenly over the 7 days before its deadline', () => {
+    const item = itemFor(bare({ applications: [application()], pace: { application: 1.5 } }), 'app:a1')!;
+    expect(item.days).toHaveLength(7);
+    expect(item.days[0].date).toBe('2026-10-23');
+    expect(item.days[6].date).toBe('2026-10-29');
+    for (const d of item.days) expect(d.hours).toBeCloseTo(0.6, 10);
+  });
+
+  it('uses the local date of a late-evening deadline', () => {
+    const item = itemFor(bare({ applications: [application({ deadline: '2026-10-31T05:59:00Z' })] }), 'app:a1')!;
+    expect(item.dueDate).toBe('2026-10-30');
+  });
+
+  it('skips applications that are already sent or closed', () => {
+    const input = bare({
+      applications: [
+        application({ id: 'a', stage: 'applied' }),
+        application({ id: 'b', stage: 'offer' }),
+        application({ id: 'c', stage: 'rejected' }),
+        application({ id: 'd', stage: 'interview', submittedAt: '2026-10-01T18:00:00Z' }),
+      ],
+    });
+    expect(buildWorkItems(input)).toEqual([]);
+  });
+
+  it('adds 3 h of recruiting time a week until the career goal ends', () => {
+    const goal = { id: 'g', type: 'career', title: 'Apply', target: '10', priority: 1, endDate: '2026-09-15' } as const;
+    const buffers = buildWorkItems(bare({ goals: [goal] }));
+    expect(buffers.map((b) => b.taskId)).toEqual(['buffer:2026-08-31', 'buffer:2026-09-07', 'buffer:2026-09-14']);
+    expect(buffers.every((b) => b.hours === 3)).toBe(true);
+    expect(buildWorkItems(bare({ goals: [{ ...goal, type: 'academic' }] }))).toEqual([]);
   });
 });
