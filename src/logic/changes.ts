@@ -1,5 +1,5 @@
 // Applies one change event to a copy of the planner input. The original is never modified.
-import type { ChangeEvent, ISODateTime, OneOffEvent, PlannerInput, Shift } from '../types';
+import type { ChangeEvent, ISODate, ISODateTime, OneOffEvent, PlannerInput, Shift } from '../types';
 import { localDateOf, mondayOf, zoneOf } from './time.js';
 
 function addEvent(input: PlannerInput, event: OneOffEvent): PlannerInput {
@@ -24,6 +24,13 @@ function addShift(input: PlannerInput, shift: Shift): PlannerInput {
   return { ...input, shifts: [...others, { ...shift, confirmed: rostered && shift.confirmed }] };
 }
 
+/** The real roster replaces every shift listed for that week. */
+function confirmWeek(input: PlannerInput, weekStart: ISODate, roster: Shift[]): PlannerInput {
+  const week = mondayOf(weekStart);
+  const otherWeeks = input.shifts.filter((s) => weekOf(input, s.start) !== week);
+  return { ...input, shifts: [...otherWeeks, ...roster.map((s) => ({ ...s, confirmed: true }))] };
+}
+
 export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerInput {
   switch (change.type) {
     case 'add_event':
@@ -32,6 +39,8 @@ export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerIn
       return removeEvent(input, change.eventId);
     case 'add_shift':
       return addShift(input, change.shift);
+    case 'confirm_week_shifts':
+      return confirmWeek(input, change.weekStart, change.shifts);
     default:
       throw new Error(`not implemented: rebalance ${change.type}`);
   }
