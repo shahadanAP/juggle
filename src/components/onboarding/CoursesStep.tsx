@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import type { Course } from '../../types';
 import { Banner, Button, Card, Icon } from '../ui';
 import { IssueNotes } from './cells';
@@ -104,13 +105,19 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
               const courseIssues = sortBySeverity(issuesWithin(issues, `courses[${i}]`));
               const total = Math.round(c.deliverables.reduce((acc, d) => acc + d.weightPct, 0) * 10) / 10;
               const isEditing = editing?.editingId === c.id;
+              const color = COURSE_CLASSES[courseColor(c.id, draft.courses)];
               return (
-                <Card as="li" key={c.id} className="p-3! sm:p-4!">
+                <Card as="li" key={c.id} className={`border-l-4 p-3! sm:p-4! ${color.stripe}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h4 className="font-semibold text-ink">
-                        {c.code}
-                        {c.name ? <span className="font-normal text-ink-soft"> · {c.name}</span> : null}
+                      <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-ink">
+                        <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${color.chip}`}>{c.code}</span>
+                        {c.name ? (
+                          <span className="font-normal text-ink-soft">
+                            <span className="sr-only">: </span>
+                            {c.name}
+                          </span>
+                        ) : null}
                       </h4>
                       <p className="nums mt-0.5 text-sm text-ink-soft">
                         {c.credits} credits · {c.deliverables.length} graded {c.deliverables.length === 1 ? 'item' : 'items'} · weights{' '}
