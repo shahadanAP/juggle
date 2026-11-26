@@ -3,6 +3,7 @@
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
 import type { Interval } from './busy.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
+import { finishBy } from './collisions.js';
 import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
 import { handledHours } from './progress.js';
 import { bySlack, chunksFor, type Chunk } from './slack.js';
@@ -58,12 +59,13 @@ export function startDraft(input: PlannerInput, fromMs: number, untilMs: number,
 /** Every block still to place, least slack first. Hours already handled by locked blocks are left out. */
 export function chunksToPlace(input: PlannerInput, draft: Draft, tasks: SchedulerTask[], from: ISODateTime): Chunk[] {
   const free = draft.grid.cells.filter((_, i) => !draft.grid.taken[i]);
+  const ends = finishBy(input, tasks);
   const kept = [...draft.blocks];
   return tasks
     .flatMap((task) => {
       const handled = handledHours(input, kept, task.id, instantMs(from));
       const minutes = gridMinutes(gridMinutes(task.hours) / 60 - handled);
-      return chunksFor(free, task, chunkSizes(minutes, task.chunkMin), task.dueMs);
+      return chunksFor(free, task, chunkSizes(minutes, task.chunkMin), ends.get(task.id) ?? task.dueMs);
     })
     .sort(bySlack);
 }
@@ -112,17 +114,20 @@ export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; lo
   const untilMs = Math.max(fromMs, ...tasks.map((t) => t.dueMs));
   const draft = startDraft(input, fromMs, untilMs, opts.locked ?? []);
   const maxDayHours = input.profile.maxFlexHoursPerDay;
-  const rules = (spread: boolean, start: (t: SchedulerTask) => number) => (t: SchedulerTask) => ({
+  const ends = finishBy(input, tasks);
+  const rules = (spread: boolean, start: (t: SchedulerTask) => number, early = true) => (t: SchedulerTask) => ({
     earliestMs: Math.max(fromMs, start(t)),
-    dueMs: t.dueMs,
+    dueMs: early ? (ends.get(t.id) ?? t.dueMs) : t.dueMs,
     maxDayHours,
     spread,
   });
   let left = chunksToPlace(input, draft, tasks, opts.from);
   left = placeAll(draft, left, rules(true, (t) => t.windowStartMs));
-  // No room: pull forward up to two lead windows, then allow more than two blocks of a task a day.
+  // No room: pull forward up to two lead windows, then allow more than two blocks of a task a day,
+  // then use the crowded due day itself rather than leave hours unplaced.
   left = placeAll(draft, left, rules(true, (t) => t.extendedStartMs));
   left = placeAll(draft, left, rules(false, (t) => t.extendedStartMs));
+  left = placeAll(draft, left, rules(false, (t) => t.extendedStartMs, false));
   const unplaced = unplacedFrom(left, tasks, zoneOf(input));
   return { blocks: draft.blocks.sort(byStart), unplaced, options: [] };
 }
