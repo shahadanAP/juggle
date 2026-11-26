@@ -13,7 +13,6 @@ function weekOf(input: PlannerInput, weekStart: string): WeekLoad {
 }
 
 const itemFor = (input: PlannerInput, taskId: string) => buildWorkItems(input).find((i) => i.taskId === taskId);
-
 const sum = (days: { hours: number }[]) => days.reduce((a, d) => a + d.hours, 0);
 
 /** A student with no classes, work or protected time, so one thing can be measured at a time. */
@@ -97,6 +96,32 @@ describe('weeklyCapacity', () => {
     const input = student();
     input.profile.livingTimeH = 200;
     expect(weeklyCapacity(input, NORMAL_WEEK)).toBe(0);
+  });
+});
+
+// Real clock changes that every version of the time-zone data agrees on.
+describe.each([
+  { name: 'spring forward (Sun Mar 8 2026)', week: '2026-03-02', start: '2026-03-08T07:00:00Z', end: '2026-03-08T14:00:00Z', night: 7 },
+  { name: 'fall back (Sun Nov 2 2025)', week: '2025-10-27', start: '2025-11-02T06:00:00Z', end: '2025-11-02T15:00:00Z', night: 9 },
+])('clock change: $name', ({ week, start, end, night }) => {
+  const term = { semesterStart: week, semesterEnd: '2026-12-18', breakWeeks: [] };
+
+  it('keeps repeating time the same length', () => {
+    expect(weeklyCapacity(student(term), week)).toBe(40.5);
+  });
+
+  it(`counts a midnight to 8 am shift as the real ${night} hours`, () => {
+    const input = student({ ...term, shifts: [shift(start, end)] });
+    expect(weekOf(input, week).offCampusH).toBe(night);
+    expect(weeklyCapacity(input, week)).toBeCloseTo(40.5 + (15 - night) * 0.9, 6);
+  });
+});
+
+describe('week of Nov 1 2026', () => {
+  it('keeps capacity and week starts steady whichever time-zone data is installed', () => {
+    expect(weeklyCapacity(student(), '2026-10-26')).toBe(40.5);
+    expect(weeklyCapacity(student(), '2026-11-02')).toBe(40.5);
+    expect(computeWeeklyLoad(student()).slice(8, 10).map((w) => w.weekStart)).toEqual(['2026-10-26', '2026-11-02']);
   });
 });
 
