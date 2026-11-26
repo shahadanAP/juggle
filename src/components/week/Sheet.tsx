@@ -121,6 +121,8 @@ export function Sheet({
     <div
       className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 ${closing ? 'pointer-events-none' : ''}`}
       data-state={closing ? 'closing' : 'open'}
+      // While it closes nothing inside can be focused or activated, by pointer or keyboard.
+      inert={closing || undefined}
     >
       <div
         className={`absolute inset-0 bg-ink/40 transition-opacity ease-out starting:opacity-0 ${closing ? 'opacity-0 duration-200' : 'duration-300'}`}

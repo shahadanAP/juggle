@@ -143,7 +143,13 @@ body {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+  /* Tailwind's scale-, translate- and rotate- utilities set their own properties, so name them too. */
+  * {
+    transition-property: color, background-color, border-color, outline-color, opacity, box-shadow, fill, stroke !important;
+  }
   *:active {
     transform: none !important;
+    scale: none !important;
+    translate: none !important;
   }
 }

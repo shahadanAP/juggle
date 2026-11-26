@@ -427,14 +427,17 @@ function StandingBar({ status, total, band }: { status: GradeStatus; total: numb
   const remaining = total - done;
   const lost = done - earned;
   const needed = status.neededOnRemainingPct;
-  const cutoff = needed == null ? null : earned + (needed * remaining) / 100;
+  // No tick when the target is out of reach: the sentence above says so, and a tick at the end would suggest it isn't.
+  const cutoff = needed == null || needed > 100 ? null : earned + (needed * remaining) / 100;
   const at = (n: number) => `${Math.min(100, Math.max(0, (n / total) * 100))}%`;
+  // Keep the band label inside the bar near either end.
+  const labelShift = cutoff == null ? '' : cutoff / total > 0.9 ? '-translate-x-full' : cutoff / total < 0.1 ? '' : '-translate-x-1/2';
 
   return (
     <div aria-hidden="true">
       <div className="relative pt-5">
         {cutoff != null ? (
-          <span className="absolute top-0 -translate-x-1/2 text-xs font-medium text-ink-soft" style={{ left: at(cutoff) }}>
+          <span className={`absolute top-0 text-xs font-medium text-ink-soft ${labelShift}`} style={{ left: at(cutoff) }}>
             {band}
           </span>
         ) : null}

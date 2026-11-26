@@ -44,11 +44,12 @@ function settle(appId: string, from: DOMRect | null) {
     if (!card || typeof card.animate !== 'function') return;
     const to = card.getBoundingClientRect();
     if (to.width === 0 || to.height === 0) return;
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
+    // The lifted copy is a small chip, not a full card, so glide from its centre to the card's centre.
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
     card.animate(
       [
-        { transform: `translate(${dx}px, ${dy}px) scale(1.02)`, boxShadow: SHADOW_FLOAT },
+        { transform: `translate(${dx}px, ${dy}px)`, boxShadow: SHADOW_FLOAT },
         { transform: 'none', boxShadow: SHADOW_CARD },
       ],
       { duration: SETTLE_MS, easing: EASE_OUT },

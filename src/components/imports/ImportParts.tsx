@@ -178,8 +178,6 @@ export function PendingChangeBanner() {
   );
 }
 
-/** Sentence-case words for the diff tags, so the list reads as text rather than shouting. */
-
 /** After Confirm: what was added, exactly what moved, and Undo. */
 export function AddedPanel({
   title,
