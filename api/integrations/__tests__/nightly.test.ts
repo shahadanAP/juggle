@@ -86,6 +86,14 @@ describe('GET /api/integrations/nightly', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('allows GET only (Vercel cron)', async () => {
+    const out = fakeRes();
+    await nightly(fakeReq({ method: 'POST', headers: { authorization: `Bearer ${SECRET}` } }), out.res);
+    expect(out.statusCode).toBe(405);
+    expect(out.headers.allow).toBe('GET');
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('skips users with email off and touches nothing for them', async () => {
     db.queue({ data: [userRow(A, stateFor(false))], error: null });
     const out = fakeRes();

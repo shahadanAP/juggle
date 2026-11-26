@@ -1,4 +1,4 @@
-// GET /api/integrations/nightly: the daily cron job (FR-08). Vercel cron only (CRON_SECRET).
+// GET /api/integrations/nightly: the daily cron job (FR-08). GET only; Vercel cron only (CRON_SECRET).
 // For each user with email on: week loads → planNotifications → send via Resend → log the key.
 // Idempotent: logged keys are never planned again, and Resend's idempotency key covers the gap
 // between a send and its log write. Only counts are logged, never emails, tokens or plan data.
@@ -77,7 +77,7 @@ async function runForUser(row: UserStateRow, appUrl: string): Promise<{ outcome:
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!allowMethods(req, res, ['GET', 'POST'])) return;
+  if (!allowMethods(req, res, ['GET'])) return; // Vercel cron sends GET
   res.setHeader('Cache-Control', 'no-store');
   try {
     requireCron(req);
