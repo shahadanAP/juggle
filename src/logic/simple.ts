@@ -107,7 +107,9 @@ export function buildScheduleSimple(
   for (const task of tasks) {
     const handled = handledHours(input, kept, task.id, fromMs);
     const wanted = Math.max(0, Math.ceil(Math.ceil(task.hours - EPS) - handled - EPS));
-    const left = fill(plan, input, task, task.windowStartMs, wanted);
+    let left = fill(plan, input, task, task.windowStartMs, wanted);
+    // No room in the window: start one lead window earlier.
+    if (left > 0) left = fill(plan, input, task, task.extendedStartMs, left);
     if (left > 0) {
       const reason = `No free study time before ${deadlineText(task.dueMs, zoneOf(input))}`;
       unplaced.push({ taskId: task.id, title: task.title, hours: left, reason });
