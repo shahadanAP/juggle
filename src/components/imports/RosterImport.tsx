@@ -12,7 +12,7 @@ import { describeChange, rebalanceErrorMessage } from '../week/weekText';
 import { CropTool } from './CropTool';
 import { formatBytes, type CroppedImage, type Rect } from './crop';
 import { readFailure, type Failure } from './failure';
-import { FailureBanner, FileField, FormError, ImportHeader, PendingChangeBanner } from './ImportParts';
+import { FailureBanner, FileField, FormError, ImportHeader, PendingChangeBanner, SuccessHeading } from './ImportParts';
 import { RosterConfirm } from './RosterConfirm';
 import {
   alreadyConfirmed,
@@ -217,14 +217,15 @@ export function RosterImport({ state, week }: { state: UserState; week: string |
     setNotice(null);
   }
 
-  const header = <ImportHeader title="Roster photo" lead="Crop to your own row, check what Juggle read, then confirm your shifts for the week." />;
+  const header = <ImportHeader title="Roster photo" icon="camera" lead="Crop to your own row, check what Juggle read, then confirm your shifts for the week." />;
 
   if (stage === 'done' && confirming) {
     return (
       <div className="space-y-5">
         {header}
         <div ref={section} tabIndex={-1} className="focus:outline-none">
-          <Card title="Your roster is in the plan" description={`${confirming.job}, ${formatWeekRange(confirming.weekStart)}`}>
+          <Card className="border-t-4 border-t-ok">
+            <SuccessHeading title="Your roster is in the plan">{`${confirming.job}, ${formatWeekRange(confirming.weekStart)}`}</SuccessHeading>
             <div className="flex flex-wrap gap-2">
               <ButtonLink to="/week">See my week</ButtonLink>
               <Button variant="secondary" onClick={startOver}>

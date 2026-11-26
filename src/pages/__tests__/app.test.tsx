@@ -18,7 +18,8 @@ describe('App (no Supabase)', () => {
     expect(screen.getByText(/Sign-in isn.t available in this build/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
+    // The hero and the closing band both offer the demo; use the first one.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try the demo' })[0]);
 
     expect(await screen.findByText('Demo data.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();

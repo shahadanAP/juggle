@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { COURSE_CLASSES, COURSE_COLORS } from '../../lib/courseColor';
 import { applyPack, recruitingPacks } from '../../lib/engine';
 import { DEFAULT_TIMEZONE, formatDate, nowIso } from '../../lib/format';
 import type { PlannerInput, RecruitingPack } from '../../types';
@@ -88,18 +89,25 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
         ) : null}
       </div>
       <ul className="space-y-3">
-        {packs.map((pack) => {
+        {packs.map((pack, n) => {
           const missing = pack.items.filter((i) => !isInPlan(input, i)).length;
           const someAdded = missing < pack.items.length;
+          // A sticky-note colour per pack, in list order, for the header strip.
+          const color = COURSE_CLASSES[COURSE_COLORS[n % COURSE_COLORS.length]];
           return (
-            <Card as="li" key={pack.id} className="p-3! sm:p-4!">
-              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div className="min-w-0">
-                  <h3 className="font-semibold break-words text-ink">{pack.title}</h3>
-                  <p className="nums text-sm text-ink-soft">
-                    {pack.items.length} {pack.items.length === 1 ? 'deadline' : 'deadlines'}
-                    {someAdded && missing > 0 ? ` · ${pack.items.length - missing} already in your plan` : ''}
-                  </p>
+            <Card as="li" key={pack.id} className="overflow-hidden p-3! sm:p-4!">
+              <div className={`-mx-3 -mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-3 sm:-mx-4 sm:-mt-4 sm:px-4 ${color.fill}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-paper-raised shadow-card ${color.text}`}>
+                    <Icon name="briefcase" size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display font-semibold break-words text-ink">{pack.title}</h3>
+                    <p className="nums text-sm text-ink-soft">
+                      {pack.items.length} {pack.items.length === 1 ? 'deadline' : 'deadlines'}
+                      {someAdded && missing > 0 ? ` · ${pack.items.length - missing} already in your plan` : ''}
+                    </p>
+                  </div>
                 </div>
                 {pack.items.length === 0 ? null : missing === 0 ? (
                   <p className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ok">
@@ -119,9 +127,9 @@ export function PackPicker({ input, onApply }: PackPickerProps) {
                 </p>
               ) : null}
               {pack.items.length === 0 ? (
-                <p className="mt-2 text-sm text-ink-muted">Nothing in this pack yet.</p>
+                <p className="mt-3 text-sm text-ink-muted">Nothing in this pack yet.</p>
               ) : (
-                <ul className="mt-3 divide-y divide-line border-t border-line">
+                <ul className="mt-1 divide-y divide-line">
                   {pack.items.map((item, i) => {
                     const href = safeHttpUrl(item.sourceUrl);
                     return (

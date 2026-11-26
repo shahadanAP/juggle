@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { importIcs } from '../../lib/api';
+import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import { parseICS } from '../../lib/engine';
 import { formatDate, formatHours, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
@@ -62,7 +63,7 @@ export function D2lImport({ state }: { state: UserState }) {
     if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0 });
   }, [stage]);
 
-  const header = <ImportHeader title="D2L calendar" lead="Bring in due dates from D2L. You check every item, and fill in its weight, before anything is saved." />;
+  const header = <ImportHeader title="D2L calendar" icon="calendar" lead="Bring in due dates from D2L. You check every item, and fill in its weight, before anything is saved." />;
 
   if (input.courses.length === 0) {
     return (
@@ -367,18 +368,26 @@ function D2lConfirm({
               {rows.map((r, i) => {
                 const name = r.title.trim() || `item ${i + 1}`;
                 const check = needsWeight(r);
+                const code = courses.find((c) => c.id === r.courseId)?.code;
                 return (
                   <li key={r.key} data-check={check || undefined} className={rowSurface(check)}>
                     <div className="flex flex-wrap items-center justify-between gap-x-4">
-                      <CheckRow
-                        label={
-                          <>
-                            Add to my plan<span className="sr-only">: {name}</span>
-                          </>
-                        }
-                        checked={r.include}
-                        onChange={(include) => setRow(r.key, { include })}
-                      />
+                      <div className="flex flex-wrap items-center gap-x-3">
+                        {code ? (
+                          <span aria-hidden="true" className={`rounded-md px-2 py-0.5 text-xs font-semibold ${COURSE_CLASSES[courseColor(r.courseId, courses)].chip}`}>
+                            {code}
+                          </span>
+                        ) : null}
+                        <CheckRow
+                          label={
+                            <>
+                              Add to my plan<span className="sr-only">: {name}</span>
+                            </>
+                          }
+                          checked={r.include}
+                          onChange={(include) => setRow(r.key, { include })}
+                        />
+                      </div>
                       {r.note ? (
                         <p className="flex items-start gap-1.5 text-sm text-ink-soft">
                           <Icon name="info" size={16} className="mt-0.5 shrink-0 text-info" />
@@ -430,7 +439,10 @@ function D2lConfirm({
             <section aria-label="Weights after adding" className="space-y-1">
               {weightTotals(rows, courses).map(({ course, total }) => (
                 <div key={course.id} className="flex flex-wrap items-center gap-x-2 text-sm">
-                  <span className="font-medium text-ink">{course.code}:</span>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${COURSE_CLASSES[courseColor(course.id, courses)].chip}`}>
+                    {course.code}
+                    <span className="sr-only">:</span>
+                  </span>
                   <WeightsTotal total={total} />
                 </div>
               ))}

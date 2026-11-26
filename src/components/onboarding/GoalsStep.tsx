@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { goalTemplates, type GoalTemplate } from '../../lib/engine';
 import type { Goal, GoalType } from '../../types';
-import { Button, Card, ErrorState, Icon } from '../ui';
+import { Button, Card, ErrorState, Icon, type IconName } from '../ui';
 import { CellInput, CellSelect, Chevron, IconButton, IssueNotes, SectionTitle } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
 import { MAX_GOALS, defaultGoalEndDate, newKey } from './model';
@@ -9,7 +9,14 @@ import { TermFields } from './TermFields';
 import type { StepProps } from './types';
 
 const TYPE_LABEL: Record<GoalType, string> = { academic: 'Academic', career: 'Career', work: 'Work', personal: 'Personal' };
-const TYPE_OPTIONS = (Object.keys(TYPE_LABEL) as GoalType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }));
+/** Each kind of goal gets a sticky-note colour and an icon, so the templates read at a glance. */
+const TYPE_LOOK: Record<GoalType, { icon: IconName; tile: string; chip: string; border: string }> = {
+  academic: { icon: 'chart', tile: 'bg-course-sky', chip: 'bg-paper-raised/80 text-course-sky-fg', border: 'border-course-sky-fg/20' },
+  career: { icon: 'briefcase', tile: 'bg-course-coral', chip: 'bg-paper-raised/80 text-course-coral-fg', border: 'border-course-coral-fg/20' },
+  work: { icon: 'calendar', tile: 'bg-course-lilac', chip: 'bg-paper-raised/80 text-course-lilac-fg', border: 'border-course-lilac-fg/20' },
+  personal: { icon: 'heart', tile: 'bg-course-teal', chip: 'bg-paper-raised/80 text-course-teal-fg', border: 'border-course-teal-fg/20' },
+};
+const TYPE_OPTIONS =(Object.keys(TYPE_LABEL) as GoalType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }));
 
 function loadTemplates(): { templates: GoalTemplate[]; error: boolean } {
   try {
@@ -105,6 +112,7 @@ export function GoalsStep(props: StepProps) {
           <ul className="grid gap-3 sm:grid-cols-2">
             {templates.map((t) => {
               const picked = goals.some((g) => g.id === `goal:${t.key}`);
+              const look = TYPE_LOOK[t.type];
               return (
                 <li key={t.key}>
                   <button
@@ -112,25 +120,26 @@ export function GoalsStep(props: StepProps) {
                     aria-pressed={picked}
                     disabled={!picked && full}
                     onClick={() => toggleTemplate(t)}
-                    className={`pressable flex h-full min-h-11 w-full items-start gap-3 rounded-card border p-4 text-left disabled:cursor-not-allowed disabled:opacity-55 ${
-                      picked
-                        ? 'border-brand-700 bg-brand-50 ring-1 ring-brand-700 ring-inset'
-                        : 'border-line bg-paper-raised shadow-card hover:border-line-strong'
+                    className={`pressable lift flex h-full min-h-11 w-full items-start gap-3 rounded-card border p-4 text-left shadow-card disabled:cursor-not-allowed disabled:opacity-55 ${look.tile} ${
+                      picked ? 'border-brand-700 ring-2 ring-brand-700 ring-inset' : `${look.border} hover:border-line-strong`
                     }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
-                        picked ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-transparent'
-                      }`}
-                    >
-                      <Icon name="check" size={14} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-medium text-ink-muted">{TYPE_LABEL[t.type]}</span>
-                      <span className="mt-0.5 block font-semibold text-ink">{t.title}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${look.chip}`}>
+                        <Icon name={look.icon} size={13} />
+                        {TYPE_LABEL[t.type]}
+                      </span>
+                      <span className="mt-2 block font-display text-[17px] leading-snug font-semibold text-ink">{t.title}</span>
                       <span className="mt-1 block text-sm text-ink-soft">{t.description}</span>
                       <span className="sr-only">{picked ? '(picked)' : ''}</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-out ${
+                        picked ? 'scale-100 border-brand-700 bg-brand-700 text-white' : 'scale-90 border-line-strong bg-paper-raised text-transparent'
+                      }`}
+                    >
+                      <Icon name="check" size={15} />
                     </span>
                   </button>
                 </li>
@@ -174,7 +183,7 @@ export function GoalsStep(props: StepProps) {
               return (
                 <Card as="li" key={g.id} className="p-3! sm:p-4!" aria-label={`Goal ${i + 1}: ${g.title || 'new goal'}`}>
                   <div className="flex items-start gap-3">
-                    <span className="nums inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line-strong font-semibold text-ink" aria-hidden="true">
+                    <span className={`nums inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display font-bold ${i === 0 ? 'bg-brand-700 text-white' : 'border border-line-strong text-ink'}`} aria-hidden="true">
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1 space-y-3">
