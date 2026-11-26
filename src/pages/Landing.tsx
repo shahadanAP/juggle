@@ -282,37 +282,37 @@ const FEATURES: { icon: IconName; title: string; text: string; tile: string }[] 
     icon: 'check-circle',
     title: 'Daily check-in',
     text: 'Tell Juggle what got done today. Anything unfinished is replanned for you, without the guilt.',
-    tile: 'bg-course-sky text-course-sky-fg',
+    tile: 'bg-course-sky-fg text-white',
   },
   {
     icon: 'briefcase',
     title: 'Application pipeline',
     text: "Every internship application in one board, with follow-up drafts. Sent work stops taking time in your plan.",
-    tile: 'bg-course-coral text-course-coral-fg',
+    tile: 'bg-course-coral-fg text-white',
   },
   {
     icon: 'chart',
     title: 'Grade tracker',
     text: 'Add marks as you get them and see what the rest of a course needs for your target.',
-    tile: 'bg-course-lilac text-course-lilac-fg',
+    tile: 'bg-course-lilac-fg text-white',
   },
   {
     icon: 'mic',
     title: 'Mock interviews',
     text: 'Practise answers out loud or in writing and get feedback on a simple rubric.',
-    tile: 'bg-course-teal text-course-teal-fg',
+    tile: 'bg-course-teal-fg text-white',
   },
   {
     icon: 'calendar',
     title: 'Calendar sync',
     text: 'Subscribe to your plan from any calendar app, or sync it with Google Calendar.',
-    tile: 'bg-course-rose text-course-rose-fg',
+    tile: 'bg-course-rose-fg text-white',
   },
   {
     icon: 'lock',
     title: 'Private by default',
     text: 'Only what the plan needs is stored, and it is never sold. Export or delete everything from Settings.',
-    tile: 'bg-brand-50 text-brand-800',
+    tile: 'bg-brand-700 text-white',
   },
 ];
 
@@ -537,12 +537,17 @@ export function Landing() {
         />
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <Reveal as="li" key={f.title} delay={i * 45} effect="pop" className="lift rounded-card border border-line bg-paper-raised p-5 shadow-card">
-              <span aria-hidden="true" className={`inline-flex h-12 w-12 items-center justify-center rounded-control ${f.tile}`}>
-                <Icon name={f.icon} size={24} />
-              </span>
-              <h3 className="mt-4 font-display text-lg font-semibold text-ink">{f.title}</h3>
-              <p className="mt-1.5 text-ink-soft">{f.text}</p>
+            <Reveal as="li" key={f.title} delay={i * 45} effect="pop">
+              {/* The lift sits on an inner box so its transition doesn't replace the reveal's. */}
+              <div className="lift flex h-full gap-4 rounded-card border border-line bg-paper-raised p-5 shadow-card sm:block">
+                <span aria-hidden="true" className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-control shadow-card ${f.tile}`}>
+                  <Icon name={f.icon} size={24} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-display text-lg font-semibold text-ink sm:mt-4">{f.title}</h3>
+                  <p className="mt-1.5 text-ink-soft">{f.text}</p>
+                </div>
+              </div>
             </Reveal>
           ))}
         </ul>
@@ -570,14 +575,14 @@ export function Landing() {
             </Reveal>
           </div>
           <div className="flex flex-col justify-center">
-            <ul className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <ul className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
               {FACTS.map((f, i) => (
                 <Reveal as="li" key={f.text} delay={i * 90} effect="pop">
-                  <div className={`h-full rounded-md p-5 shadow-card ${f.note}`}>
-                    <p className="font-display text-[40px] leading-none font-extrabold tracking-[-0.02em]">
+                  <div className={`flex h-full flex-col gap-2 rounded-md p-5 shadow-card lg:flex-row lg:items-center lg:gap-5 ${f.note}`}>
+                    <p className="font-display text-[40px] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap lg:w-[6.5rem] lg:shrink-0">
                       <CountUp value={f.value} format={f.format} />
                     </p>
-                    <p className="mt-2 text-sm leading-snug font-medium text-ink">{f.text}</p>
+                    <p className="text-sm leading-snug font-medium text-ink">{f.text}</p>
                   </div>
                 </Reveal>
               ))}
