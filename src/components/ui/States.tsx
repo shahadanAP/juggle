@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LogoMark } from '../brand/Logo';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 
@@ -10,21 +11,28 @@ export function EmptyState({
   title,
   description,
   action,
-  icon = 'calendar',
+  icon,
   className = '',
 }: {
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /** A line icon in a soft tile. Without one, the juggling logo shows instead. */
   icon?: IconName;
   className?: string;
 }) {
   return (
-    <div className={`flex flex-col items-center rounded-card border border-dashed border-line-strong px-6 py-10 text-center ${className}`}>
-      <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-paper-sunk text-ink-soft">
-        <Icon name={icon} size={22} />
-      </span>
-      <h2 className="text-lg font-semibold text-ink">{title}</h2>
+    <div className={`flex flex-col items-center rounded-card border border-line bg-paper-raised px-6 py-12 text-center shadow-card ${className}`}>
+      {icon ? (
+        <span className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-card bg-brand-50 text-brand-700">
+          <Icon name={icon} size={26} />
+        </span>
+      ) : (
+        <span className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-brand-50">
+          <LogoMark size={40} animated />
+        </span>
+      )}
+      <h2 className="font-display text-xl font-semibold text-ink">{title}</h2>
       {description ? <p className="mt-1 max-w-sm text-sm text-ink-soft">{description}</p> : null}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-3">{action}</div> : null}
     </div>
@@ -39,6 +47,9 @@ export function LoadingState({ label = 'Loading…', rows = 3, className = '' }:
   return (
     <div role="status" aria-live="polite" aria-busy="true" className={`space-y-3 ${className}`}>
       <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="flex justify-center py-2">
+        <LogoMark size={36} animated />
+      </div>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} aria-hidden="true" className="animate-shimmer rounded-card border border-line bg-paper-raised p-4">
           <div className="h-3.5 w-1/3 rounded bg-paper-sunk" />

@@ -113,3 +113,14 @@ stable ids). Use them after the student confirms the table.
 - `wellbeing.ts`: `api.ts` raises it for any response with `wellbeing: true`; `WellbeingHost` shows resources.
 - `engine.ts` has dev-only preview mocks for every Phase 2–4 function (`__preview__/mocksLater.ts`).
 - Screens are lazy-loaded in `App.tsx`; pages not in the main nav are listed in `pages/More.tsx`.
+
+## Motion and colour (second design pass)
+
+- `src/components/motion`: `<Reveal>` (scroll reveal, once; add `fill-on-reveal` to bars inside it so they grow),
+  `<CountUp value>` (numbers count up in view; screen readers get the final value), `<Celebrate burst={n}>`
+  (a short burst of balls for earned moments only). All respect reduced motion and never hide content without JS.
+- `<LogoMark animated>`: the two balls juggle. Used in loading and empty states.
+- Classes: `.lift` (hover lift for cards you can open), `.planner-grid` (ruled backdrop on blue hero bands),
+  `.highlight` (the one highlighted thing per screen), `.pressable`.
+- Course colours: `bg-course-{sky,coral,lilac,teal,rose}` with `text-course-*-fg`; for labelling courses, never status.
+- Headings use `font-display` (Bricolage Grotesque); everything else Plus Jakarta Sans.

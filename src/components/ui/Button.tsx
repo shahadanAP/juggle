@@ -5,13 +5,13 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'md' | 'sm';
 
 const BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control font-medium ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control font-semibold ' +
   // Press feedback (scale 0.97) and colour changes only, on one ease-out curve.
   'transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] ' +
   'select-none disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-700 text-white shadow-card hover:bg-brand-800 active:bg-brand-900',
+  primary: 'bg-brand-700 text-white shadow-[0_6px_16px_-6px_rgb(39_70_166/0.55)] hover:-translate-y-px hover:bg-brand-600 active:bg-brand-800',
   secondary: 'border border-line-strong bg-paper-raised text-ink shadow-card hover:border-ink-muted hover:bg-paper active:bg-paper-sunk',
   ghost: 'text-brand-800 hover:bg-brand-50 active:bg-brand-100',
   danger: 'bg-over text-white shadow-card hover:bg-[#8a1c1c] active:bg-[#741717]',

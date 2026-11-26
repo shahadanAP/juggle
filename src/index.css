@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 /*
- * Juggle design tokens. Direction: a student's desk, blue pen on planner paper, one yellow highlighter.
- * Character: calm, exact, quietly encouraging.
- * - Surfaces and text are neutral ink greys; content carries the colour.
- * - Pen blue is the one accent: the primary action, the selection, links.
- * - Highlighter yellow is for the logo and the signature highlight only, never text or status.
+ * Juggle design tokens. Direction: a student's desk, blue pen on planner paper, a yellow highlighter,
+ * and a few friendly sticky-note colours for courses.
+ * Character: warm, upbeat and organised. Encouraging, never nagging.
+ * - Pen blue owns whole regions (the landing hero, the Today header, the active nav) and every action.
+ * - Highlighter yellow marks the one thing that matters on a screen, and the logo.
+ * - Course colours (sky, coral, lilac, teal, rose) label courses and illustrations, never status.
  * - Status colours are never used alone: StatusBadge always pairs them with an icon and a word.
- * Built with unslop (Damir Sokolovsky, CC BY 4.0) and Emil Kowalski's design-engineering notes.
+ * - Signature motion: the logo's two balls juggle (loading, empty states, celebrations).
+ * Built with unslop (Damir Sokolovsky, CC BY 4.0), Emil Kowalski's design-engineering notes,
+ * and the frontend-design and impeccable skills.
  */
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Same family as the interface: large headings get size and tighter tracking, not a second face. */
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-
-  /* Weights: 400 text, 500 labels, 600 for headings and emphasis. `font-bold` is capped at 600. */
-  --font-weight-bold: 600;
+  /* A characterful display face for headings and big numbers; the interface stays in Plus Jakarta Sans. */
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* Pen blue (theme colour #2746a6) */
   --color-brand-50: #eef2fc;
@@ -30,8 +30,20 @@
   --color-highlight: #ffd93d;
   --color-highlight-soft: #fff1b3;
 
-  /* Neutral ink ramp (names kept from the first design so every screen picks them up) */
-  --color-paper: #f5f7fa;
+  /* Course colours: soft fill + readable ink (all ink colours pass 4.5:1 on their fill) */
+  --color-course-sky: #e0f0ff;
+  --color-course-sky-fg: #0b5a8a;
+  --color-course-coral: #ffe8df;
+  --color-course-coral-fg: #a3401f;
+  --color-course-lilac: #efe9ff;
+  --color-course-lilac-fg: #5b3fb0;
+  --color-course-teal: #d9f2ef;
+  --color-course-teal-fg: #0f6b66;
+  --color-course-rose: #ffe4ef;
+  --color-course-rose-fg: #a3285e;
+
+  /* Ink ramp, nudged toward the pen blue so the page feels like paper under a blue pen */
+  --color-paper: #f6f7fb;
   --color-paper-raised: #ffffff;
   --color-paper-sunk: #eceff4;
   --color-line: #e3e7ee;
@@ -57,20 +69,21 @@
   --color-info-line: #d3d9e3;
 
   /* Radius by size: controls, cards, panels. Inner radius = outer minus padding, never below 4. */
-  --radius-control: 10px;
-  --radius-card: 16px;
-  --radius-panel: 20px;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
 
-  /* Depth: neutral, soft and small */
-  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.05);
-  --shadow-float: 0 8px 24px rgb(17 24 39 / 0.08), 0 1px 2px rgb(17 24 39 / 0.06);
+  /* Depth: soft, slightly blue shadows, like paper lifted off a desk */
+  --shadow-card: 0 1px 2px rgb(39 70 166 / 0.06), 0 4px 14px -6px rgb(39 70 166 / 0.12);
+  --shadow-float: 0 18px 40px -16px rgb(39 70 166 / 0.28), 0 2px 6px rgb(17 24 39 / 0.06);
 
   /* Motion: one ease-out for everything that responds or enters, a drawer curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* The one page entrance (Landing hero). App screens open instantly: people see them many times a day. */
-  --animate-rise: rise 320ms var(--ease-out) both;
+  /* Entrances: the landing hero (rise) and a quick fade when moving between screens (page). */
+  --animate-rise: rise 600ms var(--ease-out) both;
+  --animate-page: page-in 260ms var(--ease-out) both;
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
   @keyframes rise {
@@ -81,6 +94,13 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
     }
   }
 
@@ -103,6 +123,102 @@ html {
 
 body {
   @apply bg-paper font-sans text-ink antialiased;
+  /* A soft blue wash at the top of every screen. */
+  background-image: radial-gradient(1200px 420px at 50% -160px, rgb(39 70 166 / 0.09), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* ---------- Scroll reveals (components/motion/Reveal) ---------- */
+.reveal {
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 700ms var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal[data-reveal='pending'] {
+  opacity: 0;
+}
+.reveal[data-reveal='pending'][data-effect='rise'] {
+  transform: translateY(18px);
+}
+.reveal[data-reveal='pending'][data-effect='pop'] {
+  transform: scale(0.96);
+}
+/* Bars inside a Reveal grow from the left as it appears: the forecast sweeping ahead. */
+.fill-on-reveal {
+  transform-origin: left center;
+  transition: transform 1000ms var(--ease-out);
+  transition-delay: calc(var(--reveal-delay, 0ms) + 120ms);
+}
+.reveal[data-reveal='pending'] .fill-on-reveal {
+  transform: scaleX(0);
+}
+
+/* ---------- Hover lift for cards and tiles you can open ---------- */
+.lift {
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+/* ---------- The juggle: the logo's two balls take turns in the air ---------- */
+@keyframes juggle-ball {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-9px);
+  }
+  55% {
+    transform: translateY(-9px);
+  }
+}
+.juggling .juggle-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: juggle-ball 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.juggling .juggle-ball-2 {
+  animation-delay: 0.55s;
+}
+
+/* ---------- Celebration burst (components/motion/Celebrate) ---------- */
+@keyframes celebrate-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+  }
+}
+.celebrate-piece {
+  animation: celebrate-burst 760ms var(--ease-out) both;
+}
+
+/* ---------- Planner grid: a faint ruled backdrop for hero bands ---------- */
+.planner-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* The signature: a highlighter stroke behind the one thing that matters on a screen. Once per screen. */
@@ -151,5 +267,15 @@ body {
     transform: none !important;
     scale: none !important;
     translate: none !important;
+  }
+  .reveal[data-reveal='pending'] {
+    opacity: 1;
+    transform: none !important;
+  }
+  .reveal[data-reveal='pending'] .fill-on-reveal {
+    transform: none;
+  }
+  .lift:hover {
+    transform: none;
   }
 }

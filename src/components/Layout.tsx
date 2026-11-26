@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/appState';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
 import { Logo } from './brand/Logo';
@@ -31,7 +31,7 @@ function PreviewBadge() {
 
 function navClass({ isActive }: { isActive: boolean }) {
   return `inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium transition-colors ${
-    isActive ? 'bg-brand-50 text-brand-800' : 'text-ink-soft hover:bg-paper-sunk hover:text-ink'
+    isActive ? 'bg-brand-700 text-white shadow-card' : 'text-ink-soft hover:bg-brand-50 hover:text-brand-800'
   }`;
 }
 
@@ -41,6 +41,7 @@ function navClass({ isActive }: { isActive: boolean }) {
  */
 export function Layout({ children }: { children: ReactNode }) {
   const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave } = useApp();
+  const { pathname } = useLocation();
 
   return (
     <div className="min-h-dvh">
@@ -108,7 +109,10 @@ export function Layout({ children }: { children: ReactNode }) {
       ) : null}
 
       <main id="main" tabIndex={-1} className={`mx-auto w-full max-w-5xl px-4 pt-6 ${hasPlan ? 'pb-28 sm:pb-12' : 'pb-12'}`}>
-        {children}
+        {/* A quick fade between screens; the content itself is never hidden. */}
+        <div key={pathname} className="animate-page">
+          {children}
+        </div>
       </main>
 
       {hasPlan ? (
@@ -131,7 +135,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   {({ isActive }) => (
                     <>
                       <span
-                        className={`inline-flex h-7 w-12 items-center justify-center rounded-full ${isActive ? 'bg-brand-50' : ''}`}
+                        className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors ${isActive ? 'bg-brand-700 text-white' : ''}`}
                       >
                         <Icon name={item.icon} size={20} />
                       </span>
