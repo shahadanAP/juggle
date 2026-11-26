@@ -47,6 +47,11 @@ export function localDateOf(iso: ISODateTime, zone: string): ISODate {
   return toDate(DateTime.fromISO(iso, { zone: 'utc' }).setZone(zone));
 }
 
+/** The instant of a local wall-clock time on a date. A time skipped by a clock change moves forward. */
+export function instantAt(date: ISODate, time: HHMM, zone: string): number {
+  return DateTime.fromISO(`${date}T${time}`, { zone }).toMillis();
+}
+
 /** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
 export function elapsedHours(startMs: number, endMs: number): number {
   return Math.max(0, endMs - startMs) / MS_PER_HOUR;
