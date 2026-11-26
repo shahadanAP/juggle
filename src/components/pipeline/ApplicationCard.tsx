@@ -3,6 +3,7 @@ import { formatDate, formatHours, toLocalDate } from '../../lib/format';
 import type { ApplicationTask, ISODate, PipelineStage } from '../../types';
 import { Button, ButtonLink, Icon, Select } from '../ui';
 import { STAGES, appName, safeUrl } from './pipelineModel';
+import { companyChip, companyInitial } from './stageLook';
 
 export interface ApplicationCardProps {
   app: ApplicationTask;
@@ -47,13 +48,20 @@ export function ApplicationCard({
     <li
       data-app-card={app.id}
       onPointerDown={paused ? undefined : (e) => onDragStart(e, false)}
-      className={`min-w-0 rounded-lg border bg-paper-raised p-3 shadow-card transition-opacity duration-150 lg:cursor-grab ${
-        dragging ? 'border-dashed border-brand-700 opacity-50' : 'border-line'
+      // A sticky note on the board: a coloured initial for the company, and a gentle lift under the mouse.
+      className={`lift min-w-0 rounded-[14px] border bg-paper-raised p-3 shadow-card lg:cursor-grab ${
+        dragging ? 'border-dashed border-brand-700 opacity-50' : followUpDue ? 'border-tight-line' : 'border-line'
       }`}
     >
-      <div className="flex items-start gap-1">
+      <div className="flex items-start gap-2.5">
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(app.company)}`}
+        >
+          {companyInitial(app.company)}
+        </span>
         <div className="min-w-0 flex-1">
-          <h3 className="leading-snug font-medium break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
+          <h3 className="leading-snug font-semibold break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
         {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to". */}
