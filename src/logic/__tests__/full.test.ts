@@ -74,3 +74,46 @@ describe('buildSchedule: two deadlines on one day', () => {
     expect(late.blocks.filter((b) => b.taskId === 'prep:a').length).toBeGreaterThan(0);
   });
 });
+
+describe('buildSchedule: locked blocks and missed hours', () => {
+  const NOW = '2026-10-20T18:00:00Z';
+  const base = buildSchedule(only([deliverable()]), { from: FROM });
+  const past = base.blocks.filter((b) => b.end <= NOW);
+  const total = (blocks: PlanBlock[]) => blocks.filter((b) => b.taskId === 'prep:d1').reduce((a, b) => a + minutes(b), 0);
+
+  it('keeps locked blocks exactly and plans past unanswered time again', () => {
+    const plan = buildSchedule(only([deliverable()]), { from: NOW, locked: past });
+    for (const b of past) expect(plan.blocks).toContainEqual(b);
+    expect(total(plan.blocks)).toBe(480 + total(past));
+  });
+
+  it('counts past blocks the student marked done', () => {
+    const done = past.map((b) => ({ ...b, done: true }));
+    expect(total(buildSchedule(only([deliverable()]), { from: NOW, locked: done }).blocks)).toBe(480);
+  });
+});
+
+describe('buildSchedule: not enough time', () => {
+  const away = { id: 'trip', title: 'Away', start: '2026-10-14T06:00:00Z', end: '2026-10-28T18:00:00Z' };
+
+  it('pulls work forward up to two lead windows', () => {
+    const plan = buildSchedule(only([deliverable()], { oneOffEvents: [away] }), { from: '2026-09-28T06:00:00Z' });
+    expect(plan.unplaced).toEqual([]);
+    expect(plan.blocks.every((b) => b.start >= '2026-09-30T06:00:00Z')).toBe(true);
+  });
+
+  it('reports what does not fit, in half hours, with a reason', () => {
+    const plan = buildSchedule(only([deliverable()], { oneOffEvents: [away] }), { from: '2026-10-13T20:00:00Z' });
+    const placed = plan.blocks.reduce((a, b) => a + minutes(b), 0) / 60;
+    expect(plan.unplaced).toHaveLength(1);
+    expect(plan.unplaced[0]).toMatchObject({ taskId: 'prep:d1', reason: 'No free study time before Oct 28, 12:00 PM' });
+    expect(placed + plan.unplaced[0].hours).toBe(8);
+  });
+
+  it('gives the same result every time and leaves the input alone', () => {
+    const input = student({ courses: [course({ deliverables: [deliverable()] })] });
+    const copy = structuredClone(input);
+    expect(buildSchedule(input, { from: FROM })).toEqual(buildSchedule(copy, { from: FROM }));
+    expect(input).toEqual(copy);
+  });
+});
