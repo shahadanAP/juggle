@@ -244,6 +244,70 @@ describe('computeWeeklyLoad', () => {
     expect(weekOf(bare(), '2026-09-21').confidence).toBe('confirmed');
   });
 
+  it('flags a day with two graded items due', () => {
+    const input = bare({
+      courses: [
+        course({
+          deliverables: [deliverable({ id: 'a' }), deliverable({ id: 'b', due: '2026-10-29T05:00:00Z' })], // both Oct 28
+        }),
+      ],
+    });
+    expect(weekOf(input, '2026-10-26').sameDayFlags).toEqual(['2026-10-28']);
+  });
+
+  it('flags one item due on the day of a 6 h+ shift, but not a shorter one', () => {
+    const due = (hours: string) =>
+      bare({
+        courses: [course({ deliverables: [deliverable()] })],
+        shiftPatterns: [{ day: 'WED', start: '12:00', end: hours, jobLabel: 'Cafe', offCampus: true }],
+      });
+    expect(weekOf(due('18:00'), '2026-10-26').sameDayFlags).toEqual(['2026-10-28']);
+    expect(weekOf(due('17:30'), '2026-10-26').sameDayFlags).toEqual([]);
+  });
+
+  it('does not flag finished, TBA or ungraded items', () => {
+    const input = bare({
+      courses: [
+        course({
+          deliverables: [
+            deliverable({ id: 'a' }),
+            deliverable({ id: 'b', status: 'done' }),
+            deliverable({ id: 'c', weightPct: 0 }),
+            deliverable({ id: 'd', status: 'TBA', due: null }),
+            deliverable({ id: 'e', status: 'TBA', due: null }),
+          ],
+        }),
+      ],
+    });
+    expect(computeWeeklyLoad(input).flatMap((w) => w.sameDayFlags)).toEqual([]);
+  });
+
+  it('warns past 24 off-campus hours only with the work cap on and outside breaks', () => {
+    const long = (day: 'MON' | 'TUE' | 'WED') => ({
+      day,
+      start: '08:00',
+      end: '17:00',
+      jobLabel: 'Shop',
+      offCampus: true,
+    });
+    const input = bare({ shiftPatterns: [long('MON'), long('TUE'), long('WED')] }); // 27 h
+    expect(weekOf(input, NORMAL_WEEK)).toMatchObject({ offCampusH: 27, overWorkCap: false });
+    input.profile.intlWorkCap = true;
+    expect(weekOf(input, NORMAL_WEEK).overWorkCap).toBe(true);
+    expect(weekOf(input, '2026-11-09').overWorkCap).toBe(false);
+    input.shiftPatterns = input.shiftPatterns.map((p) => ({ ...p, end: '16:00' })); // exactly 24 h
+    expect(weekOf(input, NORMAL_WEEK).overWorkCap).toBe(false);
+  });
+
+  it('lists the three biggest items, counting applications together', () => {
+    const input = student({
+      courses: [course({ deliverables: [deliverable({ due: '2026-10-31T18:00:00Z' })] })],
+      applications: [application({ hours: 4 }), application({ id: 'a2', hours: 4 })],
+      goals: [{ id: 'g', type: 'career', title: 'Apply', target: '10', priority: 1, endDate: '2026-11-30' }],
+    });
+    expect(weekOf(input, '2026-10-26').topItems).toEqual(['2 applications', 'FNCE 341 Midterm', 'Recruiting time']);
+  });
+
   it('gives the same result every time and leaves the input alone', () => {
     const input = student({
       courses: [course({ deliverables: [deliverable()] })],
