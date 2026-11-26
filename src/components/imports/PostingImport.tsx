@@ -106,7 +106,7 @@ export function PostingImport({ state }: { state: UserState }) {
     if (change) void track('application_added', { source: d.source });
   }
 
-  const header = <ImportHeader title="Job posting" lead="Paste a posting or its link. Juggle fills in the application for you to check, then plans time for it." />;
+  const header = <ImportHeader title="Job posting" icon="briefcase" lead="Paste a posting or its link. Juggle fills in the application for you to check, then plans time for it." />;
 
   if (plan.applied && draft) {
     const app = plan.applied.after.input.applications.find((a) => a.id === draft.id);
