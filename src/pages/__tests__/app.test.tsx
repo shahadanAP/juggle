@@ -26,7 +26,8 @@ describe('App (no Supabase)', () => {
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
     expect(within(navs[0]).getByRole('link', { name: /Week/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
+    // The sidebar (desktop) and the demo note (phones) both offer it.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Exit demo' })[0]);
     expect(await screen.findByRole('heading', { level: 1, name: /overloaded weeks/ })).toBeInTheDocument();
   });
 

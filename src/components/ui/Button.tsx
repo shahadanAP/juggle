@@ -11,14 +11,14 @@ const BASE =
   'select-none disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-700 text-white shadow-[0_6px_16px_-6px_rgb(39_70_166/0.55)] hover:-translate-y-px hover:bg-brand-600 active:bg-brand-800',
+  primary: 'bg-brand-700 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(15_16_19/0.2)] hover:bg-brand-800 active:bg-brand-900',
   secondary: 'border border-line-strong bg-paper-raised text-ink shadow-card hover:border-ink-muted hover:bg-paper active:bg-paper-sunk',
   ghost: 'text-brand-800 hover:bg-brand-50 active:bg-brand-100',
   danger: 'bg-over text-white shadow-card hover:bg-[#8a1c1c] active:bg-[#741717]',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  md: 'px-5 text-[15px]',
+  md: 'px-5 text-[15px] tracking-[-0.005em]',
   sm: 'px-3.5 text-sm',
 };
 

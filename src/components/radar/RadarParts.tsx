@@ -52,18 +52,11 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
     <section aria-labelledby="radar-summary-title" className="overflow-hidden rounded-panel border border-line bg-paper-raised shadow-card">
       <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-8 sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
-          {alarm ? null : (
-            <span
-              aria-hidden="true"
-              className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-card ${semesterOver ? 'bg-brand-50 text-brand-700' : 'bg-ok-bg text-ok'}`}
-            >
-              <Icon name={semesterOver ? 'star' : 'check-circle'} size={30} />
-            </span>
-          )}
+          {alarm ? null : <Icon name={semesterOver ? 'flag' : 'check-circle'} size={30} className={`mt-1 shrink-0 ${semesterOver ? 'text-brand-700' : 'text-ok'}`} />}
           <div className="min-w-0">
             <h2
               id="radar-summary-title"
-              className="font-display text-2xl leading-tight font-bold tracking-[-0.02em] text-balance text-ink sm:text-[28px]"
+              className="font-display text-2xl leading-tight font-extrabold tracking-[-0.025em] text-balance text-ink sm:text-[32px]"
             >
               {title}
             </h2>
@@ -81,7 +74,7 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
         <ButtonLink to="/week" size="sm" icon={<Icon name="calendar" size={16} />}>
           This week
         </ButtonLink>
-        <ButtonLink to="/week" variant="secondary" size="sm" icon={<Icon name="plus" size={16} />}>
+        <ButtonLink to="/week?add=1" variant="secondary" size="sm" icon={<Icon name="plus" size={16} />}>
           Something came up
         </ButtonLink>
         {semesterOver ? null : (

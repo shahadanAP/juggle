@@ -3,4 +3,7 @@
 export { Reveal, type RevealProps } from './Reveal';
 export { CountUp } from './CountUp';
 export { Celebrate } from './Celebrate';
-export { useInView, prefersReducedMotion } from './useInView';
+export { Highlight } from './Highlight';
+export { SplitText } from './SplitText';
+export { SmoothScroll, scrollToTarget } from './SmoothScroll';
+export { useInView, prefersReducedMotion, useReducedMotionSafe } from './useInView';

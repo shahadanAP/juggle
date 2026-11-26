@@ -2,7 +2,7 @@ import type { LoadStatus } from '../types';
 
 /** The word shown next to each load colour. Colour is never the only signal. */
 export const STATUS_WORD: Record<LoadStatus, string> = {
-  green: 'OK',
+  green: 'On track',
   amber: 'Tight',
   red: 'Overloaded',
 };

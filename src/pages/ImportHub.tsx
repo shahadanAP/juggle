@@ -4,31 +4,25 @@ import { Reveal } from '../components/motion';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
 
-/** Each import is a big sticky-note tile: a soft wash, a solid icon tile in the same colour, and a Start cue. */
-const CHOICES: { to: string; title: string; text: string; icon: IconName; tile: string; wash: string }[] = [
+/** Each import is a card: what it reads, what you do, and a Start cue. */
+const CHOICES: { to: string; title: string; text: string; icon: IconName }[] = [
   {
     to: '/import/roster',
     title: 'Roster photo',
     text: 'Crop to your row and confirm your shifts for a week.',
     icon: 'camera',
-    tile: 'bg-course-sky-fg text-white',
-    wash: 'bg-course-sky',
   },
   {
     to: '/import/posting',
     title: 'Job posting',
     text: 'Paste a posting or its link and plan time to apply.',
     icon: 'briefcase',
-    tile: 'bg-course-coral-fg text-white',
-    wash: 'bg-course-coral',
   },
   {
     to: '/import/d2l',
     title: 'D2L calendar',
     text: 'Bring due dates from D2L into your courses.',
     icon: 'calendar',
-    tile: 'bg-course-teal-fg text-white',
-    wash: 'bg-course-teal',
   },
 ];
 const TITLE = 'Add to your plan';
@@ -87,11 +81,9 @@ export function ImportHub() {
       <ul className="grid gap-4 sm:grid-cols-3">
         {CHOICES.map((c, i) => (
           <Reveal as="li" key={c.to} delay={i * 60} effect="pop">
-            <Link to={c.to} className={`group pressable lift flex h-full flex-col rounded-card border border-line p-5 shadow-card ${c.wash}`}>
-              <span aria-hidden="true" className={`inline-flex h-14 w-14 items-center justify-center rounded-card shadow-card ${c.tile}`}>
-                <Icon name={c.icon} size={28} />
-              </span>
-              <span className="mt-5 block font-display text-xl font-semibold text-ink">{c.title}</span>
+            <Link to={c.to} className="group pressable lift flex h-full flex-col rounded-card border border-line bg-paper-raised p-5 shadow-card sm:p-6">
+              <Icon name={c.icon} size={24} className="text-brand-700" />
+              <span className="mt-4 block font-display text-2xl font-bold tracking-[-0.02em] text-ink">{c.title}</span>
               <span className="mt-1 block flex-1 text-ink-soft">{c.text}</span>
               <span aria-hidden="true" className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800">
                 Start

@@ -45,7 +45,6 @@ export function PricingScreen() {
           <PlanCard
             name="Free"
             icon="heart"
-            tile="bg-course-sky text-course-sky-fg"
             price={<Price amount="CA$0" />}
             features={[
               'Crunch Radar, week plan and every rebalance, with undo',
@@ -63,7 +62,6 @@ export function PricingScreen() {
           <PlanCard
             name="Career centre"
             icon="users"
-            tile="bg-course-teal text-course-teal-fg"
             price={<Price amount="About CA$8" per="per student per year" />}
             features={[
               'Everything in Pro for your students',
@@ -87,7 +85,7 @@ export function PricingScreen() {
 function Price({ amount, per, featured = false }: { amount: string; per?: string; featured?: boolean }) {
   return (
     <p className={featured ? 'text-white' : 'text-ink'}>
-      <span className="nums font-display text-[44px] leading-none font-bold tracking-[-0.03em]">{amount}</span>
+      <span className="nums font-display text-[52px] leading-none font-black tracking-[-0.04em]">{amount}</span>
       {per ? <span className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}> {per}</span> : null}
     </p>
   );
@@ -96,7 +94,6 @@ function Price({ amount, per, featured = false }: { amount: string; per?: string
 function PlanCard({
   name,
   icon,
-  tile,
   price,
   features,
   footer,
@@ -105,8 +102,6 @@ function PlanCard({
 }: {
   name: string;
   icon: IconName;
-  /** Classes for the icon tile beside the name. */
-  tile: string;
   price: ReactNode;
   features: string[];
   footer?: ReactNode;
@@ -118,16 +113,14 @@ function PlanCard({
     <section
       className={`flex h-full flex-col rounded-card p-5 sm:p-6 ${
         featured
-          ? 'on-brand planner-grid bg-brand-700 text-white shadow-float'
+          ? 'on-brand bg-brand-700 text-white shadow-float'
           : 'border border-line bg-paper-raised shadow-card'
       }`}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className={`inline-flex h-10 w-10 items-center justify-center rounded-control ${tile}`}>
-            <Icon name={icon} size={20} />
-          </span>
-          <h2 className={`font-display text-xl font-semibold ${featured ? 'text-white' : 'text-ink'}`}>{name}</h2>
+        <div className="flex items-center gap-2.5">
+          <Icon name={icon} size={20} className={featured ? 'text-highlight' : 'text-brand-700'} />
+          <h2 className={`font-display text-2xl font-extrabold tracking-[-0.02em] ${featured ? 'text-white' : 'text-ink'}`}>{name}</h2>
         </div>
         {badge}
       </div>
@@ -194,7 +187,6 @@ function ProCard() {
     <PlanCard
       name="Pro"
       icon="bolt"
-      tile="bg-highlight text-ink"
       featured
       price={
         billing === 'yearly' ? <Price featured amount="CA$39" per="per year" /> : <Price featured amount="CA$5.99" per="per month" />

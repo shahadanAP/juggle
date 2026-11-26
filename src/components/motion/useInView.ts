@@ -34,3 +34,19 @@ export function useInView<T extends Element>(options: { rootMargin?: string } = 
 
   return [ref, inView] as const;
 }
+
+/**
+ * Reduced-motion preference as a hook that follows changes, and is safe where `matchMedia` is
+ * missing (old browsers, tests), unlike Motion's own `useReducedMotion`.
+ */
+export function useReducedMotionSafe(): boolean {
+  const [reduce, setReduce] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const on = () => setReduce(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return reduce;
+}

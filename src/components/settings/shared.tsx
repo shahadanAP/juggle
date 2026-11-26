@@ -2,28 +2,29 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../lib/appState';
 import { Banner, Button, ButtonLink, Card, Icon, type IconName } from '../ui';
 
-/** The colour of a settings section's icon tile. Each section keeps its own, so the long page is easy to scan. */
+/** Kept for older call sites; every section now shares one look. */
 export type SectionTone = 'brand' | 'sky' | 'coral' | 'lilac' | 'teal' | 'rose' | 'highlight';
 
-const TILE: Record<SectionTone, string> = {
-  brand: 'bg-brand-700 text-white',
-  sky: 'bg-course-sky text-course-sky-fg',
-  coral: 'bg-course-coral text-course-coral-fg',
-  lilac: 'bg-course-lilac text-course-lilac-fg',
-  teal: 'bg-course-teal text-course-teal-fg',
-  rose: 'bg-course-rose text-course-rose-fg',
-  highlight: 'bg-highlight text-ink',
-};
-
-/** A section heading with its coloured icon tile. The icon is decorative; the words are the heading. */
-export function SectionTitle({ icon, tone, children }: { icon: IconName; tone: SectionTone; children: ReactNode }) {
+/** A section heading with its icon in a highlighter-yellow dot. The icon is decorative; the words are the heading. */
+export function SectionTitle({ icon, children }: { icon: IconName; tone?: SectionTone; children: ReactNode }) {
   return (
     <span className="flex items-center gap-3">
-      <span aria-hidden="true" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${TILE[tone]}`}>
-        <Icon name={icon} size={20} />
+      <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-highlight text-ink">
+        <Icon name={icon} size={18} />
       </span>
       <span className="min-w-0">{children}</span>
     </span>
+  );
+}
+
+/** The "this needs an account" line inside a card: a lock, why, and the way in. */
+export function NeedsAccount({ text, action, className = '' }: { text: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-control border border-dashed border-line-strong bg-paper/70 px-4 py-3 ${className}`}>
+      <Icon name="lock" size={18} className="shrink-0 text-ink-muted" />
+      <p className="min-w-0 flex-1 basis-56 text-sm text-ink-soft">{text}</p>
+      {action}
+    </div>
   );
 }
 
@@ -65,16 +66,17 @@ export function AccountCard({
       {mode === 'signedIn' && user ? (
         <div key={user.id}>{children(user.id)}</div>
       ) : (
-        <div>
-          <p className="max-w-prose text-sm text-ink-soft">{mode === 'demo' ? demoText : signedOutText}</p>
-          {mode === 'demo' ? null : (
-            <div className="mt-3">
-              <ButtonLink to="/" variant="secondary" size="sm">
+        <NeedsAccount
+          className={before ? 'mt-5' : ''}
+          text={mode === 'demo' ? demoText : signedOutText}
+          action={
+            mode === 'demo' ? null : (
+              <ButtonLink to="/" size="sm">
                 Sign in to use this
               </ButtonLink>
-            </div>
-          )}
-        </div>
+            )
+          }
+        />
       )}
     </Card>
   );

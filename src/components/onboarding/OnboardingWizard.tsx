@@ -307,10 +307,8 @@ export function OnboardingWizard() {
 
       <section aria-labelledby="step-title" key={step}>
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control ${stepLook(step).classes.chip}`}>
-            <Icon name={stepLook(step).icon} size={22} />
-          </span>
-          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-[26px] leading-tight font-bold tracking-[-0.01em] text-ink focus:outline-none">
+          <Icon name={stepLook(step).icon} size={24} className="shrink-0 text-brand-700" />
+          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-[28px] leading-tight font-extrabold tracking-[-0.025em] text-ink focus:outline-none">
             {STEPS[step].title}
           </h2>
         </div>

@@ -30,7 +30,7 @@ export function Banner({ tone = 'info', title, children, action, onDismiss, clas
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex flex-wrap items-start gap-x-3 gap-y-2 rounded-control border px-4 py-3 ${t.cls} ${className}`}
+      className={`flex flex-wrap items-start gap-x-3 gap-y-2 rounded-control border border-l-4 px-4 py-3 ${t.cls} ${className}`}
     >
       <Icon name={t.icon} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1 text-sm leading-relaxed text-ink">

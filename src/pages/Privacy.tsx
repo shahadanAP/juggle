@@ -1,7 +1,7 @@
 import { Markdown } from '../components/privacy/Markdown';
 import { splitTitle } from '../components/privacy/markdownText';
 import { PrivacySummary } from '../components/privacy/PrivacySummary';
-import { PageHeader } from '../components/ui';
+import { BrandHeader } from '../components/ui';
 
 // Bryan's docs/privacy.md. The glob is empty until the file exists, so the build works without it.
 const docs = import.meta.glob<string>('../../docs/privacy.md', { query: '?raw', import: 'default', eager: true });
@@ -12,7 +12,11 @@ export function Privacy() {
   if (!source) {
     return (
       <div>
-        <PageHeader title="Privacy" icon="lock" lead="A short summary of what Juggle stores, why, and how to remove it." />
+        <BrandHeader
+          kicker="Privacy"
+          title="What Juggle keeps, and who sees it"
+          lead="A plain summary of what Juggle stores, why it needs it, and how to take it back."
+        />
         <PrivacySummary />
       </div>
     );
@@ -20,8 +24,10 @@ export function Privacy() {
   const { title, body } = splitTitle(source);
   return (
     <div>
-      <PageHeader title={title ?? 'Privacy'} icon="lock" />
-      <Markdown source={body} />
+      <BrandHeader kicker="Privacy" title={title ?? 'Privacy'} lead="What Juggle stores, why, and how to remove it." />
+      <div className="rounded-panel border border-line bg-paper-raised p-6 shadow-card sm:p-10">
+        <Markdown source={body} />
+      </div>
     </div>
   );
 }

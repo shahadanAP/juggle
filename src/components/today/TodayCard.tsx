@@ -152,20 +152,18 @@ function TodayView({ state }: { state: UserState }) {
   const dayLine = dayParts.length > 0 ? `${dayParts.join(' and ')}.` : 'No study blocks or deadlines today.';
 
   return (
-    <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-brand-800/30 bg-paper-raised shadow-float">
+    <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
       {/* The pen-blue band: the one region on Home that belongs to today. */}
-      <div className="planner-grid on-brand relative bg-brand-700 px-4 pt-4 pb-5 text-white sm:px-6 sm:pt-5 sm:pb-6">
+      <div className="on-brand relative bg-brand-700 px-5 pt-5 pb-5 text-white sm:px-7 sm:pt-7 sm:pb-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-brand-100">{greeting(now, tz)}. Here&apos;s your day.</p>
-            <h2 id="today-title" className="mt-1 font-display text-[28px] leading-tight font-bold tracking-[-0.02em] sm:text-[34px]">
+            <p className="meta text-brand-200">{greeting(now, tz)}. Here&apos;s your day.</p>
+            <h2 id="today-title" className="mt-2 font-display text-[32px] leading-[1.02] font-extrabold tracking-[-0.03em] sm:text-[44px]">
               Today, {formatDate(today, tz)}
             </h2>
             <p className="nums mt-1 text-sm text-brand-100">{dayLine}</p>
           </div>
-          <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20">
-            <LogoMark size={36} tone="onBrand" animated={justSaved} />
-          </span>
+          <LogoMark size={40} tone="onBrand" animated={justSaved} className="mt-1 hidden shrink-0 sm:block" />
         </div>
         <a
           href="#crunch-radar"

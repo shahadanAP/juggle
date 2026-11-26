@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatWeekLabel, nowIso, todayIso } from '../../lib/format';
@@ -84,6 +85,17 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
+  const [params, setParams] = useSearchParams();
+
+  // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
+  useEffect(() => {
+    if (params.get('add') !== '1') return;
+    setParams((p) => {
+      p.delete('add');
+      return p;
+    }, { replace: true });
+    sheet.current?.open();
+  }, [params, setParams]);
 
   const index = weeks.indexOf(weekStart);
   const weekNumber = weekNumberOf(input, weekStart);
@@ -118,7 +130,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         title={formatWeekLabel(weekNumber, weekStart)}
         lead={isBreak ? 'Break week: no classes.' : undefined}
         actions={<SomethingCameUp ref={sheet} weekStart={weekStart} onApplied={() => setNotice(null)} />}
-        className="mb-0!"
+        className="mb-2!"
       />
 
       <nav aria-label="Weeks" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">

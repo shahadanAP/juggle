@@ -223,7 +223,7 @@ describe('Crunch Radar', () => {
     expect(within(red).getByTestId('load-overflow')).toBeInTheDocument();
 
     expect(within(row(container, '2026-10-05')).getByText('Tight')).toBeInTheDocument();
-    expect(within(row(container, '2026-10-19')).getByText('OK')).toBeInTheDocument();
+    expect(within(row(container, '2026-10-19')).getByText('On track')).toBeInTheDocument();
     expect(store.track).toHaveBeenCalledWith('radar_viewed', { weeks: 5, overloaded: 1 });
   });
 
@@ -242,7 +242,7 @@ describe('Crunch Radar', () => {
 
     expect(screen.getByRole('heading', { name: '1 week looks overloaded in the next 4 weeks' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/week');
-    expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week');
+    expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week?add=1');
   });
 
   it('says nothing is overloaded when no week ahead is red', () => {

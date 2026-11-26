@@ -282,13 +282,11 @@ export function PipelineBoard({ state }: { state: UserState }) {
                   >
                     <h2
                       id={`stage-${s.value}`}
-                      className={`relative mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pr-2 pl-1.5 font-display text-base font-semibold lg:gap-1.5 lg:text-[15px] ${look.strip}`}
+                      className="relative mb-2 flex items-center gap-2 px-2 pt-1.5 pb-1 text-[15px] font-semibold text-ink"
                     >
-                      <span aria-hidden="true" className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] lg:h-7 lg:w-7 lg:rounded-[8px] ${look.tile}`}>
-                        <Icon name={look.icon} size={16} />
-                      </span>
+                      <Icon name={look.icon} size={16} className="shrink-0 text-ink-muted" />
                       <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                      <span className={`nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-sans text-xs font-bold ${look.tile}`}>
+                      <span className="meta text-ink-muted">
                         {list.length}
                         <span className="sr-only"> {list.length === 1 ? 'application' : 'applications'}</span>
                       </span>

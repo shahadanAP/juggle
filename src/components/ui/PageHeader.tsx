@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
-import { Icon, type IconName } from './Icon';
+import { SplitText } from '../motion/SplitText';
+import type { IconName } from './Icon';
 
 /**
- * The top of a page: an h1, optional kicker above and lead text below,
- * and actions on the right. Use exactly one per page.
+ * The top of a page: a big, heavy h1 whose words rise into place, an optional kicker above
+ * (where you are) and lead text below, and actions on the right. Use exactly one per page.
  */
 export function PageHeader({
   title,
   kicker,
   lead,
   actions,
-  icon,
   className = '',
 }: {
   title: ReactNode;
-  /** A coloured icon tile beside the title, e.g. 'briefcase' on Pipeline. */
+  /** Kept for older call sites; headers no longer show an icon tile. */
   icon?: IconName;
   kicker?: ReactNode;
   lead?: ReactNode;
@@ -22,23 +22,13 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${className}`}>
+    <header className={`mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${className}`}>
       <div className="min-w-0">
-        {kicker ? (
-          <p className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-brand-700">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-highlight ring-2 ring-brand-700/15" />
-            {kicker}
-          </p>
-        ) : null}
-        <div className="flex items-center gap-3">
-          {icon ? (
-            <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-brand-700 text-white shadow-card">
-              <Icon name={icon} size={22} />
-            </span>
-          ) : null}
-          <h1 className="font-display text-[32px] leading-[1.05] font-bold tracking-[-0.02em] text-ink sm:text-[42px]">{title}</h1>
-        </div>
-        {lead ? <p className="mt-2 max-w-prose text-ink-soft">{lead}</p> : null}
+        {kicker ? <p className="meta mb-3 text-brand-700">{kicker}</p> : null}
+        <h1 className="font-display text-[34px] leading-[1.02] font-extrabold tracking-[-0.025em] text-ink sm:text-[48px] lg:text-[54px]">
+          {typeof title === 'string' ? <SplitText>{title}</SplitText> : title}
+        </h1>
+        {lead ? <p className="mt-3 max-w-[62ch] text-[17px] leading-relaxed text-ink-soft">{lead}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </header>
