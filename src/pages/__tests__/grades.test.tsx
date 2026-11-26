@@ -32,6 +32,12 @@ const course: Course = {
   ],
 };
 const input = (): PlannerInput => ({ ...testInput(), courses: [structuredClone(course)], grades: [] });
+/** Text a screen reader gets: aria-hidden parts (the animated count) left out. */
+function spoken(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+  return copy.textContent ?? '';
+}
 const mark = (name: RegExp) => screen.getByRole('textbox', { name });
 function enter(name: RegExp, value: string) {
   fireEvent.change(mark(name), { target: { value } });
@@ -56,9 +62,10 @@ describe('Grades', () => {
 
     enter(/Problem set 1/, '63');
     // (75 - 12.6) / 80 = 78%
-    // The figure is its own span (highlighted: this is the only course that needs anything).
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'You need 78% on the rest to hit your B target')).toBeInTheDocument();
-    expect(screen.getByText('78%')).toHaveClass('highlight');
+    // The figure is its own big, counting span (highlighted: this is the only course that needs anything).
+    // Screen readers hear the sentence once, with the final figure.
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && spoken(el) === 'You need 78% on the rest to hit your B target')).toBeInTheDocument();
+    expect(screen.getByText('78%', { selector: '.sr-only' }).closest('.highlight')).not.toBeNull();
     expect(screen.getByText(/20% of the course graded · average so far 63%/)).toBeInTheDocument();
     expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
 

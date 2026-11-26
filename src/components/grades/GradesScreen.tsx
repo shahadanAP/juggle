@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { gradeStatus, isNotImplemented } from '../../lib/engine';
 import { formatDate, nowIso } from '../../lib/format';
+import { COURSE_CLASSES, courseColor, type CourseColor } from '../../lib/courseColor';
 import type { Course, Deliverable, GradeEntry, GradeStatus, PlannerInput, ScheduleResult, UserState } from '../../types';
+import { CountUp, Reveal } from '../motion';
 import { PlanChangeNotice } from '../pipeline/PlanGate';
 import { rebuildPlan } from '../pipeline/planRebuild';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon, PageHeader, Select, type IconName } from '../ui';
@@ -54,6 +56,15 @@ function mostAtRisk(courses: Course[], evals: Evaluation[]): string | null {
   });
   return bestId;
 }
+
+/** Solid course ink for the earned part of the bar and its key (written out so Tailwind finds them). */
+const COURSE_BAR: Record<CourseColor, string> = {
+  sky: 'bg-course-sky-fg',
+  coral: 'bg-course-coral-fg',
+  lilac: 'bg-course-lilac-fg',
+  teal: 'bg-course-teal-fg',
+  rose: 'bg-course-rose-fg',
+};
 
 const MESSAGE_ICON: Record<GradeMessage['kind'], IconName> = {
   none: 'info',
@@ -124,6 +135,7 @@ export function GradesScreen({ state }: { state: UserState }) {
     <PageHeader
       kicker="Grades"
       title="Where each course stands"
+      icon="chart"
       lead="Add marks as you get them. Juggle works out what the rest needs to be for your target. It doesn't predict grades."
     />
   );
@@ -151,8 +163,10 @@ export function GradesScreen({ state }: { state: UserState }) {
       <div className="space-y-4">
         <PlanChangeNotice />
         {input.courses.map((course, i) => (
-          <CourseCard
-            key={course.id}
+          // Course cards arrive one after another as they scroll into view; the bars fill as they do.
+          <Reveal key={course.id} delay={Math.min(i, 3) * 70}>
+            <CourseCard
+            color={courseColor(course.id, input.courses)}
             course={course}
             evaluation={evals[i]}
             highlight={course.id === highlighted}
@@ -165,6 +179,7 @@ export function GradesScreen({ state }: { state: UserState }) {
             canUndoChange={!!last && undoable(last)}
             onUndo={undo}
           />
+          </Reveal>
         ))}
         <p className="text-sm text-ink-muted">
           Targets use typical cut-offs for A, B and C. Your course outline has the real ones for each class.
@@ -175,6 +190,7 @@ export function GradesScreen({ state }: { state: UserState }) {
 }
 
 function CourseCard({
+  color,
   course,
   evaluation,
   highlight,
@@ -187,6 +203,8 @@ function CourseCard({
   canUndoChange,
   onUndo,
 }: {
+  /** The course's own colour: header chip, left stripe, message tint and the earned bar. */
+  color: CourseColor;
   course: Course;
   evaluation: Evaluation;
   /** This course's needed figure is the one thing to look at on the screen. */
@@ -204,13 +222,16 @@ function CourseCard({
   const totalWeight = Math.round(course.deliverables.reduce((s, d) => s + d.weightPct, 0) * 10) / 10;
   const done = status && Number.isFinite(status.weightDonePct) ? status.weightDonePct : null;
   const doneOf = totalWeight > 0 ? totalWeight : 100;
+  const look = COURSE_CLASSES[color];
 
   return (
-    <Card>
+    <Card className={`border-l-[6px] ${look.stripe}`}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-lg leading-snug font-semibold text-ink">{course.code}</h2>
-          <p className="mt-0.5 text-sm text-ink-muted">{course.name}</p>
+          <h2 className="font-display text-lg leading-snug font-bold">
+            <span className={`inline-block rounded-full px-3 py-0.5 ${look.chip}`}>{course.code}</span>
+          </h2>
+          <p className="mt-1.5 text-sm text-ink-soft">{course.name}</p>
         </div>
         <Select
           label={
@@ -233,9 +254,11 @@ function CourseCard({
         <>
           {error ? <Banner tone="error">{error}</Banner> : null}
           {message ? (
-            <div className="flex items-start gap-3 rounded-control bg-paper-sunk/70 px-4 py-3">
-              <Icon name={MESSAGE_ICON[message.kind]} className="mt-0.5 shrink-0 text-ink-muted" />
-              <div className="min-w-0">
+            <div className={`flex items-start gap-3 rounded-[16px] px-4 py-3.5 ${look.fill}`}>
+              <span aria-hidden="true" className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-paper-raised ${look.text}`}>
+                <Icon name={MESSAGE_ICON[message.kind]} size={18} />
+              </span>
+              <div className="min-w-0 pt-1">
                 <p className="font-medium text-ink">
                   <MessageTitle message={message} highlight={highlight} />
                 </p>
@@ -246,7 +269,7 @@ function CourseCard({
 
           {done !== null && status ? (
             <div className="mt-4">
-              {status.currentPct != null ? <StandingBar status={status} total={doneOf} band={course.targetBand} /> : null}
+              {status.currentPct != null ? <StandingBar status={status} total={doneOf} band={course.targetBand} bar={COURSE_BAR[color]} /> : null}
               <p className="nums mt-2 text-sm text-ink-soft">
                 {pct(done)} of the course graded
                 {status.currentPct != null ? ` · average so far ${pct(status.currentPct)}` : ''}
@@ -261,13 +284,14 @@ function CourseCard({
             </p>
           ) : null}
 
-          <ul className="mt-4 divide-y divide-line border-y border-line" aria-label={`Marks for ${course.code}`}>
+          <ul className="mt-4 divide-y divide-line border-t border-line" aria-label={`Marks for ${course.code}`}>
             {course.deliverables.map((d) => (
               <MarkRow
                 key={d.id}
                 deliverable={d}
                 tz={tz}
                 saved={grades.find((g) => g.deliverableId === d.id)?.scorePct ?? null}
+                savedTint={look.fill}
                 paused={paused}
                 onSave={(v) => onMark(d, v)}
               />
@@ -296,12 +320,15 @@ function MarkRow({
   deliverable: d,
   tz,
   saved,
+  savedTint,
   paused,
   onSave,
 }: {
   deliverable: Deliverable;
   tz: string;
   saved: number | null;
+  /** The course's soft fill, so a saved mark sits on the course colour. */
+  savedTint: string;
   paused: boolean;
   onSave: (value: number | null) => void;
 }) {
@@ -369,8 +396,12 @@ function MarkRow({
             onKeyDown={(e) => {
               if (e.key === 'Enter') commit();
             }}
-            className={`nums block min-h-11 w-20 rounded-control border bg-paper-raised px-3 text-right text-base text-ink transition-colors placeholder:text-ink-muted hover:border-ink-muted focus:outline-none focus-visible:border-brand-700 disabled:opacity-60 ${
-              error ? 'border-over' : 'border-line-strong'
+            className={`nums block min-h-11 w-20 rounded-control border-2 px-3 text-right text-base font-semibold text-ink transition-colors placeholder:font-normal placeholder:text-ink-muted hover:border-ink-muted focus:outline-none focus-visible:border-brand-700 disabled:opacity-60 ${
+              error
+                ? 'border-over bg-paper-raised'
+                : saved !== null && text === savedText
+                  ? `border-transparent ${savedTint}`
+                  : 'border-line-strong bg-paper-raised'
             }`}
           />
           <span aria-hidden="true" className="text-ink-soft">
@@ -409,7 +440,12 @@ function MessageTitle({ message, highlight }: { message: GradeMessage; highlight
   return (
     <>
       {title.slice(0, at)}
-      <span className={`nums font-semibold${highlight ? ' highlight' : ''}`}>{figure}</span>
+      {/* The one number to act on, big in the display face, counting up as the card arrives. */}
+      <span
+        className={`my-0.5 inline-block align-middle font-display text-[40px] leading-none font-bold tracking-[-0.02em]${highlight ? ' highlight' : ''}`}
+      >
+        <CountUp value={Number.parseFloat(figure)} format={(n) => `${Math.round(n * 10) / 10}%`} />
+      </span>
       {title.slice(at + figure.length)}
     </>
   );
@@ -421,7 +457,18 @@ function MessageTitle({ message, highlight }: { message: GradeMessage; highlight
  * a mark (before that, the sentence says it all). The sentence above
  * and the line below say the same in words, so the bar is hidden from screen readers.
  */
-function StandingBar({ status, total, band }: { status: GradeStatus; total: number; band: Course['targetBand'] }) {
+function StandingBar({
+  status,
+  total,
+  band,
+  bar,
+}: {
+  status: GradeStatus;
+  total: number;
+  band: Course['targetBand'];
+  /** Fill class for the earned part, in the course colour. */
+  bar: string;
+}) {
   const done = Math.min(total, Math.max(0, status.weightDonePct));
   const earned = status.currentPct != null ? (status.currentPct * done) / 100 : 0;
   const remaining = total - done;
@@ -441,33 +488,39 @@ function StandingBar({ status, total, band }: { status: GradeStatus; total: numb
             {band}
           </span>
         ) : null}
-        <div className="flex h-2 overflow-hidden rounded-[4px] bg-line">
-          <span className="h-full bg-brand-700" style={{ width: at(earned) }} />
-          <span className="h-full" style={{ width: at(remaining) }} />
-          <span className="h-full bg-ink-muted/40" style={{ width: at(lost) }} />
+        <div className="relative h-3 overflow-hidden rounded-full bg-line">
+          {/* Grows from the left when the card scrolls into view (inside its <Reveal>). */}
+          <div className="fill-on-reveal absolute inset-0 flex">
+            <span className={`h-full ${bar}`} style={{ width: at(earned) }} />
+            <span className="h-full" style={{ width: at(remaining) }} />
+            <span className="h-full bg-ink-muted/40" style={{ width: at(lost) }} />
+          </div>
         </div>
         {cutoff != null ? (
-          <span className="absolute -bottom-1 h-4 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: at(cutoff) }} />
+          <span
+            className="absolute -bottom-1 h-5 w-1 -translate-x-1/2 rounded-full bg-ink ring-2 ring-paper-raised"
+            style={{ left: at(cutoff) }}
+          />
         ) : null}
       </div>
       <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-[2px] bg-brand-700" />
+          <span className={`h-2.5 w-2.5 rounded-full ${bar}`} />
           Earned
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-[2px] bg-line" />
+          <span className="h-2.5 w-2.5 rounded-full bg-line" />
           Still to come
         </span>
         {lost > 0.05 ? (
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-[2px] bg-ink-muted/40" />
+            <span className="h-2.5 w-2.5 rounded-full bg-ink-muted/40" />
             Lost
           </span>
         ) : null}
         {cutoff != null ? (
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-0.5 rounded-full bg-ink" />
+            <span className="h-3 w-1 rounded-full bg-ink" />
             {band} cut-off
           </span>
         ) : null}
