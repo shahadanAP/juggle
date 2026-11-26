@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { PlanBlock, PlannerInput } from '../../types';
 import { buildSchedule, computeWeeklyLoad, rebalance, weeklyCapacity } from '../index';
 import { busyTimes, overlaps } from '../busy';
-import { instantMs } from '../time';
-import { course, deliverable, shift, student } from './fixtures';
+import { instantMs, localDateOf, localMinuteOf } from '../time';
+import { busyTerm, course, deliverable, shift, student, ZONE } from './fixtures';
 
 const FROM = '2026-08-31T06:00:00Z';
 const hoursOf = (blocks: PlanBlock[], taskId: string) =>
@@ -104,5 +104,37 @@ describe('Appendix F: changes', () => {
     const out = rebalance(input, plan, { type: 'add_shift', shift: late }, NOW);
     expect(out.result.diff.moved.map((m) => m.blockId)).toContain(tomorrow.id);
     expect(clashes(out.input, out.result.schedule.blocks)).toEqual([]);
+  });
+});
+
+describe('Appendix F: clock changes', () => {
+  // Weeks with a real clock change in every version of the time-zone data.
+  it.each([
+    ['spring forward', '2026-03-02', '2026-03-09T18:00:00Z'],
+    ['fall back', '2025-10-27', '2025-11-03T18:00:00Z'],
+  ])('%s: blocks keep wall-clock times and the right lengths', (_name, monday, due) => {
+    const input = student({ semesterStart: monday, semesterEnd: '2026-12-18', breakWeeks: [], courses: [course({ deliverables: [deliverable({ due })] })] });
+    const { blocks, unplaced } = buildSchedule(input, { from: `${monday}T07:00:00Z` });
+    expect(unplaced).toEqual([]);
+    expect(clashes(input, blocks)).toEqual([]);
+    for (const b of blocks) {
+      const [start, end] = [localMinuteOf(instantMs(b.start), ZONE), localMinuteOf(instantMs(b.end), ZONE)];
+      expect(start % 30, b.start).toBe(0);
+      expect(end - start).toBe((instantMs(b.end) - instantMs(b.start)) / 60_000); // no block spans the change
+      expect(localDateOf(b.start, ZONE) === localDateOf(b.end, ZONE)).toBe(true);
+    }
+  });
+});
+
+describe('speed', () => {
+  it('forecasts and plans a busy 16-week term in under 300 ms', () => {
+    const input = busyTerm();
+    const runs = [1, 2, 3].map(() => {
+      const start = performance.now();
+      computeWeeklyLoad(input);
+      buildSchedule(input, { from: FROM });
+      return performance.now() - start;
+    });
+    expect(Math.min(...runs)).toBeLessThan(300);
   });
 });
