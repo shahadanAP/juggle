@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanBlock, PlannerInput } from '../../types';
 import { buildSchedule, computeWeeklyLoad, weeklyCapacity } from '../index';
+import { busyTimes, overlaps } from '../busy';
 import { instantMs } from '../time';
 import { course, deliverable, student } from './fixtures';
 
@@ -39,4 +40,37 @@ describe('Appendix F: deadlines', () => {
   });
 });
 
-void weeklyCapacity;
+const clashes = (input: PlannerInput, blocks: PlanBlock[]) => {
+  const busy = busyTimes(input, '2026-08-31', '2026-12-18');
+  return blocks.filter((b) => busy.some((x) => overlaps(x, { startMs: instantMs(b.start), endMs: instantMs(b.end) })));
+};
+
+describe('Appendix F: work and time off', () => {
+  const lab = { day: 'FRI', start: '13:00', end: '14:50', recurrence: 'biweekly' } as const;
+  const input = student({
+    courses: [course({ classMeetings: [lab], deliverables: [deliverable()] })],
+    shiftPatterns: [
+      { day: 'MON', start: '17:00', end: '21:00', jobLabel: 'Grocery', offCampus: true },
+      { day: 'SAT', start: '08:00', end: '16:00', jobLabel: 'Warehouse', offCampus: true },
+      { day: 'SUN', start: '12:00', end: '16:00', jobLabel: 'Library', offCampus: false, onCallPct: 50 },
+    ],
+  });
+  const plan = buildSchedule(input, { from: FROM });
+
+  it('never plans study over either job, an on-call shift or a lab', () => {
+    expect(clashes(input, plan.blocks)).toEqual([]);
+  });
+
+  it('counts both jobs, half of the on-call shift and only odd-week labs', () => {
+    const base = 168 - 56 - 6 - 5 - 21 - 7; // no class, protected 6
+    expect(weeklyCapacity(input, '2026-09-14')).toBeCloseTo((base - 12 - 2 - 110 / 60) * 0.9, 6); // week 3
+    expect(weeklyCapacity(input, '2026-09-21')).toBeCloseTo((base - 12 - 2) * 0.9, 6); // week 4, no lab
+    expect(computeWeeklyLoad(input)[2].offCampusH).toBe(12);
+  });
+
+  it('frees class time in reading week and asks for less coursework', () => {
+    const week = (start: string) => computeWeeklyLoad(input).find((w) => w.weekStart === start)!;
+    expect(week('2026-11-09').capacityH).toBeGreaterThan(week('2026-10-26').capacityH); // week 9 has the lab
+    expect(hoursOf(plan.blocks, 'upkeep:c1:2026-11-09')).toBe(0.5); // 30% of 1.65 h, rounded up
+  });
+});
