@@ -293,10 +293,10 @@ describe('reference student (PRD)', () => {
     expect(capacity).toBeCloseTo(40.5, 10);
   });
 
-  it('has 5 × 3-credit normal B courses with 30/40/15/15 weights', () => {
+  it('has 5 × 3-credit normal courses aiming for an A, with 30/40/15/15 weights', () => {
     expect(s.courses).toHaveLength(5);
     for (const c of s.courses) {
-      expect([c.credits, c.difficulty, c.targetBand]).toEqual([3, 'normal', 'B']);
+      expect([c.credits, c.difficulty, c.targetBand]).toEqual([3, 'normal', 'A']);
       expect(c.deliverables.map((d) => [d.type, d.weightPct])).toEqual(
         expect.arrayContaining([['midterm', 30], ['final', 40], ['case_report', 15], ['assignment', 15]]),
       );

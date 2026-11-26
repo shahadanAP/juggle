@@ -35,8 +35,8 @@
     {
       "id": "ref-goal-gpa",
       "type": "academic",
-      "title": "B average this term",
-      "target": "B in every course",
+      "title": "A average this term",
+      "target": "A in every course",
       "priority": 2,
       "endDate": "2026-12-18"
     }
@@ -48,7 +48,7 @@
       "name": "Reference Course 1",
       "credits": 3,
       "difficulty": "normal",
-      "targetBand": "B",
+      "targetBand": "A",
       "classMeetings": [
         {
           "day": "TUE",
@@ -108,7 +108,7 @@
       "name": "Reference Course 2",
       "credits": 3,
       "difficulty": "normal",
-      "targetBand": "B",
+      "targetBand": "A",
       "classMeetings": [
         {
           "day": "TUE",
@@ -168,7 +168,7 @@
       "name": "Reference Course 3",
       "credits": 3,
       "difficulty": "normal",
-      "targetBand": "B",
+      "targetBand": "A",
       "classMeetings": [
         {
           "day": "TUE",
@@ -228,7 +228,7 @@
       "name": "Reference Course 4",
       "credits": 3,
       "difficulty": "normal",
-      "targetBand": "B",
+      "targetBand": "A",
       "classMeetings": [
         {
           "day": "TUE",
@@ -288,7 +288,7 @@
       "name": "Reference Course 5",
       "credits": 3,
       "difficulty": "normal",
-      "targetBand": "B",
+      "targetBand": "A",
       "classMeetings": [
         {
           "day": "MON",

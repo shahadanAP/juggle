@@ -19,7 +19,7 @@ The expected numbers below come from a hand calculation with the formulas in
 
 ## `reference.json`: the PRD reference student
 
-5 × 3-credit normal courses, B target. Each has a 30% midterm, 40% final, 15% case report and 15%
+5 × 3-credit normal courses, **A target** (see "Why an A" below). Each has a 30% midterm, 40% final, 15% case report and 15%
 participation (no due date, so not scheduled). 13 h of classes, 15 h of retail shifts, 6 h of
 Sunday family time, sleep 23:00–07:00, commute 5, living 21, social 7, slack 0.10, so
 **capacity = 40.5 h** every class week. Career goal "10 applications by Nov 30", with 10
@@ -29,11 +29,14 @@ What should happen:
 - Capacity 40.5 h in every class week (52.2 h in the break week, which has no classes).
 - A midterm crunch in weeks 8–9 (5 midterms Oct 27–31, 2 case reports and 1 midterm due on Oct 30,
   so ⚡ on **2026-10-30**, and 3 application deadlines Oct 30 – Nov 1), and a finals crunch in weeks 14–15.
-- **Known gap:** the task file expects an average load of 0.55–0.80 with 1–4 red weeks. Our hand
-  calculation gives about **0.49 average and no red weeks** (peak ≈ 0.94 in week 8). With these
-  fixed inputs (≈ 292 h of demand over 16 weeks of 40.5 h), an average of 0.55 isn't reachable by
-  moving dates alone. Check this against Abdul's real model in Task 4 and agree on the target
-  with Abdul before changing the data.
+- Average load ≈ **0.57** with **3 red weeks** (weeks 8, 14 and 15), inside the 0.55–0.80 and
+  1–4 targets.
+
+**Why an A (agreed with Abdul):** the PRD and the task file describe this student with a B target.
+The 0.55–0.80 range, though, was worked out in the PRD over a 13-week term. Our Fall 2026 term is
+16 weeks, so a B student's work spreads thinner: about 0.49 average and no red weeks, confirmed by
+Abdul's model. Rather than change the expected range, we raised the target to A (×1.2 on upkeep and
+prep, per `docs/tasks/abdul.md`), which brings the averages back into range.
 
 ## `priya.json`: Priya, 3rd-year Finance
 

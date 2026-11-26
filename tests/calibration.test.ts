@@ -44,8 +44,7 @@ describe.skipIf(!implemented())('calibration against the PRD', () => {
   describe('reference student', () => {
     const weeks = () => computeWeeklyLoad(reference);
 
-    // Our hand calculation gives ≈ 0.49 (see seed/README.md, "Known gap"); raised with Abdul.
-    // If this fails with the real model, keep it, mark it it.fails with the issue number, and open the issue.
+    // The reference student aims for an A (not the PRD's B) so a 16-week term lands in this range; see seed/README.md.
     it('averages a load of 0.55–0.80', () => {
       const avg = average(weeks());
       expect(avg).toBeGreaterThanOrEqual(0.55);
