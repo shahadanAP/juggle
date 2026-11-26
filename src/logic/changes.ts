@@ -1,5 +1,13 @@
 // Applies one change event to a copy of the planner input. The original is never modified.
-import type { ChangeEvent, ISODate, ISODateTime, OneOffEvent, PlannerInput, Shift } from '../types';
+import type {
+  ChangeEvent,
+  Deliverable,
+  ISODate,
+  ISODateTime,
+  OneOffEvent,
+  PlannerInput,
+  Shift,
+} from '../types';
 import { localDateOf, mondayOf, zoneOf } from './time.js';
 
 function addEvent(input: PlannerInput, event: OneOffEvent): PlannerInput {
@@ -31,6 +39,15 @@ function confirmWeek(input: PlannerInput, weekStart: ISODate, roster: Shift[]): 
   return { ...input, shifts: [...otherWeeks, ...roster.map((s) => ({ ...s, confirmed: true }))] };
 }
 
+/** Swaps in the edited version of a deliverable, e.g. a new due date for a deferred exam. */
+function editDeliverable(input: PlannerInput, edited: Deliverable): PlannerInput {
+  const courses = input.courses.map((course) => ({
+    ...course,
+    deliverables: course.deliverables.map((d) => (d.id === edited.id ? edited : d)),
+  }));
+  return { ...input, courses };
+}
+
 export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerInput {
   switch (change.type) {
     case 'add_event':
@@ -41,7 +58,9 @@ export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerIn
       return addShift(input, change.shift);
     case 'confirm_week_shifts':
       return confirmWeek(input, change.weekStart, change.shifts);
-    default:
-      throw new Error(`not implemented: rebalance ${change.type}`);
+    case 'edit_deliverable':
+      return editDeliverable(input, change.deliverable);
+    case 'checkin': // carry-over arrives with Task 5
+      throw new Error('not implemented: rebalance check-in');
   }
 }
