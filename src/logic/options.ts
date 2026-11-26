@@ -1,8 +1,8 @@
 // Ranked ways to make room when work doesn't fit (PRD Appendix B step 6). Each says what it frees.
-import type { PlannerInput, UnplacedItem, UnplacedOption } from '../types';
+import type { GoalType, PlanBlock, PlannerInput, UnplacedItem, UnplacedOption } from '../types';
 import { shiftsInWeek } from './capacity.js';
 import type { SchedulerTask } from './tasks.js';
-import { addDays, localDateOf, mondayOf, toIso, zoneOf } from './time.js';
+import { addDays, elapsedHours, instantMs, localDateOf, mondayOf, toIso, zoneOf } from './time.js';
 
 /** Half hours, rounded down, never more than what is missing. */
 const freed = (hours: number, missing: number) => Math.floor(Math.min(hours, missing) * 2) / 2;
@@ -33,4 +33,25 @@ export function shiftOption(input: PlannerInput, crunch: Crunch, weekLabel: stri
   const h = freed(hours, crunch.missingH);
   if (h <= 0) return [];
   return [{ kind: 'shift_message', text: `Ask your manager for fewer hours the week of ${weekLabel} (frees up to ${h} h)`, hoursFreed: h }];
+}
+
+const goalTypeOf = (taskId: string): GoalType => (/^(carry:)*(app|buffer):/.test(taskId) ? 'career' : 'academic');
+
+/** (1) Do less for the least important goal that has study time planned in those weeks. */
+export function goalOption(input: PlannerInput, crunch: Crunch, blocks: PlanBlock[]): UnplacedOption[] {
+  const movable = blocks.filter((b) => !b.done && !b.pinned && instantMs(b.start) >= crunch.startMs && instantMs(b.end) <= crunch.endMs);
+  const goals = [...input.goals].sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : 1));
+  for (const goal of goals) {
+    const mine = movable.filter((b) => goalTypeOf(b.taskId) === goal.type);
+    const h = freed(mine.reduce((a, b) => a + elapsedHours(instantMs(b.start), instantMs(b.end)), 0), crunch.missingH);
+    if (h > 0) return [{ kind: 'reduce_goal', text: `Do less for "${goal.title}" these weeks (frees ${h} h)`, hoursFreed: h }];
+  }
+  return [];
+}
+
+/** (4) Use the weekly social time Juggle normally leaves free. Only if the student chooses to. */
+export function socialOption(input: PlannerInput, crunch: Crunch): UnplacedOption[] {
+  const h = freed(input.profile.socialReserveH * crunch.weeks.length, crunch.missingH);
+  if (h <= 0) return [];
+  return [{ kind: 'use_social_reserve', text: `Use some of your free social time, only if you want to (frees up to ${h} h)`, hoursFreed: h }];
 }
