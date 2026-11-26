@@ -1,9 +1,11 @@
 // The simple scheduler: one-hour blocks, earliest deadline first, only in free study time.
-// Hours that don't fit are always reported as unplaced.
+// Hours that don't fit are always reported as unplaced. Locked blocks stay exactly as they are.
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
+import { overlaps } from './busy.js';
+import { countedShare } from './progress.js';
 import { studySlots, type StudySlot } from './slots.js';
 import { schedulerTasks, type SchedulerTask } from './tasks.js';
-import { deadlineText, instantMs, toIso, zoneOf } from './time.js';
+import { deadlineText, elapsedHours, instantMs, localDateOf, toIso, zoneOf } from './time.js';
 
 const MAX_PER_TASK_PER_DAY = 2;
 const EPS = 1e-6;
@@ -24,6 +26,25 @@ function addToDay(plan: Plan, taskId: string, date: ISODate, hours: number): voi
   plan.dayHours.set(date, (plan.dayHours.get(date) ?? 0) + hours);
   const key = taskDayKey(taskId, date);
   plan.taskDays.set(key, (plan.taskDays.get(key) ?? 0) + 1);
+}
+
+/** Locked blocks take their time and count towards the daily limits, whether or not they were done. */
+function keepLocked(plan: Plan, zone: string, locked: PlanBlock[]): void {
+  for (const block of locked) {
+    if (plan.ids.has(block.id)) continue;
+    const span = { startMs: instantMs(block.start), endMs: instantMs(block.end) };
+    plan.ids.add(block.id);
+    plan.blocks.push({ ...block });
+    addToDay(plan, block.taskId, localDateOf(block.start, zone), elapsedHours(span.startMs, span.endMs));
+    plan.slots = plan.slots.filter((slot) => !overlaps(slot, span));
+  }
+}
+
+/** Hours of a task already handled by locked blocks (see `countedShare`). */
+function handledHours(input: PlannerInput, locked: PlanBlock[], taskId: string, fromMs: number): number {
+  return locked
+    .filter((b) => b.taskId === taskId)
+    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)) * countedShare(input, b, fromMs), 0);
 }
 
 /** The next unused `<taskId>#<n>`. */
@@ -80,9 +101,12 @@ export function buildScheduleSimple(
     taskDays: new Map(),
     blocks: [],
   };
+  keepLocked(plan, zoneOf(input), opts.locked ?? []);
+  const kept = [...plan.blocks];
   const unplaced: UnplacedItem[] = [];
   for (const task of tasks) {
-    const wanted = Math.ceil(task.hours - EPS);
+    const handled = handledHours(input, kept, task.id, fromMs);
+    const wanted = Math.max(0, Math.ceil(Math.ceil(task.hours - EPS) - handled - EPS));
     const left = fill(plan, input, task, task.windowStartMs, wanted);
     if (left > 0) {
       const reason = `No free study time before ${deadlineText(task.dueMs, zoneOf(input))}`;
