@@ -33,9 +33,19 @@ export function countedShare(input: PlannerInput, block: PlanBlock, fromMs: numb
   return instantMs(block.end) > fromMs ? 1 : 0;
 }
 
-/** Hours of a task already handled by locked blocks (see `countedShare`). */
-export function handledHours(input: PlannerInput, locked: PlanBlock[], taskId: string, fromMs: number): number {
+/**
+ * Hours of a task already handled by locked blocks (see `countedShare`). A block whose unfinished part
+ * was carried over to its own task counts in full here.
+ */
+export function handledHours(
+  input: PlannerInput,
+  locked: PlanBlock[],
+  taskId: string,
+  fromMs: number,
+  carried: ReadonlySet<string> = new Set(),
+): number {
+  const share = (b: PlanBlock) => (carried.has(b.id) ? 1 : countedShare(input, b, fromMs));
   return locked
     .filter((b) => b.taskId === taskId)
-    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)) * countedShare(input, b, fromMs), 0);
+    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)) * share(b), 0);
 }
