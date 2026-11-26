@@ -54,19 +54,19 @@ Judgement calls to double-check:
 
 ## Human check
 
-Each row was drafted from the PDF and must be checked against it by William before merging.
+Each row was drafted from the PDF and checked against it by William on 2026-11-25.
 
 | File | Checked against PDF |
 | --- | --- |
-| CPSC217_F24.pdf | ☐ |
-| CPSC217_F25.pdf | ☐ |
-| CPSC231_2025.pdf | ☐ |
-| CPSC231_F24.pdf | ☐ |
-| CPSC351_F25.pdf | ☐ |
-| DSGN231_F25.pdf | ☐ |
-| DSGN241_F25.pdf | ☐ |
-| DSGN401_F25.pdf | ☐ |
-| DSGN431_F25.pdf | ☐ |
-| EDUC521_F25.pdf | ☐ |
-| EDUC535_F25.pdf | ☐ |
-| FNCE449_F24.pdf | ☐ |
+| CPSC217_F24.pdf | ✅ |
+| CPSC217_F25.pdf | ✅ |
+| CPSC231_2025.pdf | ✅ |
+| CPSC231_F24.pdf | ✅ |
+| CPSC351_F25.pdf | ✅ |
+| DSGN231_F25.pdf | ✅ |
+| DSGN241_F25.pdf | ✅ |
+| DSGN401_F25.pdf | ✅ |
+| DSGN431_F25.pdf | ✅ |
+| EDUC521_F25.pdf | ✅ |
+| EDUC535_F25.pdf | ✅ |
+| FNCE449_F24.pdf | ✅ |
