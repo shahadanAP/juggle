@@ -29,6 +29,10 @@ export function fakeRes(): FakeRes {
       out.body = body;
       return res;
     },
+    send(body: unknown) {
+      out.body = body;
+      return res;
+    },
     setHeader(name: string, value: string) {
       out.headers[name.toLowerCase()] = value;
       return res;
