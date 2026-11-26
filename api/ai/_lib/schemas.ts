@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type {
   DeliverableType,
   ExplainRequest,
+  PostingRequest,
   RosterRequest,
   SyllabusRequest,
   Weekday,
@@ -198,3 +199,29 @@ export const modelRosterSchema = z.object({
 });
 export type ModelRoster = z.infer<typeof modelRosterSchema>;
 export const modelRosterJsonSchema = geminiJsonSchema(modelRosterSchema);
+
+// ---------- POST /api/ai/posting ----------
+
+/** Pasted text or a link (exactly one). Text length is checked by the handler (413). */
+export const postingRequestSchema: z.ZodType<PostingRequest | { url: string }> = z.union([
+  z.object({ text: z.string().refine((t) => t.trim() !== '') }).strict(),
+  z.object({ url: z.string().min(1).max(2_000) }).strict(),
+]);
+
+/** What we ask Gemini to return. Code converts the deadline and decides the warnings. */
+export const modelPostingSchema = z.object({
+  company: z.string().describe('Hiring company as written. Empty string if not stated.'),
+  role: z.string().describe('Job title as written. Empty string if not stated.'),
+  deadline_local: z
+    .string()
+    .nullable()
+    .describe(
+      'Application deadline as written: "YYYY-MM-DDTHH:mm" (24-hour) when a time is given, "YYYY-MM-DD" when only a date is given, null when there is no deadline.',
+    ),
+  deadline_zone: z
+    .string()
+    .nullable()
+    .describe('IANA time zone of the deadline if the posting states one (e.g. "America/Toronto"), otherwise null.'),
+});
+export type ModelPosting = z.infer<typeof modelPostingSchema>;
+export const modelPostingJsonSchema = geminiJsonSchema(modelPostingSchema);
