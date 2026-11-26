@@ -387,7 +387,7 @@ function Session({
   return (
     <section className="overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
       {/* The prompt owns a pen-blue band, like a card held up by the interviewer. */}
-      <div className="planner-grid bg-brand-700 px-4 pt-4 pb-6 text-white sm:px-6 sm:pt-5 sm:pb-8">
+      <div className="on-brand planner-grid bg-brand-700 px-4 pt-4 pb-6 text-white sm:px-6 sm:pt-5 sm:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-3">
             <p className="nums text-sm font-semibold text-brand-100">

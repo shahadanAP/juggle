@@ -57,7 +57,7 @@ export function BuddyScreen({ token }: { token: string }) {
     <div>
       <PageHeader title={<span className="break-words">{name}</span>} icon="heart" kicker="Weekly progress" lead={`Week of ${week}`} />
       {/* A friend's week, cheered on: the bar fills as the card arrives. */}
-      <Reveal className="planner-grid rounded-panel bg-brand-700 p-5 text-white shadow-float sm:p-6">
+      <Reveal className="on-brand planner-grid rounded-panel bg-brand-700 p-5 text-white shadow-float sm:p-6">
         <p>
           <span className="nums font-display text-[56px] leading-none font-bold tracking-[-0.03em]">{pct}%</span>{' '}
           <span className="text-brand-100">of planned blocks done</span>

@@ -118,7 +118,7 @@ function PlanCard({
     <section
       className={`flex h-full flex-col rounded-card p-5 sm:p-6 ${
         featured
-          ? 'planner-grid bg-brand-700 text-white shadow-float'
+          ? 'on-brand planner-grid bg-brand-700 text-white shadow-float'
           : 'border border-line bg-paper-raised shadow-card'
       }`}
     >
