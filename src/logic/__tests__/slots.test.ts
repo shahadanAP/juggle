@@ -8,8 +8,8 @@ const free = (over: Partial<PlannerInput> = {}) =>
   student({ courses: [], shiftPatterns: [], protectedBlocks: [], ...over });
 
 /** Local start times of the slots on one date. */
-function startsOn(input: PlannerInput, date: string, fromTime = '00:00'): string[] {
-  const slots = studySlots(input, instantAt(date, fromTime, ZONE), instantAt(date, '23:59', ZONE));
+function startsOn(input: PlannerInput, date: string, fromTime = '00:00', step = 60): string[] {
+  const slots = studySlots(input, instantAt(date, fromTime, ZONE), instantAt(date, '23:59', ZONE), step);
   return slots.map((s) => new Date(s.startMs).toLocaleTimeString('en-GB', { timeZone: ZONE }).slice(0, 5));
 }
 
@@ -46,6 +46,24 @@ describe('studySlots', () => {
     const starts = startsOn(input, date);
     expect(new Set(starts).size).toBe(starts.length);
     expect(starts.at(-1)).toBe('04:00');
+  });
+
+  it('can use a 30-minute grid that keeps half-hour preferences', () => {
+    const input = free();
+    input.profile.preferredStudyStart = '08:30';
+    input.profile.preferredStudyEnd = '10:00';
+    expect(startsOn(input, '2026-09-17', '00:00', 30)).toEqual(['08:30', '09:00', '09:30']);
+  });
+
+  it.each(['2026-03-08', '2025-11-02'])('keeps half-hour slots unique on the clock change of %s', (date) => {
+    const input = free();
+    input.profile.sleepStart = '12:00';
+    input.profile.sleepEnd = '12:00';
+    input.profile.preferredStudyStart = '00:00';
+    input.profile.preferredStudyEnd = '04:00';
+    const starts = startsOn(input, date, '00:00', 30);
+    expect(new Set(starts).size).toBe(starts.length);
+    expect(starts.at(-1)).toBe('03:30');
   });
 
   it('writes UTC times without milliseconds', () => {
