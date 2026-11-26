@@ -11,6 +11,8 @@ export function CohortCard() {
   return (
     <AccountCard
       title="Career centre"
+      icon="users"
+      tone="coral"
       description="Join your career centre's group, or create one if you're an advisor."
       demoText="Groups need an account, so this is off in the demo."
       signedOutText="Joining or creating a group needs an account."

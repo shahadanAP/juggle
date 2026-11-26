@@ -12,6 +12,8 @@ export function BuddyCard() {
   return (
     <AccountCard
       title="Share my weekly %"
+      icon="heart"
+      tone="rose"
       description="Give one person a link to how much of your week is done."
       demoText="Sharing needs an account, so it's off in the demo."
       signedOutText="Sharing needs an account, because the link follows your saved plan."

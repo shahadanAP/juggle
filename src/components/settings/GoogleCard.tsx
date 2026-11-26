@@ -21,6 +21,8 @@ export function GoogleCard() {
   return (
     <AccountCard
       title="Google Calendar"
+      icon="refresh"
+      tone="teal"
       description="Puts your study blocks in a separate calendar called Juggle."
       demoText="Google Calendar needs an account, so it's off in the demo."
       signedOutText="Google Calendar needs an account, because it follows your saved plan."

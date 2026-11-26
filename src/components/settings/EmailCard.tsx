@@ -1,6 +1,7 @@
 import { useApp } from '../../lib/appState';
 import type { NotificationPrefs } from '../../types';
 import { ButtonLink, Card, Toggle } from '../ui';
+import { SectionTitle } from './shared';
 
 const KINDS: { key: Exclude<keyof NotificationPrefs, 'email'>; label: string; text: string }[] = [
   { key: 'crunch', label: 'Overloaded weeks', text: 'When a week ahead newly turns overloaded.' },
@@ -21,7 +22,13 @@ export function EmailCard() {
   }
 
   return (
-    <Card title="Emails" description="At most one email a day. Every email has an unsubscribe link.">
+    <Card
+      title={
+        <SectionTitle icon="mail" tone="sky">
+          Emails
+        </SectionTitle>
+      }
+      description="At most one email a day. Every email has an unsubscribe link.">
       {!prefs ? (
         <>
           <p className="max-w-prose text-sm text-ink-soft">

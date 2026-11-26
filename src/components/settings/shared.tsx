@@ -1,6 +1,31 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../lib/appState';
-import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
+import { Banner, Button, ButtonLink, Card, Icon, type IconName } from '../ui';
+
+/** The colour of a settings section's icon tile. Each section keeps its own, so the long page is easy to scan. */
+export type SectionTone = 'brand' | 'sky' | 'coral' | 'lilac' | 'teal' | 'rose' | 'highlight';
+
+const TILE: Record<SectionTone, string> = {
+  brand: 'bg-brand-700 text-white',
+  sky: 'bg-course-sky text-course-sky-fg',
+  coral: 'bg-course-coral text-course-coral-fg',
+  lilac: 'bg-course-lilac text-course-lilac-fg',
+  teal: 'bg-course-teal text-course-teal-fg',
+  rose: 'bg-course-rose text-course-rose-fg',
+  highlight: 'bg-highlight text-ink',
+};
+
+/** A section heading with its coloured icon tile. The icon is decorative; the words are the heading. */
+export function SectionTitle({ icon, tone, children }: { icon: IconName; tone: SectionTone; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span aria-hidden="true" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${TILE[tone]}`}>
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
 
 /**
  * A settings card that needs an account. Signed out and demo explain why; nothing is called there.
@@ -8,6 +33,8 @@ import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
  */
 export function AccountCard({
   title,
+  icon,
+  tone,
   description,
   demoText,
   signedOutText,
@@ -15,6 +42,8 @@ export function AccountCard({
   children,
 }: {
   title: string;
+  icon: IconName;
+  tone: SectionTone;
   description: ReactNode;
   demoText: string;
   signedOutText: string;
@@ -24,7 +53,14 @@ export function AccountCard({
 }) {
   const { mode, user } = useApp();
   return (
-    <Card title={title} description={description}>
+    <Card
+      title={
+        <SectionTitle icon={icon} tone={tone}>
+          {title}
+        </SectionTitle>
+      }
+      description={description}
+    >
       {before}
       {mode === 'signedIn' && user ? (
         <div key={user.id}>{children(user.id)}</div>
