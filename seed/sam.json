@@ -1,0 +1,485 @@
+{
+  "semesterStart": "2026-08-31",
+  "semesterEnd": "2026-12-18",
+  "breakWeeks": [
+    "2026-11-09"
+  ],
+  "profile": {
+    "timezone": "America/Edmonton",
+    "sleepStart": "00:00",
+    "sleepEnd": "08:00",
+    "livingTimeH": 21,
+    "socialReserveH": 7,
+    "commuteH": 5,
+    "slack": 0.1,
+    "maxFlexHoursPerDay": 6,
+    "intlWorkCap": true,
+    "preferredStudyStart": "09:00",
+    "preferredStudyEnd": "23:00",
+    "notifications": {
+      "email": true,
+      "crunch": true,
+      "deadlines": true,
+      "weeklyReview": true
+    }
+  },
+  "goals": [
+    {
+      "id": "sam-goal-coop",
+      "type": "career",
+      "title": "Apply to 6 summer co-op roles by Nov 30",
+      "target": "6 applications",
+      "priority": 1,
+      "endDate": "2026-11-30"
+    },
+    {
+      "id": "sam-goal-cap",
+      "type": "work",
+      "title": "Stay at or under 24 h/week off campus",
+      "target": "24 h or less every class week",
+      "priority": 1,
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "sam-goal-grades",
+      "type": "academic",
+      "title": "Pass everything with a B average",
+      "target": "B average",
+      "priority": 2,
+      "endDate": "2026-12-18"
+    }
+  ],
+  "courses": [
+    {
+      "id": "cpsc457",
+      "code": "CPSC 457",
+      "name": "Principles of Operating Systems",
+      "credits": 3,
+      "difficulty": "hard",
+      "targetBand": "B",
+      "classMeetings": [
+        {
+          "day": "MON",
+          "start": "12:00",
+          "end": "13:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "WED",
+          "start": "12:00",
+          "end": "13:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "FRI",
+          "start": "13:00",
+          "end": "14:50",
+          "recurrence": "biweekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "cpsc457-a1",
+          "courseId": "cpsc457",
+          "title": "Assignment 1",
+          "type": "assignment",
+          "due": "2026-09-26T05:59:00Z",
+          "weightPct": 10,
+          "status": "done"
+        },
+        {
+          "id": "cpsc457-a2",
+          "courseId": "cpsc457",
+          "title": "Assignment 2",
+          "type": "assignment",
+          "due": "2026-10-17T05:59:00Z",
+          "weightPct": 10,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc457-mid",
+          "courseId": "cpsc457",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-23T00:00:00Z",
+          "weightPct": 25,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc457-a3",
+          "courseId": "cpsc457",
+          "title": "Assignment 3",
+          "type": "assignment",
+          "due": "2026-11-21T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc457-final",
+          "courseId": "cpsc457",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-15T14:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "cpsc413",
+      "code": "CPSC 413",
+      "name": "Design and Analysis of Algorithms I",
+      "credits": 3,
+      "difficulty": "hard",
+      "targetBand": "B",
+      "classMeetings": [
+        {
+          "day": "MON",
+          "start": "09:00",
+          "end": "09:50",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "WED",
+          "start": "09:00",
+          "end": "09:50",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "FRI",
+          "start": "09:00",
+          "end": "09:50",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "cpsc413-q1",
+          "courseId": "cpsc413",
+          "title": "Quiz 1",
+          "type": "quiz",
+          "due": "2026-09-30T15:00:00Z",
+          "weightPct": 5,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc413-mid",
+          "courseId": "cpsc413",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-24T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc413-q2",
+          "courseId": "cpsc413",
+          "title": "Quiz 2",
+          "type": "quiz",
+          "due": "2026-11-18T15:00:00Z",
+          "weightPct": 5,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc413-final",
+          "courseId": "cpsc413",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-17T18:00:00Z",
+          "weightPct": 60,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "cpsc481",
+      "code": "CPSC 481",
+      "name": "Human-Computer Interaction I",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "B",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "cpsc481-a1",
+          "courseId": "cpsc481",
+          "title": "Usability study",
+          "type": "assignment",
+          "due": "2026-10-10T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc481-mid",
+          "courseId": "cpsc481",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-11-03T15:30:00Z",
+          "weightPct": 25,
+          "status": "scheduled"
+        },
+        {
+          "id": "cpsc481-proj",
+          "courseId": "cpsc481",
+          "title": "Team prototype project",
+          "type": "project",
+          "due": "2026-12-05T05:59:00Z",
+          "weightPct": 45,
+          "status": "scheduled",
+          "userSharePct": 25
+        },
+        {
+          "id": "cpsc481-part",
+          "courseId": "cpsc481",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "econ201",
+      "code": "ECON 201",
+      "name": "Principles of Microeconomics",
+      "credits": 3,
+      "difficulty": "easy",
+      "targetBand": "C",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "15:30",
+          "end": "16:45",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "15:30",
+          "end": "16:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "econ201-mid",
+          "courseId": "econ201",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-20T21:30:00Z",
+          "weightPct": 35,
+          "status": "scheduled"
+        },
+        {
+          "id": "econ201-final",
+          "courseId": "econ201",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-11T21:30:00Z",
+          "weightPct": 50,
+          "status": "scheduled"
+        },
+        {
+          "id": "econ201-quiz",
+          "courseId": "econ201",
+          "title": "Online quizzes",
+          "type": "quiz",
+          "due": "2026-11-28T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    }
+  ],
+  "shiftPatterns": [
+    {
+      "day": "MON",
+      "start": "17:00",
+      "end": "21:00",
+      "recurrence": "weekly",
+      "jobLabel": "Grocery",
+      "offCampus": true
+    },
+    {
+      "day": "WED",
+      "start": "17:00",
+      "end": "21:00",
+      "recurrence": "weekly",
+      "jobLabel": "Grocery",
+      "offCampus": true
+    },
+    {
+      "day": "FRI",
+      "start": "17:00",
+      "end": "23:00",
+      "recurrence": "weekly",
+      "jobLabel": "Warehouse",
+      "offCampus": true
+    },
+    {
+      "day": "SAT",
+      "start": "08:00",
+      "end": "16:00",
+      "recurrence": "weekly",
+      "jobLabel": "Warehouse",
+      "offCampus": true
+    },
+    {
+      "day": "SUN",
+      "start": "12:00",
+      "end": "16:00",
+      "recurrence": "weekly",
+      "jobLabel": "Library help desk (on call)",
+      "offCampus": false,
+      "onCallPct": 50
+    }
+  ],
+  "shifts": [
+    {
+      "id": "sam-shift-w8-mon",
+      "jobLabel": "Grocery",
+      "offCampus": true,
+      "start": "2026-10-19T23:00:00Z",
+      "end": "2026-10-20T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w8-wed",
+      "jobLabel": "Grocery",
+      "offCampus": true,
+      "start": "2026-10-21T23:00:00Z",
+      "end": "2026-10-22T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w8-thu",
+      "jobLabel": "Grocery",
+      "offCampus": true,
+      "start": "2026-10-22T23:00:00Z",
+      "end": "2026-10-23T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w8-fri",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-10-23T23:00:00Z",
+      "end": "2026-10-24T05:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w8-sat",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-10-24T14:00:00Z",
+      "end": "2026-10-24T22:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w8-sun",
+      "jobLabel": "Library help desk (on call)",
+      "offCampus": false,
+      "start": "2026-10-25T18:00:00Z",
+      "end": "2026-10-25T22:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w11-mon",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-11-09T14:00:00Z",
+      "end": "2026-11-09T20:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w11-tue",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-11-10T14:00:00Z",
+      "end": "2026-11-10T20:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w11-wed",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-11-11T14:00:00Z",
+      "end": "2026-11-11T20:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w11-thu",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-11-12T14:00:00Z",
+      "end": "2026-11-12T20:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "sam-shift-w11-fri",
+      "jobLabel": "Warehouse",
+      "offCampus": true,
+      "start": "2026-11-13T14:00:00Z",
+      "end": "2026-11-13T20:00:00Z",
+      "confirmed": true
+    }
+  ],
+  "protectedBlocks": [
+    {
+      "id": "sam-prot-call",
+      "label": "Weekly call home",
+      "day": "SUN",
+      "start": "19:00",
+      "end": "21:00",
+      "recurrence": "weekly"
+    }
+  ],
+  "applications": [
+    {
+      "id": "sam-app-1",
+      "company": "Maple Systems",
+      "role": "Software Developer Co-op",
+      "deadline": "2026-10-31T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "sam-app-2",
+      "company": "Rocky Data",
+      "role": "Data Engineering Co-op",
+      "deadline": "2026-11-07T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "sam-app-3",
+      "company": "Elbow Labs",
+      "role": "QA Automation Intern",
+      "deadline": "2026-10-10T05:59:00Z",
+      "hours": 2.5,
+      "stage": "applied",
+      "submittedAt": "2026-10-09T04:00:00Z",
+      "source": "manual"
+    }
+  ],
+  "oneOffEvents": [],
+  "checkins": [],
+  "weeklyReviews": [],
+  "pace": {},
+  "grades": []
+}

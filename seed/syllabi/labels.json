@@ -1,0 +1,536 @@
+[
+  {
+    "file": "CPSC217_F24.pdf",
+    "deliverables": [
+      {
+        "title": "Exercises",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 8
+      },
+      {
+        "title": "Assignment 1",
+        "type": "assignment",
+        "due": "2024-09-28T05:59:00Z",
+        "weight_pct": 6
+      },
+      {
+        "title": "Assignment 2",
+        "type": "assignment",
+        "due": "2024-10-19T05:59:00Z",
+        "weight_pct": 7
+      },
+      {
+        "title": "Midterm",
+        "type": "midterm",
+        "due": "2024-10-29T00:00:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "Assignment 3",
+        "type": "assignment",
+        "due": "2024-11-09T06:59:00Z",
+        "weight_pct": 9
+      },
+      {
+        "title": "Assignment 4",
+        "type": "assignment",
+        "due": "2024-12-07T06:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Final Exam",
+        "type": "final",
+        "due": null,
+        "weight_pct": 30
+      }
+    ]
+  },
+  {
+    "file": "CPSC217_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Exercises",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 10
+      },
+      {
+        "title": "Projects",
+        "type": "project",
+        "due": null,
+        "weight_pct": 21
+      },
+      {
+        "title": "Midterm 1",
+        "type": "midterm",
+        "due": "2025-10-05T00:30:00Z",
+        "weight_pct": 19
+      },
+      {
+        "title": "Midterm 2",
+        "type": "midterm",
+        "due": "2025-11-02T00:30:00Z",
+        "weight_pct": 19
+      },
+      {
+        "title": "Final Exam",
+        "type": "final",
+        "due": null,
+        "weight_pct": 31
+      }
+    ]
+  },
+  {
+    "file": "CPSC231_2025.pdf",
+    "deliverables": [
+      {
+        "title": "Mini 1Aa",
+        "type": "assignment",
+        "due": "2025-05-10T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Mini 1Ab",
+        "type": "assignment",
+        "due": "2025-05-17T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Full A1",
+        "type": "assignment",
+        "due": "2025-05-24T05:59:00Z",
+        "weight_pct": 8
+      },
+      {
+        "title": "Mini-A2a",
+        "type": "assignment",
+        "due": "2025-05-28T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Midterm exam 1",
+        "type": "midterm",
+        "due": "2025-05-29T20:45:00Z",
+        "weight_pct": 25
+      },
+      {
+        "title": "Mini-A2b",
+        "type": "assignment",
+        "due": "2025-05-31T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Mini-A2c",
+        "type": "assignment",
+        "due": "2025-05-31T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Full A2",
+        "type": "assignment",
+        "due": "2025-06-04T05:59:00Z",
+        "weight_pct": 8
+      },
+      {
+        "title": "Mini A3a",
+        "type": "assignment",
+        "due": "2025-06-05T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Mini-A3b",
+        "type": "assignment",
+        "due": "2025-06-07T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Mini-A3c",
+        "type": "assignment",
+        "due": "2025-06-12T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Full A3",
+        "type": "assignment",
+        "due": "2025-06-13T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Mini-A4",
+        "type": "assignment",
+        "due": "2025-06-14T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Mini-A5",
+        "type": "assignment",
+        "due": "2025-06-17T05:59:00Z",
+        "weight_pct": 0.5
+      },
+      {
+        "title": "Full A4",
+        "type": "assignment",
+        "due": "2025-06-17T05:59:00Z",
+        "weight_pct": 7
+      },
+      {
+        "title": "Final Exam",
+        "type": "final",
+        "due": null,
+        "weight_pct": 37
+      }
+    ]
+  },
+  {
+    "file": "CPSC231_F24.pdf",
+    "deliverables": [
+      {
+        "title": "Exercises",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 8
+      },
+      {
+        "title": "Assignment 1",
+        "type": "assignment",
+        "due": "2024-09-28T05:59:00Z",
+        "weight_pct": 6
+      },
+      {
+        "title": "Assignment 2",
+        "type": "assignment",
+        "due": "2024-10-19T05:59:00Z",
+        "weight_pct": 7
+      },
+      {
+        "title": "Midterm",
+        "type": "midterm",
+        "due": "2024-10-24T00:00:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "Assignment 3",
+        "type": "assignment",
+        "due": "2024-11-09T06:59:00Z",
+        "weight_pct": 9
+      },
+      {
+        "title": "Assignment 4",
+        "type": "assignment",
+        "due": "2024-12-07T06:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Final Exam",
+        "type": "final",
+        "due": null,
+        "weight_pct": 30
+      }
+    ]
+  },
+  {
+    "file": "CPSC351_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Participation",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 5
+      },
+      {
+        "title": "Assignment 1",
+        "type": "assignment",
+        "due": "2025-10-11T05:59:00Z",
+        "weight_pct": 15
+      },
+      {
+        "title": "Term Test 1",
+        "type": "midterm",
+        "due": "2025-10-16T00:00:00Z",
+        "weight_pct": 12.5
+      },
+      {
+        "title": "Term Test 2",
+        "type": "midterm",
+        "due": "2025-11-06T01:00:00Z",
+        "weight_pct": 12.5
+      },
+      {
+        "title": "Assignment 2",
+        "type": "assignment",
+        "due": "2025-11-22T06:59:00Z",
+        "weight_pct": 15
+      },
+      {
+        "title": "Assignment 3",
+        "type": "assignment",
+        "due": "2025-12-06T06:59:00Z",
+        "weight_pct": 15
+      },
+      {
+        "title": "Final Exam",
+        "type": "final",
+        "due": null,
+        "weight_pct": 25
+      }
+    ]
+  },
+  {
+    "file": "DSGN231_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Project 1: Design Journal",
+        "type": "project",
+        "due": null,
+        "weight_pct": 35
+      },
+      {
+        "title": "Project 2: Cities: Skylines Project, Part A",
+        "type": "project",
+        "due": "2025-10-27T15:00:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "Project 3: Cities: Skylines Project, Part B",
+        "type": "project",
+        "due": "2025-12-11T06:59:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "Future Skills #1: Self-Management FS Module",
+        "type": "assignment",
+        "due": "2025-11-17T16:00:00Z",
+        "weight_pct": 5
+      },
+      {
+        "title": "Future Skills #2: Innovation FS Module (extra credit)",
+        "type": "assignment",
+        "due": "2025-12-17T16:00:00Z",
+        "weight_pct": 2
+      }
+    ]
+  },
+  {
+    "file": "DSGN241_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Participation (weekly discussion posts and in-class meetings)",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 20
+      },
+      {
+        "title": "Weekly learning assessments",
+        "type": "quiz",
+        "due": null,
+        "weight_pct": 20
+      },
+      {
+        "title": "Term team project: milestone deliverables",
+        "type": "project",
+        "due": null,
+        "weight_pct": 20
+      },
+      {
+        "title": "Term team project: final product",
+        "type": "project",
+        "due": "2025-11-29T06:59:00Z",
+        "weight_pct": 20
+      },
+      {
+        "title": "Term team project: in-class presentation",
+        "type": "project",
+        "due": "2025-12-03T06:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Final learning reflection",
+        "type": "assignment",
+        "due": "2025-12-10T06:59:00Z",
+        "weight_pct": 10
+      }
+    ]
+  },
+  {
+    "file": "DSGN401_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Project 1: Designing for a competition brief",
+        "type": "project",
+        "due": "2025-09-17T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Project 2a: Myth mapping of urban furniture",
+        "type": "project",
+        "due": "2025-09-27T05:59:00Z",
+        "weight_pct": 5
+      },
+      {
+        "title": "Project 2b: Furniture as resistant material assemblage",
+        "type": "project",
+        "due": "2025-10-25T05:59:00Z",
+        "weight_pct": 25
+      },
+      {
+        "title": "Project 2c: Synthesis of resistant approaches",
+        "type": "project",
+        "due": "2025-11-08T06:59:00Z",
+        "weight_pct": 20
+      },
+      {
+        "title": "Project 3: Strategizing resistance in design",
+        "type": "project",
+        "due": "2025-12-09T06:59:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "Final Portfolio",
+        "type": "project",
+        "due": "2025-12-13T06:59:00Z",
+        "weight_pct": 10
+      }
+    ]
+  },
+  {
+    "file": "DSGN431_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Weekly Quiz (10 x 4%)",
+        "type": "quiz",
+        "due": null,
+        "weight_pct": 40
+      },
+      {
+        "title": "Interim Report: Emergent Materials",
+        "type": "assignment",
+        "due": "2025-10-10T05:59:00Z",
+        "weight_pct": 20
+      },
+      {
+        "title": "Final Project: Constructed Assemblies",
+        "type": "project",
+        "due": "2025-11-21T06:59:00Z",
+        "weight_pct": 35
+      },
+      {
+        "title": "Participation: peer evaluations",
+        "type": "assignment",
+        "due": "2025-11-21T06:59:00Z",
+        "weight_pct": 5
+      }
+    ]
+  },
+  {
+    "file": "EDUC521_F25.pdf",
+    "deliverables": [
+      {
+        "title": "Learning Task #1: Design Reflections",
+        "type": "assignment",
+        "due": "2025-10-25T05:59:00Z",
+        "weight_pct": 25
+      },
+      {
+        "title": "Learning Task #2: Facilitate Two Course Reading Discussions",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 30
+      },
+      {
+        "title": "Learning Task #3: Explore a Design Challenge Within and Beyond the Curriculum",
+        "type": "project",
+        "due": "2025-10-25T05:59:00Z",
+        "weight_pct": 45
+      }
+    ]
+  },
+  {
+    "file": "EDUC535_F25.pdf",
+    "deliverables": [
+      {
+        "title": "LT1: Researching topics on effective mathematics pedagogy and group workshop facilitation",
+        "type": "project",
+        "due": "2025-09-20T05:59:00Z",
+        "weight_pct": 30
+      },
+      {
+        "title": "LT2: Designing a unit and assessment plan",
+        "type": "assignment",
+        "due": "2025-10-18T05:59:00Z",
+        "weight_pct": 40
+      },
+      {
+        "title": "LT3: Reflecting on personal growth in pedagogical mathematics knowledge",
+        "type": "assignment",
+        "due": "2025-10-25T05:59:00Z",
+        "weight_pct": 30
+      }
+    ]
+  },
+  {
+    "file": "FNCE449_F24.pdf",
+    "deliverables": [
+      {
+        "title": "Assignment 1: Asynchronous betas",
+        "type": "assignment",
+        "due": "2024-08-29T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Assignment 2: Pairs Trading",
+        "type": "assignment",
+        "due": "2024-08-30T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Assignment 3: Algorithmic Trading",
+        "type": "assignment",
+        "due": "2024-08-31T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Assignment 4: Corporate Governance",
+        "type": "assignment",
+        "due": "2024-09-04T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Assignment 5: Implied Volatility",
+        "type": "assignment",
+        "due": "2024-09-05T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "Daily News Summary",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 10
+      },
+      {
+        "title": "Bloomberg Market Concepts Certification",
+        "type": "quiz",
+        "due": "2024-10-08T05:59:00Z",
+        "weight_pct": 10
+      },
+      {
+        "title": "FactSet Certification Test",
+        "type": "quiz",
+        "due": "2024-10-08T05:59:00Z",
+        "weight_pct": 5
+      },
+      {
+        "title": "Rotman Interactive Trader Simulation Performance",
+        "type": "assignment",
+        "due": null,
+        "weight_pct": 15
+      },
+      {
+        "title": "Term Project",
+        "type": "project",
+        "due": "2024-11-05T06:59:00Z",
+        "weight_pct": 20
+      }
+    ]
+  }
+]
