@@ -1,10 +1,10 @@
 // PRD Appendix F: the awkward cases a real semester throws at the engine.
 import { describe, expect, it } from 'vitest';
 import type { PlanBlock, PlannerInput } from '../../types';
-import { buildSchedule, computeWeeklyLoad, weeklyCapacity } from '../index';
+import { buildSchedule, computeWeeklyLoad, rebalance, weeklyCapacity } from '../index';
 import { busyTimes, overlaps } from '../busy';
 import { instantMs } from '../time';
-import { course, deliverable, student } from './fixtures';
+import { course, deliverable, shift, student } from './fixtures';
 
 const FROM = '2026-08-31T06:00:00Z';
 const hoursOf = (blocks: PlanBlock[], taskId: string) =>
@@ -72,5 +72,37 @@ describe('Appendix F: work and time off', () => {
     const week = (start: string) => computeWeeklyLoad(input).find((w) => w.weekStart === start)!;
     expect(week('2026-11-09').capacityH).toBeGreaterThan(week('2026-10-26').capacityH); // week 9 has the lab
     expect(hoursOf(plan.blocks, 'upkeep:c1:2026-11-09')).toBe(0.5); // 30% of 1.65 h, rounded up
+  });
+});
+
+describe('Appendix F: changes', () => {
+  const NOW = '2026-10-19T06:00:00Z';
+  const input = student({ courses: [course({ deliverables: [deliverable()] }), course({ id: 'c2', code: 'ACCT 323', deliverables: [deliverable({ id: 'x', courseId: 'c2' })] })] });
+  const plan = buildSchedule(input, { from: NOW });
+
+  it('moves prep for a deferred exam to fit the new date', () => {
+    const deferred = deliverable({ due: '2026-11-25T18:00:00Z' });
+    const { result } = rebalance(input, plan, { type: 'edit_deliverable', deliverable: deferred }, NOW);
+    expect(hoursOf(result.schedule.blocks, 'prep:d1')).toBe(8);
+    expect(result.schedule.blocks.filter((b) => b.taskId === 'prep:d1').every((b) => b.start >= '2026-11-11')).toBe(true);
+  });
+
+  it('drops the demand and future blocks of a dropped course, keeping the past', () => {
+    const dropped = { ...input, courses: input.courses.filter((c) => c.id !== 'c2') };
+    const past = plan.blocks.slice(0, 2);
+    const after = buildSchedule(dropped, { from: '2026-10-20T06:00:00Z', locked: past });
+    const kept = new Set(past.map((b) => b.id));
+    const ofC2 = after.blocks.filter((b) => b.taskId.startsWith('upkeep:c2:') || b.taskId === 'prep:x');
+    expect(ofC2.every((b) => kept.has(b.id))).toBe(true);
+    const demand = (i: PlannerInput) => computeWeeklyLoad(i).reduce((a, w) => a + w.demandH, 0);
+    expect(demand(dropped)).toBeLessThan(demand(input));
+  });
+
+  it('replans at once for a shift posted with less than a day’s notice', () => {
+    const tomorrow = plan.blocks.find((b) => b.start < '2026-10-20T06:00:00Z')!;
+    const late = shift(tomorrow.start, new Date(instantMs(tomorrow.start) + 4 * 3_600_000).toISOString(), { id: 'late' });
+    const out = rebalance(input, plan, { type: 'add_shift', shift: late }, NOW);
+    expect(out.result.diff.moved.map((m) => m.blockId)).toContain(tomorrow.id);
+    expect(clashes(out.input, out.result.schedule.blocks)).toEqual([]);
   });
 });
