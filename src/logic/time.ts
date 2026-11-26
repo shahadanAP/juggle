@@ -52,6 +52,15 @@ export function instantAt(date: ISODate, time: HHMM, zone: string): number {
   return DateTime.fromISO(`${date}T${time}`, { zone }).toMillis();
 }
 
+export function localHourOf(ms: number, zone: string): number {
+  return DateTime.fromMillis(ms, { zone }).hour;
+}
+
+/** UTC ISO string without milliseconds, e.g. '2026-10-21T18:00:00Z'. */
+export function toIso(ms: number): ISODateTime {
+  return DateTime.fromMillis(ms, { zone: 'utc' }).toISO({ suppressMilliseconds: true }) as ISODateTime;
+}
+
 /** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
 export function elapsedHours(startMs: number, endMs: number): number {
   return Math.max(0, endMs - startMs) / MS_PER_HOUR;
