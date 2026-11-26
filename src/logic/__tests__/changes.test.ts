@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { weeklyCapacity } from '../capacity';
 import { applyChange } from '../changes';
-import { student } from './fixtures';
+import { shift, student } from './fixtures';
 
 const event = { id: 'e1', title: 'Interview', start: '2026-09-17T18:00:00Z', end: '2026-09-17T19:00:00Z' };
 
@@ -21,5 +22,22 @@ describe('applyChange: events', () => {
   it('removes an event', () => {
     const next = applyChange(student({ oneOffEvents: [event] }), { type: 'remove_event', eventId: 'e1' });
     expect(next.oneOffEvents).toEqual([]);
+  });
+});
+
+describe('applyChange: an added shift', () => {
+  const extra = shift('2026-09-16T22:00:00Z', '2026-09-17T02:00:00Z', { id: 'extra' }); // Wed, 4 h
+  const add = { type: 'add_shift', shift: extra } as const;
+
+  it('keeps the usual shifts and takes free time away', () => {
+    const next = applyChange(student(), add);
+    expect(next.shifts).toEqual([{ ...extra, confirmed: false }]);
+    expect(weeklyCapacity(next, '2026-09-14')).toBeCloseTo(40.5 - 4 * 0.9, 6);
+  });
+
+  it('joins the roster when that week is already confirmed', () => {
+    const roster = shift('2026-09-18T20:00:00Z', '2026-09-19T00:00:00Z', { id: 'roster' });
+    const next = applyChange(student({ shifts: [roster] }), add);
+    expect(next.shifts).toEqual([roster, extra]);
   });
 });
