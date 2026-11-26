@@ -41,3 +41,16 @@ describe('applyChange: an added shift', () => {
     expect(next.shifts).toEqual([roster, extra]);
   });
 });
+
+describe('applyChange: a confirmed roster', () => {
+  const old = shift('2026-09-16T22:00:00Z', '2026-09-17T02:00:00Z', { id: 'old', confirmed: false });
+  const nextWeek = shift('2026-09-23T22:00:00Z', '2026-09-24T02:00:00Z', { id: 'later' });
+  const real = shift('2026-09-15T22:00:00Z', '2026-09-16T01:00:00Z', { id: 'real', confirmed: false });
+
+  it('replaces that week only and marks the roster confirmed', () => {
+    const input = student({ shifts: [old, nextWeek] });
+    const next = applyChange(input, { type: 'confirm_week_shifts', weekStart: '2026-09-14', shifts: [real] });
+    expect(next.shifts).toEqual([nextWeek, { ...real, confirmed: true }]);
+    expect(weeklyCapacity(next, '2026-09-14')).toBeCloseTo(40.5 + 12 * 0.9, 6); // 3 h instead of 15
+  });
+});
