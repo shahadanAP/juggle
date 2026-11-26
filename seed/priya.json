@@ -1,0 +1,762 @@
+{
+  "semesterStart": "2026-08-31",
+  "semesterEnd": "2026-12-18",
+  "breakWeeks": [
+    "2026-11-09"
+  ],
+  "profile": {
+    "timezone": "America/Edmonton",
+    "sleepStart": "23:00",
+    "sleepEnd": "07:00",
+    "livingTimeH": 21,
+    "socialReserveH": 7,
+    "commuteH": 7,
+    "slack": 0.1,
+    "maxFlexHoursPerDay": 6,
+    "intlWorkCap": false,
+    "preferredStudyStart": "08:00",
+    "preferredStudyEnd": "22:00",
+    "notifications": {
+      "email": true,
+      "crunch": true,
+      "deadlines": true,
+      "weeklyReview": true
+    }
+  },
+  "goals": [
+    {
+      "id": "priya-goal-apps",
+      "type": "career",
+      "title": "10 internship applications by Nov 30",
+      "target": "10 applications",
+      "priority": 1,
+      "endDate": "2026-11-30"
+    },
+    {
+      "id": "priya-goal-gpa",
+      "type": "academic",
+      "title": "3.7+ GPA this term",
+      "target": "GPA 3.7 or higher",
+      "priority": 2,
+      "endDate": "2026-12-18"
+    },
+    {
+      "id": "priya-goal-family",
+      "type": "personal",
+      "title": "Keep Sunday family time",
+      "target": "Every Sunday afternoon free",
+      "priority": 3,
+      "endDate": "2026-12-18"
+    }
+  ],
+  "courses": [
+    {
+      "id": "fnce341",
+      "code": "FNCE 341",
+      "name": "Corporate Finance",
+      "credits": 3,
+      "difficulty": "hard",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "MON",
+          "start": "11:00",
+          "end": "12:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "WED",
+          "start": "11:00",
+          "end": "12:15",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "fnce341-a1",
+          "courseId": "fnce341",
+          "title": "Assignment 1",
+          "type": "assignment",
+          "due": "2026-10-01T05:59:00Z",
+          "weightPct": 10,
+          "status": "done"
+        },
+        {
+          "id": "fnce341-mid",
+          "courseId": "fnce341",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-30T19:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "fnce341-a2",
+          "courseId": "fnce341",
+          "title": "Assignment 2",
+          "type": "assignment",
+          "due": "2026-11-21T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "fnce341-final",
+          "courseId": "fnce341",
+          "title": "Final exam",
+          "type": "final",
+          "due": null,
+          "weightPct": 45,
+          "status": "TBA"
+        }
+      ]
+    },
+    {
+      "id": "acct323",
+      "code": "ACCT 323",
+      "name": "Intermediate Financial Accounting",
+      "credits": 3,
+      "difficulty": "hard",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "acct323-q1",
+          "courseId": "acct323",
+          "title": "Quiz 1",
+          "type": "quiz",
+          "due": "2026-09-24T15:30:00Z",
+          "weightPct": 5,
+          "status": "done"
+        },
+        {
+          "id": "acct323-q2",
+          "courseId": "acct323",
+          "title": "Quiz 2",
+          "type": "quiz",
+          "due": "2026-10-15T15:30:00Z",
+          "weightPct": 5,
+          "status": "done"
+        },
+        {
+          "id": "acct323-mid",
+          "courseId": "acct323",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-31T15:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "acct323-q3",
+          "courseId": "acct323",
+          "title": "Quiz 3",
+          "type": "quiz",
+          "due": "2026-11-19T15:30:00Z",
+          "weightPct": 5,
+          "status": "scheduled"
+        },
+        {
+          "id": "acct323-final",
+          "courseId": "acct323",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-14T15:00:00Z",
+          "weightPct": 45,
+          "status": "scheduled"
+        },
+        {
+          "id": "acct323-part",
+          "courseId": "acct323",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 10,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "mktg317",
+      "code": "MKTG 317",
+      "name": "Marketing Research",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "MON",
+          "start": "14:00",
+          "end": "15:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "WED",
+          "start": "14:00",
+          "end": "15:15",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "mktg317-a1",
+          "courseId": "mktg317",
+          "title": "Survey design assignment",
+          "type": "assignment",
+          "due": "2026-10-08T05:59:00Z",
+          "weightPct": 15,
+          "status": "done"
+        },
+        {
+          "id": "mktg317-mid",
+          "courseId": "mktg317",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-30T01:00:00Z",
+          "weightPct": 25,
+          "status": "scheduled"
+        },
+        {
+          "id": "mktg317-proj",
+          "courseId": "mktg317",
+          "title": "Group research project",
+          "type": "project",
+          "due": "2026-12-05T05:59:00Z",
+          "weightPct": 50,
+          "status": "scheduled",
+          "userSharePct": 25
+        },
+        {
+          "id": "mktg317-part",
+          "courseId": "mktg317",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 10,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "sgma391",
+      "code": "SGMA 391",
+      "name": "Strategic Management",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "13:00",
+          "end": "14:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "13:00",
+          "end": "14:15",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "sgma391-case1",
+          "courseId": "sgma391",
+          "title": "Case report 1",
+          "type": "case_report",
+          "due": "2026-10-31T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "sgma391-case2",
+          "courseId": "sgma391",
+          "title": "Case report 2",
+          "type": "case_report",
+          "due": "2026-11-26T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "sgma391-final",
+          "courseId": "sgma391",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-16T19:00:00Z",
+          "weightPct": 50,
+          "status": "scheduled"
+        },
+        {
+          "id": "sgma391-part",
+          "courseId": "sgma391",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 20,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "enti333",
+      "code": "ENTI 333",
+      "name": "Entrepreneurial Thinking",
+      "credits": 3,
+      "difficulty": "easy",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "FRI",
+          "start": "09:00",
+          "end": "11:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "enti333-r1",
+          "courseId": "enti333",
+          "title": "Reflection 1",
+          "type": "assignment",
+          "due": "2026-10-03T05:59:00Z",
+          "weightPct": 10,
+          "status": "done"
+        },
+        {
+          "id": "enti333-r2",
+          "courseId": "enti333",
+          "title": "Reflection 2",
+          "type": "assignment",
+          "due": "2026-11-07T05:59:00Z",
+          "weightPct": 10,
+          "status": "scheduled"
+        },
+        {
+          "id": "enti333-proj",
+          "courseId": "enti333",
+          "title": "Venture pitch project",
+          "type": "project",
+          "due": "2026-11-28T05:59:00Z",
+          "weightPct": 40,
+          "status": "scheduled",
+          "userSharePct": 33
+        },
+        {
+          "id": "enti333-final",
+          "courseId": "enti333",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-10T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        }
+      ]
+    }
+  ],
+  "shiftPatterns": [
+    {
+      "day": "FRI",
+      "start": "17:00",
+      "end": "21:00",
+      "recurrence": "weekly",
+      "jobLabel": "Cafe",
+      "offCampus": true
+    },
+    {
+      "day": "SAT",
+      "start": "12:00",
+      "end": "19:00",
+      "recurrence": "weekly",
+      "jobLabel": "Cafe",
+      "offCampus": true
+    },
+    {
+      "day": "SUN",
+      "start": "08:00",
+      "end": "12:00",
+      "recurrence": "weekly",
+      "jobLabel": "Cafe",
+      "offCampus": true
+    }
+  ],
+  "shifts": [
+    {
+      "id": "priya-shift-w1-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-04T23:00:00Z",
+      "end": "2026-09-05T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w1-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-05T18:00:00Z",
+      "end": "2026-09-06T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w1-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-06T14:00:00Z",
+      "end": "2026-09-06T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w2-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-11T23:00:00Z",
+      "end": "2026-09-12T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w2-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-12T18:00:00Z",
+      "end": "2026-09-13T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w2-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-13T14:00:00Z",
+      "end": "2026-09-13T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w3-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-18T23:00:00Z",
+      "end": "2026-09-19T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w3-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-19T18:00:00Z",
+      "end": "2026-09-20T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w3-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-20T14:00:00Z",
+      "end": "2026-09-20T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w4-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-25T23:00:00Z",
+      "end": "2026-09-26T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w4-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-26T18:00:00Z",
+      "end": "2026-09-27T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w4-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-09-27T14:00:00Z",
+      "end": "2026-09-27T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w5-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-02T23:00:00Z",
+      "end": "2026-10-03T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w5-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-03T18:00:00Z",
+      "end": "2026-10-04T02:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w5-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-04T14:00:00Z",
+      "end": "2026-10-04T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w6-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-09T23:00:00Z",
+      "end": "2026-10-10T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w6-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-10T18:00:00Z",
+      "end": "2026-10-11T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w6-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-11T14:00:00Z",
+      "end": "2026-10-11T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w7-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-16T23:00:00Z",
+      "end": "2026-10-17T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w7-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-17T18:00:00Z",
+      "end": "2026-10-18T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w7-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-18T14:00:00Z",
+      "end": "2026-10-18T18:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w8-fri",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-23T23:00:00Z",
+      "end": "2026-10-24T03:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w8-sat",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-24T18:00:00Z",
+      "end": "2026-10-25T01:00:00Z",
+      "confirmed": true
+    },
+    {
+      "id": "priya-shift-w8-sun",
+      "jobLabel": "Cafe",
+      "offCampus": true,
+      "start": "2026-10-25T14:00:00Z",
+      "end": "2026-10-25T18:00:00Z",
+      "confirmed": true
+    }
+  ],
+  "protectedBlocks": [
+    {
+      "id": "priya-prot-family",
+      "label": "Sunday family time",
+      "day": "SUN",
+      "start": "13:00",
+      "end": "19:00",
+      "recurrence": "weekly"
+    }
+  ],
+  "applications": [
+    {
+      "id": "priya-app-chinook",
+      "company": "Chinook Bank",
+      "role": "Summer Analyst, Capital Markets",
+      "deadline": "2026-11-01T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "priya-app-bowriver",
+      "company": "Bow River Capital",
+      "role": "Summer Analyst, Investment Banking",
+      "deadline": "2026-10-31T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual",
+      "url": "https://example.com/postings/bow-river-summer-analyst"
+    },
+    {
+      "id": "priya-app-northstar",
+      "company": "Northstar Advisory",
+      "role": "Summer Associate, Valuations",
+      "deadline": "2026-11-02T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "priya-app-prairie",
+      "company": "Prairie Energy",
+      "role": "Finance Intern",
+      "deadline": "2026-09-29T05:59:00Z",
+      "hours": 2.5,
+      "stage": "interview",
+      "source": "manual",
+      "submittedAt": "2026-09-26T02:00:00Z",
+      "notes": "First-round interview Oct 26"
+    },
+    {
+      "id": "priya-app-foothills",
+      "company": "Foothills Credit Union",
+      "role": "Treasury Intern",
+      "deadline": "2026-10-06T05:59:00Z",
+      "hours": 2.5,
+      "stage": "applied",
+      "source": "manual",
+      "submittedAt": "2026-10-04T03:15:00Z"
+    },
+    {
+      "id": "priya-app-glacier",
+      "company": "Glacier Partners",
+      "role": "Audit Summer Student",
+      "deadline": "2026-10-02T05:59:00Z",
+      "hours": 2.5,
+      "stage": "rejected",
+      "source": "manual",
+      "submittedAt": "2026-10-01T01:40:00Z"
+    },
+    {
+      "id": "priya-app-aurora",
+      "company": "Aurora Insurance",
+      "role": "Risk Analyst Intern",
+      "deadline": "2026-11-14T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "paste"
+    },
+    {
+      "id": "priya-app-kananaskis",
+      "company": "Kananaskis Ventures",
+      "role": "Venture Capital Intern",
+      "deadline": "2026-11-21T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "url",
+      "url": "https://example.com/postings/kananaskis-vc-intern"
+    }
+  ],
+  "oneOffEvents": [
+    {
+      "id": "priya-event-interview",
+      "title": "Prairie Energy first-round interview",
+      "start": "2026-10-26T21:30:00Z",
+      "end": "2026-10-26T22:30:00Z"
+    },
+    {
+      "id": "priya-event-fair",
+      "title": "Haskayne career fair",
+      "start": "2026-10-27T16:00:00Z",
+      "end": "2026-10-27T20:00:00Z"
+    },
+    {
+      "id": "priya-event-coffee",
+      "title": "Coffee chat with alumna",
+      "start": "2026-11-04T18:00:00Z",
+      "end": "2026-11-04T19:00:00Z"
+    }
+  ],
+  "checkins": [
+    {
+      "date": "2026-10-19",
+      "results": {
+        "upkeep:fnce341:2026-10-19#1": "done",
+        "upkeep:acct323:2026-10-19#1": "done"
+      }
+    },
+    {
+      "date": "2026-10-20",
+      "results": {
+        "prep:fnce341-mid#1": "done",
+        "app:priya-app-chinook#1": "partly"
+      }
+    },
+    {
+      "date": "2026-10-21",
+      "results": {
+        "prep:acct323-mid#1": "not_done",
+        "upkeep:mktg317:2026-10-19#1": "done"
+      }
+    }
+  ],
+  "weeklyReviews": [
+    {
+      "weekStart": "2026-10-12",
+      "results": {
+        "upkeep:fnce341:2026-10-12#1": "done",
+        "upkeep:acct323:2026-10-12#1": "done",
+        "prep:acct323-q2#1": "done",
+        "upkeep:sgma391:2026-10-12#1": "partial",
+        "buffer:2026-10-12#1": "skipped"
+      },
+      "actualHours": {
+        "upkeep:fnce341:2026-10-12": 2.5,
+        "upkeep:acct323:2026-10-12": 2,
+        "prep:acct323-q2": 1.5,
+        "upkeep:sgma391:2026-10-12": 1
+      }
+    }
+  ],
+  "pace": {},
+  "grades": [
+    {
+      "deliverableId": "fnce341-a1",
+      "scorePct": 84
+    },
+    {
+      "deliverableId": "acct323-q1",
+      "scorePct": 78
+    },
+    {
+      "deliverableId": "acct323-q2",
+      "scorePct": 88
+    },
+    {
+      "deliverableId": "mktg317-a1",
+      "scorePct": 91
+    },
+    {
+      "deliverableId": "enti333-r1",
+      "scorePct": 85
+    }
+  ]
+}
