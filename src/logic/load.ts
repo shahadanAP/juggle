@@ -9,6 +9,7 @@ const RED_ABOVE = 1.0;
 const NO_CAPACITY_LOAD = 9.99;
 const WORK_CAP_H = 24;
 const LONG_SHIFT_H = 6;
+const TOP_ITEMS = 3;
 
 /** One item's hours inside one week. */
 interface Share {
@@ -29,6 +30,24 @@ function sharesByWeek(items: WorkItem[]): Map<ISODate, Share[]> {
   return new Map(
     [...weeks].map(([week, hoursByItem]) => [week, [...hoursByItem].map(([item, hours]) => ({ item, hours }))]),
   );
+}
+
+/** Labels of the biggest contributors; applications are counted together ('3 applications'). */
+function topItems(shares: Share[]): string[] {
+  const hoursByLabel = new Map<string, number>();
+  const add = (label: string, hours: number) => hoursByLabel.set(label, (hoursByLabel.get(label) ?? 0) + hours);
+  const worked = shares.filter((s) => s.hours > 0);
+  const applications = worked.filter((s) => s.item.kind === 'application');
+  for (const s of worked) if (s.item.kind !== 'application') add(s.item.label, s.hours);
+  if (applications.length > 0) {
+    const label = applications.length === 1 ? '1 application' : `${applications.length} applications`;
+    for (const s of applications) add(label, s.hours);
+  }
+  return [...hoursByLabel]
+    .map(([label, hours]) => ({ label, hours: roundH(hours) }))
+    .sort((a, b) => b.hours - a.hours || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
+    .slice(0, TOP_ITEMS)
+    .map((x) => x.label);
 }
 
 /** Local dates of graded items that have a real date and aren't finished. */
@@ -81,7 +100,7 @@ export function computeWeeklyLoad(input: PlannerInput): WeekLoad[] {
       sameDayFlags: sameDayFlags(dueDates, weekStart, shifts),
       offCampusH,
       overWorkCap: input.profile.intlWorkCap && offCampusH > WORK_CAP_H && !isBreakWeek(input, weekStart),
-      topItems: [],
+      topItems: topItems(week),
     };
   });
 }
