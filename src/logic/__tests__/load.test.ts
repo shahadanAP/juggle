@@ -69,11 +69,12 @@ describe('weeklyCapacity', () => {
     expect(weeklyCapacity(input, '2026-09-21')).toBe(40.5);
   });
 
-  it('ignores unconfirmed shifts', () => {
+  it('adds an unconfirmed shift on top of the usual week', () => {
     const input = student({
       shifts: [shift('2026-09-15T22:00:00Z', '2026-09-16T03:00:00Z', { confirmed: false })],
     });
-    expect(weeklyCapacity(input, NORMAL_WEEK)).toBe(40.5);
+    expect(weeklyCapacity(input, NORMAL_WEEK)).toBeCloseTo(40.5 - 5 * 0.9, 6);
+    expect(weekOf(input, NORMAL_WEEK)).toMatchObject({ confidence: 'estimated', offCampusH: 20 });
   });
 
   it('blocks only onCallPct of an on-call shift', () => {
