@@ -2,10 +2,11 @@
 // Calendar dates are 'YYYY-MM-DD' strings in the student's zone. Date arithmetic is done in UTC so a
 // clock change never shifts a day; real instants are only built through the student's zone.
 import { DateTime, IANAZone } from 'luxon';
-import type { ISODate, PlannerInput, Weekday } from '../types';
+import type { HHMM, ISODate, ISODateTime, PlannerInput, Weekday, WeeklySlot } from '../types';
 
 const DEFAULT_ZONE = 'America/Edmonton';
 const DAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const MS_PER_HOUR = 3_600_000;
 
 export function zoneOf(input: PlannerInput): string {
   const zone = input.profile.timezone;
@@ -35,4 +36,56 @@ export function mondayOf(date: ISODate): ISODate {
 
 export function dayInWeek(weekStart: ISODate, day: Weekday): ISODate {
   return addDays(weekStart, DAYS.indexOf(day));
+}
+
+export function instantMs(iso: ISODateTime): number {
+  return DateTime.fromISO(iso, { zone: 'utc' }).toMillis();
+}
+
+/** The student's local calendar date at a UTC instant. */
+export function localDateOf(iso: ISODateTime, zone: string): ISODate {
+  return toDate(DateTime.fromISO(iso, { zone: 'utc' }).setZone(zone));
+}
+
+/** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
+export function elapsedHours(startMs: number, endMs: number): number {
+  return Math.max(0, endMs - startMs) / MS_PER_HOUR;
+}
+
+/** Monday 00:00 to the next Monday 00:00 in the student's zone, as epoch milliseconds. */
+export function weekBounds(weekStart: ISODate, zone: string): { startMs: number; endMs: number } {
+  const start = DateTime.fromISO(weekStart, { zone }).startOf('day');
+  return { startMs: start.toMillis(), endMs: start.plus({ weeks: 1 }).toMillis() };
+}
+
+/** Mondays from week 1 through the week containing `semesterEnd`. */
+export function termWeeks(input: PlannerInput): ISODate[] {
+  const weeks: ISODate[] = [];
+  const last = mondayOf(input.semesterEnd);
+  for (let w = mondayOf(input.semesterStart); w <= last; w = addDays(w, 7)) weeks.push(w);
+  return weeks;
+}
+
+/** 1 = the week containing `semesterStart`. */
+export function weekNumberOf(input: PlannerInput, weekStart: ISODate): number {
+  return Math.floor(daysBetween(mondayOf(input.semesterStart), weekStart) / 7) + 1;
+}
+
+export function isBreakWeek(input: PlannerInput, weekStart: ISODate): boolean {
+  return input.breakWeeks.some((w) => mondayOf(w) === weekStart);
+}
+
+const minutesOf = (t: HHMM) => {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+};
+
+/** Wall-clock length of a `HH:MM` range; an end before the start runs past midnight. */
+export function clockHours(start: HHMM, end: HHMM): number {
+  return ((minutesOf(end) - minutesOf(start) + 1440) % 1440) / 60;
+}
+
+/** Biweekly slots run in weeks 1, 3, 5... */
+export function occursInWeek(slot: WeeklySlot, weekNumber: number): boolean {
+  return slot.recurrence !== 'biweekly' || Math.abs(weekNumber % 2) === 1;
 }
