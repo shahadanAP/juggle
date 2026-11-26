@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PlannerInput } from '../../types';
+import { prepHours, upkeepHours, weightFactor } from '../demand';
 import { weeklyCapacity } from '../index';
-import { course, shift, student } from './fixtures';
+import { course, deliverable, shift, student } from './fixtures';
 
 const NORMAL_WEEK = '2026-09-14'; // week 3
 
@@ -76,5 +77,39 @@ describe('weeklyCapacity', () => {
     const input = student();
     input.profile.livingTimeH = 200;
     expect(weeklyCapacity(input, NORMAL_WEEK)).toBe(0);
+  });
+});
+
+describe('demand', () => {
+  it('upkeep for a 3-credit normal course with a B target is 1.65 h', () => {
+    expect(upkeepHours(student(), course(), NORMAL_WEEK)).toBeCloseTo(1.65, 10);
+  });
+
+  it('upkeep is 30% in a break week and follows pace', () => {
+    expect(upkeepHours(student(), course(), '2026-11-09')).toBeCloseTo(0.495, 10);
+    expect(upkeepHours(student({ pace: { upkeep: 1.2 } }), course(), NORMAL_WEEK)).toBeCloseTo(1.98, 10);
+  });
+
+  it('weight factor: 30% → 2.0, 40% → 2.67, 60% → 3.0, never under 0.5', () => {
+    expect(weightFactor(30)).toBe(2);
+    expect(weightFactor(40)).toBeCloseTo(2.67, 2);
+    expect(weightFactor(60)).toBe(3);
+    expect(weightFactor(2)).toBe(0.5);
+  });
+
+  it('the PRD reference course needs about 25.3 h of prep', () => {
+    const c = course();
+    const items = [
+      deliverable({ id: 'mid', type: 'midterm', weightPct: 30 }),
+      deliverable({ id: 'fin', type: 'final', weightPct: 40 }),
+      deliverable({ id: 'case', type: 'case_report', weightPct: 15 }),
+    ];
+    expect(items.reduce((a, d) => a + prepHours(student(), c, d), 0)).toBeCloseTo(25.33, 2);
+  });
+
+  it('applies difficulty, target, pace and group share', () => {
+    const hard = course({ difficulty: 'hard', targetBand: 'A' });
+    const d = deliverable({ type: 'project', weightPct: 30, userSharePct: 25 });
+    expect(prepHours(student({ pace: { project: 1.5 } }), hard, d)).toBeCloseTo(6 * 2 * 1.3 * 1.2 * 1.5 * 0.25, 10);
   });
 });
