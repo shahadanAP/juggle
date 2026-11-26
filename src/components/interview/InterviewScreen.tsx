@@ -12,6 +12,7 @@ import {
   COUNTS,
   GENERIC_QUESTIONS,
   RUBRIC,
+  RUBRIC_LOOK,
   checkScore,
   cleanQuestions,
   loadHistory,
@@ -21,7 +22,7 @@ import {
   type HistoryEntry,
 } from './interviewModel';
 import { SchedulePractice } from './SchedulePractice';
-import { RUBRIC_LOOK, ScoreTrend, ScoreView } from './ScoreView';
+import { ScoreTrend, ScoreView } from './ScoreView';
 
 const QUESTIONS_TIMEOUT_MS = 15_000;
 const MIN_ANSWER = 20;

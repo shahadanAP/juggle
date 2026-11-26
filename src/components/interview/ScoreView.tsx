@@ -3,7 +3,7 @@ import { formatDate } from '../../lib/format';
 import type { InterviewScore } from '../../types';
 import { CountUp, Reveal } from '../motion';
 import { Button, Icon } from '../ui';
-import { RUBRIC, average, score1, type HistoryEntry, type RubricKey } from './interviewModel';
+import { RUBRIC, RUBRIC_LOOK, average, score1, type HistoryEntry } from './interviewModel';
 
 /**
  * The lowest part of the rubric, the one to work on next. None when every part scores the same
@@ -15,14 +15,6 @@ function focusKey(score: InterviewScore): (typeof RUBRIC)[number]['key'] | null 
   if (low >= 5 || values.every((v) => v === low)) return null;
   return RUBRIC.find((r) => score[r.key] === low)?.key ?? null;
 }
-
-/** Each part of the rubric keeps one friendly colour: its bar, its dot in the key, its chip in setup. */
-export const RUBRIC_LOOK: Record<RubricKey, { bar: string; chip: string }> = {
-  structure: { bar: 'bg-course-sky-fg', chip: 'bg-course-sky text-course-sky-fg' },
-  specificity: { bar: 'bg-course-coral-fg', chip: 'bg-course-coral text-course-coral-fg' },
-  relevance: { bar: 'bg-course-lilac-fg', chip: 'bg-course-lilac text-course-lilac-fg' },
-  clarity: { bar: 'bg-course-teal-fg', chip: 'bg-course-teal text-course-teal-fg' },
-};
 
 /**
  * The rubric: each row has its name, "4 of 5" (counting up) and a coloured bar that fills as the

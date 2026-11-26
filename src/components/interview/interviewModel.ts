@@ -37,6 +37,14 @@ export const RUBRIC = [
 
 export type RubricKey = (typeof RUBRIC)[number]['key'];
 
+/** Each part of the rubric keeps one friendly colour: its bar, its dot in the key, its chip in setup. */
+export const RUBRIC_LOOK: Record<RubricKey, { bar: string; chip: string }> = {
+  structure: { bar: 'bg-course-sky-fg', chip: 'bg-course-sky text-course-sky-fg' },
+  specificity: { bar: 'bg-course-coral-fg', chip: 'bg-course-coral text-course-coral-fg' },
+  relevance: { bar: 'bg-course-lilac-fg', chip: 'bg-course-lilac text-course-lilac-fg' },
+  clarity: { bar: 'bg-course-teal-fg', chip: 'bg-course-teal text-course-teal-fg' },
+};
+
 /** A score with four whole numbers from 1 to 5, or null when the response isn't usable. */
 export function checkScore(value: unknown): InterviewScore | null {
   if (typeof value !== 'object' || value === null) return null;
