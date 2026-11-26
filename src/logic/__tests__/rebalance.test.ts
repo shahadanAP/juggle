@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeEvent, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
-import { rebalance } from '../rebalance';
-import { buildScheduleSimple } from '../simple';
+import { buildScheduleSimple, rebalance } from '../index';
 import { course, deliverable, student } from './fixtures';
 
 const NOW = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00

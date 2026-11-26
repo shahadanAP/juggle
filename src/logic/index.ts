@@ -7,7 +7,6 @@ import type {
   ISODateTime,
   PlanBlock,
   PlannerInput,
-  RebalanceResult,
   ScheduleResult,
   WeekLoad,
   WeeklyReview,
@@ -17,21 +16,13 @@ import type {
 export { weeklyCapacity } from './capacity.js';
 export { computeWeeklyLoad } from './load.js';
 export { buildScheduleSimple } from './simple.js';
+export { rebalance } from './rebalance.js';
 
 export function buildSchedule(
   _input: PlannerInput,
   _opts: { from: ISODateTime; locked?: PlanBlock[] },
 ): ScheduleResult {
   throw new Error('not implemented: buildSchedule');
-}
-
-export function rebalance(
-  _input: PlannerInput,
-  _current: ScheduleResult,
-  _change: ChangeEvent,
-  _now: ISODateTime,
-): { input: PlannerInput; result: RebalanceResult } {
-  throw new Error('not implemented: rebalance');
 }
 
 export function suggestFixes(_input: PlannerInput, _weeks: WeekLoad[]): FixSuggestion[] {
