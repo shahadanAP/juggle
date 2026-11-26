@@ -91,3 +91,21 @@ describe('rebalance: more than three weeks away', () => {
     expect(blocks).toHaveLength(far.blocks.length);
   });
 });
+
+describe('rebalance: carried-over work', () => {
+  const carried: PlanBlock = { ...first, id: 'carry:x#1', taskId: 'carry:x', title: 'Carried reading' };
+  const slot = { start: '2026-10-13T15:00:00Z', end: '2026-10-13T16:00:00Z' };
+  const current = { ...plan, blocks: [{ ...carried, ...slot }, ...plan.blocks] };
+
+  it('keeps a carried block that still fits', () => {
+    const { result } = run({ type: 'remove_event', eventId: 'nothing' }, current);
+    expect(result.schedule.blocks).toContainEqual({ ...carried, ...slot });
+    expect(result.diff.removed).toEqual([]);
+  });
+
+  it('reports carried hours that no longer fit, adding to any already unplaced', () => {
+    const waiting = { taskId: 'carry:x', title: 'Carried reading', hours: 2, reason: 'No room' };
+    const { result } = run(eventOver({ ...carried, ...slot }), { ...current, unplaced: [waiting] });
+    expect(result.schedule.unplaced).toEqual([{ ...waiting, hours: 3 }]);
+  });
+});
