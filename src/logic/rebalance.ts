@@ -1,5 +1,6 @@
 // Auto-Rebalance: apply a change, keep what must not move, replan the rest, report the difference.
 import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
+import { carriedWork, isCarried } from './carried.js';
 import { applyChange } from './changes.js';
 import { diffBlocks } from './diff.js';
 import { freeOfBusy } from './fits.js';
@@ -38,8 +39,12 @@ export function rebalance(
   now: ISODateTime,
 ): { input: PlannerInput; result: RebalanceResult } {
   const next = applyChange(input, change);
-  const locked = keptBlocks(next, current.blocks, instantMs(now));
+  const nowMs = instantMs(now);
+  const carried = carriedWork(next, current, nowMs);
+  const own = current.blocks.filter((b) => !isCarried(b));
+  const locked = [...keptBlocks(next, own, nowMs), ...carried.blocks];
   // Task 4 switches this to the full scheduler.
-  const schedule = buildScheduleSimple(next, { from: now, locked });
+  const planned = buildScheduleSimple(next, { from: now, locked });
+  const schedule = { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };
   return { input: next, result: { schedule, diff: diffBlocks(current.blocks, schedule.blocks) } };
 }
