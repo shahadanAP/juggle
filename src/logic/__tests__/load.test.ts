@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { ApplicationTask, PlannerInput } from '../../types';
+import type { ApplicationTask, PlannerInput, WeekLoad } from '../../types';
 import { buildWorkItems, prepHours, rampDays, upkeepHours, weightFactor } from '../demand';
-import { weeklyCapacity } from '../index';
+import { computeWeeklyLoad, weeklyCapacity } from '../index';
 import { course, deliverable, shift, student } from './fixtures';
 
 const NORMAL_WEEK = '2026-09-14'; // week 3
+
+function weekOf(input: PlannerInput, weekStart: string): WeekLoad {
+  const found = computeWeeklyLoad(input).find((w) => w.weekStart === weekStart);
+  if (!found) throw new Error(`no week ${weekStart}`);
+  return found;
+}
 
 const itemFor = (input: PlannerInput, taskId: string) => buildWorkItems(input).find((i) => i.taskId === taskId);
 
@@ -143,6 +149,12 @@ describe('demand', () => {
     expect(sum(item.days)).toBeCloseTo(item.hours, 10);
   });
 
+  it('never loses hours for work dated after the term', () => {
+    const input = bare({ courses: [course({ deliverables: [deliverable({ due: '2027-01-15T18:00:00Z' })] })] });
+    const total = computeWeeklyLoad(input).reduce((a, w) => a + w.demandH, 0);
+    expect(total).toBeCloseTo(sum(buildWorkItems(input)), 4);
+  });
+
   it('plans a TBA exam for the end of term and labels it', () => {
     const tba = deliverable({ due: null, status: 'TBA', type: 'final' });
     const item = itemFor(bare({ courses: [course({ deliverables: [tba] })] }), 'prep:d1')!;
@@ -194,5 +206,51 @@ describe('demand', () => {
     expect(buffers.map((b) => b.taskId)).toEqual(['buffer:2026-08-31', 'buffer:2026-09-07', 'buffer:2026-09-14']);
     expect(buffers.every((b) => b.hours === 3)).toBe(true);
     expect(buildWorkItems(bare({ goals: [{ ...goal, type: 'academic' }] }))).toEqual([]);
+  });
+});
+
+describe('computeWeeklyLoad', () => {
+  it('returns every week through the one containing semesterEnd', () => {
+    const weeks = computeWeeklyLoad(student());
+    expect(weeks).toHaveLength(16);
+    expect(weeks[0]).toMatchObject({ weekStart: '2026-08-31', weekNumber: 1 });
+    expect(weeks[15]).toMatchObject({ weekStart: '2026-12-14', weekNumber: 16 });
+  });
+
+  it.each([
+    { credits: 0.85, load: 0.85, status: 'green' },
+    { credits: 0.86, load: 0.86, status: 'amber' },
+    { credits: 1, load: 1, status: 'amber' },
+    { credits: 1.01, load: 1.01, status: 'red' },
+  ])('a load of $load is $status', ({ credits, load, status }) => {
+    // Capacity 10 h; upkeep = credits × 0.55 × pace, with pace chosen so demand = credits × 10.
+    const input = bare({ courses: [course({ credits })], pace: { upkeep: 10 / 0.55 } });
+    input.profile.slack = 0;
+    input.profile.livingTimeH = 168 - 56 - 7 - 5 - 10;
+    expect(weekOf(input, NORMAL_WEEK)).toMatchObject({ capacityH: 10, load, status });
+  });
+
+  it('shows 9.99 and red when there is work but no free time, and green when there is neither', () => {
+    const input = student();
+    input.profile.livingTimeH = 200;
+    expect(weekOf(input, NORMAL_WEEK)).toMatchObject({ capacityH: 0, load: 9.99, status: 'red' });
+    expect(weekOf({ ...input, courses: [] }, NORMAL_WEEK)).toMatchObject({ load: 0, status: 'green' });
+  });
+
+  it('is estimated until a week has a confirmed shift, unless there is no usual pattern', () => {
+    const input = student({ shifts: [shift('2026-09-15T22:00:00Z', '2026-09-16T03:00:00Z')] });
+    expect(weekOf(input, NORMAL_WEEK).confidence).toBe('confirmed');
+    expect(weekOf(input, '2026-09-21').confidence).toBe('estimated');
+    expect(weekOf(bare(), '2026-09-21').confidence).toBe('confirmed');
+  });
+
+  it('gives the same result every time and leaves the input alone', () => {
+    const input = student({
+      courses: [course({ deliverables: [deliverable()] })],
+      applications: [application()],
+    });
+    const original = structuredClone(input);
+    expect(computeWeeklyLoad(input)).toEqual(computeWeeklyLoad(structuredClone(input)));
+    expect(input).toEqual(original);
   });
 });
