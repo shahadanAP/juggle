@@ -2,6 +2,8 @@
 import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
 import { applyChange } from './changes.js';
 import { diffBlocks } from './diff.js';
+import { freeOfBusy } from './fits.js';
+import { schedulerTasks } from './tasks.js';
 import { buildScheduleSimple } from './simple.js';
 import { instantMs, plusDays, zoneOf } from './time.js';
 
@@ -12,10 +14,21 @@ function isFixed(block: PlanBlock, nowMs: number): boolean {
   return block.done || block.pinned || instantMs(block.start) < nowMs;
 }
 
-/** The blocks a replan leaves alone: fixed ones, and those more than three weeks away. */
+/** Far-off blocks whose work still exists, that end by its deadline and that clash with nothing. */
+function stillPossible(input: PlannerInput, blocks: PlanBlock[]): PlanBlock[] {
+  const dueMs = new Map(schedulerTasks(input).map((t) => [t.id, t.dueMs]));
+  return freeOfBusy(input, blocks).filter((b) => instantMs(b.end) <= (dueMs.get(b.taskId) ?? -Infinity));
+}
+
+/**
+ * The blocks a replan leaves alone: fixed ones, and those more than three weeks away, unless the
+ * change made them impossible.
+ */
 export function keptBlocks(input: PlannerInput, blocks: PlanBlock[], nowMs: number): PlanBlock[] {
   const horizonMs = plusDays(nowMs, REPLAN_DAYS, zoneOf(input));
-  return blocks.filter((b) => isFixed(b, nowMs) || instantMs(b.start) > horizonMs);
+  const far = blocks.filter((b) => !isFixed(b, nowMs) && instantMs(b.start) > horizonMs);
+  const kept = new Set([...blocks.filter((b) => isFixed(b, nowMs)), ...stillPossible(input, far)]);
+  return blocks.filter((b) => kept.has(b));
 }
 
 export function rebalance(
