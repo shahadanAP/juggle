@@ -1,13 +1,14 @@
 // Crunch Radar: how full each week of the term is.
 import type { ISODate, LoadStatus, PlannerInput, WeekLoad } from '../types';
-import { shiftsInWeek, weeklyCapacity } from './capacity.js';
+import { shiftsInWeek, weeklyCapacity, type WorkedShift } from './capacity.js';
 import { buildWorkItems, type WorkItem } from './demand.js';
-import { isBreakWeek, mondayOf, roundH, termWeeks, weekNumberOf } from './time.js';
+import { isBreakWeek, localDateOf, mondayOf, roundH, termWeeks, weekNumberOf, zoneOf } from './time.js';
 
 const AMBER_ABOVE = 0.85;
 const RED_ABOVE = 1.0;
 const NO_CAPACITY_LOAD = 9.99;
 const WORK_CAP_H = 24;
+const LONG_SHIFT_H = 6;
 
 /** One item's hours inside one week. */
 interface Share {
@@ -30,6 +31,29 @@ function sharesByWeek(items: WorkItem[]): Map<ISODate, Share[]> {
   );
 }
 
+/** Local dates of graded items that have a real date and aren't finished. */
+function gradedDueDates(input: PlannerInput): ISODate[] {
+  const zone = zoneOf(input);
+  return input.courses.flatMap((c) =>
+    c.deliverables.flatMap((d) =>
+      d.status === 'scheduled' && d.due && d.weightPct > 0 ? [localDateOf(d.due, zone)] : [],
+    ),
+  );
+}
+
+/** Days with 2+ graded items due, or one due on the day of a 6 h+ shift. */
+function sameDayFlags(dueDates: ISODate[], weekStart: ISODate, shifts: WorkedShift[]): ISODate[] {
+  const counts = new Map<ISODate, number>();
+  for (const date of dueDates) {
+    if (mondayOf(date) === weekStart) counts.set(date, (counts.get(date) ?? 0) + 1);
+  }
+  const longShiftDays = new Set(shifts.filter((s) => roundH(s.hours) >= LONG_SHIFT_H).map((s) => s.date));
+  return [...counts]
+    .filter(([date, count]) => count >= 2 || longShiftDays.has(date))
+    .map(([date]) => date)
+    .sort();
+}
+
 function statusFor(load: number): LoadStatus {
   if (load > RED_ABOVE) return 'red';
   return load > AMBER_ABOVE ? 'amber' : 'green';
@@ -38,6 +62,7 @@ function statusFor(load: number): LoadStatus {
 /** One entry per week, from week 1 through the week containing `semesterEnd`. */
 export function computeWeeklyLoad(input: PlannerInput): WeekLoad[] {
   const shares = sharesByWeek(buildWorkItems(input));
+  const dueDates = gradedDueDates(input);
   return termWeeks(input).map((weekStart) => {
     const week = shares.get(weekStart) ?? [];
     const { confirmed, shifts } = shiftsInWeek(input, weekStart);
@@ -53,7 +78,7 @@ export function computeWeeklyLoad(input: PlannerInput): WeekLoad[] {
       load,
       status: statusFor(load),
       confidence: confirmed || input.shiftPatterns.length === 0 ? 'confirmed' : 'estimated',
-      sameDayFlags: [],
+      sameDayFlags: sameDayFlags(dueDates, weekStart, shifts),
       offCampusH,
       overWorkCap: input.profile.intlWorkCap && offCampusH > WORK_CAP_H && !isBreakWeek(input, weekStart),
       topItems: [],
