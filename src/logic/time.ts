@@ -39,7 +39,7 @@ export function dayInWeek(weekStart: ISODate, day: Weekday): ISODate {
 }
 
 export function instantMs(iso: ISODateTime): number {
-  return DateTime.fromISO(iso, { zone: 'utc' }).toMillis();
+  return remember(`u|${iso}`, () => DateTime.fromISO(iso, { zone: 'utc' }).toMillis());
 }
 
 /**
