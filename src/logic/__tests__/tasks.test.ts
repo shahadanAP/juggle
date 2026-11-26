@@ -35,6 +35,7 @@ describe('schedulerTasks', () => {
     expect(toIso(prep.extendedStartMs)).toBe('2026-09-30T06:00:00Z');
     expect(toIso(prep.dueMs)).toBe('2026-10-28T18:00:00Z');
     expect(prep).toMatchObject({ title: 'FNCE 341 Midterm prep', kind: 'study', hours: 8 });
+    expect(prep).toMatchObject({ chunkMin: 90, dueDate: '2026-10-28', isDeliverable: true });
   });
 
   it('gives weekly work its own week', () => {
@@ -45,7 +46,7 @@ describe('schedulerTasks', () => {
 
   it('opens an application a week before its deadline', () => {
     expect(toIso(task('app:a1').windowStartMs)).toBe('2026-10-21T06:00:00Z');
-    expect(task('app:a1').kind).toBe('application');
+    expect(task('app:a1')).toMatchObject({ kind: 'application', chunkMin: 60, isDeliverable: false });
   });
 
   it('ends a TBA item at the start of the last day of term', () => {

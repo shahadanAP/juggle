@@ -1,9 +1,11 @@
 // Work items as the schedulers see them: a window, a deadline and a place in the queue.
-import type { GoalType, PlanBlock, PlannerInput } from '../types';
+import type { GoalType, ISODate, PlanBlock, PlannerInput } from '../types';
 import { buildWorkItems, type WorkItem, type WorkKind } from './demand.js';
 import { addDays, instantAt, instantMs, zoneOf } from './time.js';
 
 const DEFAULT_PRIORITY = 4;
+const CHUNK_MIN = 60;
+const EXAM_CHUNK_MIN = 90;
 
 const BLOCK_KIND: Record<WorkKind, PlanBlock['kind']> = {
   prep: 'study',
@@ -28,6 +30,9 @@ export interface SchedulerTask {
   extendedStartMs: number; // one lead window earlier
   dueMs: number;
   priority: number; // 1 = most important
+  chunkMin: number; // preferred block length for the full scheduler
+  dueDate: ISODate; // local date of the deadline
+  isDeliverable: boolean; // a graded item with a real due time
 }
 
 /** The best (lowest) priority among the goals of the type this work serves. */
@@ -48,6 +53,9 @@ function toTask(input: PlannerInput, item: WorkItem): SchedulerTask {
     extendedStartMs: dayStart(2 * item.leadDays),
     dueMs: item.dueAt ? instantMs(item.dueAt) : dayStart(0),
     priority: priorityFor(input, item.kind),
+    chunkMin: item.deliverableType === 'midterm' || item.deliverableType === 'final' ? EXAM_CHUNK_MIN : CHUNK_MIN,
+    dueDate: item.dueDate,
+    isDeliverable: item.kind === 'prep' && item.dueAt !== null,
   };
 }
 
