@@ -124,7 +124,10 @@ describe.skipIf(!implemented())('daily check-in carry-over (FR-24)', () => {
 
     const { input, result } = rebalance(structuredClone(priya), structuredClone(base), { type: 'checkin', checkin }, after);
 
-    expect(input.checkins).toContainEqual(checkin);
+    // One check-in per day: a second one for the same date is merged into that day's entry.
+    const saved = input.checkins.filter((c) => c.date === date);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].results).toMatchObject(checkin.results);
     const carried = (blockId: string) =>
       result.schedule.blocks.filter((x) => x.taskId === `carry:${blockId}`).reduce((s, x) => s + hours(x), 0) +
       result.schedule.unplaced.filter((u) => u.taskId === `carry:${blockId}`).reduce((s, u) => s + u.hours, 0);
