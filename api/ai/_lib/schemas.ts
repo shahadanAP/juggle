@@ -1,7 +1,14 @@
 // zod schemas for api/ai request bodies and for raw model output.
 // Request schemas are typed against src/types so they can't drift from the shared contract.
+import { DateTime } from 'luxon';
 import { z } from 'zod';
-import type { DeliverableType, ExplainRequest, SyllabusRequest, Weekday } from '../../../src/types/index.js';
+import type {
+  DeliverableType,
+  ExplainRequest,
+  RosterRequest,
+  SyllabusRequest,
+  Weekday,
+} from '../../../src/types/index.js';
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const satisfies readonly Weekday[];
 const DELIVERABLE_TYPES = [
@@ -80,8 +87,12 @@ function stripUnsupported(node: unknown): unknown {
   );
 }
 
-/** The same schema as plain JSON Schema for Gemini's `responseJsonSchema`. */
-export const modelSyllabusJsonSchema = stripUnsupported(z.toJSONSchema(modelSyllabusSchema)) as Record<string, unknown>;
+/** A zod schema as the plain JSON Schema Gemini's `responseJsonSchema` accepts. */
+export function geminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return stripUnsupported(z.toJSONSchema(schema)) as Record<string, unknown>;
+}
+
+export const modelSyllabusJsonSchema = geminiJsonSchema(modelSyllabusSchema);
 
 // ---------- POST /api/ai/explain ----------
 
@@ -155,3 +166,35 @@ export const explainRequestSchema: z.ZodType<ExplainRequest> = z.object({
     )
     .max(50),
 });
+
+// ---------- POST /api/ai/roster ----------
+
+export const rosterRequestSchema: z.ZodType<RosterRequest> = z.object({
+  imageBase64: z.string().min(1),
+  mimeType: z.enum(['image/png', 'image/jpeg']),
+  rosterName: z.string().trim().min(1).max(80),
+  weekStart: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((d) => DateTime.fromISO(d).weekday === 1, 'weekStart must be a Monday'),
+});
+
+/** What we ask Gemini to return. Code turns `day` into a date inside the requested week. */
+export const modelRosterSchema = z.object({
+  name_found: z.boolean().describe('true only if a row or entry for the given name appears on the roster.'),
+  name_exact: z
+    .boolean()
+    .describe('true only if the name on the roster matches the given name exactly, ignoring case and spacing.'),
+  shifts: z
+    .array(
+      z.object({
+        day: z.enum(WEEKDAYS),
+        start: z.string().describe('24-hour local start time, HH:mm'),
+        end: z.string().describe('24-hour local end time, HH:mm (may be earlier than start for an overnight shift)'),
+        confidence: z.number().min(0).max(1).describe('0..1: how sure you are about this shift'),
+      }),
+    )
+    .describe("Only the given person's shifts. Each part of a split shift is its own entry."),
+});
+export type ModelRoster = z.infer<typeof modelRosterSchema>;
+export const modelRosterJsonSchema = geminiJsonSchema(modelRosterSchema);
