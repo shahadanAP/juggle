@@ -61,6 +61,12 @@ export function toIso(ms: number): ISODateTime {
   return DateTime.fromMillis(ms, { zone: 'utc' }).toISO({ suppressMilliseconds: true }) as ISODateTime;
 }
 
+/** A deadline in plain words, e.g. 'Oct 21, 6:00 PM'; a midnight deadline shows the date only. */
+export function deadlineText(ms: number, zone: string): string {
+  const at = DateTime.fromMillis(ms, { zone }).setLocale('en-US');
+  return at.toFormat(at.hour === 0 && at.minute === 0 ? 'LLL d' : 'LLL d, h:mm a');
+}
+
 /** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
 export function elapsedHours(startMs: number, endMs: number): number {
   return Math.max(0, endMs - startMs) / MS_PER_HOUR;
