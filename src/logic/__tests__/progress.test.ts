@@ -77,4 +77,11 @@ describe('countedShare with a reused block id', () => {
     const nextWeek = block({ start: '2026-10-27T15:00:00Z', end: '2026-10-27T16:00:00Z' });
     expect(countedShare(reviewed('done'), nextWeek, instantMs('2026-11-01T18:00:00Z'))).toBe(0);
   });
+
+  it('ignores answers dated after today', () => {
+    const planned = block({ start: '2026-10-19T15:00:00Z', end: '2026-10-19T16:00:00Z' });
+    const weekBefore = instantMs('2026-10-12T18:00:00Z');
+    expect(countedShare(checkedIn('not_done'), planned, weekBefore)).toBe(1);
+    expect(countedShare(reviewed('skipped'), planned, weekBefore)).toBe(1);
+  });
 });
