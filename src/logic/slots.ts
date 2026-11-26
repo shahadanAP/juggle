@@ -15,6 +15,7 @@ function preferredHours(input: PlannerInput, date: ISODate, zone: string): Inter
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const DAY_MS = 86_400_000;
 
 /** Free slots of `stepMin` minutes that start at or after `fromMs` and end by `untilMs`, in time order. */
 export function studySlots(input: PlannerInput, fromMs: number, untilMs: number, stepMin = 60): StudySlot[] {
@@ -25,10 +26,13 @@ export function studySlots(input: PlannerInput, fromMs: number, untilMs: number,
   const slots: StudySlot[] = [];
   for (let date = first; date <= last; date = addDays(date, 1)) {
     const preferred = preferredHours(input, date, zone);
+    const midnight = instantAt(date, '00:00', zone);
+    // A normal 24-hour day needs no time-zone lookups; a clock-change day checks each slot.
+    const plainDay = instantAt(addDays(date, 1), '00:00', zone) - midnight === DAY_MS;
     for (let minute = 0; minute < 1440; minute += stepMin) {
-      const startMs = instantAt(date, `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`, zone);
+      const startMs = plainDay ? midnight + minute * 60_000 : instantAt(date, `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`, zone);
       const slot = { date, startMs, endMs: startMs + stepMin * 60_000 };
-      if (localMinuteOf(startMs, zone) !== minute) continue; // skipped by a clock change
+      if (!plainDay && localMinuteOf(startMs, zone) !== minute) continue; // skipped by a clock change
       if (slot.startMs < Math.max(fromMs, preferred.startMs)) continue;
       if (slot.endMs > Math.min(untilMs, preferred.endMs)) continue;
       if (!busy.some((b) => overlaps(slot, b))) slots.push(slot);
