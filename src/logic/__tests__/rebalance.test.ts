@@ -40,3 +40,28 @@ describe('rebalance', () => {
     expect(result.diff).toMatchObject({ moved: [], added: [], removed: [] });
   });
 });
+
+describe('rebalance: blocks that must not move', () => {
+  it('keeps done, pinned and started blocks even under a new event', () => {
+    const [a, b, c] = plan.blocks;
+    const current = { ...plan, blocks: [{ ...a, done: true }, { ...b, pinned: true }, c, ...plan.blocks.slice(3)] };
+    const now = new Date(Date.parse(c.start) + 60_000).toISOString(); // c has just started
+    for (const block of current.blocks.slice(0, 3)) {
+      const { result } = run(eventOver(block), current, now);
+      expect(result.schedule.blocks).toContainEqual(block);
+    }
+  });
+
+  it('plans a missed hour again and shows it as added', () => {
+    const { result } = run({ type: 'remove_event', eventId: 'nothing' }, plan, '2026-10-15T06:00:00Z');
+    expect(result.diff.added).toHaveLength(2); // the two unanswered hours of Oct 14
+    expect(result.diff.removed).toEqual([]);
+  });
+
+  it('removes the future study for finished work', () => {
+    const done: ChangeEvent = { type: 'edit_deliverable', deliverable: deliverable({ status: 'done' }) };
+    const { result } = run(done);
+    expect(result.diff.removed).toHaveLength(plan.blocks.length);
+    expect(result.schedule.blocks).toEqual([]);
+  });
+});
