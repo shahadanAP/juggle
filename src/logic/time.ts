@@ -52,8 +52,10 @@ export function instantAt(date: ISODate, time: HHMM, zone: string): number {
   return DateTime.fromISO(`${date}T${time}`, { zone }).toMillis();
 }
 
-export function localHourOf(ms: number, zone: string): number {
-  return DateTime.fromMillis(ms, { zone }).hour;
+/** Minutes since local midnight. */
+export function localMinuteOf(ms: number, zone: string): number {
+  const at = DateTime.fromMillis(ms, { zone });
+  return at.hour * 60 + at.minute;
 }
 
 /** UTC ISO string without milliseconds, e.g. '2026-10-21T18:00:00Z'. */
