@@ -9,6 +9,7 @@ export function Interview() {
     <PlanGate
       kicker="Mock interview"
       title="Practise your answers"
+      icon="mic"
       loadingLabel="Loading your practice…"
       noPlanText="Set up your semester, or try the demo, to practise interview answers and plan time for it."
     >

@@ -15,6 +15,8 @@ export function CalendarCard() {
   return (
     <AccountCard
       title="Calendar feed"
+      icon="calendar"
+      tone="lilac"
       description="See your Juggle study blocks in any calendar app."
       demoText="The subscribe link needs an account. In the demo you can still download the file above."
       signedOutText="The subscribe link needs an account, because it follows your saved plan. Downloading a file works without one."

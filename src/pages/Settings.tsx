@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Banner, Button, ButtonLink, Card, Icon, LoadingState, PageHeader } from '../components/ui';
 import { SETTINGS_SECTIONS } from '../components/settings';
+import { SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
 import { useApp } from '../lib/appState';
 
@@ -59,9 +60,15 @@ export function Settings() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" icon="settings" lead="Your account, reminders, calendar links, sharing and your data, in one place." />
 
-      <Card title="Account">
+      <Card
+        title={
+          <SectionTitle icon="lock" tone="brand">
+            Account
+          </SectionTitle>
+        }
+      >
         {mode === 'signedIn' ? (
           <>
             <p className="text-ink-soft">
@@ -100,7 +107,14 @@ export function Settings() {
         <Section key={`${mode}:${user?.id ?? ''}:${wipes}:${i}`} />
       ))}
 
-      <Card title="Your data" description="Your plan belongs to you. Take it with you or remove it any time.">
+      <Card
+        title={
+          <SectionTitle icon="download" tone="brand">
+            Your data
+          </SectionTitle>
+        }
+        description="Your plan belongs to you. Take it with you or remove it any time."
+      >
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 max-w-prose">

@@ -6,6 +6,7 @@ import { formatHours, nowIso, todayIso } from '../../lib/format';
 import type { ApplicationTask, PipelineStage, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { PackPicker } from '../packs/PackPicker';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon, PageHeader } from '../ui';
+import { Celebrate } from '../motion';
 import { tzOf } from '../week/weekModel';
 import { ApplicationCard } from './ApplicationCard';
 import { ApplicationSheet } from './ApplicationSheet';
@@ -23,6 +24,7 @@ import {
   type AppForm,
 } from './pipelineModel';
 import { rebuildForApplications, rebuildPlan } from './planRebuild';
+import { STAGE_LOOK } from './stageLook';
 import { useCardDrag } from './useCardDrag';
 
 interface UndoEntry {
@@ -68,6 +70,8 @@ export function PipelineBoard({ state }: { state: UserState }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [staleInput, setStaleInput] = useState<PlannerInput | null>(null);
+  // Bumped when a card reaches Offer: a short burst of juggling balls on the Offer header.
+  const [offerBurst, setOfferBurst] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const byStage = useMemo(() => appsByStage(apps), [apps]);
@@ -107,6 +111,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
     if (!app || app.stage === to || paused) return;
     try {
       commit(replaceApp(moveApplication(app, to, nowIso())), `Moved ${appName(app)} to ${STAGE_LABEL[to]}.`);
+      if (to === 'offer') setOfferBurst((n) => n + 1);
     } catch (err) {
       setNotice({ tone: 'warning', text: changeError(err) });
     }
@@ -179,6 +184,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
     <PageHeader
       kicker="Pipeline"
       title="Your applications"
+      icon="briefcase"
       lead="Keep every application in one place. Work you've sent stops taking time in your plan."
       actions={
         <>
@@ -200,8 +206,9 @@ export function PipelineBoard({ state }: { state: UserState }) {
         <PlanChangeNotice />
 
         {followUps.ids.size > 0 ? (
-          <p className="text-sm text-ink-soft">
-            <span className="highlight nums font-medium text-ink">
+          <p className="inline-flex items-center gap-2 text-sm text-ink-soft">
+            <Icon name="bell" size={16} className="text-tight" />
+            <span className="highlight nums font-semibold text-ink">
               {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`}
             </span>{' '}
             in Applied
@@ -223,37 +230,47 @@ export function PipelineBoard({ state }: { state: UserState }) {
             {/* Phones and tablets: one stage at a time. The tabs stay in view and accept dragged cards. */}
             <div className="sticky top-[calc(3.8rem+env(safe-area-inset-top))] z-20 -mx-4 bg-paper/95 px-4 py-2 backdrop-blur-sm lg:hidden">
               <div role="group" aria-label="Stage" className="grid grid-cols-6 gap-2 sm:grid-cols-5">
-                {STAGES.map((s, i) => (
-                  <button
-                    key={s.value}
-                    type="button"
-                    data-drop-stage={s.value}
-                    aria-pressed={stage === s.value}
-                    onClick={() => setStage(s.value)}
-                    className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border px-1 text-sm font-medium transition-colors duration-150 sm:col-span-1 ${
-                      i < 3 ? 'col-span-2' : 'col-span-3'
-                    } ${
-                      drag?.over === s.value
-                        ? 'border-brand-700 bg-brand-100 text-brand-900'
-                        : stage === s.value
-                          ? 'border-brand-700 bg-brand-50 text-brand-800'
-                          : 'border-line bg-paper-raised text-ink-soft hover:border-line-strong'
-                    }`}
-                  >
-                    {s.label}
-                    <span className="nums font-normal text-ink-muted">
-                      {byStage[s.value].length}
-                      <span className="sr-only"> {byStage[s.value].length === 1 ? 'application' : 'applications'}</span>
-                    </span>
-                  </button>
-                ))}
+                {STAGES.map((s, i) => {
+                  const look = STAGE_LOOK[s.value];
+                  const selected = stage === s.value;
+                  return (
+                    <button
+                      key={s.value}
+                      type="button"
+                      data-drop-stage={s.value}
+                      aria-pressed={selected}
+                      onClick={() => setStage(s.value)}
+                      className={`relative inline-flex min-h-11 items-center justify-center gap-1 rounded-control border-2 px-0.5 text-[13px] transition-colors min-[400px]:text-sm duration-150 sm:col-span-1 ${
+                        i < 3 ? 'col-span-2' : 'col-span-3'
+                      } ${
+                        drag?.over === s.value
+                          ? 'border-brand-700 bg-brand-100 font-semibold text-brand-900'
+                          : selected
+                            ? `${look.border} ${look.strip} font-semibold`
+                            : 'border-line bg-paper-raised font-medium text-ink-soft hover:border-line-strong'
+                      }`}
+                    >
+                      {s.label}
+                      <span
+                        className={`nums inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
+                          selected ? look.tile : 'bg-paper-sunk text-ink-soft'
+                        }`}
+                      >
+                        {byStage[s.value].length}
+                        <span className="sr-only"> {byStage[s.value].length === 1 ? 'application' : 'applications'}</span>
+                      </span>
+                      {s.value === 'offer' ? <Celebrate burst={offerBurst} /> : null}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="grid gap-3 lg:grid-cols-5">
+            <div className="grid gap-3 lg:grid-cols-5 lg:gap-2">
               {STAGES.map((s) => {
                 const list = byStage[s.value];
                 const over = drag?.over === s.value;
+                const look = STAGE_LOOK[s.value];
                 return (
                   <section
                     key={s.value}
@@ -263,15 +280,22 @@ export function PipelineBoard({ state }: { state: UserState }) {
                       over ? 'bg-brand-100 outline-2 outline-brand-700 outline-dashed' : 'bg-paper-sunk/70'
                     } ${stage === s.value ? '' : 'hidden lg:block'}`}
                   >
-                    <h2 id={`stage-${s.value}`} className="flex items-baseline justify-between gap-2 px-2 pt-1 pb-2 text-[15px] font-semibold text-ink">
-                      {s.label}
-                      <span className="nums text-sm font-normal text-ink-muted">
+                    <h2
+                      id={`stage-${s.value}`}
+                      className={`relative mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pr-2 pl-1.5 font-display text-base font-semibold lg:gap-1.5 lg:text-[15px] ${look.strip}`}
+                    >
+                      <span aria-hidden="true" className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] lg:h-7 lg:w-7 lg:rounded-[8px] ${look.tile}`}>
+                        <Icon name={look.icon} size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                      <span className={`nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-sans text-xs font-bold ${look.tile}`}>
                         {list.length}
                         <span className="sr-only"> {list.length === 1 ? 'application' : 'applications'}</span>
                       </span>
+                      {s.value === 'offer' ? <Celebrate burst={offerBurst} /> : null}
                     </h2>
                     {list.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-ink-muted">{s.empty}</p>
+                      <p className="rounded-[12px] border border-dashed border-line-strong px-3 py-4 text-sm text-ink-muted">{s.empty}</p>
                     ) : (
                       <ul className="space-y-2">
                         {list.map((app) => (
@@ -345,7 +369,9 @@ export function PipelineBoard({ state }: { state: UserState }) {
             <div
               ref={ghostRef}
               aria-hidden="true"
-              className="pointer-events-none fixed top-0 left-0 z-50 max-w-56 scale-[1.02] rounded-control border border-brand-700 bg-paper-raised px-3 py-2 text-sm font-medium text-ink shadow-float"
+              className={`pointer-events-none fixed top-0 left-0 z-50 max-w-56 scale-[1.02] rotate-[-1.5deg] rounded-control border-2 bg-paper-raised px-3 py-2 text-sm font-medium text-ink shadow-float ${
+                drag.over ? STAGE_LOOK[drag.over].border : 'border-brand-700'
+              }`}
             >
               {drag.label}
               <span className="block font-normal text-ink-soft">{drag.over ? `Move to ${STAGE_LABEL[drag.over]}` : 'Drop on a stage'}</span>

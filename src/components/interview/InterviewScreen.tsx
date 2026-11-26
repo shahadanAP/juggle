@@ -4,11 +4,15 @@ import { interviewQuestions, isApiError, scoreInterview } from '../../lib/api';
 import { useApp } from '../../lib/appState';
 import { nowIso } from '../../lib/format';
 import type { InterviewScore, UserState } from '../../types';
+import { LogoMark } from '../brand/Logo';
+import { Celebrate } from '../motion';
 import { Banner, Button, Card, Icon, PageHeader, Select, TextInput } from '../ui';
 import { tzOf } from '../week/weekModel';
 import {
   COUNTS,
   GENERIC_QUESTIONS,
+  RUBRIC,
+  RUBRIC_LOOK,
   checkScore,
   cleanQuestions,
   loadHistory,
@@ -67,6 +71,7 @@ export function InterviewScreen({ state }: { state: UserState }) {
       <PageHeader
         kicker="Mock interview"
         title={session ? session.role : 'Practise your answers'}
+        icon="mic"
         lead={
           session
             ? undefined
@@ -202,6 +207,16 @@ function Setup({
   const locked = loading;
   return (
     <Card title="Set up a practice round">
+      <div className="mb-5 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+        <span>Your coach looks at</span>
+        <ul className="contents">
+          {RUBRIC.map((r) => (
+            <li key={r.key} className={`rounded-full px-2.5 py-0.5 font-semibold ${RUBRIC_LOOK[r.key].chip}`}>
+              {r.label}
+            </li>
+          ))}
+        </ul>
+      </div>
       <form onSubmit={submit} noValidate className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput
@@ -268,6 +283,8 @@ function Session({
   const [scoring, setScoring] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const [done, setDone] = useState(false);
+  // Bumped when an answer's feedback arrives: a short burst beside the Feedback heading.
+  const [burst, setBurst] = useState(0);
   const running = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -324,6 +341,7 @@ function Session({
         }
         patch(id, { score, scoredText: text });
         onScored({ ...answer }, score);
+        setBurst((n) => n + 1);
       },
       (err: unknown) => {
         if (running.current !== controller) return;
@@ -337,21 +355,28 @@ function Session({
   if (done) {
     const scored = answers.filter((a) => a.score);
     return (
-      <Card>
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
-          Round finished
-        </h2>
-        <p className="mt-1 text-ink-soft">
-          {scored.length === 0
-            ? 'No answers were scored this time.'
-            : `${scored.length} of ${total} ${total === 1 ? 'answer' : 'answers'} scored. The scores are in the chart below.`}{' '}
-          Your answers are cleared when you start again.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={onFinish}>Start another round</Button>
-          <Button variant="ghost" onClick={() => setDone(false)} icon={<Icon name="arrow-left" size={18} />}>
-            Back to questions
-          </Button>
+      <Card className="text-center sm:text-left">
+        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+          <span className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-highlight-soft">
+            <LogoMark size={40} animated={scored.length > 0} />
+          </span>
+          <div className="min-w-0">
+            <h2 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-ink focus:outline-none">
+              Round finished
+            </h2>
+            <p className="mt-1 text-ink-soft">
+              {scored.length === 0
+                ? 'No answers were scored this time.'
+                : `${scored.length} of ${total} ${total === 1 ? 'answer' : 'answers'} scored. The scores are in the chart below.`}{' '}
+              Your answers are cleared when you start again.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <Button onClick={onFinish}>Start another round</Button>
+              <Button variant="ghost" onClick={() => setDone(false)} icon={<Icon name="arrow-left" size={18} />}>
+                Back to questions
+              </Button>
+            </div>
+          </div>
         </div>
       </Card>
     );
@@ -360,94 +385,119 @@ function Session({
   const errorHere = error?.id === answer.id ? error.message : null;
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="nums text-sm font-medium text-ink-soft">
-          Question {index + 1} of {total}
-        </p>
-        {session.company ? <p className="text-sm text-ink-soft">{session.company}</p> : null}
-      </div>
-      {session.generic ? (
-        <p className="mt-3 flex items-start gap-2 rounded-control bg-paper-sunk/70 px-3 py-2 text-sm text-ink-soft">
-          <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-          General practice questions, not written for this role.
-        </p>
-      ) : null}
-      <h2 ref={heading} tabIndex={-1} className="mt-3 text-xl leading-snug font-semibold text-balance break-words text-ink focus:outline-none">
-        {answer.question}
-      </h2>
-
-      <div className="mt-4 space-y-1.5">
-        <label htmlFor={answer.id} className="block text-sm font-medium text-ink">
-          Your answer
-        </label>
-        <textarea
-          id={answer.id}
-          rows={8}
-          maxLength={4000}
-          value={answer.text}
-          readOnly={busy}
-          aria-describedby={`${answer.id}-hint${errorHere ? ` ${answer.id}-error` : ''}`}
-          onChange={(e) => {
-            patch(answer.id, { text: e.target.value });
-            setError(null);
-          }}
-          className="block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700 read-only:opacity-70"
-        />
-        <p id={`${answer.id}-hint`} className="text-sm text-ink-muted">
-          Try one real example: the situation, what you did, and what happened. Leave out personal details about other people.
-        </p>
-      </div>
-
-      {errorHere ? (
-        <Banner tone="warning" className="mt-3">
-          <span id={`${answer.id}-error`}>{errorHere}</span>
-        </Banner>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button onClick={getFeedback} loading={busy} loadingText="Reading your answer…" disabled={answer.score !== null && !stale}>
-          {answer.score ? 'Score it again' : errorHere && answer.text.trim().length >= MIN_ANSWER ? 'Try again' : 'Get feedback'}
-        </Button>
-        {busy ? (
-          <Button variant="ghost" onClick={stopScoring}>
-            Cancel
-          </Button>
-        ) : null}
-      </div>
-
-      <div role="status" aria-live="polite">
-        {answer.score ? (
-          <div className="mt-6 border-t border-line pt-4">
-            <h3 className="mb-4 font-semibold text-ink">Feedback</h3>
-            {stale ? <p className="mb-3 text-sm text-ink-soft">You changed your answer since this feedback.</p> : null}
-            <ScoreView score={answer.score} />
+    <section className="overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
+      {/* The prompt owns a pen-blue band, like a card held up by the interviewer. */}
+      <div className="on-brand planner-grid bg-brand-700 px-4 pt-4 pb-6 text-white sm:px-6 sm:pt-5 sm:pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex items-center gap-3">
+            <p className="nums text-sm font-semibold text-brand-100">
+              Question {index + 1} of {total}
+            </p>
+            <span aria-hidden="true" className="flex items-center gap-1.5">
+              {answers.map((a, i) => (
+                <span
+                  key={a.id}
+                  className={`h-2 rounded-full transition-[width,background-color] duration-300 ease-out ${
+                    i === index ? 'w-6 bg-highlight' : a.score ? 'w-2 bg-white' : 'w-2 bg-white/30'
+                  }`}
+                />
+              ))}
+            </span>
           </div>
+          {session.company ? <p className="rounded-full bg-white/12 px-2.5 py-0.5 text-sm font-medium text-white">{session.company}</p> : null}
+        </div>
+        {session.generic ? (
+          <p className="mt-3 flex items-start gap-2 text-sm text-brand-100">
+            <Icon name="info" size={16} className="mt-0.5 shrink-0" />
+            General practice questions, not written for this role.
+          </p>
         ) : null}
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="mt-4 font-display text-[26px] leading-[1.15] font-bold tracking-[-0.01em] text-balance break-words text-white focus:outline-none sm:text-[32px]"
+        >
+          {answer.question}
+        </h2>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-        <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => go(index - 1)} icon={<Icon name="arrow-left" size={16} />}>
-          Previous
-        </Button>
-        {isLast ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              stopScoring();
+      <div className="p-4 sm:p-6">
+        <div className="space-y-1.5">
+          <label htmlFor={answer.id} className="block text-sm font-medium text-ink">
+            Your answer
+          </label>
+          <textarea
+            id={answer.id}
+            rows={8}
+            maxLength={4000}
+            value={answer.text}
+            readOnly={busy}
+            aria-describedby={`${answer.id}-hint${errorHere ? ` ${answer.id}-error` : ''}`}
+            onChange={(e) => {
+              patch(answer.id, { text: e.target.value });
               setError(null);
-              setDone(true);
             }}
-          >
-            Finish
+            className="block w-full rounded-[16px] border-2 border-line bg-paper px-4 py-3 text-base leading-relaxed text-ink transition-colors hover:border-line-strong focus:bg-paper-raised focus:outline-none focus-visible:border-brand-700 read-only:opacity-70"
+          />
+          <p id={`${answer.id}-hint`} className="text-sm text-ink-muted">
+            Try one real example: the situation, what you did, and what happened. Leave out personal details about other people.
+          </p>
+        </div>
+
+        {errorHere ? (
+          <Banner tone="warning" className="mt-3">
+            <span id={`${answer.id}-error`}>{errorHere}</span>
+          </Banner>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button onClick={getFeedback} loading={busy} loadingText="Reading your answer…" disabled={answer.score !== null && !stale}>
+            {answer.score ? 'Score it again' : errorHere && answer.text.trim().length >= MIN_ANSWER ? 'Try again' : 'Get feedback'}
           </Button>
-        ) : (
-          <Button variant="secondary" size="sm" onClick={() => go(index + 1)}>
-            {answer.score ? 'Next question' : 'Skip to next'}
+          {busy ? (
+            <Button variant="ghost" onClick={stopScoring}>
+              Cancel
+            </Button>
+          ) : null}
+        </div>
+
+        <div role="status" aria-live="polite">
+          {answer.score ? (
+            <div className="mt-6 border-t border-line pt-4">
+              <h3 className="relative mb-3 inline-flex items-center gap-2 font-display text-lg font-semibold text-ink">
+                <Icon name="check-circle" size={20} className="text-ok" />
+                Feedback
+                <Celebrate burst={burst} />
+              </h3>
+              {stale ? <p className="mb-3 text-sm text-ink-soft">You changed your answer since this feedback.</p> : null}
+              <ScoreView score={answer.score} />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+          <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => go(index - 1)} icon={<Icon name="arrow-left" size={16} />}>
+            Previous
           </Button>
-        )}
+          {isLast ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                stopScoring();
+                setError(null);
+                setDone(true);
+              }}
+            >
+              Finish
+            </Button>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => go(index + 1)}>
+              {answer.score ? 'Next question' : 'Skip to next'}
+            </Button>
+          )}
+        </div>
       </div>
-    </Card>
+    </section>
   );
 }

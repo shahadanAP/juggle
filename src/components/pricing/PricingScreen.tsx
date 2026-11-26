@@ -5,11 +5,17 @@ import { nowIso } from '../../lib/format';
 import { allowedRedirect, leaveTo } from '../settings/links';
 import { ActionError } from '../settings/shared';
 import { UnusableAnswer, useAction } from '../settings/useAction';
-import { Banner, Button, ButtonLink, Card, Icon, PageHeader } from '../ui';
+import { Reveal } from '../motion';
+import { Banner, Button, ButtonLink, Icon, PageHeader, type IconName } from '../ui';
 
 type Billing = 'yearly' | 'monthly';
 
 const PILOT_TEXT = 'The pilot is free: Pro features are unlocked.';
+
+// On the pen-blue Pro card, the main action takes the highlighter (blue on blue would vanish) and
+// keyboard focus shows in yellow so it stays visible.
+const HIGHLIGHT_BUTTON = 'bg-highlight! text-ink! shadow-card! hover:bg-highlight-soft! active:bg-highlight!';
+const ON_BLUE_FOCUS = 'focus-visible:outline-highlight!';
 
 /**
  * The browser can't see PILOT_UNLOCK, so the pilot is treated as on unless the upgrade-intent
@@ -28,33 +34,48 @@ export function PricingScreen() {
   const { mode, user } = useApp();
   return (
     <div className="space-y-6">
-      <PageHeader title="Pricing" lead="Juggle is free during the pilot. Tapping Upgrade tells us Pro is worth building." />
+      <PageHeader
+        title="Pricing"
+        icon="star"
+        lead="Juggle is free during the pilot. Tapping Upgrade tells us Pro is worth building."
+      />
+      {/* The three plans arrive one after another; Pro, the one we're asking about, is in pen blue. */}
       <div className="grid items-start gap-4 md:grid-cols-3">
-        <PlanCard
-          name="Free"
-          price={<Price amount="CA$0" />}
-          features={[
-            'Crunch Radar, week plan and every rebalance, with undo',
-            '3 AI explanations a week, then plain template ones',
-            '5 syllabus readings a term',
-            'Export and delete any time',
-          ]}
-        />
-        {/* Remounts per account, so a message or choice never carries over. */}
-        <ProCard key={`${mode}:${user?.id ?? ''}`} />
-        <PlanCard
-          name="Career centre"
-          price={<Price amount="About CA$8" per="per student per year" />}
-          features={[
-            'Everything in Pro for your students',
-            'Group dashboard: totals only, opt-in, 10 or more students',
-          ]}
-          footer={
-            <ButtonLink to="/settings" variant="secondary" fullWidth>
-              Create a group in Settings
-            </ButtonLink>
-          }
-        />
+        <Reveal className="h-full">
+          <PlanCard
+            name="Free"
+            icon="heart"
+            tile="bg-course-sky text-course-sky-fg"
+            price={<Price amount="CA$0" />}
+            features={[
+              'Crunch Radar, week plan and every rebalance, with undo',
+              '3 AI explanations a week, then plain template ones',
+              '5 syllabus readings a term',
+              'Export and delete any time',
+            ]}
+          />
+        </Reveal>
+        <Reveal className="h-full" delay={80}>
+          {/* Remounts per account, so a message or choice never carries over. */}
+          <ProCard key={`${mode}:${user?.id ?? ''}`} />
+        </Reveal>
+        <Reveal className="h-full" delay={160}>
+          <PlanCard
+            name="Career centre"
+            icon="users"
+            tile="bg-course-teal text-course-teal-fg"
+            price={<Price amount="About CA$8" per="per student per year" />}
+            features={[
+              'Everything in Pro for your students',
+              'Group dashboard: totals only, opt-in, 10 or more students',
+            ]}
+            footer={
+              <ButtonLink to="/settings" variant="secondary" fullWidth>
+                Create a group in Settings
+              </ButtonLink>
+            }
+          />
+        </Reveal>
       </div>
       <p className="max-w-prose text-sm text-ink-muted">
         Prices are the plan for after the pilot. Payments run in test mode only: no real card is charged.
@@ -63,41 +84,71 @@ export function PricingScreen() {
   );
 }
 
-function Price({ amount, per }: { amount: string; per?: string }) {
+function Price({ amount, per, featured = false }: { amount: string; per?: string; featured?: boolean }) {
   return (
-    <p className="text-ink">
-      <span className="nums text-[32px] leading-none font-semibold tracking-[-0.02em]">{amount}</span>
-      {per ? <span className="text-sm text-ink-soft"> {per}</span> : null}
+    <p className={featured ? 'text-white' : 'text-ink'}>
+      <span className="nums font-display text-[44px] leading-none font-bold tracking-[-0.03em]">{amount}</span>
+      {per ? <span className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}> {per}</span> : null}
     </p>
   );
 }
 
 function PlanCard({
   name,
+  icon,
+  tile,
   price,
   features,
   footer,
   badge,
+  featured = false,
 }: {
   name: string;
+  icon: IconName;
+  /** Classes for the icon tile beside the name. */
+  tile: string;
   price: ReactNode;
   features: string[];
   footer?: ReactNode;
   badge?: ReactNode;
+  /** Pen blue with white text: the plan the page is asking about. */
+  featured?: boolean;
 }) {
   return (
-    <Card title={name} actions={badge} className="flex h-full flex-col">
+    <section
+      className={`flex h-full flex-col rounded-card p-5 sm:p-6 ${
+        featured
+          ? 'on-brand planner-grid bg-brand-700 text-white shadow-float'
+          : 'border border-line bg-paper-raised shadow-card'
+      }`}
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className={`inline-flex h-10 w-10 items-center justify-center rounded-control ${tile}`}>
+            <Icon name={icon} size={20} />
+          </span>
+          <h2 className={`font-display text-xl font-semibold ${featured ? 'text-white' : 'text-ink'}`}>{name}</h2>
+        </div>
+        {badge}
+      </div>
       {price}
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-5 space-y-2.5">
         {features.map((f) => (
-          <li key={f} className="flex items-start gap-2 text-sm text-ink-soft">
-            <Icon name="check" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
+          <li key={f} className={`flex items-start gap-2.5 text-sm ${featured ? 'text-white' : 'text-ink-soft'}`}>
+            <span
+              aria-hidden="true"
+              className={`mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                featured ? 'bg-highlight text-ink' : 'bg-brand-50 text-brand-700'
+              }`}
+            >
+              <Icon name="check" size={13} />
+            </span>
             <span>{f}</span>
           </li>
         ))}
       </ul>
       {footer ? <div className="mt-6">{footer}</div> : null}
-    </Card>
+    </section>
   );
 }
 
@@ -142,20 +193,23 @@ function ProCard() {
   return (
     <PlanCard
       name="Pro"
-      price={billing === 'yearly' ? <Price amount="CA$39" per="per year" /> : <Price amount="CA$5.99" per="per month" />}
-      badge={
-        <span className="rounded-[6px] bg-paper-sunk px-2 py-1 text-xs font-medium text-ink-soft">Test payments only</span>
+      icon="bolt"
+      tile="bg-highlight text-ink"
+      featured
+      price={
+        billing === 'yearly' ? <Price featured amount="CA$39" per="per year" /> : <Price featured amount="CA$5.99" per="per month" />
       }
+      badge={<span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">Test payments only</span>}
       features={['Everything in Free', 'AI explanations without the weekly limit', 'Syllabus readings without the term limit']}
       footer={
         <div className="space-y-3">
           <fieldset className="space-y-2" disabled={busy !== null}>
-            <legend className="mb-2 text-sm font-medium text-ink">Billing</legend>
+            <legend className="mb-2 text-sm font-medium text-white">Billing</legend>
             {options.map((o) => (
               <label
                 key={o.value}
-                className={`pressable flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-4 ${
-                  billing === o.value ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised hover:border-ink-muted'
+                className={`pressable flex min-h-11 cursor-pointer items-center gap-3 rounded-control border-2 px-4 ${
+                  billing === o.value ? 'border-white bg-white text-brand-900' : 'border-white/35 bg-white/8 text-white hover:border-white/70'
                 }`}
               >
                 <input
@@ -164,9 +218,9 @@ function ProCard() {
                   value={o.value}
                   checked={billing === o.value}
                   onChange={() => setBilling(o.value)}
-                  className="h-5 w-5 accent-brand-700"
+                  className={`h-5 w-5 accent-brand-700 ${ON_BLUE_FOCUS}`}
                 />
-                <span className="nums text-ink">{o.label}</span>
+                <span className="nums font-semibold">{o.label}</span>
               </label>
             ))}
           </fieldset>
@@ -186,6 +240,7 @@ function ProCard() {
                 <Button
                   fullWidth
                   variant={intent ? 'secondary' : 'primary'}
+                  className={`${ON_BLUE_FOCUS} ${intent ? '' : HIGHLIGHT_BUTTON}`}
                   onClick={upgrade}
                   loading={busy !== null}
                   loadingText="One moment…"
@@ -195,11 +250,11 @@ function ProCard() {
               </>
             )
           ) : mode === 'demo' ? (
-            <p className="text-sm text-ink-soft">Upgrading is off in the demo, and nothing is recorded. {PILOT_TEXT}</p>
+            <p className="text-sm text-brand-100">Upgrading is off in the demo, and nothing is recorded. {PILOT_TEXT}</p>
           ) : (
             <>
-              <p className="text-sm text-ink-soft">Sign in to upgrade. {PILOT_TEXT}</p>
-              <ButtonLink to="/" fullWidth>
+              <p className="text-sm text-brand-100">Sign in to upgrade. {PILOT_TEXT}</p>
+              <ButtonLink to="/" fullWidth className={`${ON_BLUE_FOCUS} ${HIGHLIGHT_BUTTON}`}>
                 Sign in to upgrade
               </ButtonLink>
             </>

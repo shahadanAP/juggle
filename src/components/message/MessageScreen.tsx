@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { COURSE_CLASSES, COURSE_COLORS } from '../../lib/courseColor';
 import { nowIso, todayIso, weekStartOf } from '../../lib/format';
 import type { UserState } from '../../types';
-import { Banner, Button, ButtonLink, Card, EmptyState, Icon, PageHeader, Select, StatusBadge, TextInput, Toggle } from '../ui';
+import { Banner, Button, ButtonLink, EmptyState, Icon, PageHeader, Select, StatusBadge, TextInput, Toggle } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { DraftEditor, DraftWriting } from './DraftEditor';
 import { useDraft } from './draft';
@@ -32,6 +33,7 @@ export function MessageScreen({ state }: { state: UserState }) {
     <PageHeader
       kicker="Message your manager"
       title="Ask about a shift"
+      icon="message"
       lead="Pick the shifts, and Juggle drafts a short message for you to edit and copy. It never sends anything."
     />
   );
@@ -85,6 +87,31 @@ export function MessageScreen({ state }: { state: UserState }) {
   );
 }
 
+/** One numbered step of the screen: a pen-blue number, a heading, then its card. */
+function Step({ n, title, children, quiet = false }: { n: number; title: string; children: ReactNode; quiet?: boolean }) {
+  return (
+    <section
+      className={`rounded-card p-4 sm:p-5 ${quiet ? 'border-2 border-dashed border-line-strong bg-paper/60' : 'border border-line bg-paper-raised shadow-card'}`}
+    >
+      <div className="mb-4 flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-lg font-bold ${
+            quiet ? 'bg-paper-sunk text-ink-soft' : 'bg-brand-700 text-white'
+          }`}
+        >
+          {n}
+        </span>
+        <h2 className="font-display text-xl leading-snug font-semibold text-ink">
+          <span className="sr-only">Step {n}: </span>
+          {title}
+        </h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function MessageForm({
   state,
   week,
@@ -116,6 +143,9 @@ function MessageForm({
   const requestKey = JSON.stringify(request.context);
   const status_ = choices.find((c) => c.weekStart === week)?.status ?? null;
   const jobs = new Set(selected.map((s) => s.jobLabel));
+  // Each job keeps one colour on its tag, so shifts at different jobs are easy to tell apart.
+  const jobList = [...new Set(shifts.map((s) => s.jobLabel))];
+  const jobChip = (job: string) => COURSE_CLASSES[COURSE_COLORS[Math.max(0, jobList.indexOf(job)) % COURSE_COLORS.length]].chip;
   const errorId = 'message-shifts-error';
 
   function writeDraft() {
@@ -136,8 +166,8 @@ function MessageForm({
   }
 
   return (
-    <div className="space-y-4">
-      <Card>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Step n={1} title="Pick the shifts">
         <form onSubmit={submit} noValidate data-message-form className="space-y-5">
           <div>
             <Select
@@ -163,17 +193,26 @@ function MessageForm({
           ) : (
             <fieldset aria-describedby={error ? errorId : undefined}>
               <legend className="mb-2 text-sm font-medium text-ink">Which shifts?</legend>
-              <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {shifts.map((s) => {
                   const key = shiftKey(s);
                   const on = shifts.length === 1 || picked.has(key);
                   return (
+                    // A tappable chip: pen blue with a tick when picked, dashed while the shift is only estimated.
                     <label
                       key={key}
-                      className={`pressable flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-4 py-3 ${
-                        on ? 'border-brand-700 bg-brand-50' : 'border-line-strong bg-paper-raised hover:border-ink-muted'
+                      className={`pressable flex min-h-11 cursor-pointer items-start gap-3 rounded-[16px] border-2 px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${
+                        on ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink hover:border-ink-muted'
                       } ${s.confirmed ? '' : 'border-dashed'}`}
                     >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                          on ? 'border-white bg-white text-brand-700' : 'border-line-strong bg-paper-raised'
+                        }`}
+                      >
+                        {on ? <Icon name="check" size={14} /> : null}
+                      </span>
                       <input
                         type="checkbox"
                         checked={on}
@@ -187,13 +226,13 @@ function MessageForm({
                             return next;
                           });
                         }}
-                        className="mt-1 h-4 w-4 accent-brand-700"
+                        className="sr-only"
                       />
                       <span className="min-w-0">
-                        <span className="nums block font-medium text-ink">{shiftText(s, tz)}</span>
-                        <span className="block text-sm text-ink-soft">
-                          {s.jobLabel}
-                          {s.confirmed ? '' : ' · est. (from your usual week)'}
+                        <span className="nums block font-semibold">{shiftText(s, tz)}</span>
+                        <span className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${on ? 'text-brand-100' : 'text-ink-soft'}`}>
+                          <span className={`rounded-full px-2 py-px text-xs font-semibold ${jobChip(s.jobLabel)}`}>{s.jobLabel}</span>
+                          {s.confirmed ? '' : 'est. (from your usual week)'}
                         </span>
                       </span>
                     </label>
@@ -251,10 +290,14 @@ function MessageForm({
             </p>
           </div>
         </form>
-      </Card>
+      </Step>
 
-      {status !== 'idle' ? (
-        <Card title="Your message">
+      {status === 'idle' ? (
+        <Step n={2} title="Your message" quiet>
+          <p className="text-sm text-ink-soft">Your draft shows up here on a fresh page, ready to edit and copy.</p>
+        </Step>
+      ) : (
+        <Step n={2} title="Your message">
           <div className="space-y-4">
             {status === 'writing' ? <DraftWriting onUseTemplate={skipToTemplate} /> : null}
             {draft && status === 'ready' && draftedFor !== requestKey ? (
@@ -269,8 +312,8 @@ function MessageForm({
               />
             ) : null}
           </div>
-        </Card>
-      ) : null}
+        </Step>
+      )}
     </div>
   );
 }

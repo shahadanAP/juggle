@@ -74,6 +74,12 @@ describe('Mock interview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Get feedback' }));
     const list = await screen.findByRole('list', { name: 'Feedback scores' });
     expect(within(list).getByText('Specificity').parentElement).toHaveTextContent('2 of 5');
+    // The weakest part is called out in words, not only by its highlighter background.
+    expect(within(list).getByText('Work on this next').closest('li')).toHaveTextContent('Specificity');
+    // A scored answer is an earned moment: a short, decorative burst beside the Feedback heading.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Feedback' }).querySelector('[aria-hidden="true"] .celebrate-piece')).not.toBeNull(),
+    );
     expect(screen.getByText('Start with the result.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'One scored answer, averaging 3.5 of 5.' })).toBeInTheDocument();
     // Only date, role and numbers are kept.

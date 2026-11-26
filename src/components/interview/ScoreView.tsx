@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 import { formatDate } from '../../lib/format';
 import type { InterviewScore } from '../../types';
-import { Button } from '../ui';
-import { RUBRIC, average, score1, type HistoryEntry } from './interviewModel';
+import { CountUp, Reveal } from '../motion';
+import { Button, Icon } from '../ui';
+import { RUBRIC, RUBRIC_LOOK, average, score1, type HistoryEntry } from './interviewModel';
 
 /**
  * The lowest part of the rubric, the one to work on next. None when every part scores the same
@@ -16,41 +17,48 @@ function focusKey(score: InterviewScore): (typeof RUBRIC)[number]['key'] | null 
 }
 
 /**
- * The rubric: each row has its name, "4 of 5" and five steps; then one suggested rewrite.
- * Steps are neutral ink; only the part to work on next takes the pen blue, and says so in words.
+ * The rubric: each row has its name, "4 of 5" (counting up) and a coloured bar that fills as the
+ * feedback appears; then one suggested rewrite. The part to work on next sits on the highlighter
+ * and says so in words, so colour is never the only signal.
  */
 export function ScoreView({ score }: { score: InterviewScore }) {
   const focus = focusKey(score);
   return (
     <div className="space-y-6">
-      <ul className="space-y-4" aria-label="Feedback scores">
+      <Reveal as="ul" className="space-y-2" aria-label="Feedback scores">
         {RUBRIC.map((r) => {
           const isFocus = r.key === focus;
+          const value = score[r.key];
           return (
-            <li key={r.key}>
-              <div className="flex items-baseline gap-3">
-                <span className="font-medium text-ink">{r.label}</span>
-                {isFocus ? <span className="text-xs font-medium text-brand-800">Work on this next</span> : null}
-                <span className="nums ml-auto font-medium text-ink">
-                  {score[r.key]} <span className="font-normal text-ink-muted">of 5</span>
+            <li key={r.key} className={`rounded-[16px] px-3 py-3 ${isFocus ? 'bg-highlight-soft ring-1 ring-highlight' : ''}`}>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-display text-[17px] font-semibold text-ink">{r.label}</span>
+                {isFocus ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-white">
+                    <Icon name="star" size={12} />
+                    Work on this next
+                  </span>
+                ) : null}
+                <span className="nums ml-auto font-semibold text-ink">
+                  <CountUp value={value} duration={700} className="font-display text-xl" />{' '}
+                  <span className="font-normal text-ink-soft">of 5</span>
                 </span>
               </div>
-              <div aria-hidden="true" className="mt-2 grid grid-cols-5 gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <span
-                    key={n}
-                    className={`h-2 rounded-[2px] ${n <= score[r.key] ? (isFocus ? 'bg-brand-700' : 'bg-ink-muted') : 'bg-paper-sunk'}`}
-                  />
+              <div aria-hidden="true" className="relative mt-2 h-3 overflow-hidden rounded-full bg-paper-sunk">
+                <span className={`fill-on-reveal absolute inset-y-0 left-0 rounded-full ${RUBRIC_LOOK[r.key].bar}`} style={{ width: `${value * 20}%` }} />
+                {/* Faint steps, so "3 of 5" reads as three of five at a glance. */}
+                {[1, 2, 3, 4].map((n) => (
+                  <span key={n} className="absolute inset-y-0 w-0.5 bg-paper-raised/70" style={{ left: `${n * 20}%` }} />
                 ))}
               </div>
-              <p className="mt-1 text-sm text-ink-muted">{r.hint}</p>
+              <p className={`mt-1.5 text-sm ${isFocus ? 'text-ink' : 'text-ink-soft'}`}>{r.hint}</p>
             </li>
           );
         })}
-      </ul>
+      </Reveal>
       {score.rewrite ? (
-        <div className="rounded-control bg-paper-sunk/70 px-4 py-3">
-          <h3 className="text-sm font-medium text-ink">One way to say it</h3>
+        <div className="rounded-[16px] border border-line border-l-4 border-l-brand-700 bg-paper px-4 py-3">
+          <h3 className="font-display text-base font-semibold text-ink">One way to say it</h3>
           <p className="mt-1 break-words whitespace-pre-line text-ink">{score.rewrite}</p>
         </div>
       ) : null}

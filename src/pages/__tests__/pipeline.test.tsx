@@ -123,9 +123,13 @@ describe('Pipeline board', () => {
   it('does not rebuild when the move frees nothing (applied → offer)', async () => {
     renderPage(<Pipeline />, '/pipeline', input(), schedule());
     await screen.findByRole('heading', { level: 1 });
+    const offer = screen.getByRole('region', { name: /Offer/ });
+    expect(offer.querySelector('.celebrate-piece')).toBeNull();
     fireEvent.change(stageSelect(/RBC/), { target: { value: 'offer' } });
     expect(stored('rbc')?.stage).toBe('offer');
     expect(build).not.toHaveBeenCalled();
+    // Reaching Offer is an earned moment: the Offer header plays a short, decorative burst.
+    expect(offer.querySelector('[aria-hidden="true"] .celebrate-piece')).not.toBeNull();
   });
 
   it('back to Researching clears the sent date; straight to Interview counts as sent', async () => {

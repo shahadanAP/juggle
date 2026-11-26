@@ -12,7 +12,7 @@ export function Privacy() {
   if (!source) {
     return (
       <div>
-        <PageHeader title="Privacy" lead="A short summary of what Juggle stores, why, and how to remove it." />
+        <PageHeader title="Privacy" icon="lock" lead="A short summary of what Juggle stores, why, and how to remove it." />
         <PrivacySummary />
       </div>
     );
@@ -20,7 +20,7 @@ export function Privacy() {
   const { title, body } = splitTitle(source);
   return (
     <div>
-      <PageHeader title={title ?? 'Privacy'} />
+      <PageHeader title={title ?? 'Privacy'} icon="lock" />
       <Markdown source={body} />
     </div>
   );
