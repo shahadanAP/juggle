@@ -5,7 +5,7 @@ import { applyChange } from './changes.js';
 import { diffBlocks } from './diff.js';
 import { freeOfBusy } from './fits.js';
 import { schedulerTasks } from './tasks.js';
-import { buildScheduleSimple } from './simple.js';
+import { buildSchedule } from './full.js';
 import { instantMs, plusDays, zoneOf } from './time.js';
 
 const REPLAN_DAYS = 21;
@@ -43,8 +43,7 @@ export function rebalance(
   const carried = carriedWork(next, current, nowMs);
   const own = current.blocks.filter((b) => !isCarried(b));
   const locked = [...keptBlocks(next, own, nowMs), ...carried.blocks];
-  // Task 4 switches this to the full scheduler.
-  const planned = buildScheduleSimple(next, { from: now, locked });
+  const planned = buildSchedule(next, { from: now, locked });
   const schedule = { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };
   return { input: next, result: { schedule, diff: diffBlocks(current.blocks, schedule.blocks) } };
 }

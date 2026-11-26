@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeEvent, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
-import { buildScheduleSimple, rebalance } from '../index';
+import { buildSchedule, rebalance } from '../index';
 import { course, deliverable, student } from './fixtures';
 
 const NOW = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00
 
 /** One 8 h midterm due Oct 28 and no weekly coursework. */
 const input = student({ courses: [course({ credits: 0, deliverables: [deliverable()] })] });
-const plan = buildScheduleSimple(input, { from: NOW });
+const plan = buildSchedule(input, { from: NOW });
 const first = plan.blocks[0];
 
 const eventOver = (b: PlanBlock): ChangeEvent => ({
@@ -68,7 +68,7 @@ describe('rebalance: blocks that must not move', () => {
 describe('rebalance: more than three weeks away', () => {
   const exam = deliverable({ due: '2026-11-18T18:00:00Z' }); // its window opens Nov 4
   const later = student({ courses: [course({ credits: 0, deliverables: [exam] })] });
-  const far = buildScheduleSimple(later, { from: NOW });
+  const far = buildSchedule(later, { from: NOW });
   const change = (c: ChangeEvent) => run(c, far, NOW, later).result;
 
   it('leaves far-off blocks where they are', () => {
