@@ -76,9 +76,16 @@ export function fakeSupabase() {
     return builder;
   };
 
+  const emails = new Map<string, string>();
   const client = {
     from,
-    auth: { getUser: async (_jwt: string) => getUserResult },
+    auth: {
+      getUser: async (_jwt: string) => getUserResult,
+      admin: {
+        getUserById: async (id: string) =>
+          emails.has(id) ? { data: { user: { id, email: emails.get(id) } }, error: null } : { data: { user: null }, error: null },
+      },
+    },
   } as unknown as SupabaseClient;
 
   return {
@@ -86,6 +93,10 @@ export function fakeSupabase() {
     calls,
     queue(...r: Result[]) {
       results.push(...r);
+    },
+    /** What `auth.admin.getUserById` returns for this user. */
+    setEmail(id: string, email: string) {
+      emails.set(id, email);
     },
     setUser(id: string | null) {
       getUserResult = id ? { data: { user: { id } }, error: null } : { data: { user: null }, error: { message: 'invalid' } };
