@@ -10,7 +10,7 @@ export interface Chunk {
   task: SchedulerTask;
   index: number; // position within the task
   minutes: number;
-  latestStartMs: number; // the latest start that still leaves room for this block and the ones after it
+  latestStartMs: number; // latest start leaving enough free time for this block and the later ones
 }
 
 /** Blocks for one task. `free` holds the free cells in time order; `dueMs` is when the work must end. */
