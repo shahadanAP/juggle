@@ -1,7 +1,15 @@
 // Hours of work the semester needs, one item per task, spread over local calendar days.
 // Task ids are the ones the schedulers use: prep:<deliverableId>, upkeep:<courseId>:<weekStart>,
 // app:<applicationId>, buffer:<weekStart>.
-import type { Course, Deliverable, DeliverableType, ISODate, PaceKey, PlannerInput } from '../types';
+import type {
+  ApplicationTask,
+  Course,
+  Deliverable,
+  DeliverableType,
+  ISODate,
+  PaceKey,
+  PlannerInput,
+} from '../types';
 import { addDays, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
@@ -24,8 +32,10 @@ const LEAD_DAYS: Record<DeliverableType, number> = {
 };
 const UPKEEP_H_PER_CREDIT = 0.55;
 const BREAK_UPKEEP_FACTOR = 0.3;
+const APPLICATION_LEAD_DAYS = 7;
 const RECRUITING_BUFFER_H = 3;
 const ROLLING_DAYS = 21;
+const SUBMITTED_STAGES: ReadonlySet<ApplicationTask['stage']> = new Set(['applied', 'offer', 'rejected']);
 
 export type WorkKind = 'prep' | 'upkeep' | 'application' | 'buffer';
 
@@ -123,6 +133,29 @@ function upkeepItems(input: PlannerInput): WorkItem[] {
   );
 }
 
+/** Applications not yet sent, spread evenly over the week before the deadline. */
+function applicationItems(input: PlannerInput): WorkItem[] {
+  return input.applications
+    .filter((a) => !SUBMITTED_STAGES.has(a.stage) && !a.submittedAt)
+    .map((a): WorkItem => {
+      const dueDate = a.deadline
+        ? localDateOf(a.deadline, zoneOf(input))
+        : addDays(input.semesterStart, ROLLING_DAYS);
+      const hours = a.hours * paceFor(input, 'application');
+      return {
+        taskId: `app:${a.id}`,
+        kind: 'application',
+        label: `${a.company} application`,
+        hours,
+        dueDate,
+        days: Array.from({ length: APPLICATION_LEAD_DAYS }, (_, k) => ({
+          date: inTerm(input, addDays(dueDate, k - APPLICATION_LEAD_DAYS)),
+          hours: hours / APPLICATION_LEAD_DAYS,
+        })),
+      };
+    });
+}
+
 /** Weekly recruiting time (networking, searching) while a career goal is running. */
 function bufferItems(input: PlannerInput): WorkItem[] {
   const ends = input.goals.filter((g) => g.type === 'career').map((g) => g.endDate);
@@ -142,5 +175,5 @@ function bufferItems(input: PlannerInput): WorkItem[] {
 
 /** Every piece of work in the semester. Hours carried over from check-ins arrive with Task 5. */
 export function buildWorkItems(input: PlannerInput): WorkItem[] {
-  return [...prepItems(input), ...upkeepItems(input), ...bufferItems(input)];
+  return [...prepItems(input), ...upkeepItems(input), ...applicationItems(input), ...bufferItems(input)];
 }
