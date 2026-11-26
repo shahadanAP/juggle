@@ -1,0 +1,59 @@
+// Work items as the schedulers see them: a window, a deadline and a place in the queue.
+import type { GoalType, PlanBlock, PlannerInput } from '../types';
+import { buildWorkItems, type WorkItem, type WorkKind } from './demand.js';
+import { addDays, instantAt, instantMs, zoneOf } from './time.js';
+
+const DEFAULT_PRIORITY = 4;
+
+const BLOCK_KIND: Record<WorkKind, PlanBlock['kind']> = {
+  prep: 'study',
+  upkeep: 'study',
+  application: 'application',
+  buffer: 'buffer',
+};
+
+const GOAL_FOR: Record<WorkKind, GoalType> = {
+  prep: 'academic',
+  upkeep: 'academic',
+  application: 'career',
+  buffer: 'career',
+};
+
+export interface SchedulerTask {
+  id: string;
+  kind: PlanBlock['kind'];
+  title: string;
+  hours: number; // before rounding
+  windowStartMs: number;
+  extendedStartMs: number; // one lead window earlier
+  dueMs: number;
+  priority: number; // 1 = most important
+}
+
+/** The best (lowest) priority among the goals of the type this work serves. */
+function priorityFor(input: PlannerInput, kind: WorkKind): number {
+  const matching = input.goals.filter((g) => g.type === GOAL_FOR[kind]).map((g) => g.priority);
+  return matching.length > 0 ? Math.min(...matching) : DEFAULT_PRIORITY;
+}
+
+function toTask(input: PlannerInput, item: WorkItem): SchedulerTask {
+  const zone = zoneOf(input);
+  const dayStart = (daysBeforeDue: number) => instantAt(addDays(item.dueDate, -daysBeforeDue), '00:00', zone);
+  return {
+    id: item.taskId,
+    kind: BLOCK_KIND[item.kind],
+    title: item.kind === 'prep' ? `${item.label} prep` : item.label,
+    hours: item.hours,
+    windowStartMs: dayStart(item.leadDays),
+    extendedStartMs: dayStart(2 * item.leadDays),
+    dueMs: item.dueAt ? instantMs(item.dueAt) : dayStart(0),
+    priority: priorityFor(input, item.kind),
+  };
+}
+
+/** Earliest deadline first, then goal priority, then id. */
+export function schedulerTasks(input: PlannerInput): SchedulerTask[] {
+  return buildWorkItems(input)
+    .map((item) => toTask(input, item))
+    .sort((a, b) => a.dueMs - b.dueMs || a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}

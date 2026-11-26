@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import type { PlannerInput } from '../../types';
+import { studySlots } from '../slots';
+import { instantAt, toIso } from '../time';
+import { student, ZONE } from './fixtures';
+
+const free = (over: Partial<PlannerInput> = {}) =>
+  student({ courses: [], shiftPatterns: [], protectedBlocks: [], ...over });
+
+/** Local start times of the slots on one date. */
+function startsOn(input: PlannerInput, date: string, fromTime = '00:00'): string[] {
+  const slots = studySlots(input, instantAt(date, fromTime, ZONE), instantAt(date, '23:59', ZONE));
+  return slots.map((s) => new Date(s.startMs).toLocaleTimeString('en-GB', { timeZone: ZONE }).slice(0, 5));
+}
+
+describe('studySlots', () => {
+  it('gives whole hours inside the preferred study hours', () => {
+    const starts = startsOn(free(), '2026-09-17');
+    expect(starts[0]).toBe('08:00');
+    expect(starts.at(-1)).toBe('21:00');
+    expect(starts).toHaveLength(14);
+  });
+
+  it('rounds a half-hour preference up to the next whole hour', () => {
+    const input = free();
+    input.profile.preferredStudyStart = '08:30';
+    input.profile.preferredStudyEnd = '11:30';
+    expect(startsOn(input, '2026-09-17')).toEqual(['09:00', '10:00']);
+  });
+
+  it('never starts before the from time', () => {
+    expect(startsOn(free(), '2026-09-17', '19:15')).toEqual(['20:00', '21:00']);
+  });
+
+  it('skips busy time', () => {
+    expect(startsOn(student(), '2026-09-14')).not.toContain('12:00'); // class until 13:00
+    expect(startsOn(student(), '2026-09-14')).toContain('13:00');
+  });
+
+  it.each(['2026-03-08', '2025-11-02'])('keeps wall-clock hours on the clock change of %s', (date) => {
+    const input = free();
+    input.profile.sleepStart = '12:00';
+    input.profile.sleepEnd = '12:00';
+    input.profile.preferredStudyStart = '00:00';
+    input.profile.preferredStudyEnd = '05:00';
+    const starts = startsOn(input, date);
+    expect(new Set(starts).size).toBe(starts.length);
+    expect(starts.at(-1)).toBe('04:00');
+  });
+
+  it('writes UTC times without milliseconds', () => {
+    expect(toIso(instantAt('2026-09-17', '08:00', ZONE))).toBe('2026-09-17T14:00:00Z');
+  });
+});

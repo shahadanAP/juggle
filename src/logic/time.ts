@@ -47,6 +47,26 @@ export function localDateOf(iso: ISODateTime, zone: string): ISODate {
   return toDate(DateTime.fromISO(iso, { zone: 'utc' }).setZone(zone));
 }
 
+/** The instant of a local wall-clock time on a date. A time skipped by a clock change moves forward. */
+export function instantAt(date: ISODate, time: HHMM, zone: string): number {
+  return DateTime.fromISO(`${date}T${time}`, { zone }).toMillis();
+}
+
+export function localHourOf(ms: number, zone: string): number {
+  return DateTime.fromMillis(ms, { zone }).hour;
+}
+
+/** UTC ISO string without milliseconds, e.g. '2026-10-21T18:00:00Z'. */
+export function toIso(ms: number): ISODateTime {
+  return DateTime.fromMillis(ms, { zone: 'utc' }).toISO({ suppressMilliseconds: true }) as ISODateTime;
+}
+
+/** A deadline in plain words, e.g. 'Oct 21, 6:00 PM'; a midnight deadline shows the date only. */
+export function deadlineText(ms: number, zone: string): string {
+  const at = DateTime.fromMillis(ms, { zone }).setLocale('en-US');
+  return at.toFormat(at.hour === 0 && at.minute === 0 ? 'LLL d' : 'LLL d, h:mm a');
+}
+
 /** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
 export function elapsedHours(startMs: number, endMs: number): number {
   return Math.max(0, endMs - startMs) / MS_PER_HOUR;
