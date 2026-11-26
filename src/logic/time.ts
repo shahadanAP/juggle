@@ -39,17 +39,31 @@ export function dayInWeek(weekStart: ISODate, day: Weekday): ISODate {
 }
 
 export function instantMs(iso: ISODateTime): number {
-  return DateTime.fromISO(iso, { zone: 'utc' }).toMillis();
+  return remember(`u|${iso}`, () => DateTime.fromISO(iso, { zone: 'utc' }).toMillis());
+}
+
+/**
+ * Time-zone conversions are slow and repeat a lot, so their answers are remembered. The answers never
+ * change for the same question, so results stay exactly the same.
+ */
+const remembered = new Map<string, number | string>();
+function remember<T extends number | string>(key: string, work: () => T): T {
+  const known = remembered.get(key);
+  if (known !== undefined) return known as T;
+  if (remembered.size > 100_000) remembered.clear();
+  const value = work();
+  remembered.set(key, value);
+  return value;
 }
 
 /** The student's local calendar date at a UTC instant. */
 export function localDateOf(iso: ISODateTime, zone: string): ISODate {
-  return toDate(DateTime.fromISO(iso, { zone: 'utc' }).setZone(zone));
+  return remember(`d|${iso}|${zone}`, () => toDate(DateTime.fromISO(iso, { zone: 'utc' }).setZone(zone)));
 }
 
 /** The instant of a local wall-clock time on a date. A time skipped by a clock change moves forward. */
 export function instantAt(date: ISODate, time: HHMM, zone: string): number {
-  return DateTime.fromISO(`${date}T${time}`, { zone }).toMillis();
+  return remember(`i|${date}|${time}|${zone}`, () => DateTime.fromISO(`${date}T${time}`, { zone }).toMillis());
 }
 
 /** Minutes since local midnight. */
