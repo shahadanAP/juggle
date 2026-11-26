@@ -48,3 +48,29 @@ export function runLength(spans: Interval[], span: Interval): number {
 }
 
 export const needsBreak = (spans: Interval[], span: Interval) => runLength(spans, span) > MAX_RUN;
+
+const dayKey = (taskId: string, date: ISODate) => `${taskId}|${date}`;
+
+export const blocksOfTaskOn = (grid: Grid, taskId: string, date: ISODate) =>
+  grid.taskDays.get(dayKey(taskId, date)) ?? 0;
+
+/** Puts a block on the plan: its cells are used, and it counts towards its day. */
+export function reserve(grid: Grid, taskId: string, date: ISODate, span: Interval): void {
+  const hours = (span.endMs - span.startMs) / 3_600_000;
+  grid.dayHours.set(date, (grid.dayHours.get(date) ?? 0) + hours);
+  grid.taskDays.set(dayKey(taskId, date), blocksOfTaskOn(grid, taskId, date) + 1);
+  grid.spans.splice(lowerBound(grid.spans, span.startMs, (s) => s.startMs), 0, span);
+  const first = lowerBound(grid.cells, span.startMs + 1, (c) => c.endMs);
+  for (let i = first; i < grid.cells.length && grid.cells[i].startMs < span.endMs; i++) grid.taken[i] = 1;
+}
+
+/** The span of `count` free cells in a row from cell `i`, all on one day; null if there isn't one. */
+export function freeRun(grid: Grid, i: number, count: number): Interval | null {
+  const first = grid.cells[i];
+  for (let k = 0; k < count; k++) {
+    const cell = grid.cells[i + k];
+    if (!cell || grid.taken[i + k] || cell.date !== first.date) return null;
+    if (k > 0 && cell.startMs !== grid.cells[i + k - 1].endMs) return null;
+  }
+  return { startMs: first.startMs, endMs: grid.cells[i + count - 1].endMs };
+}
