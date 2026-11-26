@@ -2,11 +2,12 @@
 import type { ISODate, LoadStatus, PlannerInput, WeekLoad } from '../types';
 import { shiftsInWeek, weeklyCapacity } from './capacity.js';
 import { buildWorkItems, type WorkItem } from './demand.js';
-import { mondayOf, roundH, termWeeks, weekNumberOf } from './time.js';
+import { isBreakWeek, mondayOf, roundH, termWeeks, weekNumberOf } from './time.js';
 
 const AMBER_ABOVE = 0.85;
 const RED_ABOVE = 1.0;
 const NO_CAPACITY_LOAD = 9.99;
+const WORK_CAP_H = 24;
 
 /** One item's hours inside one week. */
 interface Share {
@@ -39,10 +40,11 @@ export function computeWeeklyLoad(input: PlannerInput): WeekLoad[] {
   const shares = sharesByWeek(buildWorkItems(input));
   return termWeeks(input).map((weekStart) => {
     const week = shares.get(weekStart) ?? [];
-    const { confirmed } = shiftsInWeek(input, weekStart);
+    const { confirmed, shifts } = shiftsInWeek(input, weekStart);
     const capacityH = weeklyCapacity(input, weekStart);
     const demandH = roundH(week.reduce((sum, s) => sum + s.hours, 0));
     const load = capacityH > 0 ? roundH(demandH / capacityH) : demandH > 0 ? NO_CAPACITY_LOAD : 0;
+    const offCampusH = roundH(shifts.filter((s) => s.offCampus).reduce((sum, s) => sum + s.hours, 0));
     return {
       weekStart,
       weekNumber: weekNumberOf(input, weekStart),
@@ -52,8 +54,8 @@ export function computeWeeklyLoad(input: PlannerInput): WeekLoad[] {
       status: statusFor(load),
       confidence: confirmed || input.shiftPatterns.length === 0 ? 'confirmed' : 'estimated',
       sameDayFlags: [],
-      offCampusH: 0,
-      overWorkCap: false,
+      offCampusH,
+      overWorkCap: input.profile.intlWorkCap && offCampusH > WORK_CAP_H && !isBreakWeek(input, weekStart),
       topItems: [],
     };
   });
