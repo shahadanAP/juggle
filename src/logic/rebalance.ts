@@ -1,0 +1,50 @@
+// Auto-Rebalance: apply a change, keep what must not move, replan the rest, report the difference.
+import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
+import { carriedWork, isCarried } from './carried.js';
+import { applyChange } from './changes.js';
+import { diffBlocks } from './diff.js';
+import { freeOfBusy } from './fits.js';
+import { schedulerTasks } from './tasks.js';
+import { buildScheduleSimple } from './simple.js';
+import { instantMs, plusDays, zoneOf } from './time.js';
+
+const REPLAN_DAYS = 21;
+
+/** History, finished work and pinned blocks never move. */
+function isFixed(block: PlanBlock, nowMs: number): boolean {
+  return block.done || block.pinned || instantMs(block.start) < nowMs;
+}
+
+/** Far-off blocks whose work still exists, that end by its deadline and that clash with nothing. */
+function stillPossible(input: PlannerInput, blocks: PlanBlock[]): PlanBlock[] {
+  const dueMs = new Map(schedulerTasks(input).map((t) => [t.id, t.dueMs]));
+  return freeOfBusy(input, blocks).filter((b) => instantMs(b.end) <= (dueMs.get(b.taskId) ?? -Infinity));
+}
+
+/**
+ * The blocks a replan leaves alone: fixed ones, and those more than three weeks away, unless the
+ * change made them impossible.
+ */
+export function keptBlocks(input: PlannerInput, blocks: PlanBlock[], nowMs: number): PlanBlock[] {
+  const horizonMs = plusDays(nowMs, REPLAN_DAYS, zoneOf(input));
+  const far = blocks.filter((b) => !isFixed(b, nowMs) && instantMs(b.start) > horizonMs);
+  const kept = new Set([...blocks.filter((b) => isFixed(b, nowMs)), ...stillPossible(input, far)]);
+  return blocks.filter((b) => kept.has(b));
+}
+
+export function rebalance(
+  input: PlannerInput,
+  current: ScheduleResult,
+  change: ChangeEvent,
+  now: ISODateTime,
+): { input: PlannerInput; result: RebalanceResult } {
+  const next = applyChange(input, change);
+  const nowMs = instantMs(now);
+  const carried = carriedWork(next, current, nowMs);
+  const own = current.blocks.filter((b) => !isCarried(b));
+  const locked = [...keptBlocks(next, own, nowMs), ...carried.blocks];
+  // Task 4 switches this to the full scheduler.
+  const planned = buildScheduleSimple(next, { from: now, locked });
+  const schedule = { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };
+  return { input: next, result: { schedule, diff: diffBlocks(current.blocks, schedule.blocks) } };
+}

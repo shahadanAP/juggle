@@ -67,6 +67,11 @@ export function deadlineText(ms: number, zone: string): string {
   return at.toFormat(at.hour === 0 && at.minute === 0 ? 'LLL d' : 'LLL d, h:mm a');
 }
 
+/** The same local time `days` calendar days later. */
+export function plusDays(ms: number, days: number, zone: string): number {
+  return DateTime.fromMillis(ms, { zone }).plus({ days }).toMillis();
+}
+
 /** Elapsed hours between two instants (a clock change counts as the real 23 or 25 hour day). */
 export function elapsedHours(startMs: number, endMs: number): number {
   return Math.max(0, endMs - startMs) / MS_PER_HOUR;

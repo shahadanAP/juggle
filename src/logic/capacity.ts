@@ -3,7 +3,7 @@
 //
 // Repeating slots (sleep, classes, usual shifts, protected time) use wall-clock lengths. Dated items
 // (confirmed shifts, one-off events) use the real time between their start and end.
-import type { ISODate, PlannerInput, WeeklySlot } from '../types';
+import type { ISODate, PlannerInput, Shift, WeeklySlot } from '../types';
 import {
   clockHours,
   dayInWeek,
@@ -31,20 +31,19 @@ export interface WorkedShift {
 
 /**
  * The shifts that count for a week: the confirmed roster when the week has any confirmed shift,
- * otherwise the usual pattern.
+ * otherwise the usual pattern plus any extra shifts listed before the roster is confirmed.
  */
 export function shiftsInWeek(input: PlannerInput, weekStart: ISODate): { confirmed: boolean; shifts: WorkedShift[] } {
   const zone = zoneOf(input);
-  const roster = input.shifts.filter((s) => s.confirmed && mondayOf(localDateOf(s.start, zone)) === weekStart);
-  if (roster.length > 0) {
-    const shifts = roster.map((s) => {
-      const hours = elapsedHours(instantMs(s.start), instantMs(s.end));
-      return { date: localDateOf(s.start, zone), hours, blockedHours: hours, offCampus: s.offCampus };
-    });
-    return { confirmed: true, shifts };
-  }
+  const listed = input.shifts.filter((s) => mondayOf(localDateOf(s.start, zone)) === weekStart);
+  const worked = (s: Shift): WorkedShift => {
+    const hours = elapsedHours(instantMs(s.start), instantMs(s.end));
+    return { date: localDateOf(s.start, zone), hours, blockedHours: hours, offCampus: s.offCampus };
+  };
+  const roster = listed.filter((s) => s.confirmed);
+  if (roster.length > 0) return { confirmed: true, shifts: roster.map(worked) };
   const n = weekNumberOf(input, weekStart);
-  const shifts = input.shiftPatterns
+  const usual = input.shiftPatterns
     .filter((p) => occursInWeek(p, n))
     .map((p) => {
       const hours = clockHours(p.start, p.end);
@@ -55,7 +54,7 @@ export function shiftsInWeek(input: PlannerInput, weekStart: ISODate): { confirm
         offCampus: p.offCampus,
       };
     });
-  return { confirmed: false, shifts };
+  return { confirmed: false, shifts: [...usual, ...listed.map(worked)] };
 }
 
 function slotHours(slots: WeeklySlot[], weekNumber: number): number {
