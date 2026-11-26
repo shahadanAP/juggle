@@ -3,11 +3,9 @@
 // Functions still to be built throw "not implemented" so the front end can tell.
 import type {
   ChangeEvent,
-  FixSuggestion,
   ISODateTime,
   PlannerInput,
   ScheduleResult,
-  WeekLoad,
   WeeklyReview,
   WhatIfResult,
 } from '../types';
@@ -15,12 +13,9 @@ import type {
 export { weeklyCapacity } from './capacity.js';
 export { computeWeeklyLoad } from './load.js';
 export { buildSchedule } from './full.js';
+export { suggestFixes } from './fixes.js';
 export { buildScheduleSimple } from './simple.js';
 export { rebalance } from './rebalance.js';
-
-export function suggestFixes(_input: PlannerInput, _weeks: WeekLoad[]): FixSuggestion[] {
-  throw new Error('not implemented: suggestFixes');
-}
 
 export function updatePace(
   _input: PlannerInput,
