@@ -62,9 +62,8 @@ export function More() {
                   <span aria-hidden="true" className={`inline-flex h-12 w-12 items-center justify-center rounded-[14px] shadow-card ${TONE[i.tone].tile}`}>
                     <Icon name={i.icon} size={24} />
                   </span>
-                  <span className="mt-4 flex items-center gap-1 font-display text-[17px] leading-snug font-semibold text-ink">
+                  <span className="mt-4 block font-display text-[17px] leading-snug font-semibold text-ink">
                     {i.label}
-                    <Icon name="arrow-right" size={16} className="shrink-0 text-ink-soft" />
                   </span>
                   <span className="mt-1 block text-sm text-ink-soft">{i.text}</span>
                 </Link>

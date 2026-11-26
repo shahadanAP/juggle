@@ -8,7 +8,7 @@ const AREA =
   'block w-full rounded-[16px] border border-line-strong bg-paper-raised bg-local px-4 pt-1 pb-2 text-base leading-8 text-ink shadow-card transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700';
 const RULED = {
   backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-line) 31px 32px)',
-  backgroundPositionY: '4px',
+  backgroundPositionY: '0px',
 };
 
 /** Shown while a draft is being written; the template is one tap away. */
