@@ -1,10 +1,9 @@
-// Placeholder stubs (Task 0) so imports work from day 1.
-// Owner: Abdul (src/logic/). Replace each body with the real implementation.
-// Contract: docs/tasks/abdul.md. Parameters are prefixed with _ only until implemented.
+// The Juggle engine: pure, deterministic TypeScript (no clock, network or randomness).
+// Owner: Abdul (src/logic/). Contract: docs/tasks/abdul.md.
+// Functions still to be built throw "not implemented" so the front end can tell.
 import type {
   ChangeEvent,
   FixSuggestion,
-  ISODate,
   ISODateTime,
   PlanBlock,
   PlannerInput,
@@ -15,9 +14,7 @@ import type {
   WhatIfResult,
 } from '../types';
 
-export function weeklyCapacity(_input: PlannerInput, _weekStart: ISODate): number {
-  throw new Error('not implemented: weeklyCapacity');
-}
+export { weeklyCapacity } from './capacity.js';
 
 export function computeWeeklyLoad(_input: PlannerInput): WeekLoad[] {
   throw new Error('not implemented: computeWeeklyLoad');
