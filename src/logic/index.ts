@@ -15,10 +15,7 @@ import type {
 } from '../types';
 
 export { weeklyCapacity } from './capacity.js';
-
-export function computeWeeklyLoad(_input: PlannerInput): WeekLoad[] {
-  throw new Error('not implemented: computeWeeklyLoad');
-}
+export { computeWeeklyLoad } from './load.js';
 
 export function buildScheduleSimple(
   _input: PlannerInput,
