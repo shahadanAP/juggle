@@ -85,3 +85,58 @@ describe('buildScheduleSimple: placement', () => {
     expect(input).toEqual(original);
   });
 });
+
+describe('buildScheduleSimple: locked blocks', () => {
+  const NOW = '2026-10-20T18:00:00Z'; // Tue Oct 20, noon
+  const locked = (n: number, start: string, over: Partial<PlanBlock> = {}): PlanBlock => ({
+    id: `prep:d1#${n}`,
+    taskId: 'prep:d1',
+    title: 'FNCE 341 Midterm prep',
+    kind: 'study',
+    start,
+    end: new Date(Date.parse(start) + 3_600_000).toISOString().replace('.000', ''),
+    pinned: false,
+    done: false,
+    ...over,
+  });
+  const yesterday = locked(1, '2026-10-19T15:00:00Z');
+  const pinned = locked(2, '2026-10-21T15:00:00Z', { pinned: true });
+  const plan = (blocks: PlanBlock[], input = oneExam()) => buildScheduleSimple(input, { from: NOW, locked: blocks });
+  const added = (blocks: PlanBlock[], input = oneExam()) => plan(blocks, input).blocks.length - blocks.length;
+
+  it('returns locked blocks unchanged and never plans over them', () => {
+    const result = plan([yesterday, pinned]);
+    expect(result.blocks).toContainEqual(yesterday);
+    expect(result.blocks).toContainEqual(pinned);
+    expect(result.blocks.filter((b) => b.start === pinned.start)).toHaveLength(1);
+    expect(new Set(result.blocks.map((b) => b.id)).size).toBe(result.blocks.length);
+  });
+
+  it('counts a block that is still ahead', () => {
+    expect(added([pinned])).toBe(7);
+  });
+
+  it('plans a past hour again when the student never said it was done', () => {
+    expect(added([yesterday])).toBe(8);
+  });
+
+  it('counts a past hour marked done or confirmed in a check-in', () => {
+    expect(added([locked(1, yesterday.start, { done: true })])).toBe(7);
+    const checkins = [{ date: '2026-10-19', results: { 'prep:d1#1': 'done' as const } }];
+    expect(added([yesterday], oneExam({ checkins }))).toBe(7);
+  });
+
+  it('plans the remaining half of partly done hours, rounded up to whole hours', () => {
+    const two = [yesterday, locked(2, '2026-10-19T16:00:00Z')];
+    const checkins = [{ date: '2026-10-19', results: { 'prep:d1#1': 'partly' as const, 'prep:d1#2': 'partly' as const } }];
+    expect(added(two, oneExam({ checkins }))).toBe(7);
+    expect(added([yesterday], oneExam({ checkins }))).toBe(8); // 7.5 h left
+  });
+
+  it('counts locked hours towards the daily cap', () => {
+    const input = oneExam();
+    input.profile.maxFlexHoursPerDay = 1;
+    const result = plan([pinned], input);
+    expect(result.blocks.filter((b) => dayOf(b) === '2026-10-21')).toEqual([pinned]);
+  });
+});
