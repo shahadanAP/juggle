@@ -5,7 +5,6 @@ import type {
   ChangeEvent,
   FixSuggestion,
   ISODateTime,
-  PlanBlock,
   PlannerInput,
   ScheduleResult,
   WeekLoad,
@@ -15,15 +14,9 @@ import type {
 
 export { weeklyCapacity } from './capacity.js';
 export { computeWeeklyLoad } from './load.js';
+export { buildSchedule } from './full.js';
 export { buildScheduleSimple } from './simple.js';
 export { rebalance } from './rebalance.js';
-
-export function buildSchedule(
-  _input: PlannerInput,
-  _opts: { from: ISODateTime; locked?: PlanBlock[] },
-): ScheduleResult {
-  throw new Error('not implemented: buildSchedule');
-}
 
 export function suggestFixes(_input: PlannerInput, _weeks: WeekLoad[]): FixSuggestion[] {
   throw new Error('not implemented: suggestFixes');
