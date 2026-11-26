@@ -1,10 +1,12 @@
 // Applies one change event to a copy of the planner input. The original is never modified.
 import type {
   ChangeEvent,
+  CheckIn,
   Deliverable,
   ISODate,
   ISODateTime,
   OneOffEvent,
+  PlanBlock,
   PlannerInput,
   Shift,
 } from '../types';
@@ -48,6 +50,19 @@ function editDeliverable(input: PlannerInput, edited: Deliverable): PlannerInput
   return { ...input, courses };
 }
 
+/** Saves a check-in. A second check-in on the same day adds to the first; newer answers win. */
+function addCheckin(input: PlannerInput, checkin: CheckIn): PlannerInput {
+  const earlier = input.checkins.find((c) => c.date === checkin.date);
+  const merged = { date: checkin.date, results: { ...earlier?.results, ...checkin.results } };
+  return { ...input, checkins: [...input.checkins.filter((c) => c !== earlier), merged] };
+}
+
+/** Blocks the check-in says are done are marked done. */
+export function markDone(blocks: PlanBlock[], change: ChangeEvent): PlanBlock[] {
+  if (change.type !== 'checkin') return blocks;
+  return blocks.map((b) => (change.checkin.results[b.id] === 'done' ? { ...b, done: true } : b));
+}
+
 export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerInput {
   switch (change.type) {
     case 'add_event':
@@ -60,7 +75,7 @@ export function applyChange(input: PlannerInput, change: ChangeEvent): PlannerIn
       return confirmWeek(input, change.weekStart, change.shifts);
     case 'edit_deliverable':
       return editDeliverable(input, change.deliverable);
-    case 'checkin': // carry-over arrives with Task 5
-      throw new Error('not implemented: rebalance check-in');
+    case 'checkin':
+      return addCheckin(input, change.checkin);
   }
 }

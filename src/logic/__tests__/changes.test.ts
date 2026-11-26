@@ -65,8 +65,10 @@ describe('applyChange: other changes', () => {
     expect(input.courses[0].deliverables[0]).toEqual(deliverable());
   });
 
-  it('says check-ins are not built yet', () => {
-    const checkin = { date: '2026-09-14', results: {} };
-    expect(() => applyChange(input, { type: 'checkin', checkin })).toThrow('not implemented');
+  it('saves a check-in, adding to one already made that day', () => {
+    const first = applyChange(input, { type: 'checkin', checkin: { date: '2026-09-14', results: { a: 'done', b: 'partly' } } });
+    const second = applyChange(first, { type: 'checkin', checkin: { date: '2026-09-14', results: { b: 'not_done' } } });
+    expect(second.checkins).toEqual([{ date: '2026-09-14', results: { a: 'done', b: 'not_done' } }]);
+    expect(input.checkins).toEqual([]);
   });
 });
