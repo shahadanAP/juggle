@@ -51,7 +51,8 @@ function Column({ title, pairs, side }: { title: string; pairs: WeekPair[]; side
       <ol className="space-y-2">
         {pairs.map((p) => (
           <MiniWeek
-            key={p.before.weekStart}
+            // A new preview remounts the bar, so the After column always slides from the Before value.
+            key={isAfter ? `${p.before.weekStart}:${p.before.load}:${p.after.load}` : p.before.weekStart}
             week={p[side]}
             from={isAfter && p.changed ? p.before.load : undefined}
             highlight={isAfter && p.changed}

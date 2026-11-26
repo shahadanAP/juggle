@@ -109,8 +109,8 @@ export function Layout({ children }: { children: ReactNode }) {
       ) : null}
 
       <main id="main" tabIndex={-1} className={`mx-auto w-full max-w-5xl px-4 pt-6 ${hasPlan ? 'pb-28 sm:pb-12' : 'pb-12'}`}>
-        {/* A quick fade between screens; the content itself is never hidden. */}
-        <div key={pathname} className="animate-page">
+        {/* A quick fade between screens (keyed by the first path segment, so /import/posting doesn't remount /import). */}
+        <div key={pathname.split('/')[1] ?? ''} className="animate-page">
           {children}
         </div>
       </main>

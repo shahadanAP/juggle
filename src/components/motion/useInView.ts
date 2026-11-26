@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /** True when the user asked the system for less motion. Safe on the server and in tests. */
 export function prefersReducedMotion(): boolean {
@@ -7,18 +7,18 @@ export function prefersReducedMotion(): boolean {
 
 /**
  * Becomes true the first time the element scrolls into view, and stays true.
- * Without IntersectionObserver (old browsers, tests) or with reduced motion it is true at once, so
- * nothing ever stays hidden.
+ * Returns a callback ref, so an element that only renders later (after a `return null`) is still observed.
+ * Any visible pixel counts (threshold 0), so very tall elements can't stay hidden.
+ * Without IntersectionObserver (old browsers, tests) or with reduced motion it is true at once.
  */
-export function useInView<T extends Element>(options: { rootMargin?: string; threshold?: number } = {}) {
-  const ref = useRef<T | null>(null);
+export function useInView<T extends Element>(options: { rootMargin?: string } = {}) {
+  const [el, setEl] = useState<T | null>(null);
   const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined' || prefersReducedMotion());
-  const { rootMargin = '0px 0px -10% 0px', threshold = 0.15 } = options;
+  const { rootMargin = '0px 0px -8% 0px' } = options;
+  const ref = useCallback((node: T | null) => setEl(node), []);
 
   useEffect(() => {
-    if (inView) return;
-    const el = ref.current;
-    if (!el) return;
+    if (inView || !el) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -26,11 +26,11 @@ export function useInView<T extends Element>(options: { rootMargin?: string; thr
           io.disconnect();
         }
       },
-      { rootMargin, threshold },
+      { rootMargin, threshold: 0 },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [inView, rootMargin, threshold]);
+  }, [el, inView, rootMargin]);
 
   return [ref, inView] as const;
 }

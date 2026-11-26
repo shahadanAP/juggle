@@ -83,7 +83,7 @@
 
   /* Entrances: the landing hero (rise) and a quick fade when moving between screens (page). */
   --animate-rise: rise 600ms var(--ease-out) both;
-  --animate-page: page-in 260ms var(--ease-out) both;
+  --animate-page: page-in 260ms var(--ease-out) backwards;
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
 
   @keyframes rise {

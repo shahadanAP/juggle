@@ -285,6 +285,9 @@ function Session({
   const [done, setDone] = useState(false);
   // Bumped when an answer's feedback arrives: a short burst beside the Feedback heading.
   const [burst, setBurst] = useState(0);
+  // Which answer the latest burst belongs to; cleared when moving to another question.
+  const [burstFor, setBurstFor] = useState<string | null>(null);
+  useEffect(() => setBurstFor(null), [index]);
   const running = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -341,6 +344,7 @@ function Session({
         }
         patch(id, { score, scoredText: text });
         onScored({ ...answer }, score);
+        setBurstFor(id);
         setBurst((n) => n + 1);
       },
       (err: unknown) => {
@@ -467,7 +471,7 @@ function Session({
               <h3 className="relative mb-3 inline-flex items-center gap-2 font-display text-lg font-semibold text-ink">
                 <Icon name="check-circle" size={20} className="text-ok" />
                 Feedback
-                <Celebrate burst={burst} />
+                <Celebrate burst={burstFor === answer.id ? burst : 0} />
               </h3>
               {stale ? <p className="mb-3 text-sm text-ink-soft">You changed your answer since this feedback.</p> : null}
               <ScoreView score={answer.score} />

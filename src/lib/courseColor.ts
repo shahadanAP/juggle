@@ -25,7 +25,7 @@ export function courseColor(courseId: string, courses: Pick<Course, 'id'>[]): Co
 
 /** Finds the course a task or block belongs to from ids like "prep:<deliverableId>" or "upkeep:<courseId>:…". */
 export function courseIdForTask(taskId: string, courses: Course[]): string | null {
-  const id = taskId.replace(/^carry:/, '');
+  const id = taskId.replace(/^(carry:)+/, '');
   if (id.startsWith('upkeep:')) return id.split(':')[1] ?? null;
   if (id.startsWith('prep:')) {
     const d = id.slice(5).split('#')[0];

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNod
 import { useNavigate } from 'react-router-dom';
 import { SignInPanel } from '../components/auth/SignInPanel';
 import { LogoMark } from '../components/brand/Logo';
-import { CountUp, Reveal } from '../components/motion';
+import { CountUp, Reveal, prefersReducedMotion } from '../components/motion';
 import { LoadBar } from '../components/radar/LoadBar';
 import { Banner, Button, ButtonLink, Icon, StatusBadge, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
@@ -354,7 +354,7 @@ function goToSignIn(e: MouseEvent<HTMLAnchorElement>) {
   if (!panel) return;
   e.preventDefault();
   const field = panel.querySelector<HTMLInputElement>('input[type="email"]');
-  if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   if (field) field.focus({ preventScroll: true });
   else panel.focus({ preventScroll: true });
 }

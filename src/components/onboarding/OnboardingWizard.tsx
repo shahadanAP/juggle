@@ -82,6 +82,11 @@ export function OnboardingWizard() {
   const stepBody = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const lastStep = useRef(draft.step);
+  // The redirect after the celebration; cancelled if the user leaves the page first.
+  const redirect = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (redirect.current) clearTimeout(redirect.current);
+  }, []);
 
   const step = draft.step;
   const issues = useMemo(() => liveIssues(draft), [draft]);
@@ -174,7 +179,7 @@ export function OnboardingWizard() {
         clearDraft();
         // A short burst of juggling balls on the button, then straight to the new radar.
         setBuild({ status: 'done' });
-        setTimeout(() => navigate('/'), prefersReducedMotion() ? 0 : CELEBRATE_MS);
+        redirect.current = setTimeout(() => navigate('/'), prefersReducedMotion() ? 0 : CELEBRATE_MS);
       } catch (err) {
         setBuild({ status: 'error', message: buildErrorMessage(err) });
       }

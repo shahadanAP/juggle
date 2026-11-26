@@ -18,6 +18,7 @@ describe('course colours', () => {
     const cs = [course('c1', ['mid']), course('c2', ['fin'])];
     expect(courseIdForTask('prep:fin#2', cs)).toBe('c2');
     expect(courseIdForTask('carry:prep:mid#1', cs)).toBe('c1');
+    expect(courseIdForTask('carry:carry:prep:mid#1#2', cs)).toBe('c1');
     expect(courseIdForTask('upkeep:c1:2026-10-19#1', cs)).toBe('c1');
     expect(courseIdForTask('app:rbc#1', cs)).toBeNull();
   });
