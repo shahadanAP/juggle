@@ -124,3 +124,4 @@ stable ids). Use them after the student confirms the table.
   `.highlight` (the one highlighted thing per screen), `.pressable`.
 - Course colours: `bg-course-{sky,coral,lilac,teal,rose}` with `text-course-*-fg`; for labelling courses, never status.
 - Headings use `font-display` (Bricolage Grotesque); everything else Plus Jakarta Sans.
+- `.on-brand` on a pen-blue band turns focus rings yellow so they stay visible.

@@ -159,12 +159,26 @@ h2 {
   transform: scaleX(0);
 }
 
+/* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */
+.on-brand :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-highlight);
+}
+
 /* ---------- Hover lift for cards and tiles you can open ---------- */
 .lift {
   transition:
     transform 220ms var(--ease-out),
     box-shadow 220ms var(--ease-out),
     border-color 150ms ease;
+}
+/* On the same element as a Reveal, keep both transitions (otherwise the lift's would replace the reveal's). */
+.reveal.lift {
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 700ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 150ms ease;
+  transition-delay: var(--reveal-delay, 0ms), var(--reveal-delay, 0ms), 0ms, 0ms;
 }
 @media (hover: hover) and (pointer: fine) {
   .lift:hover {
