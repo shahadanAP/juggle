@@ -53,14 +53,15 @@ export function ApplicationCard({
         dragging ? 'border-dashed border-brand-700 opacity-50' : followUpDue ? 'border-tight-line' : 'border-line'
       }`}
     >
-      <div className="flex items-start gap-2.5">
+      {/* Phones: initial, name, handle in one row. Narrow desktop columns: initial and handle on top, the name full width below. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 lg:grid-cols-[auto_minmax(0,1fr)]">
         <span
           aria-hidden="true"
           className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(app.company)}`}
         >
           {companyInitial(app.company)}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 lg:order-3 lg:col-span-2 lg:mt-2">
           <h3 className="leading-snug font-semibold break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
@@ -77,7 +78,7 @@ export function ApplicationCard({
                   onDragStart(e, true);
                 }
           }
-          className={`-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-150 select-none ${
+          className={`-mt-2 -mr-2 inline-flex h-11 w-11 shrink-0 lg:order-2 lg:justify-self-end touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-150 select-none ${
             paused ? 'opacity-40' : 'cursor-grab hover:bg-paper-sunk hover:text-ink-soft active:cursor-grabbing'
           }`}
         >

@@ -441,10 +441,10 @@ function MessageTitle({ message, highlight }: { message: GradeMessage; highlight
     <>
       {title.slice(0, at)}
       {/* The one number to act on, big in the display face, counting up as the card arrives. */}
-      <span
-        className={`my-0.5 inline-block align-middle font-display text-[40px] leading-none font-bold tracking-[-0.02em]${highlight ? ' highlight' : ''}`}
-      >
-        <CountUp value={Number.parseFloat(figure)} format={(n) => `${Math.round(n * 10) / 10}%`} />
+      <span className="my-1 block">
+        <span className={`inline-block font-display text-[44px] leading-none font-bold tracking-[-0.02em]${highlight ? ' highlight' : ''}`}>
+          <CountUp value={Number.parseFloat(figure)} format={(n) => `${Math.round(n * 10) / 10}%`} />
+        </span>
       </span>
       {title.slice(at + figure.length)}
     </>

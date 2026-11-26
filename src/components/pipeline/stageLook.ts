@@ -26,8 +26,9 @@ export const STAGE_LOOK: Record<PipelineStage, StageLook> = {
 
 /** A friendly, stable colour for a company's initial avatar (same name, same colour). */
 export function companyChip(company: string): string {
-  let h = 0;
-  for (const ch of company.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // FNV-1a: spreads similar names across the colours (a plain *31 hash is just the letter sum mod 5).
+  let h = 2166136261;
+  for (const ch of company.trim().toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return COURSE_CLASSES[COURSE_COLORS[h % COURSE_COLORS.length]].chip;
 }
 

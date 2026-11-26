@@ -240,7 +240,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
                       data-drop-stage={s.value}
                       aria-pressed={selected}
                       onClick={() => setStage(s.value)}
-                      className={`relative inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border-2 px-1 text-sm transition-colors duration-150 sm:col-span-1 ${
+                      className={`relative inline-flex min-h-11 items-center justify-center gap-1 rounded-control border-2 px-0.5 text-[13px] transition-colors min-[400px]:text-sm duration-150 sm:col-span-1 ${
                         i < 3 ? 'col-span-2' : 'col-span-3'
                       } ${
                         drag?.over === s.value
@@ -266,7 +266,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
               </div>
             </div>
 
-            <div className="grid gap-3 lg:grid-cols-5">
+            <div className="grid gap-3 lg:grid-cols-5 lg:gap-2">
               {STAGES.map((s) => {
                 const list = byStage[s.value];
                 const over = drag?.over === s.value;
@@ -282,10 +282,10 @@ export function PipelineBoard({ state }: { state: UserState }) {
                   >
                     <h2
                       id={`stage-${s.value}`}
-                      className={`relative mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pr-2 pl-1.5 font-display text-base font-semibold ${look.strip}`}
+                      className={`relative mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pr-2 pl-1.5 font-display text-base font-semibold lg:gap-1.5 lg:text-[15px] ${look.strip}`}
                     >
-                      <span aria-hidden="true" className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${look.tile}`}>
-                        <Icon name={look.icon} size={17} />
+                      <span aria-hidden="true" className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] lg:h-7 lg:w-7 lg:rounded-[8px] ${look.tile}`}>
+                        <Icon name={look.icon} size={16} />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{s.label}</span>
                       <span className={`nums inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-sans text-xs font-bold ${look.tile}`}>
