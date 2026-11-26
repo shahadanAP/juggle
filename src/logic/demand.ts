@@ -2,7 +2,7 @@
 // Task ids are the ones the schedulers use: prep:<deliverableId>, upkeep:<courseId>:<weekStart>,
 // app:<applicationId>, buffer:<weekStart>.
 import type { Course, Deliverable, DeliverableType, ISODate, PaceKey, PlannerInput } from '../types';
-import { addDays, isBreakWeek, localDateOf, zoneOf } from './time.js';
+import { addDays, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
 const TARGET: Record<Course['targetBand'], number> = { A: 1.2, B: 1.0, C: 0.8 };
@@ -24,6 +24,7 @@ const LEAD_DAYS: Record<DeliverableType, number> = {
 };
 const UPKEEP_H_PER_CREDIT = 0.55;
 const BREAK_UPKEEP_FACTOR = 0.3;
+const RECRUITING_BUFFER_H = 3;
 const ROLLING_DAYS = 21;
 
 export type WorkKind = 'prep' | 'upkeep' | 'application' | 'buffer';
@@ -106,7 +107,40 @@ function prepItems(input: PlannerInput): WorkItem[] {
   );
 }
 
+function upkeepItems(input: PlannerInput): WorkItem[] {
+  return termWeeks(input).flatMap((week) =>
+    input.courses.map((course): WorkItem => {
+      const hours = upkeepHours(input, course, week);
+      return {
+        taskId: `upkeep:${course.id}:${week}`,
+        kind: 'upkeep',
+        label: `${course.code} weekly coursework`,
+        hours,
+        dueDate: addDays(week, 7),
+        days: [{ date: inTerm(input, week), hours }],
+      };
+    }),
+  );
+}
+
+/** Weekly recruiting time (networking, searching) while a career goal is running. */
+function bufferItems(input: PlannerInput): WorkItem[] {
+  const ends = input.goals.filter((g) => g.type === 'career').map((g) => g.endDate);
+  if (ends.length === 0) return [];
+  const lastEnd = ends.reduce((a, b) => (a > b ? a : b));
+  return termWeeks(input)
+    .filter((week) => week <= lastEnd)
+    .map((week) => ({
+      taskId: `buffer:${week}`,
+      kind: 'buffer',
+      label: 'Recruiting time',
+      hours: RECRUITING_BUFFER_H,
+      dueDate: addDays(week, 7),
+      days: [{ date: inTerm(input, week), hours: RECRUITING_BUFFER_H }],
+    }));
+}
+
 /** Every piece of work in the semester. Hours carried over from check-ins arrive with Task 5. */
 export function buildWorkItems(input: PlannerInput): WorkItem[] {
-  return prepItems(input);
+  return [...prepItems(input), ...upkeepItems(input), ...bufferItems(input)];
 }
