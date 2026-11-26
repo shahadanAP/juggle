@@ -40,3 +40,31 @@ describe('check-in carry-over', () => {
     expect(localDateOf(first.start, ZONE)).toBe('2026-10-14');
   });
 });
+
+describe('carried hours are never dropped', () => {
+  it('reports carried hours that cannot fit as unplaced', () => {
+    const away = { id: 'trip', title: 'Away', start: NIGHT, end: '2026-10-28T18:00:00Z' };
+    const busy = { ...input, oneOffEvents: [away] };
+    const out = rebalance(busy, plan, { type: 'checkin', checkin: { date: '2026-10-14', results: { [first.id]: 'not_done' } } }, NIGHT);
+    expect(out.result.schedule.unplaced).toContainEqual(
+      expect.objectContaining({ taskId: `carry:${first.id}`, hours: 1.5 }),
+    );
+  });
+
+  it('keeps the same carry-over through later changes, without doubling it', () => {
+    const { input: saved, result } = checkIn({ [first.id]: 'not_done', [second.id]: 'done' });
+    const later = rebalance(saved, result.schedule, { type: 'remove_event', eventId: 'none' }, '2026-10-15T15:00:00Z');
+    expect(hours(later.result.schedule.blocks, `carry:${first.id}`)).toBe(1.5);
+    expect(hours(later.result.schedule.blocks, 'prep:d1')).toBe(8);
+  });
+
+  it('carries a carried block again if it is missed too', () => {
+    const { input: saved, result } = checkIn({ [first.id]: 'not_done', [second.id]: 'done' });
+    const carried = result.schedule.blocks.find((b) => b.taskId === `carry:${first.id}`)!;
+    const day = localDateOf(carried.start, ZONE);
+    const after = new Date(instantMs(carried.end) + 3_600_000).toISOString();
+    const again = rebalance(saved, result.schedule, { type: 'checkin', checkin: { date: day, results: { [carried.id]: 'not_done' } } }, after);
+    expect(hours(again.result.schedule.blocks, `carry:${carried.id}`)).toBe(1.5);
+    expect(again.result.schedule.blocks.find((b) => b.id === `carry:${carried.id}#1`)?.title).toBe('FNCE 341 Midterm prep (carried over)');
+  });
+});
