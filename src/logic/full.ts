@@ -80,10 +80,14 @@ function nextId(ids: Set<string>, taskId: string): string {
   return `${taskId}#${n}`;
 }
 
-/** Places what it can, earliest spot first. Returns the blocks that didn't fit. */
-function placeAll(draft: Draft, chunks: Chunk[], rulesFor: (task: SchedulerTask) => Rules): Chunk[] {
+/**
+ * Places each block in turn, least slack first, trying each set of rules until one fits, so the most
+ * urgent work always chooses first. Returns the blocks that didn't fit.
+ */
+function placeAll(draft: Draft, chunks: Chunk[], tries: ((task: SchedulerTask) => Rules)[]): Chunk[] {
   return chunks.filter((chunk) => {
-    const spot = findSpot(draft.grid, chunk, rulesFor(chunk.task));
+    let spot = null;
+    for (const rulesFor of tries) if (!spot) spot = findSpot(draft.grid, chunk, rulesFor(chunk.task));
     if (!spot) return true;
     reserve(draft.grid, chunk.task.id, spot.date, spot.span);
     const { task } = chunk;
@@ -121,13 +125,14 @@ export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; lo
     maxDayHours,
     spread,
   });
-  let left = chunksToPlace(input, draft, tasks, opts.from);
-  left = placeAll(draft, left, rules(true, (t) => t.windowStartMs));
-  // No room: pull forward up to two lead windows, then allow more than two blocks of a task a day,
-  // then use the crowded due day itself rather than leave hours unplaced.
-  left = placeAll(draft, left, rules(true, (t) => t.extendedStartMs));
-  left = placeAll(draft, left, rules(false, (t) => t.extendedStartMs));
-  left = placeAll(draft, left, rules(false, (t) => t.extendedStartMs, false));
+  // No room in the window: pull forward up to two lead windows, then allow more than two blocks of a
+  // task a day, then use a crowded due day itself rather than leave hours unplaced.
+  const left = placeAll(draft, chunksToPlace(input, draft, tasks, opts.from), [
+    rules(true, (t) => t.windowStartMs),
+    rules(true, (t) => t.extendedStartMs),
+    rules(false, (t) => t.extendedStartMs),
+    rules(false, (t) => t.extendedStartMs, false),
+  ]);
   const unplaced = unplacedFrom(left, tasks, zoneOf(input));
   return { blocks: draft.blocks.sort(byStart), unplaced, options: [] };
 }

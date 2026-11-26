@@ -57,3 +57,20 @@ describe('buildSchedule: blocks', () => {
     expect(Math.max(...perDay.values())).toBeLessThanOrEqual(120);
   });
 });
+
+describe('buildSchedule: two deadlines on one day', () => {
+  const morning = deliverable({ id: 'a', type: 'assignment', due: '2026-10-28T15:00:00Z' }); // 9 am
+  const evening = deliverable({ id: 'b', type: 'assignment', due: '2026-10-29T03:00:00Z' }); // 9 pm
+  const onDay = (blocks: PlanBlock[], id: string) => blocks.filter((b) => b.taskId === id && dayOf(b) === '2026-10-28');
+
+  it('finishes all but the last item before the due day', () => {
+    const { blocks } = buildSchedule(only([morning, evening]), { from: '2026-10-27T18:00:00Z' });
+    expect(onDay(blocks, 'prep:a')).toEqual([]);
+    expect(onDay(blocks, 'prep:b').length).toBeGreaterThan(0);
+  });
+
+  it('still uses the due day rather than leave hours unplaced', () => {
+    const late = buildSchedule(only([morning, evening]), { from: '2026-10-28T06:00:00Z' });
+    expect(late.blocks.filter((b) => b.taskId === 'prep:a').length).toBeGreaterThan(0);
+  });
+});
