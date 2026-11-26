@@ -2,7 +2,7 @@
 // Hours that don't fit are always reported as unplaced. Locked blocks stay exactly as they are.
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
 import { overlaps } from './busy.js';
-import { countedShare } from './progress.js';
+import { handledHours } from './progress.js';
 import { studySlots, type StudySlot } from './slots.js';
 import { schedulerTasks, type SchedulerTask } from './tasks.js';
 import { deadlineText, elapsedHours, instantMs, localDateOf, toIso, zoneOf } from './time.js';
@@ -38,13 +38,6 @@ function keepLocked(plan: Plan, zone: string, locked: PlanBlock[]): void {
     addToDay(plan, block.taskId, localDateOf(block.start, zone), elapsedHours(span.startMs, span.endMs));
     plan.slots = plan.slots.filter((slot) => !overlaps(slot, span));
   }
-}
-
-/** Hours of a task already handled by locked blocks (see `countedShare`). */
-function handledHours(input: PlannerInput, locked: PlanBlock[], taskId: string, fromMs: number): number {
-  return locked
-    .filter((b) => b.taskId === taskId)
-    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)) * countedShare(input, b, fromMs), 0);
 }
 
 /** The next unused `<taskId>#<n>`. */

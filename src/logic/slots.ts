@@ -1,9 +1,7 @@
-// Free one-hour study slots: on the hour, inside preferred study hours, outside all busy time.
+// Free study slots on a fixed grid (1 hour or 30 minutes), inside preferred study hours, outside all busy time.
 import type { ISODate, PlannerInput } from '../types';
 import { busyTimes, overlaps, type Interval } from './busy.js';
-import { addDays, instantAt, localDateOf, localHourOf, toIso, zoneOf } from './time.js';
-
-export const SLOT_MS = 3_600_000;
+import { addDays, instantAt, localDateOf, localMinuteOf, toIso, zoneOf } from './time.js';
 
 export interface StudySlot extends Interval {
   date: ISODate; // local date
@@ -16,8 +14,10 @@ function preferredHours(input: PlannerInput, date: ISODate, zone: string): Inter
   return { startMs: instantAt(date, start, zone), endMs };
 }
 
-/** Free slots that start at or after `fromMs` and end by `untilMs`, in time order. */
-export function studySlots(input: PlannerInput, fromMs: number, untilMs: number): StudySlot[] {
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Free slots of `stepMin` minutes that start at or after `fromMs` and end by `untilMs`, in time order. */
+export function studySlots(input: PlannerInput, fromMs: number, untilMs: number, stepMin = 60): StudySlot[] {
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
   const last = localDateOf(toIso(untilMs), zone);
@@ -25,10 +25,10 @@ export function studySlots(input: PlannerInput, fromMs: number, untilMs: number)
   const slots: StudySlot[] = [];
   for (let date = first; date <= last; date = addDays(date, 1)) {
     const preferred = preferredHours(input, date, zone);
-    for (let hour = 0; hour < 24; hour++) {
-      const startMs = instantAt(date, `${String(hour).padStart(2, '0')}:00`, zone);
-      const slot = { date, startMs, endMs: startMs + SLOT_MS };
-      if (localHourOf(startMs, zone) !== hour) continue; // this hour is skipped by a clock change
+    for (let minute = 0; minute < 1440; minute += stepMin) {
+      const startMs = instantAt(date, `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`, zone);
+      const slot = { date, startMs, endMs: startMs + stepMin * 60_000 };
+      if (localMinuteOf(startMs, zone) !== minute) continue; // skipped by a clock change
       if (slot.startMs < Math.max(fromMs, preferred.startMs)) continue;
       if (slot.endMs > Math.min(untilMs, preferred.endMs)) continue;
       if (!busy.some((b) => overlaps(slot, b))) slots.push(slot);

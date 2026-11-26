@@ -49,6 +49,7 @@ export interface WorkItem {
   dueDate: ISODate; // the spread ends the day before this date
   dueAt: ISODateTime | null; // exact deadline; null = the start of dueDate
   leadDays: number; // the work window opens this many days before dueDate
+  deliverableType?: DeliverableType; // prep only
   days: { date: ISODate; hours: number }[];
 }
 
@@ -116,6 +117,7 @@ function prepItems(input: PlannerInput): WorkItem[] {
           dueDate,
           dueAt: d.status === 'TBA' ? null : d.due,
           leadDays: LEAD_DAYS[d.type],
+          deliverableType: d.type,
           days: rampDays(dueDate, LEAD_DAYS[d.type], hours).map((day) => ({ ...day, date: inTerm(input, day.date) })),
         },
       ];

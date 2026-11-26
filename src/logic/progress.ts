@@ -1,7 +1,7 @@
 // How much of a planned block can be treated as handled. A plan is not proof: the student may have
 // been busy, away, or simply skipped it, so a block that is over counts only if they said so.
 import type { PlanBlock, PlannerInput } from '../types';
-import { addDays, instantMs, localDateOf, toIso, zoneOf } from './time.js';
+import { addDays, elapsedHours, instantMs, localDateOf, toIso, zoneOf } from './time.js';
 
 /**
  * The student's answers about this block. Ids are reused when a plan is rebuilt, so an answer given
@@ -31,4 +31,11 @@ export function countedShare(input: PlannerInput, block: PlanBlock, fromMs: numb
   if (answers.some((a) => a === 'partly' || a === 'partial')) return 0.5;
   if (answers.length > 0) return 0;
   return instantMs(block.end) > fromMs ? 1 : 0;
+}
+
+/** Hours of a task already handled by locked blocks (see `countedShare`). */
+export function handledHours(input: PlannerInput, locked: PlanBlock[], taskId: string, fromMs: number): number {
+  return locked
+    .filter((b) => b.taskId === taskId)
+    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)) * countedShare(input, b, fromMs), 0);
 }
