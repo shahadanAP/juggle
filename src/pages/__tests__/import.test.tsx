@@ -250,7 +250,7 @@ describe('/import/posting', () => {
     expect(added).toMatchObject([{ company: 'ATB Financial', role: 'Summer analyst', source: 'paste', stage: 'researching', hours: 2.5 }]);
     expect(app.current!.state!.schedule!.blocks.some((b) => b.taskId === `app:${added[0].id}`)).toBe(true);
     expect(screen.getByText(/2 h planned/)).toBeInTheDocument();
-    expect(screen.getByText(/ATB Financial application/)).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'What changed' })).getByText(/^Added: ATB Financial application/)).toBeInTheDocument();
 
     await click('Undo');
     expect(app.current!.state!.input).toBe(before.input);

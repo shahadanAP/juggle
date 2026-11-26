@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { LoadingState } from './components/ui';
@@ -25,21 +25,11 @@ const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy
 const More = lazy(() => import('./pages/More').then((m) => ({ default: m.More })));
 const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })));
 
-/** Scroll to the top on every page change (keeps in-page #anchors working). */
-function ScrollToTop() {
-  const { pathname, hash } = useLocation();
-  useEffect(() => {
-    if (!hash) window.scrollTo(0, 0);
-  }, [pathname, hash]);
-  return null;
-}
-
 export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
         <BrowserRouter>
-          <ScrollToTop />
           <Layout>
             <ErrorBoundary>
               <Suspense fallback={<LoadingState label="Loading…" />}>

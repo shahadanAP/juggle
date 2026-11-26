@@ -12,6 +12,8 @@ export function BuddyCard() {
   return (
     <AccountCard
       title="Share my weekly %"
+      icon="heart"
+      tone="rose"
       description="Give one person a link to how much of your week is done."
       demoText="Sharing needs an account, so it's off in the demo."
       signedOutText="Sharing needs an account, because the link follows your saved plan."
@@ -94,7 +96,7 @@ function BuddyPanel({ uid }: { uid: string }) {
             value={`${window.location.origin}/buddy/${encodeURIComponent(link.token)}`}
             hint={
               <>
-                Shared as <span className="font-bold break-words text-ink">{link.displayName}</span>. Send it yourself; Juggle
+                Shared as <span className="font-medium break-words text-ink">{link.displayName}</span>. Send it yourself; Juggle
                 doesn&apos;t message anyone.
               </>
             }

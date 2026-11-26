@@ -45,7 +45,7 @@ describe('Semester look-back', () => {
   it('shows hours, completion, goals (icon + word) and estimate accuracy in calm words', async () => {
     renderWithPlan(<Retro />, testInput(), testSchedule());
     expect(await screen.findByRole('heading', { level: 1, name: 'Your term' })).toBeInTheDocument();
-    expect(screen.getByText('120 h')).toBeInTheDocument();
+    expect(screen.getByText('120 h', { selector: '.sr-only' })).toBeInTheDocument(); // counts up on screen; the final value stays readable
     expect(screen.getByRole('img', { name: '75% of planned hours done' })).toBeInTheDocument();
     expect(screen.getByText('Reached').closest('span')!.querySelector('svg')).not.toBeNull();
     expect(screen.getByText('Not this term')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('Semester look-back', () => {
     expect(await screen.findByText(/isn't available in this version yet/)).toBeInTheDocument();
     mockRetro.mockReturnValue(DATA);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.getByText('120 h')).toBeInTheDocument();
+    expect(screen.getByText('120 h', { selector: '.sr-only' })).toBeInTheDocument(); // counts up on screen; the final value stays readable
     cleanup();
 
     renderWithPlan(<Retro />, null, null);

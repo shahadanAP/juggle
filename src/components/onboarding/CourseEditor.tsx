@@ -145,10 +145,10 @@ export function CourseEditor({
 
           {/* Class meetings */}
           <section aria-label="Class times">
-            <h4 className="text-sm font-bold text-ink">Class times</h4>
-            <p className="text-sm text-ink-muted">Lectures, labs and tutorials. Juggle never plans over them.</p>
+            <h4 className="text-sm font-semibold text-ink">Class times</h4>
+            <p className="mt-1 text-sm text-ink-muted">Lectures, labs and tutorials. Juggle never plans over them.</p>
             {course.meetings.length > 0 ? (
-              <div aria-hidden="true" className={`mt-3 hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${MEETING_GRID}`}>
+              <div aria-hidden="true" className={`mt-3 hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${MEETING_GRID}`}>
                 <span>Day</span>
                 <span>Starts</span>
                 <span>Ends</span>
@@ -161,7 +161,7 @@ export function CourseEditor({
                 const start = at(`meetings[${i}].start`);
                 const end = at(`meetings[${i}].end`);
                 return (
-                  <li key={m.key} className={`grid grid-cols-2 gap-3 rounded-xl border border-line bg-paper p-3 lg:items-start ${MEETING_GRID}`}>
+                  <li key={m.key} className={`grid grid-cols-2 gap-3 rounded-control border border-line bg-paper p-3 lg:items-start ${MEETING_GRID}`}>
                     <CellSelect compact className="col-span-2 lg:col-span-1" label="Day" value={m.day} options={WEEKDAYS.map((d) => ({ value: d.value, label: d.label }))} onChange={(v) => setMeeting(i, { day: v as Weekday })} />
                     <CellInput compact label="Starts" type="time" value={m.start} onChange={(e) => setMeeting(i, { start: e.target.value })} error={start.error} notes={start.notes} />
                     <CellInput compact label="Ends" type="time" value={m.end} onChange={(e) => setMeeting(i, { end: e.target.value })} error={end.error} notes={end.notes} />
@@ -195,21 +195,21 @@ export function CourseEditor({
           <section aria-label="Graded items">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h4 className="text-sm font-bold text-ink">Graded items</h4>
-                <p className="text-sm text-ink-muted">Every quiz, assignment, project and exam, with its weight.</p>
+                <h4 className="text-sm font-semibold text-ink">Graded items</h4>
+                <p className="mt-1 text-sm text-ink-muted">Every quiz, assignment, project and exam, with its weight.</p>
               </div>
               <WeightsTotal total={total} />
             </div>
             {checkCount > 0 ? (
               <p className="mt-2 text-sm text-ink-soft">
-                {checkCount === 1 ? '1 row is' : `${checkCount} rows are`} marked <span className="font-bold text-tight">Check</span>. Juggle
+                {checkCount === 1 ? '1 row is' : `${checkCount} rows are`} marked <span className="font-semibold text-tight">Check</span>. Juggle
                 wasn&apos;t sure about them.
               </p>
             ) : null}
             <IssueNotes className="mt-2" issues={issuesAt(all, 'rows')} />
 
             {course.rows.length > 0 ? (
-              <div aria-hidden="true" className={`mt-3 hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${ROW_GRID}`}>
+              <div aria-hidden="true" className={`mt-3 hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${ROW_GRID}`}>
                 <span>Item</span>
                 <span>Type</span>
                 <span>Due date</span>
@@ -235,14 +235,14 @@ export function CourseEditor({
                     key={r.key}
                     data-row=""
                     data-check={low || undefined}
-                    className={`rounded-xl border p-3 ${low ? 'border-tight-line border-l-4 border-l-tight bg-tight-bg/70' : 'border-line bg-paper'}`}
+                    className={`rounded-control border p-3 ${low ? 'border-tight-line border-l-4 border-l-tight bg-tight-bg/70' : 'border-line bg-paper'}`}
                   >
                     {low ? (
                       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                         <p className="flex items-start gap-1.5 text-sm text-ink">
                           <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-tight" />
                           <span>
-                            <span className="font-bold text-tight">Check</span>{' '}
+                            <span className="font-semibold text-tight">Check</span>{' '}
                             <span className="text-ink-soft">
                               Juggle wasn&apos;t sure it read this row right ({Math.round((r.confidence ?? 0) * 100)}% sure). Compare it with the syllabus.
                             </span>
@@ -268,7 +268,7 @@ export function CourseEditor({
                       />
                       <CellInput compact label="Time" type="time" value={r.dueTime} disabled={r.tba} onChange={(e) => setRow(i, { dueTime: e.target.value })} error={time.error} notes={time.notes} />
                       <div>
-                        <span className="mb-1 block text-xs font-bold text-ink-soft lg:sr-only" aria-hidden="true">
+                        <span className="mb-1.5 block text-sm font-medium text-ink lg:sr-only" aria-hidden="true">
                           No date yet
                         </span>
                         <CheckRow
@@ -330,7 +330,7 @@ export function CourseEditor({
               {course.editingId ? 'Cancel changes' : 'Discard'}
             </Button>
             {errorCount > 0 ? (
-              <p className="text-sm font-bold text-over" role="alert">
+              <p className="text-sm font-medium text-over" role="alert">
                 {errorCount === 1 ? '1 field needs' : `${errorCount} fields need`} a fix before saving.
               </p>
             ) : null}
@@ -345,7 +345,7 @@ export function CourseEditor({
 export function WeightsTotal({ total }: { total: number }) {
   const ok = Math.abs(total - 100) < 0.05;
   return (
-    <p className={`nums flex flex-wrap items-center gap-x-1.5 text-sm font-bold ${ok ? 'text-ok' : 'text-tight'}`} role="status">
+    <p className={`nums flex flex-wrap items-center gap-x-1.5 text-sm font-medium ${ok ? 'text-ok' : 'text-tight'}`} role="status">
       <Icon name={ok ? 'check-circle' : 'alert'} size={16} />
       <span className="whitespace-nowrap text-ink">Weights add up to {total}%</span>
       {ok ? null : <span className="font-normal text-ink-soft">Check: most courses add up to 100%.</span>}

@@ -32,6 +32,12 @@ const course: Course = {
   ],
 };
 const input = (): PlannerInput => ({ ...testInput(), courses: [structuredClone(course)], grades: [] });
+/** Text a screen reader gets: aria-hidden parts (the animated count) left out. */
+function spoken(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+  return copy.textContent ?? '';
+}
 const mark = (name: RegExp) => screen.getByRole('textbox', { name });
 function enter(name: RegExp, value: string) {
   fireEvent.change(mark(name), { target: { value } });
@@ -51,12 +57,15 @@ afterEach(() => {
 describe('Grades', () => {
   it('starts calm, saves a mark, shows what is needed, and undoes', async () => {
     renderPage(<Grades />, '/grades', input());
-    expect(await screen.findByText('No marks yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No marks yet')).toBeInTheDocument();
     expect(screen.getByText('An average of 75% across the course reaches your B target.')).toBeInTheDocument();
 
     enter(/Problem set 1/, '63');
     // (75 - 12.6) / 80 = 78%
-    expect(screen.getByText('You need 78% on the rest to hit your B target.')).toBeInTheDocument();
+    // The figure is its own big, counting span (highlighted: this is the only course that needs anything).
+    // Screen readers hear the sentence once, with the final figure.
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && spoken(el) === 'You need 78% on the rest to hit your B target')).toBeInTheDocument();
+    expect(screen.getByText('78%', { selector: '.sr-only' }).closest('.highlight')).not.toBeNull();
     expect(screen.getByText(/20% of the course graded · average so far 63%/)).toBeInTheDocument();
     expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
 
@@ -67,7 +76,7 @@ describe('Grades', () => {
 
   it('rejects marks outside 0 to 100 without saving, and clears a mark', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet.');
+    await screen.findByText('No marks yet');
     enter(/Midterm/, '120');
     expect(screen.getByText('Enter a mark from 0 to 100.')).toBeInTheDocument();
     expect(mark(/Midterm/)).toHaveAttribute('aria-invalid', 'true');
@@ -80,14 +89,14 @@ describe('Grades', () => {
 
   it('is calm when a target is out of reach, and when everything is graded', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet.');
+    await screen.findByText('No marks yet');
     enter(/Problem set 1/, '40');
     enter(/Midterm/, '50');
     // B needs (75-23)/50 = 104%; C needs 84%
-    expect(screen.getByText("Your B target isn't reachable with what's left.")).toBeInTheDocument();
+    expect(screen.getByText("Your B target isn't reachable with what's left")).toBeInTheDocument();
     expect(screen.getByText(/One option is a C target: you'd need 84% on the rest/)).toBeInTheDocument();
     enter(/Final exam/, '90');
-    expect(screen.getByText(/Everything is graded\. Your marks come in below your B target/)).toBeInTheDocument();
+    expect(screen.getByText(/Everything is graded, and your marks come in below your B target/)).toBeInTheDocument();
   });
 
   it('changes the target and replans only that course, undoably', async () => {
@@ -99,7 +108,7 @@ describe('Grades', () => {
       b.end = b.end.replace('2026', '2099');
     });
     renderPage(<Grades />, '/grades', input(), sched);
-    await screen.findByText('No marks yet.');
+    await screen.findByText('No marks yet');
     fireEvent.change(screen.getByRole('combobox', { name: /Target for FNCE 341/ }), { target: { value: 'C' } });
     expect(app.current?.state?.input.courses[0].targetBand).toBe('C');
     expect(vi.mocked(buildPlanSchedule).mock.calls[0][1].locked?.map((b) => b.taskId)).toEqual(['app:rbc']);
@@ -132,7 +141,7 @@ describe('Grades', () => {
       );
     }
     renderPage(<Leavable />, '/grades', input());
-    await screen.findByText('No marks yet.');
+    await screen.findByText('No marks yet');
     fireEvent.change(mark(/Midterm/), { target: { value: '71.5' } });
     expect(grades()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
@@ -161,6 +170,6 @@ describe('grade text', () => {
 
   it('says when the target is already reached', () => {
     const msg = gradeMessage(course, { courseId: 'c1', currentPct: 99, weightDonePct: 80, neededOnRemainingPct: -20, onTrack: true }, []);
-    expect(msg.title).toBe('The marks you have already reach your B target.');
+    expect(msg.title).toBe('The marks you have already reach your B target');
   });
 });

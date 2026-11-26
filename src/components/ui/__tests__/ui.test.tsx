@@ -12,7 +12,7 @@ describe('StatusBadge', () => {
         <StatusBadge status="red" />
       </>,
     );
-    expect(screen.getByText('OK')).toBeInTheDocument();
+    expect(screen.getByText('On track')).toBeInTheDocument();
     expect(screen.getByText('Tight')).toBeInTheDocument();
     expect(screen.getByText('Overloaded')).toBeInTheDocument();
     const red = screen.getByText('Overloaded').closest('[data-status]')!;

@@ -1,20 +1,29 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { DraftResponse } from '../../types';
+import { LogoMark } from '../brand/Logo';
 import { Button, Icon, TextInput } from '../ui';
 
+// A sheet of ruled note paper: 32 px lines that scroll with the text.
 const AREA =
-  'block w-full rounded-xl border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink focus:outline-none focus-visible:border-brand-700';
+  'block w-full rounded-[16px] border border-line-strong bg-paper-raised bg-local px-4 pt-1 pb-2 text-base leading-8 text-ink shadow-card transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700';
+const RULED = {
+  backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-line) 31px 32px)',
+  backgroundPositionY: '0px',
+};
 
 /** Shown while a draft is being written; the template is one tap away. */
 export function DraftWriting({ onUseTemplate }: { onUseTemplate: () => void }) {
   return (
-    <div className="rounded-xl bg-paper-sunk/70 px-3.5 py-3">
-      <p role="status" aria-busy="true" className="animate-shimmer text-ink-soft">
-        Writing a draft…
-      </p>
-      <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={onUseTemplate}>
-        Use the standard template now
-      </Button>
+    <div className="flex items-start gap-3 rounded-[16px] bg-brand-50 px-4 py-3">
+      <LogoMark size={32} animated className="mt-0.5 shrink-0" />
+      <div className="min-w-0">
+        <p role="status" aria-busy="true" className="font-medium text-ink">
+          Writing a draft…
+        </p>
+        <Button variant="ghost" size="sm" className="-ml-3.5" onClick={onUseTemplate}>
+          Use the standard template now
+        </Button>
+      </div>
     </div>
   );
 }
@@ -95,7 +104,7 @@ export function DraftEditor({
         </div>
       ) : null}
       <div className="space-y-1.5">
-        <label htmlFor={id} className="block text-sm font-bold text-ink">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
           {label}
         </label>
         <textarea
@@ -109,6 +118,7 @@ export function DraftEditor({
             setCopy(null);
           }}
           className={AREA}
+          style={RULED}
         />
         <p id={`${id}-hint`} className="text-sm text-ink-muted">
           Edit it however you like. Juggle never sends it for you.

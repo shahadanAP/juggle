@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatWeekLabel, nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
+import { Celebrate } from '../motion';
 import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
 import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
@@ -58,7 +60,7 @@ export function WeekScreen({ state }: { state: UserState }) {
 
   if (buildError) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="This week" title="Your week" />
         <ErrorState title="Your week couldn't be planned" message={buildError} onRetry={() => {
             setBuildError(null);
@@ -80,8 +82,20 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const current = defaultWeek(input, today);
   const [weekStart, setWeekStart] = useState<ISODate>(current);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
+  const [params, setParams] = useSearchParams();
+
+  // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
+  useEffect(() => {
+    if (params.get('add') !== '1') return;
+    setParams((p) => {
+      p.delete('add');
+      return p;
+    }, { replace: true });
+    sheet.current?.open();
+  }, [params, setParams]);
 
   const index = weeks.indexOf(weekStart);
   const weekNumber = weekNumberOf(input, weekStart);
@@ -109,13 +123,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       <PageHeader
         kicker={weekStart === current ? 'This week' : 'Your week'}
+        icon="calendar"
         title={formatWeekLabel(weekNumber, weekStart)}
         lead={isBreak ? 'Break week: no classes.' : undefined}
         actions={<SomethingCameUp ref={sheet} weekStart={weekStart} onApplied={() => setNotice(null)} />}
-        className="mb-0!"
+        className="mb-2!"
       />
 
       <nav aria-label="Weeks" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
@@ -153,7 +168,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       </nav>
 
       {notice ? (
-        <div ref={noticeRef} tabIndex={-1} className="focus:outline-none">
+        <div ref={noticeRef} tabIndex={-1} className="relative focus:outline-none">
+          {notice.tone === 'success' ? (
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-6 z-10 h-0 w-0">
+              <Celebrate burst={cheer} />
+            </span>
+          ) : null}
           <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
             {notice.text}
           </Banner>
@@ -173,6 +193,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           onAccept={() => {
             acceptRebalance();
             setNotice({ tone: 'success', text: 'Plan updated.' });
+            setCheer((n) => n + 1);
           }}
           onUndo={() => {
             undoRebalance();
@@ -208,8 +229,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
 
       {pending ? (
         <p className="text-sm text-ink-soft">
-          Blocks marked <span className="font-bold text-tight">Moved</span> or <span className="font-bold text-ok">New</span> changed with
-          this update. Pinning is paused until you accept or undo it.
+          Blocks marked <span className="font-medium text-brand-800">Moved</span> or <span className="font-medium text-brand-800">New</span>{' '}
+          changed with this update. Pinning is paused until you accept or undo it.
         </p>
       ) : null}
 
@@ -221,6 +242,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
+        courses={input.courses}
       />
 
       <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />

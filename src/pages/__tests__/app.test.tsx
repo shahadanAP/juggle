@@ -14,19 +14,21 @@ describe('App (no Supabase)', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: /one calm plan/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /overloaded weeks/ })).toBeInTheDocument();
     expect(screen.getByText(/Sign-in isn.t available in this build/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
+    // The hero and the closing band both offer the demo; use the first one.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try the demo' })[0]);
 
     expect(await screen.findByText('Demo data.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
     expect(within(navs[0]).getByRole('link', { name: /Week/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Exit demo' }));
-    expect(await screen.findByRole('heading', { level: 1, name: /one calm plan/ })).toBeInTheDocument();
+    // The sidebar (desktop) and the demo note (phones) both offer it.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Exit demo' })[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: /overloaded weeks/ })).toBeInTheDocument();
   });
 
   it('settings without a plan explains there is nothing to export', async () => {

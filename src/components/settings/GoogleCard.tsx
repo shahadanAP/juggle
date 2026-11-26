@@ -21,6 +21,8 @@ export function GoogleCard() {
   return (
     <AccountCard
       title="Google Calendar"
+      icon="refresh"
+      tone="teal"
       description="Puts your study blocks in a separate calendar called Juggle."
       demoText="Google Calendar needs an account, so it's off in the demo."
       signedOutText="Google Calendar needs an account, because it follows your saved plan."
@@ -120,7 +122,7 @@ function GooglePanel({ uid }: { uid: string }) {
   const last = status.last;
   return (
     <div>
-      <p className="flex items-center gap-2 text-sm font-bold text-ink">
+      <p className="flex items-center gap-2 text-sm font-medium text-ink">
         <Icon name={status.connected ? 'check-circle' : 'info'} size={18} className={status.connected ? 'text-ok' : 'text-ink-muted'} />
         {status.connected ? 'Connected on this device' : 'Not connected on this device'}
       </p>

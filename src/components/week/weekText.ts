@@ -32,28 +32,41 @@ export type DiffTag = 'MOVED' | 'ADDED' | 'REMOVED' | 'UNCHANGED';
 export interface DiffLine {
   tag: DiffTag;
   key: string;
+  /** The whole change as one plain line (for places that print text only). */
   text: string;
+  /** What changed, e.g. "FNCE 341 midterm prep". */
+  title?: string;
+  /** Moved: the old time. */
+  from?: string;
+  /** Moved: the new time. Added / removed: the block's time. */
+  to?: string;
 }
 
-/** The diff as plain lines: "MOVED FNCE 341 midterm prep · Thu 2 pm → Sat 9 am". */
+/** The diff as plain lines: "FNCE 341 midterm prep · Thu 2 pm → Sat 9 am", plus the parts for the diff card. */
 export function diffLines(result: RebalanceResult, input: PlannerInput): DiffLine[] {
   const tz = tzOf(input);
   const { diff } = result;
   return [
-    ...diff.moved.map((m) => ({
-      tag: 'MOVED' as const,
-      key: `m:${m.blockId}`,
-      text: `${m.title} · ${formatDayTime(m.from.start, tz)} → ${formatDayTime(m.to.start, tz)}`,
-    })),
-    ...diff.added.map((b) => ({ tag: 'ADDED' as const, key: `a:${b.id}`, text: `${b.title} · ${formatDayTime(b.start, tz)}` })),
-    ...diff.removed.map((b) => ({ tag: 'REMOVED' as const, key: `r:${b.id}`, text: `${b.title} · ${formatDayTime(b.start, tz)}` })),
+    ...diff.moved.map((m) => {
+      const from = formatDayTime(m.from.start, tz);
+      const to = formatDayTime(m.to.start, tz);
+      return { tag: 'MOVED' as const, key: `m:${m.blockId}`, text: `${m.title} · ${from} → ${to}`, title: m.title, from, to };
+    }),
+    ...diff.added.map((b) => {
+      const to = formatDayTime(b.start, tz);
+      return { tag: 'ADDED' as const, key: `a:${b.id}`, text: `${b.title} · ${to}`, title: b.title, to };
+    }),
+    ...diff.removed.map((b) => {
+      const to = formatDayTime(b.start, tz);
+      return { tag: 'REMOVED' as const, key: `r:${b.id}`, text: `${b.title} · ${to}`, title: b.title, to };
+    }),
   ];
 }
 
-/** "🔒 Sunday family time, Gym": protected time is never touched. */
+/** "Sunday family time, Gym": the protected time that is never touched (shown with a lock icon). */
 export function unchangedLine(input: PlannerInput): string {
   const labels = [...new Set(input.protectedBlocks.map((p) => p.label))];
-  return labels.length > 0 ? `🔒 ${labels.join(', ')}` : '🔒 Your sleep hours';
+  return labels.length > 0 ? labels.join(', ') : 'Your sleep hours';
 }
 
 /** One line describing a change ("You added RBC interview, Thu, Oct 22, 2 pm."). Pass the input from before the change. */

@@ -77,9 +77,9 @@ function WellbeingModal({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="space-y-4 pt-1">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-over-line bg-over-bg/60 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-over-line bg-over-bg/60 px-4 py-3">
           <p className="min-w-0 text-sm text-ink">
-            <span className="font-bold">If you or someone else is in danger right now,</span> call 911.
+            <span className="font-semibold">If you or someone else is in danger right now,</span> call 911.
           </p>
           <a href="tel:911" className={buttonClasses('danger', 'sm')}>
             Call 911
@@ -89,10 +89,10 @@ function WellbeingModal({ onClose }: { onClose: () => void }) {
           Juggle is a planner and can&apos;t give counselling. These people can, and you don&apos;t need to be in crisis to
           reach out.
         </p>
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="divide-y divide-line rounded-control border border-line">
           {RESOURCES.map((r) => (
             <li key={r.name} className="px-4 py-3">
-              <h3 className="font-bold text-ink">{r.name}</h3>
+              <h3 className="font-medium text-ink">{r.name}</h3>
               <p className="text-sm text-ink-soft">{r.text}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {r.actions.map((a) => (
@@ -109,7 +109,7 @@ function WellbeingModal({ onClose }: { onClose: () => void }) {
             href="https://www.ucalgary.ca/wellness-services"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 font-bold text-brand-800 underline underline-offset-2"
+            className="inline-flex min-h-11 items-center gap-2 font-medium text-brand-800 underline underline-offset-2 transition-colors duration-150 hover:text-brand-900"
           >
             <Icon name="heart" size={18} />
             UCalgary wellness services (opens a new tab)

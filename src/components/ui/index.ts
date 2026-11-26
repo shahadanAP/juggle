@@ -8,3 +8,5 @@ export { PageHeader } from './PageHeader';
 export { ProgressSteps, type ProgressStepsProps } from './ProgressSteps';
 export { EmptyState, ErrorState, LoadingState } from './States';
 export { StatusBadge, type StatusBadgeProps } from './StatusBadge';
+export { BrandHeader } from './BrandHeader';
+export { OnThisPage, useCurrentSection, type PageSection } from './OnThisPage';

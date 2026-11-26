@@ -12,6 +12,8 @@ export function AssistantCard() {
   return (
     <AccountCard
       title="Connect your AI assistant"
+      icon="bolt"
+      tone="highlight"
       description="Let an assistant that supports MCP read your plan. It can't change anything."
       demoText="The connector needs an account, so it's off in the demo."
       signedOutText="The connector needs an account, because it reads your saved plan."

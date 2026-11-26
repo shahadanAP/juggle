@@ -1,6 +1,32 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../lib/appState';
-import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
+import { Banner, Button, ButtonLink, Card, Icon, type IconName } from '../ui';
+
+/** Kept for older call sites; every section now shares one look. */
+export type SectionTone = 'brand' | 'sky' | 'coral' | 'lilac' | 'teal' | 'rose' | 'highlight';
+
+/** A section heading with its icon in a highlighter-yellow dot. The icon is decorative; the words are the heading. */
+export function SectionTitle({ icon, children }: { icon: IconName; tone?: SectionTone; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span aria-hidden="true" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-highlight text-ink">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
+/** The "this needs an account" line inside a card: a lock, why, and the way in. */
+export function NeedsAccount({ text, action, className = '' }: { text: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-control border border-dashed border-line-strong bg-paper/70 px-4 py-3 ${className}`}>
+      <Icon name="lock" size={18} className="shrink-0 text-ink-muted" />
+      <p className="min-w-0 flex-1 basis-56 text-sm text-ink-soft">{text}</p>
+      {action}
+    </div>
+  );
+}
 
 /**
  * A settings card that needs an account. Signed out and demo explain why; nothing is called there.
@@ -8,6 +34,8 @@ import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
  */
 export function AccountCard({
   title,
+  icon,
+  tone,
   description,
   demoText,
   signedOutText,
@@ -15,6 +43,8 @@ export function AccountCard({
   children,
 }: {
   title: string;
+  icon: IconName;
+  tone: SectionTone;
   description: ReactNode;
   demoText: string;
   signedOutText: string;
@@ -24,21 +54,29 @@ export function AccountCard({
 }) {
   const { mode, user } = useApp();
   return (
-    <Card title={title} description={description}>
+    <Card
+      title={
+        <SectionTitle icon={icon} tone={tone}>
+          {title}
+        </SectionTitle>
+      }
+      description={description}
+    >
       {before}
       {mode === 'signedIn' && user ? (
         <div key={user.id}>{children(user.id)}</div>
       ) : (
-        <div>
-          <p className="max-w-prose text-sm text-ink-soft">{mode === 'demo' ? demoText : signedOutText}</p>
-          {mode === 'demo' ? null : (
-            <div className="mt-3">
-              <ButtonLink to="/" variant="secondary" size="sm">
+        <NeedsAccount
+          className={before ? 'mt-5' : ''}
+          text={mode === 'demo' ? demoText : signedOutText}
+          action={
+            mode === 'demo' ? null : (
+              <ButtonLink to="/" size="sm">
                 Sign in to use this
               </ButtonLink>
-            </div>
-          )}
-        </div>
+            )
+          }
+        />
       )}
     </Card>
   );
@@ -89,7 +127,7 @@ export function CopyField({ label, value, hint, secret = false }: { label: strin
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-bold text-ink">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
       {hint ? (
@@ -107,7 +145,7 @@ export function CopyField({ label, value, hint, secret = false }: { label: strin
         }}
         autoComplete="off"
         spellCheck={false}
-        className="nums block min-h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-base text-ink"
+        className="nums block min-h-11 w-full rounded-control border border-line bg-paper-sunk/60 px-3.5 text-base text-ink"
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={() => void copy()} icon={<Icon name="copy" size={16} />} aria-label={`Copy ${label}`}>
@@ -155,9 +193,9 @@ export function ConfirmPanel({
       tabIndex={-1}
       role="group"
       aria-labelledby={id}
-      className="mt-3 rounded-xl border border-tight-line bg-tight-bg/60 p-4 focus:outline-none"
+      className="mt-3 rounded-control border border-tight-line bg-tight-bg/60 p-4 focus:outline-none"
     >
-      <p id={id} className="font-bold text-ink">
+      <p id={id} className="font-medium text-ink">
         {title}
       </p>
       <p className="mt-1 text-sm text-ink-soft">{text}</p>

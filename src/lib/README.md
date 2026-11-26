@@ -20,7 +20,8 @@ Tests go in a `__tests__/` folder next to your code (`*.test.tsx`).
 3. Every view needs **loading, empty and error** states (use the UI kit). Never a blank or stuck screen.
 4. Status is never colour alone: use `<StatusBadge>` (icon + OK / Tight / Overloaded).
 5. Times are UTC ISO strings in data; show them with `format.ts` in `input.profile.timezone`.
-6. Calm copy: no guilt, no streaks, no exclamation marks, no emoji labels except ⚡ (same-day flags) and 🔒 (protected blocks).
+6. Calm copy: no guilt, no streaks, no exclamation marks, no trailing periods on short labels, and no emoji. Same-day flags use
+   the `bolt` icon and protected time the `lock` icon, each with visible or screen-reader text.
 
 ## `useApp()` (appState.tsx)
 
@@ -56,7 +57,7 @@ Same names and signatures as the teammates' contracts (`docs/tasks/abdul.md`, `d
 - `isUsingMocks()` / `subscribeMockUsage()`: drive the dev-only "Preview data" badge (already in the header).
 
 While a teammate's function still throws "not implemented", **dev builds** use a deterministic preview
-mock (Priya's Fall 2026 fixture has OK/Tight/Overloaded weeks, ⚡ flags, estimated weeks, unplaced
+mock (Priya's Fall 2026 fixture has OK/Tight/Overloaded weeks, same-day flags, estimated weeks, unplaced
 items with ranked options, and a rebalance diff). **Production builds throw**, so your error state must
 handle it. Wrap logic calls in `try/catch` (or `useMemo` + error branch).
 
@@ -71,7 +72,10 @@ handle it. Wrap logic calls in `try/catch` (or `useMemo` + error branch).
 `EmptyState`, `LoadingState` (skeleton), `ErrorState` (message + retry), `Field` / `TextInput` / `Select` /
 `Toggle` (labelled, hint + inline error), `ProgressSteps` (onboarding), `Icon` (inline SVGs).
 Tokens live in `src/index.css` (`bg-paper`, `text-ink`, `text-ink-soft`, `border-line`, `brand-*`,
-`ok` / `tight` / `over` + `-bg` / `-line`, `font-display`). Touch targets are ≥ 44 px (`min-h-11`).
+`ok` / `tight` / `over` + `-bg` / `-line`, `highlight` for the logo and the one `.highlight` per screen), radius
+`rounded-control` / `rounded-card` / `rounded-panel`, `shadow-card` / `shadow-float`, `ease-out` and the drawer curve,
+and `.pressable` for tappable cards. One font (Plus Jakarta Sans); headings get size, not a second face.
+The direction and rules are in the comment at the top of `src/index.css`. Touch targets are ≥ 44 px (`min-h-11`).
 
 ## Formatting: `format.ts` and `status.ts`
 
@@ -109,3 +113,15 @@ stable ids). Use them after the student confirms the table.
 - `wellbeing.ts`: `api.ts` raises it for any response with `wellbeing: true`; `WellbeingHost` shows resources.
 - `engine.ts` has dev-only preview mocks for every Phase 2–4 function (`__preview__/mocksLater.ts`).
 - Screens are lazy-loaded in `App.tsx`; pages not in the main nav are listed in `pages/More.tsx`.
+
+## Motion and colour (second design pass)
+
+- `src/components/motion`: `<Reveal>` (scroll reveal, once; add `fill-on-reveal` to bars inside it so they grow),
+  `<CountUp value>` (numbers count up in view; screen readers get the final value), `<Celebrate burst={n}>`
+  (a short burst of balls for earned moments only). All respect reduced motion and never hide content without JS.
+- `<LogoMark animated>`: the two balls juggle. Used in loading and empty states.
+- Classes: `.lift` (hover lift for cards you can open), `.planner-grid` (ruled backdrop on blue hero bands),
+  `.highlight` (the one highlighted thing per screen), `.pressable`.
+- Course colours: `bg-course-{sky,coral,lilac,teal,rose}` with `text-course-*-fg`; for labelling courses, never status.
+- Headings use `font-display` (Bricolage Grotesque); everything else Plus Jakarta Sans.
+- `.on-brand` on a pen-blue band turns focus rings yellow so they stay visible.

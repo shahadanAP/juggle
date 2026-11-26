@@ -57,16 +57,16 @@ export function WorkStep({ draft, update, issues }: StepProps) {
         <section aria-labelledby="shifts-title">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h3 id="shifts-title" className="font-display text-lg font-semibold text-ink">
+              <h3 id="shifts-title" className="text-lg leading-snug font-semibold text-ink">
                 Your usual week of shifts
               </h3>
-              <p className="text-sm text-ink-soft">
+              <p className="mt-1 text-sm text-ink-soft">
                 Add each regular shift. Juggle treats them as estimates (&ldquo;est.&rdquo;) until you confirm a real roster.
               </p>
             </div>
             {rows.length > 0 ? (
               <p className="nums text-sm text-ink" role="status">
-                <span className="font-bold">{total} h a week</span>
+                <span className="font-semibold">{total} h a week</span>
                 <span className="text-ink-soft"> · {offCampus} h off-campus</span>
               </p>
             ) : null}
@@ -74,12 +74,12 @@ export function WorkStep({ draft, update, issues }: StepProps) {
           <IssueNotes issues={sortBySeverity(issuesAt(issues, 'shiftPatterns'))} className="mb-3" />
 
           {rows.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
+            <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
               No shifts yet. Add your first one, or switch on &ldquo;I don&apos;t work this term&rdquo;.
             </p>
           ) : (
             <>
-              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-bold text-ink-soft lg:grid ${GRID}`}>
+              <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${GRID}`}>
                 <span>Job</span>
                 <span>Day</span>
                 <span>Starts</span>
@@ -101,7 +101,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
                   const rest = sortBySeverity(issuesWithin(issues, p, SHOWN.map((f) => `${p}.${f}`)));
                   const name = `${r.jobLabel.trim() || 'shift'} on ${WEEKDAYS.find((d) => d.value === r.day)?.label ?? r.day}`;
                   return (
-                    <li key={r.key} className="rounded-xl border border-line bg-paper-raised p-3">
+                    <li key={r.key} className="rounded-control border border-line bg-paper-raised p-3">
                       <div className={`grid grid-cols-2 gap-3 lg:items-start ${GRID}`}>
                         <CellInput
                           compact

@@ -216,13 +216,14 @@ describe('Crunch Radar', () => {
     const badge = within(red).getByText('Overloaded').closest('[data-status]')!;
     expect(badge).toHaveAttribute('data-status', 'red');
     expect(badge.querySelector('svg')).not.toBeNull();
-    expect(within(red).getByText('113%')).toBeInTheDocument();
+    // The % counts up on screen; screen readers (and this test) read the final value.
+    expect(within(red).getByText('113%', { selector: '.sr-only' })).toBeInTheDocument();
     expect(within(red).getByText('45 h needed / 40 h free')).toBeInTheDocument();
     expect(within(red).getByRole('img', { name: /113% of free time: 13% more than fits/ })).toBeInTheDocument();
     expect(within(red).getByTestId('load-overflow')).toBeInTheDocument();
 
     expect(within(row(container, '2026-10-05')).getByText('Tight')).toBeInTheDocument();
-    expect(within(row(container, '2026-10-19')).getByText('OK')).toBeInTheDocument();
+    expect(within(row(container, '2026-10-19')).getByText('On track')).toBeInTheDocument();
     expect(store.track).toHaveBeenCalledWith('radar_viewed', { weeks: 5, overloaded: 1 });
   });
 
@@ -241,7 +242,7 @@ describe('Crunch Radar', () => {
 
     expect(screen.getByRole('heading', { name: '1 week looks overloaded in the next 4 weeks' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/week');
-    expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week');
+    expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week?add=1');
   });
 
   it('says nothing is overloaded when no week ahead is red', () => {
@@ -252,21 +253,24 @@ describe('Crunch Radar', () => {
     expect(engine.suggestFixes).not.toHaveBeenCalled();
   });
 
-  it('shows the est. badge with an accessible explanation, and ⚡ same-day flags with the date', () => {
+  it('shows the est. badge with an accessible explanation, and same-day flags (bolt icon) with the date', () => {
     const { container } = renderRadar();
     const amber = row(container, '2026-10-05');
     expect(within(amber).getByText('est.')).toBeInTheDocument();
     expect(amber).toHaveTextContent('est. (estimated from your usual shifts until the real roster is in)');
     expect(within(row(container, '2026-10-12')).queryByText('est.')).not.toBeInTheDocument();
 
-    expect(within(amber).getByText('⚡')).toBeInTheDocument();
+    const flag = amber.querySelector('[data-flag="same-day"]')!;
+    expect(flag.querySelector('svg')).not.toBeNull();
+    expect(flag).toHaveTextContent('Same-day deadlines: 2 things due Thu, Oct 8');
     expect(amber).toHaveTextContent('2 things due Thu, Oct 8');
   });
 
   it('lists topItems under red weeks only', () => {
     const { container } = renderRadar();
     const red = row(container, '2026-10-12');
-    expect(within(red).getByText('FNCE 341 Midterm')).toBeInTheDocument();
+    // Course items wear their course colour, and always name the course too.
+    expect(within(red).getByText('FNCE 341 Midterm')).toHaveClass('bg-course-sky');
     expect(within(red).getByText('3 applications')).toBeInTheDocument();
     expect(screen.queryByText('Hidden amber item')).not.toBeInTheDocument();
     expect(screen.queryByText('Hidden green item')).not.toBeInTheDocument();

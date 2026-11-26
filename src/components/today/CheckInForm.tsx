@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODateTime, PlanBlock } from '../../types';
 import { Button, ErrorState, Icon } from '../ui';
-import { ChoiceRow } from './ChoiceRow';
+import { ChoiceRow, type ChoiceRowProps } from './ChoiceRow';
 import type { CheckInAnswer } from './todayModel';
 
-const OPTIONS: { value: CheckInAnswer; label: string }[] = [
-  { value: 'done', label: 'Done' },
-  { value: 'partly', label: 'Partly' },
-  { value: 'not_done', label: 'Not done' },
+const OPTIONS: ChoiceRowProps<CheckInAnswer>['options'] = [
+  { value: 'done', label: 'Done', icon: 'check-circle', tone: 'ok' },
+  { value: 'partly', label: 'Partly', icon: 'tight', tone: 'tight' },
+  { value: 'not_done', label: 'Not done', icon: 'refresh', tone: 'neutral' },
 ];
 
 export interface CheckInFormProps {
@@ -48,19 +48,19 @@ export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel 
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate aria-labelledby="checkin-title" className="mt-4 border-t border-line pt-4">
-      <h3 ref={heading} id="checkin-title" tabIndex={-1} className="font-bold text-ink focus:outline-none">
+    <form ref={form} onSubmit={submit} noValidate aria-labelledby="checkin-title" className="mt-5 rounded-card border border-brand-100 bg-brand-50/50 p-4 sm:p-5">
+      <h3 ref={heading} id="checkin-title" tabIndex={-1} className="font-display text-xl font-bold tracking-[-0.01em] text-ink focus:outline-none">
         How did today go?
       </h3>
-      <p className="mt-0.5 text-sm text-ink-soft">Unfinished work gets new time later. Blocks still ahead can be left blank.</p>
+      <p className="mt-1 text-sm text-ink-soft">Unfinished work gets new time later, so there&apos;s no wrong answer. Blocks still ahead can be left blank.</p>
       {error ? <ErrorState title="Your check-in wasn't saved" message={error} className="mt-3" /> : null}
-      <div className="mt-3 space-y-4">
+      <div className="mt-4 space-y-5">
         {blocks.map((b) => (
           <ChoiceRow
             key={b.id}
             legend={
               <>
-                <span className="font-bold">{b.title}</span>{' '}
+                <span className="font-semibold">{b.title}</span>{' '}
                 <span className="nums text-ink-soft">{formatTimeRange(b.start, b.end, tz)}</span>
                 {ahead(b) ? <span className="text-ink-muted"> · still ahead</span> : null}
               </>
@@ -72,7 +72,7 @@ export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel 
           />
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         <Button type="submit" size="sm" icon={<Icon name="check" size={16} />}>
           Save check-in
         </Button>

@@ -4,7 +4,8 @@ import { useApp } from '../../lib/appState';
 import { applyPlaybooks, buildPlanSchedule, isNotImplemented, validateInput } from '../../lib/engine';
 import { nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
-import { Banner, Button, ButtonLink, Card, ErrorState, Icon, ProgressSteps } from '../ui';
+import { Celebrate, prefersReducedMotion } from '../motion';
+import { Banner, Button, ButtonLink, Card, ErrorState, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CoursesStep } from './CoursesStep';
 import { GoalsStep } from './GoalsStep';
@@ -12,6 +13,8 @@ import { placeIssues, sortBySeverity, type Issue } from './issues';
 import { LifeStep } from './LifeStep';
 import { STEP_COUNT, STEP_NAMES, clearDraft, createDraft, draftToInput, loadDraft, localIssues, saveDraft, type Draft } from './model';
 import { RecruitingStep } from './RecruitingStep';
+import { stepLook } from './stepLook';
+import { StepTrack } from './StepTrack';
 import type { StepProps } from './types';
 import { warmUpPlaybooks } from './warmup';
 import { WorkStep } from './WorkStep';
@@ -53,7 +56,10 @@ function buildErrorMessage(err: unknown): string {
   return 'Something went wrong while planning. Your answers are kept on this device. Try again, and if it keeps happening, let us know.';
 }
 
-type BuildState = { status: 'idle' } | { status: 'building' } | { status: 'blocked' } | { status: 'error'; message: string };
+type BuildState = { status: 'idle' } | { status: 'building' } | { status: 'blocked' } | { status: 'done' } | { status: 'error'; message: string };
+
+/** How long the finish celebration plays before the radar opens (skipped with reduced motion). */
+const CELEBRATE_MS = 520;
 
 /** The five-step setup at `/start`. The draft is kept on this device until "Build my plan". */
 export function OnboardingWizard() {
@@ -76,6 +82,11 @@ export function OnboardingWizard() {
   const stepBody = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const lastStep = useRef(draft.step);
+  // The redirect after the celebration; cancelled if the user leaves the page first.
+  const redirect = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (redirect.current) clearTimeout(redirect.current);
+  }, []);
 
   const step = draft.step;
   const issues = useMemo(() => liveIssues(draft), [draft]);
@@ -166,7 +177,9 @@ export function OnboardingWizard() {
           unplaced: schedule.unplaced.length,
         });
         clearDraft();
-        navigate('/');
+        // A short burst of juggling balls on the button, then straight to the new radar.
+        setBuild({ status: 'done' });
+        redirect.current = setTimeout(() => navigate('/'), prefersReducedMotion() ? 0 : CELEBRATE_MS);
       } catch (err) {
         setBuild({ status: 'error', message: buildErrorMessage(err) });
       }
@@ -190,7 +203,7 @@ export function OnboardingWizard() {
   const stepsWithErrors = stepErrors.map((n, i) => ({ n, i })).filter((x) => x.n > 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {mode === 'demo' ? (
         <Banner tone="info" title="You're in the demo">
           Building your own plan closes Priya&apos;s demo. Nothing from her semester is copied into yours.
@@ -213,7 +226,7 @@ export function OnboardingWizard() {
             : "Sign-in isn't available in this build, so your plan lives in this tab only."}
         </Banner>
       ) : null}
-      {mode === 'signedIn' && hasPlan ? (
+      {mode === 'signedIn' && hasPlan && build.status !== 'done' ? (
         <Banner tone="warning" title="You already have a plan">
           Building a new plan replaces it. Your current plan stays as it is until you tap Build my plan.
         </Banner>
@@ -225,7 +238,7 @@ export function OnboardingWizard() {
       ) : null}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <ProgressSteps steps={[...STEP_NAMES]} current={step} onStepClick={goTo} className="min-w-0 flex-1" />
+        <StepTrack steps={[...STEP_NAMES]} current={step} onStepClick={goTo} className="min-w-0 flex-1" />
         <div className="shrink-0">
           {confirmReset ? (
             <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Start over">
@@ -253,8 +266,8 @@ export function OnboardingWizard() {
               type="button"
               aria-current={i === step ? 'step' : undefined}
               onClick={() => goTo(i)}
-              className={`min-h-11 rounded-full border px-3.5 text-sm font-bold ${
-                i === step ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft'
+              className={`pressable min-h-11 rounded-control border px-3.5 text-sm font-medium ${
+                i === step ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper'
               }`}
             >
               {name}
@@ -265,7 +278,7 @@ export function OnboardingWizard() {
       ) : null}
       {draft.visited > step ? (
         <p className="hidden text-sm sm:block">
-          <button type="button" className="min-h-11 font-bold text-brand-800 underline underline-offset-4" onClick={() => goTo(draft.visited)}>
+          <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 transition-colors hover:decoration-brand-800" onClick={() => goTo(draft.visited)}>
             Continue where you left off: {STEP_NAMES[draft.visited]}
           </button>
         </p>
@@ -292,11 +305,14 @@ export function OnboardingWizard() {
         </Card>
       ) : null}
 
-      <section aria-labelledby="step-title" className="animate-rise" key={step}>
-        <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-2xl font-semibold text-ink focus:outline-none">
-          {STEPS[step].title}
-        </h2>
-        <p className="mt-1 mb-5 text-ink-soft">{STEPS[step].lead}</p>
+      <section aria-labelledby="step-title" key={step}>
+        <div className="flex items-center gap-3">
+          <Icon name={stepLook(step).icon} size={24} className="shrink-0 text-brand-700" />
+          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-[28px] leading-tight font-extrabold tracking-[-0.025em] text-ink focus:outline-none">
+            {STEPS[step].title}
+          </h2>
+        </div>
+        <p className="mt-2 mb-6 text-ink-soft">{STEPS[step].lead}</p>
         <div ref={stepBody}>
           <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} />
         </div>
@@ -307,13 +323,13 @@ export function OnboardingWizard() {
       ) : null}
 
       {blockedNotice && stepErrors[step] > 0 ? (
-        <p id="step-blocked" tabIndex={-1} role="alert" className="flex items-start gap-1.5 text-sm font-bold text-over focus:outline-none">
+        <p id="step-blocked" tabIndex={-1} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over focus:outline-none">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>Fix the {stepErrors[step] === 1 ? 'item' : `${stepErrors[step]} items`} marked above to continue.</span>
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
         {step > 0 ? (
           <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={() => goTo(step - 1)}>
             Back
@@ -322,9 +338,25 @@ export function OnboardingWizard() {
           <span />
         )}
         {isLast ? (
-          <Button onClick={buildPlan} loading={build.status === 'building'} loadingText="Building your plan…" icon={<Icon name="sparkle" size={18} />}>
-            Build my plan
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {build.status === 'done' ? (
+              <p role="status" className="text-sm font-medium text-ok">
+                Your plan is ready. Opening your radar…
+              </p>
+            ) : null}
+            <span className="relative inline-flex">
+              <Celebrate burst={build.status === 'done' ? 1 : 0} />
+              <Button
+                onClick={buildPlan}
+                loading={build.status === 'building'}
+                loadingText="Building your plan…"
+                disabled={build.status === 'done'}
+                icon={<Icon name={build.status === 'done' ? 'check' : 'sparkle'} size={18} />}
+              >
+                Build my plan
+              </Button>
+            </span>
+          </div>
         ) : (
           <Button onClick={next} aria-label={`Next: ${STEP_NAMES[step + 1]}`}>
             <span className="inline-flex items-center gap-2 whitespace-nowrap">

@@ -7,6 +7,7 @@ export function Message() {
     <PlanGate
       kicker="Message your manager"
       title="Ask about a shift"
+      icon="message"
       loadingLabel="Loading your shifts…"
       noPlanText="Set up your semester, or try the demo, to draft a message about one of your shifts."
     >

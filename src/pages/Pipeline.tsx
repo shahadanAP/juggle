@@ -7,6 +7,7 @@ export function Pipeline() {
     <PlanGate
       kicker="Pipeline"
       title="Your applications"
+      icon="briefcase"
       loadingLabel="Loading your applications…"
       noPlanText="Set up your semester, or try the demo, to track your applications next to your classes and shifts."
     >

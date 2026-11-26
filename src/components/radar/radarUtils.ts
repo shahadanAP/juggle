@@ -10,7 +10,7 @@ export function weekTiming(weekStart: ISODate, currentWeekStart: ISODate): WeekT
   return 'upcoming';
 }
 
-/** Titles of graded items due on each local date (for the ⚡ same-day flags). */
+/** Titles of graded items due on each local date (for the same-day flags). */
 export function dueItemsByDate(input: PlannerInput): Map<ISODate, string[]> {
   const tz = input.profile.timezone;
   const map = new Map<ISODate, string[]>();
@@ -72,4 +72,15 @@ export function splitLinks(message: string): { text: string; urls: string[] } {
     .replace(/\s+/g, ' ')
     .trim();
   return { text, urls };
+}
+
+/** The course a short item label belongs to ("FNCE 341 Midterm" → FNCE 341), by its code. Null for non-course items. */
+export function courseForLabel<C extends { id: string; code: string }>(label: string, courses: C[]): C | null {
+  const text = label.trim().toLowerCase();
+  let best: C | null = null;
+  for (const c of courses) {
+    const code = c.code.trim().toLowerCase();
+    if (code && (text === code || text.startsWith(`${code} `)) && (!best || code.length > best.code.length)) best = c;
+  }
+  return best;
 }

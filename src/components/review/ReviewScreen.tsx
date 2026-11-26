@@ -5,8 +5,10 @@ import { buildPlanSchedule, isNotImplemented, updatePace } from '../../lib/engin
 import { formatDate, formatHours, formatTimeRange, formatWeekLabel, nowIso, todayIso, weekStartOf } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, PlanBlock, PlannerInput, ScheduleResult, UserState, WeeklyReview } from '../../types';
+import { Celebrate } from '../motion';
 import { Banner, Button, ButtonLink, Card, EmptyState, ErrorState, Icon, PageHeader, Select, TextInput } from '../ui';
-import { ChoiceRow } from '../today/ChoiceRow';
+import { COURSE_CLASSES, courseColor, courseIdForTask } from '../../lib/courseColor';
+import { ChoiceRow, type ChoiceRowProps } from '../today/ChoiceRow';
 import { DiffList } from '../week/DiffList';
 import { tzOf, weekNumberOf } from '../week/weekModel';
 import { diffLines } from '../week/weekText';
@@ -34,16 +36,17 @@ import {
 } from './reviewModel';
 import { rememberReview, savedReviewFor, type SavedReview } from './reviewUndo';
 
-const OPTIONS: { value: ReviewAnswer; label: string }[] = [
-  { value: 'done', label: 'Done' },
-  { value: 'partial', label: 'Partial' },
-  { value: 'skipped', label: 'Skipped' },
+const OPTIONS: ChoiceRowProps<ReviewAnswer>['options'] = [
+  { value: 'done', label: 'Done', icon: 'check-circle', tone: 'ok' },
+  { value: 'partial', label: 'Partial', icon: 'tight', tone: 'tight' },
+  { value: 'skipped', label: 'Skipped', icon: 'arrow-right', tone: 'neutral' },
 ];
 const ANSWER_WORD: Record<ReviewAnswer, string> = { done: 'Done', partial: 'Partial', skipped: 'Skipped' };
 
 const HEADER = (
   <PageHeader
     kicker="Weekly review"
+    icon="check-circle"
     title="How did the week go?"
     lead="Tick off what happened and note the hours. Juggle uses it to make the next weeks' estimates fit you better."
   />
@@ -62,7 +65,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
 
   if (!schedule || !weekStart) {
     return (
-      <div className="animate-rise">
+      <div>
         {HEADER}
         <EmptyState
           title="Nothing to review yet"
@@ -82,7 +85,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
   }
 
   return (
-    <div className="animate-rise space-y-5">
+    <div className="space-y-6">
       {HEADER}
       <Select
         label="Week to review"
@@ -190,16 +193,24 @@ function ReviewForm({
       {state.lastRebalance ? (
         <p className="text-sm text-ink-soft">A plan change is waiting for your OK on This week. Saving a review keeps that change.</p>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="nums text-sm text-ink-soft">
-          {answeredCount} of {blocks.length} blocks answered. Blank ones aren&apos;t counted.
-        </p>
-      </div>
+      <ReviewProgress answered={answeredCount} total={blocks.length} />
 
       {groups.map((g) => {
         const counted = countsHours(g, answers);
+        const courseId = courseIdForTask(g.taskId, input.courses);
+        const course = courseId ? input.courses.find((c) => c.id === courseId) : undefined;
+        const cls = course ? COURSE_CLASSES[courseColor(course.id, input.courses)] : null;
         return (
-          <Card key={g.taskId} title={g.title}>
+          <Card
+            key={g.taskId}
+            title={g.title}
+            className={`border-l-4 ${cls ? cls.stripe : 'border-l-brand-700'}`}
+            actions={
+              course && cls ? (
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${cls.chip}`}>{course.code}</span>
+              ) : undefined
+            }
+          >
             <div className="space-y-4">
               {g.blocks.map((b) => (
                 <ChoiceRow
@@ -247,7 +258,7 @@ function ReviewForm({
 
       {error ? <ErrorState title="Your review wasn't saved" message={error} /> : null}
       {/* Stays in reach on a long list (above the phone's bottom navigation). */}
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap gap-2 rounded-2xl border border-line bg-paper-raised p-2.5 shadow-[0_8px_24px_-12px_rgb(29_36_34/0.35)] sm:bottom-4">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap gap-2 rounded-card border border-line bg-paper-raised p-2 shadow-float sm:bottom-4">
         <Button type="submit" size="sm" icon={<Icon name="check" size={16} />}>
           Save review
         </Button>
@@ -260,6 +271,41 @@ function ReviewForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** "3 of 7 blocks answered" with a bar that fills as you go. */
+function ReviewProgress({ answered, total }: { answered: number; total: number }) {
+  const share = total > 0 ? answered / total : 0;
+  const all = total > 0 && answered === total;
+  return (
+    <div className="rounded-card border border-line bg-paper-raised p-4 shadow-card">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="nums text-sm text-ink-soft">
+          <span className="font-display text-2xl font-bold text-ink">{answered}</span>{' '}
+          of {total} blocks answered. Blank ones aren&apos;t counted.
+        </p>
+        {all ? (
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-ok">
+            <Icon name="check-circle" size={16} />
+            All answered
+          </span>
+        ) : null}
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Blocks answered"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={answered}
+        className="mt-3 h-3 overflow-hidden rounded-full bg-paper-sunk"
+      >
+        <div
+          className={`h-full w-full rounded-full ${all ? 'bg-ok' : 'bg-brand-600'}`}
+          style={{ transformOrigin: 'left center', transform: `scaleX(${share})`, transition: 'transform 500ms var(--ease-out), background-color 200ms ease' }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -315,26 +361,41 @@ function SavedCard({ saved, input, onUndo }: { saved: SavedReview; input: Planne
   const lines = saved.diff ? diffLines({ schedule: saved.schedule, diff: saved.diff }, input) : [];
   const changed = saved.changes.length > 0;
   return (
-    <section aria-labelledby="review-saved" className="rounded-2xl border border-ok-line bg-ok-bg/60 p-4 sm:p-5">
-      <h2 ref={heading} id="review-saved" tabIndex={-1} className="flex items-center gap-2 font-display text-lg font-semibold text-ink focus:outline-none">
-        <Icon name="check-circle" className="shrink-0 text-ok" />
-        {changed ? "Next week's estimates adjusted." : 'Review saved.'}
+    <section aria-labelledby="review-saved" className="rounded-panel border border-ok-line bg-ok-bg/50 p-4 sm:p-6">
+      <h2 ref={heading} id="review-saved" tabIndex={-1} className="flex items-center gap-3 font-display text-xl font-bold text-ink focus:outline-none">
+        <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ok text-white">
+          <Icon name="check" size={22} strokeWidth={2.6} />
+          <Celebrate burst={1} />
+        </span>
+        {changed ? "Next week's estimates adjusted" : 'Review saved'}
       </h2>
       {changed ? (
-        <ul className="mt-2 space-y-1.5" aria-label="Estimates that changed">
-          {saved.changes.map((c) => (
-            <li key={c.key} className="text-ink">
-              <span className="font-bold">{PACE_LABEL[c.key]}:</span> {paceWords(c.from)} → {paceWords(c.to)}
-            </li>
-          ))}
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Estimates that changed">
+          {saved.changes.map((c) => {
+            const longer = c.to > c.from;
+            return (
+              <li key={c.key} className={`rounded-card px-4 py-3 text-ink ${longer ? 'bg-course-coral' : 'bg-course-teal'}`}>
+                <span className="block font-display font-semibold">{PACE_LABEL[c.key]}:</span>{' '}
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="text-ink-soft">{paceWords(c.from)}</span>{' '}
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full bg-paper-raised font-bold ${longer ? 'text-course-coral-fg' : 'text-course-teal-fg'}`}
+                  >
+                    →
+                  </span>{' '}
+                  <span className="font-semibold">{paceWords(c.to)}</span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="mt-1 text-ink-soft">Your estimates already match, so nothing else changed.</p>
       )}
       {saved.replan === 'done' ? (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-bold text-ink">In your plan</h3>
-          <DiffList lines={lines} />
+          <h3 className="mb-2 text-sm font-semibold text-ink">In your plan</h3>
+          <DiffList lines={lines} courses={input.courses} />
         </div>
       ) : null}
       {saved.replan === 'failed' ? (
@@ -369,7 +430,7 @@ function ReviewedCard({ review, blocks, tz, justSaved }: { review: WeeklyReview;
         <ul className="divide-y divide-line">
           {groups.map((g) => (
             <li key={g.taskId} className="py-2.5">
-              <p className="font-bold text-ink">
+              <p className="font-medium text-ink">
                 {g.title}
                 {review.actualHours[g.taskId] !== undefined ? (
                   <span className="nums font-normal text-ink-soft">

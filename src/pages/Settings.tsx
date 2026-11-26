@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Banner, Button, ButtonLink, Card, Icon, LoadingState, PageHeader } from '../components/ui';
-import { SETTINGS_SECTIONS } from '../components/settings';
+import { Fragment, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Banner, BrandHeader, Button, ButtonLink, Card, Icon, LoadingState, OnThisPage } from '../components/ui';
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
+import { NeedsAccount, SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
 import { useApp } from '../lib/appState';
 
@@ -21,7 +24,28 @@ function SaveLine() {
   );
 }
 
-/** Account and "Your data" (export, delete with confirm, sign out). Later phases add more sections. */
+/** A group heading on the settings page, with a short line on what's in it. */
+function GroupHeading({ title, lead }: { title: string; lead: string }) {
+  return (
+    <div className="pt-6 first:pt-0">
+      <h2 className="font-display text-[26px] leading-tight font-black tracking-[-0.03em] text-ink sm:text-[30px]">{title}</h2>
+      <p className="mt-1 text-ink-soft">{lead}</p>
+    </div>
+  );
+}
+
+/** Who's here, in the header band: the account, the demo, or nobody yet. */
+function AccountStatus({ children }: { children: ReactNode }) {
+  return <div className="inline-flex flex-wrap items-center gap-3 rounded-[20px] bg-white/12 py-2 pr-2 pl-4 text-sm ring-1 ring-white/20 sm:rounded-full sm:py-1.5 sm:pr-1.5">{children}</div>;
+}
+
+const NAV = [
+  { id: 'account', label: 'Account' },
+  ...SETTINGS_SECTIONS.map((s) => ({ id: s.id, label: s.label })),
+  { id: 'your-data', label: 'Your data' },
+];
+
+/** Settings: account, reminders and calendars, sharing, and your data (export, delete with confirm). */
 export function Settings() {
   const { ready, mode, user, state, signOut, exitDemo, exportData, deleteData } = useApp();
   const [confirming, setConfirming] = useState(false);
@@ -58,134 +82,189 @@ export function Settings() {
   }
 
   return (
-    <div className="animate-rise space-y-5">
-      <PageHeader title="Settings" />
-
-      <Card title="Account">
-        {mode === 'signedIn' ? (
-          <>
-            <p className="text-ink-soft">
-              Signed in as <span className="font-bold break-all text-ink">{user?.email ?? 'your account'}</span>
-            </p>
-            <SaveLine />
-            <div className="mt-4">
-              <Button variant="secondary" onClick={onSignOut} loading={signingOut} loadingText="Signing out…">
-                Sign out
-              </Button>
-            </div>
-          </>
-        ) : mode === 'demo' ? (
-          <>
-            <p className="text-ink-soft">You&apos;re looking at the demo. Nothing here is saved.</p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Button variant="secondary" onClick={exitDemo}>
-                Exit demo
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="text-ink-soft">You&apos;re not signed in. Sign in to save your plan and use it on any device.</p>
-            <div className="mt-4">
-              <ButtonLink to="/" variant="secondary">
-                Sign in
-              </ButtonLink>
-            </div>
-          </>
-        )}
-      </Card>
-
-      {/* Remount per account (and after "Delete my data"), so nothing held in memory outlives it. */}
-      {SETTINGS_SECTIONS.map((Section, i) => (
-        <Section key={`${mode}:${user?.id ?? ''}:${wipes}:${i}`} />
-      ))}
-
-      <Card title="Your data" description="Your plan belongs to you. Take it with you or remove it any time.">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 max-w-prose">
-              <h3 className="font-bold text-ink">Export my data</h3>
-              <p className="text-sm text-ink-soft">Download everything in your plan as a JSON file.</p>
-            </div>
-            <Button
-              variant="secondary"
-              onClick={exportData}
-              disabled={!state}
-              icon={<Icon name="download" size={18} />}
-              aria-describedby={!state ? 'export-empty' : undefined}
-            >
-              Export
-            </Button>
-            {!state ? (
-              <p id="export-empty" className="w-full text-sm text-ink-muted">
-                Nothing to export yet. Build a plan or try the demo first.
-              </p>
-            ) : null}
-          </div>
-
+    <div>
+      <BrandHeader kicker="Settings" title="Settings" lead="Your account, reminders, calendar links, sharing and your data, in one place.">
+        <AccountStatus>
           {mode === 'signedIn' ? (
-            <div className="border-t border-line pt-5">
-              <h3 className="font-bold text-ink">Delete my data</h3>
-              <p className="max-w-prose text-sm text-ink-soft">
-                Removes your saved plan from Juggle, and what Juggle keeps for you on this device. It doesn&apos;t remove
-                your sign-in, usage records (which features you used), email history, subscription record or groups you
-                created, and it doesn&apos;t turn off links, Google Calendar, group membership or assistant tokens. Turn off
-                what you can above first, and ask the team to clear the rest.
-              </p>
+            <>
+              <span className="min-w-0 break-all">
+                Signed in as <span className="font-semibold">{user?.email ?? 'your account'}</span>
+              </span>
+              <span className="rounded-full bg-highlight px-3 py-1 font-semibold text-ink">Saved to your account</span>
+            </>
+          ) : mode === 'demo' ? (
+            <>
+              <span>Demo: Priya&apos;s semester, nothing is saved</span>
+              <button type="button" onClick={exitDemo} className="rounded-full bg-highlight px-3 py-1 font-semibold text-ink hover:bg-highlight-soft">
+                Exit demo
+              </button>
+            </>
+          ) : (
+            <>
+              <span>Not signed in</span>
+              <Link to="/" className="rounded-full bg-highlight px-3 py-1 font-semibold text-ink hover:bg-highlight-soft">
+                Sign in
+              </Link>
+            </>
+          )}
+        </AccountStatus>
+      </BrandHeader>
 
-              {deleted ? (
-                <Banner tone="success" className="mt-3">
-                  Your saved plan was deleted.
-                </Banner>
-              ) : null}
-              {deleteError ? (
-                <Banner tone="error" className="mt-3">
-                  {deleteError}
-                </Banner>
-              ) : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
+        <OnThisPage sections={NAV} />
 
-              {confirming ? (
-                <div className="mt-3 rounded-xl border border-over-line bg-over-bg/60 p-4" role="group" aria-labelledby="confirm-delete-title">
-                  <p id="confirm-delete-title" className="font-bold text-ink">
-                    Delete your saved plan?
-                  </p>
-                  <p className="mt-1 text-sm text-ink-soft">
-                    This can&apos;t be undone. You may want to export your data first.
-                  </p>
-                  {stillOn.length > 0 ? (
-                    <p className="mt-2 text-sm text-ink">
-                      <span className="font-bold">Still on:</span> {stillOn.join(', ')}. Turn off what you can above
-                      first: after deleting, this device no longer knows about them.
-                    </p>
-                  ) : null}
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    <Button variant="danger" onClick={onDelete} loading={deleting} loadingText="Deleting…" icon={<Icon name="trash" size={18} />}>
-                      Delete permanently
-                    </Button>
-                    <Button variant="ghost" onClick={() => setConfirming(false)} disabled={deleting}>
-                      Keep my data
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-3">
-                  <Button
-                    variant="secondary"
-                    className="border-over-line text-over hover:bg-over-bg"
-                    onClick={() => {
-                      setDeleted(false);
-                      setConfirming(true);
-                    }}
-                    disabled={!state}
-                  >
-                    Delete my data
+        <div className="min-w-0 space-y-4">
+          <Card
+            id="account"
+            className="scroll-mt-24"
+            title={
+              <SectionTitle icon="lock" tone="brand">
+                Account
+              </SectionTitle>
+            }
+          >
+            {mode === 'signedIn' ? (
+              <>
+                <p className="text-ink-soft">
+                  Signed in as <span className="font-medium break-all text-ink">{user?.email ?? 'your account'}</span>
+                </p>
+                <SaveLine />
+                <div className="mt-4">
+                  <Button variant="secondary" onClick={onSignOut} loading={signingOut} loadingText="Signing out…" icon={<Icon name="logout" size={18} />}>
+                    Sign out
                   </Button>
                 </div>
-              )}
+              </>
+            ) : mode === 'demo' ? (
+              <NeedsAccount
+                text="You're looking at the demo. Nothing here is saved."
+                action={
+                  <Button variant="secondary" size="sm" onClick={exitDemo}>
+                    Exit demo
+                  </Button>
+                }
+              />
+            ) : (
+              <NeedsAccount
+                text="You're not signed in. Sign in to save your plan and use it on any device."
+                action={
+                  <ButtonLink to="/" size="sm">
+                    Sign in
+                  </ButtonLink>
+                }
+              />
+            )}
+          </Card>
+
+          {/* Remount per account (and after "Delete my data"), so nothing held in memory outlives it. */}
+          {SETTINGS_GROUPS.map((g) => (
+            <Fragment key={g.id}>
+              <GroupHeading title={g.title} lead={g.lead} />
+              {SETTINGS_SECTIONS.filter((s) => s.group === g.id).map(({ id, Component }) => (
+                <div key={`${mode}:${user?.id ?? ''}:${wipes}:${id}`} id={id} className="scroll-mt-24">
+                  <Component />
+                </div>
+              ))}
+            </Fragment>
+          ))}
+
+          <Card
+            id="your-data"
+            className="scroll-mt-24"
+            title={
+              <SectionTitle icon="download" tone="brand">
+                Your data
+              </SectionTitle>
+            }
+            description="Your plan belongs to you. Take it with you or remove it any time."
+          >
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 max-w-prose">
+                  <h3 className="font-medium text-ink">Export my data</h3>
+                  <p className="text-sm text-ink-soft">Download everything in your plan as a JSON file.</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={exportData}
+                  disabled={!state}
+                  icon={<Icon name="download" size={18} />}
+                  aria-describedby={!state ? 'export-empty' : undefined}
+                >
+                  Export
+                </Button>
+                {!state ? (
+                  <p id="export-empty" className="w-full text-sm text-ink-muted">
+                    Nothing to export yet. Build a plan or try the demo first.
+                  </p>
+                ) : null}
+              </div>
+
+              {mode === 'signedIn' ? (
+                <div className="border-t border-line pt-5">
+                  <h3 className="font-medium text-ink">Delete my data</h3>
+                  <p className="max-w-prose text-sm text-ink-soft">
+                    Removes your saved plan from Juggle, and what Juggle keeps for you on this device. It doesn&apos;t remove
+                    your sign-in, usage records (which features you used), email history, subscription record or groups you
+                    created, and it doesn&apos;t turn off links, Google Calendar, group membership or assistant tokens. Turn off
+                    what you can above first, and ask the team to clear the rest.
+                  </p>
+
+                  {deleted ? (
+                    <Banner tone="success" className="mt-3">
+                      Your saved plan was deleted.
+                    </Banner>
+                  ) : null}
+                  {deleteError ? (
+                    <Banner tone="error" className="mt-3">
+                      {deleteError}
+                    </Banner>
+                  ) : null}
+
+                  {confirming ? (
+                    <div className="mt-3 rounded-control border border-over-line bg-over-bg/60 p-4" role="group" aria-labelledby="confirm-delete-title">
+                      <p id="confirm-delete-title" className="font-medium text-ink">
+                        Delete your saved plan?
+                      </p>
+                      <p className="mt-1 text-sm text-ink-soft">
+                        This can&apos;t be undone. You may want to export your data first.
+                      </p>
+                      {stillOn.length > 0 ? (
+                        <p className="mt-2 text-sm text-ink">
+                          <span className="font-medium">Still on:</span> {stillOn.join(', ')}. Turn off what you can above
+                          first: after deleting, this device no longer knows about them.
+                        </p>
+                      ) : null}
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <Button variant="danger" onClick={onDelete} loading={deleting} loadingText="Deleting…" icon={<Icon name="trash" size={18} />}>
+                          Delete permanently
+                        </Button>
+                        <Button variant="ghost" onClick={() => setConfirming(false)} disabled={deleting}>
+                          Keep my data
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3">
+                      <Button
+                        variant="secondary"
+                        className="border-over-line text-over hover:bg-over-bg"
+                        onClick={() => {
+                          setDeleted(false);
+                          setConfirming(true);
+                        }}
+                        disabled={!state}
+                      >
+                        Delete my data
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          </Card>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

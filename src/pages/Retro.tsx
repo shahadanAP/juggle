@@ -10,7 +10,7 @@ export function Retro() {
 
   if (!state) {
     return (
-      <div className="animate-rise">
+      <div>
         <PageHeader kicker="Semester look-back" title="Your term so far" />
         <EmptyState
           title="No plan yet"

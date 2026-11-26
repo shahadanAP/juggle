@@ -1,18 +1,21 @@
 import { Fragment, type ReactNode } from 'react';
 import { useApp, usePlanKey } from '../../lib/appState';
 import type { UserState } from '../../types';
-import { Banner, Button, ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader } from '../ui';
+import { Banner, Button, ButtonLink, EmptyState, ErrorState, LoadingState, PageHeader, type IconName } from '../ui';
 
 /** Loading, load-error and "no plan yet" states for a screen that needs a plan. */
 export function PlanGate({
   kicker,
   title,
+  icon,
   noPlanText,
   loadingLabel,
   children,
 }: {
   kicker?: string;
   title: string;
+  /** The page's icon tile, shown beside the title while there is no plan yet. */
+  icon?: IconName;
   noPlanText: string;
   loadingLabel: string;
   children: (state: UserState) => ReactNode;
@@ -23,8 +26,8 @@ export function PlanGate({
   if (loadError) return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   if (!state) {
     return (
-      <div className="animate-rise">
-        <PageHeader kicker={kicker} title={title} />
+      <div>
+        <PageHeader kicker={kicker} title={title} icon={icon} />
         <EmptyState
           title="No plan yet"
           description={noPlanText}
