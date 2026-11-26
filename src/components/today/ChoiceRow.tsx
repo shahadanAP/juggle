@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Icon } from '../ui';
 
 export interface ChoiceRowProps<T extends string> {
   /** What the answer is about (the group's accessible name). */
@@ -42,7 +43,7 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
       </div>
       {error ? (
         <p id={errorId} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-over">
-          <span aria-hidden="true">!</span>
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : null}

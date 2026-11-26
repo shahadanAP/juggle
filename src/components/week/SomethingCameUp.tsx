@@ -265,7 +265,7 @@ export function RemoveForm({
       </div>
       {errors.eventId ? (
         <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-over">
-          <span aria-hidden="true">!</span>
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{errors.eventId}</span>
         </p>
       ) : null}
@@ -400,7 +400,7 @@ function RosterForm({ input, values, errors, onChange }: { input: PlannerInput; 
       )}
       {errors.rows ? (
         <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over">
-          <span aria-hidden="true">!</span>
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{errors.rows}</span>
         </p>
       ) : null}

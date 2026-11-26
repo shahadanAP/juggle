@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { Banner, Button, ButtonLink, Card, Icon, PageHeader } from '../ui';
-import { diffLines, unchangedLine, type DiffTag } from '../week/weekText';
+import { DiffList } from '../week/DiffList';
+import { diffLines, unchangedLine } from '../week/weekText';
 import { FILE_INPUT, SEGMENTED, segmentClass } from '../onboarding/styles';
 import type { Failure } from './failure';
 import type { PlanChange } from './planChange';
@@ -20,12 +21,12 @@ export function ImportHeader({ title, lead }: { title: string; lead: string }) {
   );
 }
 
-/** A message under a control or a form: "!" and text, announced when it appears. */
+/** A message under a control or a form: an alert icon and text, announced when it appears. */
 export function FormError({ id, children }: { id?: string; children: ReactNode }) {
   if (!children) return null;
   return (
     <p id={id} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over">
-      <span aria-hidden="true">!</span>
+      <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>
   );
@@ -178,15 +179,6 @@ export function PendingChangeBanner() {
 }
 
 /** Sentence-case words for the diff tags, so the list reads as text rather than shouting. */
-const TAG_WORD: Record<DiffTag, string> = { MOVED: 'Moved', ADDED: 'Added', REMOVED: 'Removed', UNCHANGED: 'Unchanged' };
-
-const TAG_STYLE: Record<DiffTag, string> = {
-  MOVED: 'border-tight-line bg-tight-bg text-tight',
-  ADDED: 'border-ok-line bg-ok-bg text-ok',
-  REMOVED: 'border-over-line bg-over-bg text-over',
-  UNCHANGED: 'border-line-strong bg-paper-sunk text-ink-soft',
-};
-const SHOW_FIRST = 6;
 
 /** After Confirm: what was added, exactly what moved, and Undo. */
 export function AddedPanel({
@@ -207,16 +199,11 @@ export function AddedPanel({
   againLabel: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     heading.current?.focus();
   }, []);
 
   const lines = diffLines({ schedule: change.after.schedule, diff: change.diff }, change.after.input);
-  const rows: { tag: DiffTag; key: string; text: string }[] = [
-    ...(showAll ? lines : lines.slice(0, SHOW_FIRST)),
-    { tag: 'UNCHANGED', key: 'unchanged', text: unchangedLine(change.after.input) },
-  ];
 
   return (
     <Card>
@@ -231,21 +218,7 @@ export function AddedPanel({
           <div className="mt-1 text-sm text-ink-soft">{summary}</div>
         </div>
       </div>
-      <ul className="space-y-2" aria-label="What changed in your plan">
-        {rows.map((l) => (
-          <li key={l.key} className="flex items-start gap-2.5 text-sm">
-            <span className={`inline-flex w-24 shrink-0 justify-center rounded-md border px-1.5 py-0.5 text-xs font-medium ${TAG_STYLE[l.tag]}`}>
-              {TAG_WORD[l.tag]}
-            </span>{' '}
-            <span className="min-w-0 text-ink">{l.text}</span>
-          </li>
-        ))}
-      </ul>
-      {lines.length > SHOW_FIRST ? (
-        <Button variant="ghost" size="sm" className="mt-2" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show fewer' : `Show all ${lines.length} changes`}
-        </Button>
-      ) : null}
+      <DiffList lines={lines} unchanged={unchangedLine(change.after.input)} />
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink to="/week">See my week</ButtonLink>
         <Button variant="secondary" onClick={onAgain}>

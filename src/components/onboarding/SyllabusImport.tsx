@@ -186,7 +186,7 @@ export function SyllabusImport({
 
       {inputError ? (
         <p id={errorId} className="flex items-start gap-1.5 text-sm font-medium text-over">
-          <span aria-hidden="true">!</span>
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{inputError}</span>
         </p>
       ) : null}

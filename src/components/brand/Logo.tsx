@@ -38,7 +38,7 @@ export function Logo({ size = 28, tone = 'ink', className = '' }: { size?: numbe
     <span className={`inline-flex items-center gap-1 ${className}`}>
       <LogoMark size={size} tone={tone} />
       <span
-        className={`font-display leading-none font-bold tracking-[-0.03em] ${tone === 'onBrand' ? 'text-white' : 'text-ink'}`}
+        className={`leading-none font-bold tracking-[-0.03em] ${tone === 'onBrand' ? 'text-white' : 'text-ink'}`}
         style={{ fontSize: Math.round(size * 0.72) }}
       >
         Juggle
