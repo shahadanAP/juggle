@@ -121,6 +121,8 @@ export function ApplicationCard({
           </>
         }
         containerClassName="mt-2"
+        // Columns are narrow on desktop: a smaller face and tighter padding keep "Researching" whole.
+        className="pr-8! pl-3! text-sm"
         value={app.stage}
         disabled={paused}
         options={STAGES.map((s) => ({ value: s.value, label: s.label }))}
@@ -135,7 +137,7 @@ export function ApplicationCard({
           <Button
             size="sm"
             variant={followUpDue ? 'secondary' : 'ghost'}
-            className="px-3!"
+            className="w-full px-3!"
             aria-label={`Draft follow-up for ${name}`}
             onClick={onFollowUp}
           >
