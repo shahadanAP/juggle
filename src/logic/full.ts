@@ -5,6 +5,7 @@ import type { Interval } from './busy.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
 import { finishBy } from './collisions.js';
 import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
+import { rankedOptions } from './options.js';
 import { handledHours } from './progress.js';
 import { bySlack, chunksFor, type Chunk } from './slack.js';
 import { studySlots } from './slots.js';
@@ -134,5 +135,6 @@ export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; lo
     rules(false, (t) => t.extendedStartMs, false),
   ]);
   const unplaced = unplacedFrom(left, tasks, zoneOf(input));
-  return { blocks: draft.blocks.sort(byStart), unplaced, options: [] };
+  const blocks = draft.blocks.sort(byStart);
+  return { blocks, unplaced, options: rankedOptions(input, unplaced, tasks, blocks) };
 }

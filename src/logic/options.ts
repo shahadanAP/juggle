@@ -2,7 +2,7 @@
 import type { Course, GoalType, PlanBlock, PlannerInput, UnplacedItem, UnplacedOption } from '../types';
 import { shiftsInWeek } from './capacity.js';
 import type { SchedulerTask } from './tasks.js';
-import { addDays, elapsedHours, instantMs, localDateOf, mondayOf, toIso, zoneOf } from './time.js';
+import { addDays, deadlineText, elapsedHours, instantAt, instantMs, localDateOf, mondayOf, toIso, zoneOf } from './time.js';
 
 /** Half hours, rounded down, never more than what is missing. */
 const freed = (hours: number, missing: number) => Math.floor(Math.min(hours, missing) * 2) / 2;
@@ -78,4 +78,24 @@ export function targetOption(input: PlannerInput, crunch: Crunch, unplaced: Unpl
   const article = (band: string) => (band === 'A' ? 'an' : 'a');
   const text = `Aim for ${article(next)} ${next} instead of ${article(course.targetBand)} ${course.targetBand} in ${course.code} (frees about ${h} h)`;
   return [{ kind: 'lower_target', text, hoursFreed: h }];
+}
+
+/** All options, best first: (1) do less for a goal, (2) shift message, (3) lower target, (4) social time. */
+export function rankedOptions(
+  input: PlannerInput,
+  unplaced: UnplacedItem[],
+  tasks: SchedulerTask[],
+  blocks: PlanBlock[],
+): UnplacedOption[] {
+  if (unplaced.length === 0) return [];
+  const crunch = crunchOf(input, unplaced, tasks);
+  const zone = zoneOf(input);
+  const firstDue = tasks.find((t) => t.id === unplaced[0].taskId)?.dueMs ?? crunch.endMs;
+  const week = deadlineText(instantAt(mondayOf(localDateOf(toIso(firstDue), zone)), '00:00', zone), zone);
+  return [
+    ...goalOption(input, crunch, blocks),
+    ...shiftOption(input, crunch, week),
+    ...targetOption(input, crunch, unplaced, tasks),
+    ...socialOption(input, crunch),
+  ];
 }
