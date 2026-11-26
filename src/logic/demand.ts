@@ -2,7 +2,7 @@
 // Task ids are the ones the schedulers use: prep:<deliverableId>, upkeep:<courseId>:<weekStart>,
 // app:<applicationId>, buffer:<weekStart>.
 import type { Course, Deliverable, DeliverableType, ISODate, PaceKey, PlannerInput } from '../types';
-import { isBreakWeek } from './time.js';
+import { addDays, isBreakWeek, localDateOf, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
 const TARGET: Record<Course['targetBand'], number> = { A: 1.2, B: 1.0, C: 0.8 };
@@ -14,8 +14,28 @@ const BASE_PREP_H: Record<DeliverableType, number> = {
   midterm: 4,
   final: 5,
 };
+const LEAD_DAYS: Record<DeliverableType, number> = {
+  quiz: 4,
+  assignment: 7,
+  midterm: 14,
+  case_report: 21,
+  project: 21,
+  final: 21,
+};
 const UPKEEP_H_PER_CREDIT = 0.55;
 const BREAK_UPKEEP_FACTOR = 0.3;
+const ROLLING_DAYS = 21;
+
+export type WorkKind = 'prep' | 'upkeep' | 'application' | 'buffer';
+
+export interface WorkItem {
+  taskId: string;
+  kind: WorkKind;
+  label: string;
+  hours: number;
+  dueDate: ISODate; // the spread ends the day before this date
+  days: { date: ISODate; hours: number }[];
+}
 
 const paceFor = (input: PlannerInput, key: PaceKey) => input.pace[key] ?? 1;
 
@@ -41,4 +61,52 @@ export function prepHours(input: PlannerInput, course: Course, d: Deliverable): 
     paceFor(input, d.type) *
     ((d.userSharePct ?? 100) / 100)
   );
+}
+
+/** Keeps a day inside the term, so work outside it is counted on the first or last day, never lost. */
+function inTerm(input: PlannerInput, date: ISODate): ISODate {
+  if (date < input.semesterStart) return input.semesterStart;
+  return date > input.semesterEnd ? input.semesterEnd : date;
+}
+
+/** Linear ramp over the `lead` days before the due date: day i of 1..lead gets i / (1 + 2 + ... + lead). */
+export function rampDays(dueDate: ISODate, lead: number, hours: number): WorkItem['days'] {
+  const total = (lead * (lead + 1)) / 2;
+  return Array.from({ length: lead }, (_, k) => ({
+    date: addDays(dueDate, k - lead),
+    hours: (hours * (k + 1)) / total,
+  }));
+}
+
+/** The date a deliverable's work is planned towards, or null when it isn't scheduled at all. */
+function deliverableDueDate(input: PlannerInput, d: Deliverable): ISODate | null {
+  if (d.status === 'done') return null;
+  if (d.status === 'TBA') return input.semesterEnd;
+  if (d.due) return localDateOf(d.due, zoneOf(input));
+  return d.softDeadline ? addDays(input.semesterStart, ROLLING_DAYS) : null;
+}
+
+function prepItems(input: PlannerInput): WorkItem[] {
+  return input.courses.flatMap((course) =>
+    course.deliverables.flatMap((d): WorkItem[] => {
+      const dueDate = deliverableDueDate(input, d);
+      if (dueDate === null) return [];
+      const hours = prepHours(input, course, d);
+      return [
+        {
+          taskId: `prep:${d.id}`,
+          kind: 'prep',
+          label: `${course.code} ${d.title}${d.status === 'TBA' ? ' (TBA)' : ''}`,
+          hours,
+          dueDate,
+          days: rampDays(dueDate, LEAD_DAYS[d.type], hours).map((day) => ({ ...day, date: inTerm(input, day.date) })),
+        },
+      ];
+    }),
+  );
+}
+
+/** Every piece of work in the semester. Hours carried over from check-ins arrive with Task 5. */
+export function buildWorkItems(input: PlannerInput): WorkItem[] {
+  return prepItems(input);
 }
