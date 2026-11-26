@@ -65,3 +65,29 @@ describe('rebalance: blocks that must not move', () => {
     expect(result.schedule.blocks).toEqual([]);
   });
 });
+
+describe('rebalance: more than three weeks away', () => {
+  const exam = deliverable({ due: '2026-11-18T18:00:00Z' }); // its window opens Nov 4
+  const later = student({ courses: [course({ credits: 0, deliverables: [exam] })] });
+  const far = buildScheduleSimple(later, { from: NOW });
+  const change = (c: ChangeEvent) => run(c, far, NOW, later).result;
+
+  it('leaves far-off blocks where they are', () => {
+    const result = change({ type: 'remove_event', eventId: 'nothing' });
+    expect(result.schedule.blocks).toEqual(far.blocks);
+  });
+
+  it('moves a far-off block that a new event covers, and only that one', () => {
+    const result = change(eventOver(far.blocks[0]));
+    expect(result.diff.moved.map((m) => m.blockId)).not.toContain(far.blocks[2].id);
+    expect(result.schedule.blocks.map((b) => b.start)).not.toContain(far.blocks[0].start);
+    expect(result.schedule.blocks).toHaveLength(far.blocks.length);
+  });
+
+  it('removes far-off blocks that would end after a new, earlier due date', () => {
+    const earlier = { ...exam, due: '2026-10-28T18:00:00Z' };
+    const { blocks } = change({ type: 'edit_deliverable', deliverable: earlier }).schedule;
+    expect(blocks.every((b) => b.end <= earlier.due)).toBe(true);
+    expect(blocks).toHaveLength(far.blocks.length);
+  });
+});
