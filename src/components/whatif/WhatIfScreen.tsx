@@ -35,11 +35,12 @@ import {
 
 type Kind = 'work' | 'add_event' | 'remove_event' | 'due';
 
-const KINDS: { kind: Kind; title: string; text: string; icon: IconName }[] = [
-  { kind: 'work', title: 'Extra work hours', text: 'See a week with more shifts in it.', icon: 'briefcase' },
-  { kind: 'add_event', title: 'Add an event', text: 'An interview, a trip, anything that takes time.', icon: 'plus' },
-  { kind: 'remove_event', title: 'Remove an event', text: 'See a week without something.', icon: 'trash' },
-  { kind: 'due', title: 'Move a due date', text: 'An extension, or an exam on another day.', icon: 'calendar' },
+/** Each kind of change wears its own sticky-note colour (the same ones as Something came up). */
+const KINDS: { kind: Kind; title: string; text: string; icon: IconName; tile: string; ink: string }[] = [
+  { kind: 'work', title: 'Extra work hours', text: 'See a week with more shifts in it.', icon: 'briefcase', tile: 'bg-course-teal', ink: 'text-course-teal-fg' },
+  { kind: 'add_event', title: 'Add an event', text: 'An interview, a trip, anything that takes time.', icon: 'plus', tile: 'bg-course-sky', ink: 'text-course-sky-fg' },
+  { kind: 'remove_event', title: 'Remove an event', text: 'See a week without something.', icon: 'trash', tile: 'bg-course-coral', ink: 'text-course-coral-fg' },
+  { kind: 'due', title: 'Move a due date', text: 'An extension, or an exam on another day.', icon: 'calendar', tile: 'bg-course-lilac', ink: 'text-course-lilac-fg' },
 ];
 
 type Form =
@@ -56,6 +57,7 @@ interface Preview {
 const HEADER = (
   <PageHeader
     kicker="What if"
+    icon="compare"
     title="Try a change first"
     lead="Pick a change and compare your weeks before and after. Your real plan stays as it is."
   />
@@ -216,7 +218,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
       ) : null}
 
       <section aria-labelledby="whatif-pick">
-        <h2 id="whatif-pick" className="mb-3 text-lg font-semibold text-ink">
+        <h2 id="whatif-pick" className="mb-3 font-display text-xl font-semibold text-ink">
           What would change?
         </h2>
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -228,16 +230,25 @@ export function WhatIfScreen({ state }: { state: UserState }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => choose(k.kind)}
-                  className={`pressable flex min-h-16 w-full items-center gap-3 rounded-control border px-4 py-3 text-left ${
-                    on ? 'border-brand-700 bg-brand-50' : 'border-line bg-paper-raised hover:border-brand-700 hover:bg-brand-50'
+                  className={`pressable flex min-h-20 w-full items-center gap-3 rounded-card border-2 px-4 py-3.5 text-left ${k.tile} ${
+                    on ? 'border-brand-700 shadow-card' : 'border-transparent hover:border-brand-700'
                   }`}
                 >
-                  <Icon name={k.icon} size={20} className="shrink-0 text-brand-800" />
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper-raised shadow-card ${k.ink}`}
+                  >
+                    <Icon name={k.icon} size={20} />
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-ink">{k.title}</span>
+                    <span className="block font-display text-[17px] font-semibold text-ink">{k.title}</span>
                     <span className="block text-sm text-ink-soft">{k.text}</span>
                   </span>
-                  {on ? <Icon name="check" size={18} className="shrink-0 text-brand-800" /> : null}
+                  {on ? (
+                    <span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
+                      <Icon name="check" size={14} strokeWidth={3} />
+                    </span>
+                  ) : null}
                 </button>
               </li>
             );
@@ -277,15 +288,16 @@ export function WhatIfScreen({ state }: { state: UserState }) {
       {problem ? <ErrorState title={problem.title} message={problem.message} /> : null}
 
       {preview ? (
-        <section aria-labelledby="whatif-result" className="rounded-card border border-brand-200 bg-paper-raised p-4 shadow-card sm:p-5">
-          <h2 ref={resultHeading} id="whatif-result" tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
+        <section aria-labelledby="whatif-result" className="rounded-panel border-2 border-brand-700 bg-paper-raised p-4 shadow-float sm:p-6">
+          <h2 ref={resultHeading} id="whatif-result" tabIndex={-1} className="font-display text-2xl font-bold tracking-[-0.01em] text-ink focus:outline-none">
             Before and after
           </h2>
           <p className="mt-1 text-sm text-ink-soft">{preview.summary} Not saved.</p>
           <ul className="mt-3 mb-4 space-y-1" aria-label="In short">
             {comparisonLines(pairWeeks(preview.result.before, preview.result.after)).map((l) => (
-              <li key={l} className="nums font-medium text-ink">
-                {l}
+              <li key={l} className="nums flex items-start gap-2 font-semibold text-ink">
+                <Icon name="arrow-right" size={16} className="mt-1 shrink-0 text-brand-700" />
+                <span>{l}</span>
               </li>
             ))}
           </ul>
@@ -297,7 +309,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
               This shouldn&apos;t happen, so this change can&apos;t be applied. Please let us know.
             </Banner>
           ) : null}
-          <DiffList lines={lines} unchanged={preview.result.diff.protectedTouched ? null : unchangedLine(input)} />
+          <DiffList lines={lines} unchanged={preview.result.diff.protectedTouched ? null : unchangedLine(input)} courses={input.courses} />
 
           {preview.change.type === 'confirm_week_shifts' ? (
             <p className="mt-3 text-sm text-ink-soft">
@@ -522,7 +534,7 @@ function AppliedCard({
         Applied to your plan
       </h2>
       <p className="mt-1 mb-4 text-sm text-ink-soft">{summary}</p>
-      <DiffList lines={diffLines(result, input)} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />
+      <DiffList lines={diffLines(result, input)} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} courses={input.courses} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" onClick={onKeep} icon={<Icon name="check" size={16} />}>
           Keep it

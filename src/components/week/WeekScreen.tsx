@@ -4,6 +4,7 @@ import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatWeekLabel, nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
+import { Celebrate } from '../motion';
 import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
 import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
@@ -80,6 +81,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const current = defaultWeek(input, today);
   const [weekStart, setWeekStart] = useState<ISODate>(current);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
 
@@ -112,6 +114,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     <div className="space-y-6">
       <PageHeader
         kicker={weekStart === current ? 'This week' : 'Your week'}
+        icon="calendar"
         title={formatWeekLabel(weekNumber, weekStart)}
         lead={isBreak ? 'Break week: no classes.' : undefined}
         actions={<SomethingCameUp ref={sheet} weekStart={weekStart} onApplied={() => setNotice(null)} />}
@@ -153,7 +156,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       </nav>
 
       {notice ? (
-        <div ref={noticeRef} tabIndex={-1} className="focus:outline-none">
+        <div ref={noticeRef} tabIndex={-1} className="relative focus:outline-none">
+          {notice.tone === 'success' ? (
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-6 z-10 h-0 w-0">
+              <Celebrate burst={cheer} />
+            </span>
+          ) : null}
           <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
             {notice.text}
           </Banner>
@@ -173,6 +181,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           onAccept={() => {
             acceptRebalance();
             setNotice({ tone: 'success', text: 'Plan updated.' });
+            setCheer((n) => n + 1);
           }}
           onUndo={() => {
             undoRebalance();
@@ -221,6 +230,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
+        courses={input.courses}
       />
 
       <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />

@@ -73,3 +73,14 @@ export function splitLinks(message: string): { text: string; urls: string[] } {
     .trim();
   return { text, urls };
 }
+
+/** The course a short item label belongs to ("FNCE 341 Midterm" → FNCE 341), by its code. Null for non-course items. */
+export function courseForLabel<C extends { id: string; code: string }>(label: string, courses: C[]): C | null {
+  const text = label.trim().toLowerCase();
+  let best: C | null = null;
+  for (const c of courses) {
+    const code = c.code.trim().toLowerCase();
+    if (code && (text === code || text.startsWith(`${code} `)) && (!best || code.length > best.code.length)) best = c;
+  }
+  return best;
+}

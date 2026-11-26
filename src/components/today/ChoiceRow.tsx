@@ -1,30 +1,45 @@
 import { useId, type ReactNode } from 'react';
-import { Icon } from '../ui';
+import { Icon, type IconName } from '../ui';
+
+/** How a chosen answer is coloured. Always shown with its icon and word, never colour alone. */
+export type ChoiceTone = 'ok' | 'tight' | 'neutral';
 
 export interface ChoiceRowProps<T extends string> {
   /** What the answer is about (the group's accessible name). */
   legend: ReactNode;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName; tone?: ChoiceTone }[];
   value: T | undefined;
   onChange: (value: T) => void;
   error?: string;
 }
 
-/** One question with a few side-by-side radio answers (44 px targets; the radio dot shows the choice, not just colour). */
+const CHOSEN: Record<ChoiceTone, string> = {
+  ok: 'border-ok bg-ok-bg text-ok',
+  tight: 'border-tight bg-tight-bg text-tight',
+  neutral: 'border-ink-soft bg-paper-sunk text-ink',
+};
+
+/**
+ * One question with a few big side-by-side answer chips (radio buttons underneath, so arrow keys
+ * and screen readers work as usual). The chosen chip fills in and gets a tick badge, so the choice
+ * shows by shape as well as colour.
+ */
 export function ChoiceRow<T extends string>({ legend, options, value, onChange, error }: ChoiceRowProps<T>) {
   const name = useId();
   const errorId = `${name}-error`;
   return (
     <fieldset className="min-w-0" aria-describedby={error ? errorId : undefined}>
-      <legend className="mb-1.5 w-full text-sm text-ink">{legend}</legend>
-      <div className="grid grid-cols-3 gap-1.5">
+      <legend className="mb-2 w-full text-sm text-ink">{legend}</legend>
+      <div className="grid grid-cols-3 gap-2">
         {options.map((o) => {
           const on = value === o.value;
           return (
             <label
               key={o.value}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-2 text-sm leading-tight font-medium transition-colors sm:px-3 ${
-                on ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper-sunk'
+              className={`pressable relative flex min-h-[3.75rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-card border-2 px-1.5 py-2 text-center text-sm leading-tight font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${
+                on
+                  ? CHOSEN[o.tone ?? 'neutral']
+                  : `bg-paper-raised text-ink-soft hover:border-brand-600 hover:text-ink ${error ? 'border-over-line' : 'border-line'}`
               }`}
             >
               <input
@@ -34,9 +49,18 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
                 checked={on}
                 aria-invalid={error ? true : undefined}
                 onChange={() => onChange(o.value)}
-                className="h-4 w-4 shrink-0 accent-brand-700"
+                className="sr-only"
               />
-              {o.label}
+              {o.icon ? <Icon name={o.icon} size={22} className="shrink-0" /> : null}
+              <span>{o.label}</span>
+              {on ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-2 -right-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white shadow-card"
+                >
+                  <Icon name="check" size={12} strokeWidth={3} />
+                </span>
+              ) : null}
             </label>
           );
         })}
