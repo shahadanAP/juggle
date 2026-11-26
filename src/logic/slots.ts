@@ -1,6 +1,6 @@
 // Free study slots on a fixed grid (1 hour or 30 minutes), inside preferred study hours, outside all busy time.
 import type { ISODate, PlannerInput } from '../types';
-import { busyTimes, overlaps, type Interval } from './busy.js';
+import { busyTimes, mergeBusy, type Interval } from './busy.js';
 import { addDays, instantAt, localDateOf, localMinuteOf, toIso, zoneOf } from './time.js';
 
 export interface StudySlot extends Interval {
@@ -22,7 +22,8 @@ export function studySlots(input: PlannerInput, fromMs: number, untilMs: number,
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
   const last = localDateOf(toIso(untilMs), zone);
-  const busy = busyTimes(input, first, last);
+  const busy = mergeBusy(busyTimes(input, first, last));
+  let next = 0; // first busy interval that hasn't ended before the current slot
   const slots: StudySlot[] = [];
   for (let date = first; date <= last; date = addDays(date, 1)) {
     const preferred = preferredHours(input, date, zone);
@@ -35,7 +36,8 @@ export function studySlots(input: PlannerInput, fromMs: number, untilMs: number,
       if (!plainDay && localMinuteOf(startMs, zone) !== minute) continue; // skipped by a clock change
       if (slot.startMs < Math.max(fromMs, preferred.startMs)) continue;
       if (slot.endMs > Math.min(untilMs, preferred.endMs)) continue;
-      if (!busy.some((b) => overlaps(slot, b))) slots.push(slot);
+      while (next < busy.length && busy[next].endMs <= slot.startMs) next += 1;
+      if (next === busy.length || busy[next].startMs >= slot.endMs) slots.push(slot);
     }
   }
   return slots;

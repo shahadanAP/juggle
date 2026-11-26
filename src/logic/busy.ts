@@ -54,3 +54,15 @@ export function busyTimes(input: PlannerInput, fromDate: ISODate, toDate: ISODat
   }
   return busy;
 }
+
+/** The same busy time as non-overlapping intervals in time order. */
+export function mergeBusy(busy: Interval[]): Interval[] {
+  const sorted = [...busy].filter((b) => b.endMs > b.startMs).sort((a, b) => a.startMs - b.startMs);
+  const merged: Interval[] = [];
+  for (const b of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && b.startMs <= last.endMs) last.endMs = Math.max(last.endMs, b.endMs);
+    else merged.push({ startMs: b.startMs, endMs: b.endMs });
+  }
+  return merged;
+}
