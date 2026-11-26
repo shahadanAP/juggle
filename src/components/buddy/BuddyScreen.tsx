@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getBuddyView, isApiError } from '../../lib/api';
-import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '../ui';
+import { Reveal } from '../motion';
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '../ui';
 import { readBuddyView, type BuddyShown } from './readBuddyView';
 
 type Result = { kind: 'ok'; view: BuddyShown } | { kind: 'gone' } | { kind: 'error'; message: string };
@@ -54,11 +55,12 @@ export function BuddyScreen({ token }: { token: string }) {
   const { name, week, pct } = result.view;
   return (
     <div>
-      <PageHeader title={<span className="break-words">{name}</span>} kicker="Weekly progress" lead={`Week of ${week}`} />
-      <Card>
-        <p className="text-ink">
-          <span className="nums text-[40px] leading-none font-semibold tracking-[-0.02em]">{pct}%</span>{' '}
-          <span className="text-ink-soft">of planned blocks done</span>
+      <PageHeader title={<span className="break-words">{name}</span>} icon="heart" kicker="Weekly progress" lead={`Week of ${week}`} />
+      {/* A friend's week, cheered on: the bar fills as the card arrives. */}
+      <Reveal className="planner-grid rounded-panel bg-brand-700 p-5 text-white shadow-float sm:p-6">
+        <p>
+          <span className="nums font-display text-[56px] leading-none font-bold tracking-[-0.03em]">{pct}%</span>{' '}
+          <span className="text-brand-100">of planned blocks done</span>
         </p>
         <div
           role="progressbar"
@@ -66,11 +68,11 @@ export function BuddyScreen({ token }: { token: string }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
-          className="mt-4 h-2 overflow-hidden rounded-[4px] bg-paper-sunk"
+          className="mt-5 h-3.5 overflow-hidden rounded-full bg-white/20"
         >
-          <div className="h-full bg-brand-700" style={{ width: `${pct}%` }} />
+          <div className="fill-on-reveal h-full rounded-full bg-highlight" style={{ width: `${pct}%` }} />
         </div>
-      </Card>
+      </Reveal>
     </div>
   );
 }
