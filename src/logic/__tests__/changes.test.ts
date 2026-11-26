@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { weeklyCapacity } from '../capacity';
 import { applyChange } from '../changes';
-import { shift, student } from './fixtures';
+import { course, deliverable, shift, student } from './fixtures';
 
 const event = { id: 'e1', title: 'Interview', start: '2026-09-17T18:00:00Z', end: '2026-09-17T19:00:00Z' };
 
@@ -52,5 +52,21 @@ describe('applyChange: a confirmed roster', () => {
     const next = applyChange(input, { type: 'confirm_week_shifts', weekStart: '2026-09-14', shifts: [real] });
     expect(next.shifts).toEqual([nextWeek, { ...real, confirmed: true }]);
     expect(weeklyCapacity(next, '2026-09-14')).toBeCloseTo(40.5 + 12 * 0.9, 6); // 3 h instead of 15
+  });
+});
+
+describe('applyChange: other changes', () => {
+  const input = student({ courses: [course({ deliverables: [deliverable(), deliverable({ id: 'd2' })] })] });
+
+  it('replaces the deliverable with the same id', () => {
+    const deferred = deliverable({ due: '2026-11-18T18:00:00Z' });
+    const next = applyChange(input, { type: 'edit_deliverable', deliverable: deferred });
+    expect(next.courses[0].deliverables).toEqual([deferred, deliverable({ id: 'd2' })]);
+    expect(input.courses[0].deliverables[0]).toEqual(deliverable());
+  });
+
+  it('says check-ins are not built yet', () => {
+    const checkin = { date: '2026-09-14', results: {} };
+    expect(() => applyChange(input, { type: 'checkin', checkin })).toThrow('not implemented');
   });
 });
