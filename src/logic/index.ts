@@ -6,7 +6,6 @@ import type {
   ISODateTime,
   PlannerInput,
   ScheduleResult,
-  WeeklyReview,
   WhatIfResult,
 } from '../types';
 
@@ -14,16 +13,9 @@ export { weeklyCapacity } from './capacity.js';
 export { computeWeeklyLoad } from './load.js';
 export { buildSchedule } from './full.js';
 export { suggestFixes } from './fixes.js';
+export { updatePace } from './pace.js';
 export { buildScheduleSimple } from './simple.js';
 export { rebalance } from './rebalance.js';
-
-export function updatePace(
-  _input: PlannerInput,
-  _review: WeeklyReview,
-  _schedule: ScheduleResult,
-): PlannerInput {
-  throw new Error('not implemented: updatePace');
-}
 
 export function whatIf(
   _input: PlannerInput,
