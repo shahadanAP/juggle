@@ -31,6 +31,7 @@ export function earliestWeekFor(item: WorkItem, redWeek: ISODate): ISODate {
 
 const GREEN_UP_TO = 0.85;
 const halfDown = (h: number) => Math.floor(h * 2 + 1e-6) / 2;
+const halfUp = (h: number) => Math.ceil(h * 2 - 1e-6) / 2;
 
 /** One suggestion per move; a red week nothing can help gets one pointing to the unplaced options. */
 export function suggestFixes(input: PlannerInput, weeks: WeekLoad[]): FixSuggestion[] {
@@ -45,7 +46,8 @@ export function suggestFixes(input: PlannerInput, weeks: WeekLoad[]): FixSuggest
       const targets = weeks.filter((w) => w.weekStart < red.weekStart && w.weekStart >= earliest).reverse();
       for (const target of targets) {
         const room = GREEN_UP_TO * target.capacityH - (demand.get(target.weekStart) ?? 0);
-        const moved = halfDown(Math.min(left, excess, room));
+        // Enough to leave red, in half hours, as long as the earlier week stays green.
+        const moved = halfDown(Math.min(left, halfUp(excess), room));
         if (excess <= 0 || left < 0.5) break;
         if (moved < 0.5) continue;
         demand.set(target.weekStart, (demand.get(target.weekStart) ?? 0) + moved);
