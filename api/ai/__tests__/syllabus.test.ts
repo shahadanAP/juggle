@@ -26,7 +26,7 @@ const modelOutput = {
   class_meetings: [{ day: 'TUE', start: '9:30', end: '10:45', recurrence: 'weekly' }],
   deliverables: [
     { title: 'Assignment 1', type: 'assignment', due_local: '2026-10-20', tba: false, weight_pct: 20, confidence: 0.95 },
-    { title: 'Midterm', type: 'midterm', due_local: '2026-11-03T18:00', tba: false, weight_pct: 30, confidence: 0.9 },
+    { title: 'Midterm', type: 'midterm', due_local: '2026-10-27T18:00', tba: false, weight_pct: 30, confidence: 0.9 },
     { title: 'Final exam', type: 'final', due_local: null, tba: true, weight_pct: 40, confidence: 0.9 },
     { title: 'Participation', type: 'assignment', due_local: null, tba: false, weight_pct: 10, confidence: 0.85 },
   ],
@@ -51,12 +51,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('localDueToUtc (Calgary local → UTC)', () => {
-  it('uses 23:59 local when only a date is given (MDT, before the clocks change)', () => {
+// Calgary dates in these tests are before Nov 1, 2026 (UTC-6 in every tz database version).
+// Clock-change handling is tested with Denver, which still changes clocks (Alberta stays on
+// UTC-6 from Nov 2026), so the tests don't depend on the runtime's zone data.
+describe('localDueToUtc (local → UTC)', () => {
+  it('uses 23:59 local when only a date is given', () => {
     expect(localDueToUtc('2026-10-20')).toBe('2026-10-21T05:59:00Z');
   });
-  it('handles the hour after daylight saving ends on Nov 1, 2026 (MST)', () => {
-    expect(localDueToUtc('2026-11-03T18:00')).toBe('2026-11-04T01:00:00Z');
+  it('uses the offset in force on that date across a clock change', () => {
+    expect(localDueToUtc('2026-10-30T18:00', 'America/Denver')).toBe('2026-10-31T00:00:00Z'); // MDT, UTC-6
+    expect(localDueToUtc('2026-11-03T18:00', 'America/Denver')).toBe('2026-11-04T01:00:00Z'); // MST, UTC-7
   });
   it('rejects text that is not a date', () => {
     expect(localDueToUtc('week 7')).toBeNull();
@@ -108,7 +112,7 @@ describe('POST /api/ai/syllabus: extraction', () => {
     expect(out.class_meetings).toEqual([{ day: 'TUE', start: '09:30', end: '10:45', recurrence: 'weekly' }]);
     expect(out.deliverables).toEqual([
       { title: 'Assignment 1', type: 'assignment', due: '2026-10-21T05:59:00Z', weight_pct: 20, confidence: 0.95 },
-      { title: 'Midterm', type: 'midterm', due: '2026-11-04T01:00:00Z', weight_pct: 30, confidence: 0.9 },
+      { title: 'Midterm', type: 'midterm', due: '2026-10-28T00:00:00Z', weight_pct: 30, confidence: 0.9 },
       { title: 'Final exam', type: 'final', due: null, status: 'TBA', weight_pct: 40, confidence: 0.9 },
       { title: 'Participation', type: 'assignment', due: null, weight_pct: 10, confidence: 0.85 },
     ]);
@@ -163,7 +167,7 @@ describe('POST /api/ai/syllabus: extraction', () => {
     expect(r.statusCode).toBe(200);
     expect((r.body as ExtractedSyllabus).deliverables.map((d) => d.due)).toEqual([
       '2026-10-21T05:59:00Z',
-      '2026-11-04T01:00:00Z',
+      '2026-10-28T00:00:00Z',
       null,
       null,
     ]);

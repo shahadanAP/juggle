@@ -31,13 +31,16 @@ Rules:
 - class_meetings are the regular weekly lectures, labs and tutorials, with 24-hour HH:mm times.`;
 }
 
-/** 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:mm' Calgary time → UTC ISO; null when it can't be read. */
-export function localDueToUtc(dueLocal: string): string | null {
+/**
+ * 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:mm' local time → UTC ISO; null when it can't be read.
+ * Offsets come from the runtime's tz database (Alberta stays on UTC-6 from Nov 2026).
+ */
+export function localDueToUtc(dueLocal: string, zone: string = SYLLABUS_ZONE): string | null {
   const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}:\d{2}))?$/.exec(dueLocal.trim());
   if (!m) return null;
   const time = normaliseHHMM(m[2] ?? DEFAULT_DUE_TIME);
   if (!time) return null;
-  const dt = DateTime.fromISO(`${m[1]}T${time}`, { zone: SYLLABUS_ZONE });
+  const dt = DateTime.fromISO(`${m[1]}T${time}`, { zone });
   if (!dt.isValid) return null;
   return dt.toUTC().toISO({ suppressMilliseconds: true });
 }
