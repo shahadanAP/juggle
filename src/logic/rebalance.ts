@@ -1,7 +1,8 @@
 // Auto-Rebalance: apply a change, keep what must not move, replan the rest, report the difference.
 import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
 import { carriedWork, isCarried } from './carried.js';
-import { applyChange } from './changes.js';
+import { carryTasks } from './carryover.js';
+import { applyChange, markDone } from './changes.js';
 import { diffBlocks } from './diff.js';
 import { freeOfBusy } from './fits.js';
 import { schedulerTasks } from './tasks.js';
@@ -40,8 +41,13 @@ export function rebalance(
 ): { input: PlannerInput; result: RebalanceResult } {
   const next = applyChange(input, change);
   const nowMs = instantMs(now);
-  const carried = carriedWork(next, current, nowMs);
-  const own = current.blocks.filter((b) => !isCarried(b));
+  const blocks = markDone(current.blocks, change);
+  // Carry-over rebuilt from check-ins is planned like any other work. Carried work from elsewhere
+  // (older plans) can't be rebuilt, so it is held on to as it is.
+  const rebuilt = new Set(carryTasks(next, blocks, nowMs).tasks.map((t) => t.id));
+  const isOld = (x: { taskId: string }) => isCarried(x) && !rebuilt.has(x.taskId);
+  const carried = carriedWork(next, { ...current, blocks: blocks.filter(isOld), unplaced: current.unplaced.filter(isOld) }, nowMs);
+  const own = blocks.filter((b) => !isOld(b));
   const locked = [...keptBlocks(next, own, nowMs), ...carried.blocks];
   const planned = buildSchedule(next, { from: now, locked });
   const schedule = { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };

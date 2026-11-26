@@ -60,8 +60,11 @@ function toTask(input: PlannerInput, item: WorkItem): SchedulerTask {
 }
 
 /** Earliest deadline first, then goal priority, then id. */
+export const byDeadline = (a: SchedulerTask, b: SchedulerTask) =>
+  a.dueMs - b.dueMs || a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 export function schedulerTasks(input: PlannerInput): SchedulerTask[] {
   return buildWorkItems(input)
     .map((item) => toTask(input, item))
-    .sort((a, b) => a.dueMs - b.dueMs || a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    .sort(byDeadline);
 }

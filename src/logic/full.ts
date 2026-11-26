@@ -2,6 +2,7 @@
 // in a row, and every hour that doesn't fit reported as unplaced. Locked blocks never move.
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
 import type { Interval } from './busy.js';
+import { carryTasks } from './carryover.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
 import { finishBy } from './collisions.js';
 import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
@@ -9,7 +10,7 @@ import { rankedOptions } from './options.js';
 import { handledHours } from './progress.js';
 import { bySlack, chunksFor, type Chunk } from './slack.js';
 import { studySlots } from './slots.js';
-import { schedulerTasks, type SchedulerTask } from './tasks.js';
+import { byDeadline, schedulerTasks, type SchedulerTask } from './tasks.js';
 import { deadlineText, instantMs, localDateOf, toIso, zoneOf } from './time.js';
 
 const MAX_PER_TASK_PER_DAY = 2;
@@ -58,13 +59,19 @@ export function startDraft(input: PlannerInput, fromMs: number, untilMs: number,
 }
 
 /** Every block still to place, least slack first. Hours already handled by locked blocks are left out. */
-export function chunksToPlace(input: PlannerInput, draft: Draft, tasks: SchedulerTask[], from: ISODateTime): Chunk[] {
+export function chunksToPlace(
+  input: PlannerInput,
+  draft: Draft,
+  tasks: SchedulerTask[],
+  from: ISODateTime,
+  carried: ReadonlySet<string>,
+): Chunk[] {
   const free = draft.grid.cells.filter((_, i) => !draft.grid.taken[i]);
   const ends = finishBy(input, tasks);
   const kept = [...draft.blocks];
   return tasks
     .flatMap((task) => {
-      const handled = handledHours(input, kept, task.id, instantMs(from));
+      const handled = handledHours(input, kept, task.id, instantMs(from), carried);
       const minutes = gridMinutes(gridMinutes(task.hours) / 60 - handled);
       return chunksFor(free, task, chunkSizes(minutes, task.chunkMin), ends.get(task.id) ?? task.dueMs);
     })
@@ -115,9 +122,11 @@ const byStart = (a: PlanBlock, b: PlanBlock) =>
 
 export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; locked?: PlanBlock[] }): ScheduleResult {
   const fromMs = instantMs(opts.from);
-  const tasks = tasksFrom(input, fromMs);
+  const locked = opts.locked ?? [];
+  const carry = carryTasks(input, locked, fromMs);
+  const tasks = [...tasksFrom(input, fromMs), ...carry.tasks.filter((t) => t.dueMs > fromMs)].sort(byDeadline);
   const untilMs = Math.max(fromMs, ...tasks.map((t) => t.dueMs));
-  const draft = startDraft(input, fromMs, untilMs, opts.locked ?? []);
+  const draft = startDraft(input, fromMs, untilMs, locked);
   const maxDayHours = input.profile.maxFlexHoursPerDay;
   const ends = finishBy(input, tasks);
   const rules = (spread: boolean, start: (t: SchedulerTask) => number, early = true) => (t: SchedulerTask) => ({
@@ -128,7 +137,7 @@ export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; lo
   });
   // No room in the window: pull forward up to two lead windows, then allow more than two blocks of a
   // task a day, then use a crowded due day itself rather than leave hours unplaced.
-  const left = placeAll(draft, chunksToPlace(input, draft, tasks, opts.from), [
+  const left = placeAll(draft, chunksToPlace(input, draft, tasks, opts.from, carry.carried), [
     rules(true, (t) => t.windowStartMs),
     rules(true, (t) => t.extendedStartMs),
     rules(false, (t) => t.extendedStartMs),
