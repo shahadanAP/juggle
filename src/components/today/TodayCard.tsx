@@ -154,7 +154,7 @@ function TodayView({ state }: { state: UserState }) {
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-brand-800/30 bg-paper-raised shadow-float">
       {/* The pen-blue band: the one region on Home that belongs to today. */}
-      <div className="planner-grid relative bg-brand-700 px-4 pt-4 pb-5 text-white sm:px-6 sm:pt-5 sm:pb-6">
+      <div className="planner-grid on-brand relative bg-brand-700 px-4 pt-4 pb-5 text-white sm:px-6 sm:pt-5 sm:pb-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-brand-100">{greeting(now, tz)}. Here&apos;s your day.</p>

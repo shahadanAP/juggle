@@ -78,7 +78,7 @@ export function RetroScreen({ state }: { state: UserState }) {
     <div className="space-y-6">
       {header}
       <Reveal as="section" aria-labelledby="retro-hours" className="overflow-hidden rounded-panel border border-line bg-paper-raised shadow-card">
-        <div className="planner-grid bg-brand-700 px-5 py-3 text-white sm:px-6">
+        <div className="planner-grid on-brand bg-brand-700 px-5 py-3 text-white sm:px-6">
           <h2 id="retro-hours" className="font-display text-lg font-semibold">
             Hours
           </h2>
