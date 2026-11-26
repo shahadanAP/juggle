@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import type { PlanBlock, PlannerInput } from '../../types';
+import { countedShare } from '../progress';
+import { instantMs } from '../time';
+import { student } from './fixtures';
+
+const NOW = instantMs('2026-10-20T18:00:00Z');
+
+const block = (over: Partial<PlanBlock> = {}): PlanBlock => ({
+  id: 'prep:d1#1',
+  taskId: 'prep:d1',
+  title: 'Midterm prep',
+  kind: 'study',
+  start: '2026-10-19T15:00:00Z', // yesterday
+  end: '2026-10-19T16:00:00Z',
+  pinned: false,
+  done: false,
+  ...over,
+});
+
+const ahead = { start: '2026-10-21T15:00:00Z', end: '2026-10-21T16:00:00Z' };
+
+const checkedIn = (answer: 'done' | 'partly' | 'not_done'): PlannerInput =>
+  student({ checkins: [{ date: '2026-10-19', results: { 'prep:d1#1': answer } }] });
+
+const reviewed = (answer: 'done' | 'partial' | 'skipped'): PlannerInput =>
+  student({ weeklyReviews: [{ weekStart: '2026-10-19', results: { 'prep:d1#1': answer }, actualHours: {} }] });
+
+describe('countedShare', () => {
+  it('counts nothing for a block that is over with no answer', () => {
+    expect(countedShare(student(), block(), NOW)).toBe(0);
+  });
+
+  it('counts a block that is still ahead or in progress as planned', () => {
+    expect(countedShare(student(), block(ahead), NOW)).toBe(1);
+    const running = { start: '2026-10-20T17:30:00Z', end: '2026-10-20T18:30:00Z' };
+    expect(countedShare(student(), block(running), NOW)).toBe(1);
+  });
+
+  it('counts a block the student confirmed', () => {
+    expect(countedShare(student(), block({ done: true }), NOW)).toBe(1);
+    expect(countedShare(checkedIn('done'), block(), NOW)).toBe(1);
+    expect(countedShare(reviewed('done'), block(), NOW)).toBe(1);
+  });
+
+  it('counts half of a block that was partly done', () => {
+    expect(countedShare(checkedIn('partly'), block(), NOW)).toBe(0.5);
+    expect(countedShare(reviewed('partial'), block(), NOW)).toBe(0.5);
+  });
+
+  it('counts nothing for a block answered as not done, even one still ahead', () => {
+    expect(countedShare(checkedIn('not_done'), block(ahead), NOW)).toBe(0);
+    expect(countedShare(reviewed('skipped'), block(), NOW)).toBe(0);
+  });
+
+  it('believes a "done" answer over an earlier "not done"', () => {
+    const input = { ...checkedIn('not_done'), weeklyReviews: reviewed('done').weeklyReviews };
+    expect(countedShare(input, block(), NOW)).toBe(1);
+  });
+});
