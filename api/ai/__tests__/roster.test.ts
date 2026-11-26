@@ -14,7 +14,10 @@ vi.mock('@google/genai', () => ({
     models = { generateContent };
   },
 }));
-vi.mock('../_lib/db.js', () => ({ verifyAccessToken }));
+vi.mock('../_lib/db.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../_lib/db.js')>()),
+  verifyAccessToken,
+}));
 
 type Params = {
   contents: { parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] }[];

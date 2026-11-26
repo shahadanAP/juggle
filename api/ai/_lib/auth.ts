@@ -1,7 +1,7 @@
 // Who is calling? A signed-in student (Supabase access token) or, where allowed, the demo.
 import type { VercelRequest } from '@vercel/node';
-import { verifyAccessToken } from './db.js';
-import { HttpError } from './http.js';
+import { DbError, verifyAccessToken } from './db.js';
+import { HttpError, logError } from './http.js';
 import { MESSAGES } from './messages.js';
 
 export interface Caller {
@@ -16,11 +16,22 @@ export function bearer(req: VercelRequest): string | null {
   return match ? match[1] : null;
 }
 
-/** No token → null (demo mode). A token that doesn't verify → 401. */
-export async function getCaller(req: VercelRequest): Promise<Caller | null> {
+/**
+ * No token → null (demo mode). A token that doesn't verify → 401.
+ * With `failOpen`, a Supabase outage is logged and treated as an uncounted caller (null) instead
+ * of an error, so syllabus and explain keep working (limits are skipped during the outage).
+ */
+export async function getCaller(req: VercelRequest, opts: { failOpen?: boolean } = {}): Promise<Caller | null> {
   const jwt = bearer(req);
   if (!jwt) return null;
-  const userId = await verifyAccessToken(jwt);
+  let userId: string | null;
+  try {
+    userId = await verifyAccessToken(jwt);
+  } catch (err) {
+    if (!opts.failOpen || !(err instanceof DbError)) throw err;
+    logError('auth', err);
+    return null;
+  }
   if (!userId) throw new HttpError(401, MESSAGES.signInAgain);
   return { userId };
 }

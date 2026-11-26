@@ -30,10 +30,18 @@ function check<T>(result: { data: T; error: unknown }): T {
   return result.data;
 }
 
-/** The user id for a Supabase access token, or null when the token isn't valid. */
+/**
+ * The user id for a Supabase access token, or null when the token isn't valid (a 4xx from auth).
+ * Throws DbError when Supabase can't be reached, so callers can tell an outage from a bad token.
+ */
 export async function verifyAccessToken(jwt: string): Promise<string | null> {
   const { data, error } = await getDb().auth.getUser(jwt);
-  return error || !data?.user?.id ? null : data.user.id;
+  if (error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && status >= 400 && status < 500) return null;
+    throw new DbError();
+  }
+  return data?.user?.id ?? null;
 }
 
 /** The user's plan from `subscriptions` (written only by the server). No row = free. */

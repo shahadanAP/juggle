@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtractedSyllabus } from '../../../src/types/index.js';
+import { DbError } from '../_lib/db.js';
 import { MESSAGES } from '../_lib/messages.js';
 import { localDueToUtc } from '../_lib/syllabus.js';
 import handler from '../syllabus.js';
@@ -218,5 +219,73 @@ describe('POST /api/ai/syllabus: extraction', () => {
     const r = await pending;
     expect(r.statusCode).toBe(504);
     expect(r.body).toEqual({ error: MESSAGES.syllabusTimeout });
+  });
+});
+
+// ---------- free-plan limits (Task 5) ----------
+
+const db = vi.hoisted(() => ({
+  verifyAccessToken: vi.fn(),
+  getTier: vi.fn(),
+  getUsageCount: vi.fn(),
+  setUsageCount: vi.fn(),
+}));
+vi.mock('../_lib/db.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../_lib/db.js')>()),
+  ...db,
+}));
+
+describe('POST /api/ai/syllabus: free-plan limits', () => {
+  async function callAs(body: unknown, token: string) {
+    const r = fakeRes();
+    await handler(fakeReq({ method: 'POST', headers: { authorization: `Bearer ${token}` }, body }), r.res);
+    return r;
+  }
+
+  beforeEach(() => {
+    delete process.env.PILOT_UNLOCK;
+    db.verifyAccessToken.mockReset().mockImplementation(async (jwt: string) => (jwt === 'good-token' ? 'user-1' : null));
+    db.getTier.mockReset().mockResolvedValue('free');
+    db.getUsageCount.mockReset().mockResolvedValue(0);
+    db.setUsageCount.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('counts a successful read for a signed-in student', async () => {
+    generateContent.mockResolvedValue(reply(modelOutput));
+    const r = await callAs({ text: 'x' }, 'good-token');
+    expect(r.statusCode).toBe(200);
+    expect(db.setUsageCount).toHaveBeenCalledWith('user-1', expect.stringMatching(/^\d{4}-(winter|spring|fall)$/), 'syllabus', 1);
+  });
+
+  it('answers 429 with the manual-path message once 5 are used this term, without calling Gemini', async () => {
+    db.getUsageCount.mockResolvedValue(5);
+    const r = await callAs({ text: 'x' }, 'good-token');
+    expect(r.statusCode).toBe(429);
+    expect(r.body).toEqual({ error: MESSAGES.syllabusLimit });
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('does not count a read that failed', async () => {
+    generateContent.mockResolvedValue(reply('not json'));
+    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(422);
+    expect(db.setUsageCount).not.toHaveBeenCalled();
+  });
+
+  it('rejects a token that does not verify', async () => {
+    expect((await callAs({ text: 'x' }, 'expired')).statusCode).toBe(401);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('keeps working, uncounted, when Supabase cannot be reached', async () => {
+    db.verifyAccessToken.mockRejectedValue(new DbError());
+    generateContent.mockResolvedValue(reply(modelOutput));
+    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(200);
+    expect(db.setUsageCount).not.toHaveBeenCalled();
+  });
+
+  it('never touches the counters in the demo (no token)', async () => {
+    generateContent.mockResolvedValue(reply(modelOutput));
+    expect((await call({ text: 'x' })).statusCode).toBe(200);
+    expect(db.getUsageCount).not.toHaveBeenCalled();
   });
 });
