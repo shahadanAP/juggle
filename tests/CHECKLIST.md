@@ -61,7 +61,7 @@ Every ❌ gets a GitHub issue using the template at the bottom, with the owner t
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | D1 | Red week with ⚡ | Demo (Priya): look at week 9 (Oct 26) on the Crunch Radar | Week 9 is a crunch week (red + text) with a ⚡ same-day flag on Oct 30 | Abdul, Shahadan | ✅ | | |
 | D2 | "est." on future weeks | Look at weeks after week 8 | Weeks with projected shifts are marked "est." | Shahadan | ✅ | | |
-| D3 | See fixes | Tap "See fixes" on the red week | Concrete suggestions (e.g. start a prep earlier) with hours moved; applying one updates the radar | Abdul, Shahadan | ❌ (issue) | | |
+| D3 | See fixes | Tap "See fixes" on the red week | Concrete suggestions (e.g. start a prep earlier) with hours moved; applying one updates the radar | Abdul, Shahadan | ❌ see Bugs found | | |
 | D4 | Add event → diff | Add a 3 h event on top of a study block this week | A list of exactly what moved (from → to) appears | Abdul, Shahadan | ✅ | | |
 | D5 | Streamed explanation | Watch the explanation after D4 | 1–3 plain sentences appear (streaming in, or a quick template); never mentions grades or job offers | Aniruddha | ✅ template | | |
 | D6 | Undo is exact | Tap Undo after D4 | Plan is exactly as before: same blocks, same times | Abdul, Shahadan | ✅ | | |
@@ -129,6 +129,14 @@ Every ❌ gets a GitHub issue using the template at the bottom, with the owner t
 | Sun | | | | | |
 
 Send Bryan the Sunday pass rate for the blog, together with the automated test numbers.
+
+## Bugs found
+
+**D3 (Thu, Abdul, `suggestFixes`):** in the demo, "See fixes" for week 14 offers "Start ENTI 333 Final
+exam prep in week 13 (moves 0.5 h)", but Apply answers "Week 13 has no free study time left for this."
+The radar shows week 13 at 67 %, but it was Thursday evening, so most of that week was already past.
+The suggestion seems to count time that has already gone; it may need the current time, or should
+skip the current week. Nothing breaks and the message is calm, but it offers a fix that can't work.
 
 ## Bug report template (copy into a new GitHub issue)
 
