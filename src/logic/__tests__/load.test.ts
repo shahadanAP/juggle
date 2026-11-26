@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PlannerInput } from '../../types';
-import { prepHours, upkeepHours, weightFactor } from '../demand';
+import { buildWorkItems, prepHours, rampDays, upkeepHours, weightFactor } from '../demand';
 import { weeklyCapacity } from '../index';
 import { course, deliverable, shift, student } from './fixtures';
 
 const NORMAL_WEEK = '2026-09-14'; // week 3
+
+const itemFor = (input: PlannerInput, taskId: string) => buildWorkItems(input).find((i) => i.taskId === taskId);
+
+const sum = (days: { hours: number }[]) => days.reduce((a, d) => a + d.hours, 0);
 
 /** A student with no classes, work or protected time, so one thing can be measured at a time. */
 const bare = (over: Partial<PlannerInput> = {}) =>
@@ -111,5 +115,41 @@ describe('demand', () => {
     const hard = course({ difficulty: 'hard', targetBand: 'A' });
     const d = deliverable({ type: 'project', weightPct: 30, userSharePct: 25 });
     expect(prepHours(student({ pace: { project: 1.5 } }), hard, d)).toBeCloseTo(6 * 2 * 1.3 * 1.2 * 1.5 * 0.25, 10);
+  });
+
+  it('ramps up linearly: about 73% of a 14-day window falls in the last 7 days', () => {
+    const days = rampDays('2026-10-28', 14, 8);
+    expect(days).toHaveLength(14);
+    expect(days[0].date).toBe('2026-10-14');
+    expect(days[13].date).toBe('2026-10-27');
+    expect(sum(days)).toBeCloseTo(8, 10);
+    expect(sum(days.slice(7)) / 8).toBeCloseTo(0.733, 3);
+  });
+
+  it('moves hours from before the term onto the first day', () => {
+    const input = bare({ courses: [course({ deliverables: [deliverable({ due: '2026-09-04T18:00:00Z' })] })] });
+    const item = itemFor(input, 'prep:d1')!;
+    expect(item.days.every((d) => d.date >= '2026-08-31')).toBe(true);
+    expect(sum(item.days)).toBeCloseTo(item.hours, 10);
+  });
+
+  it('plans a TBA exam for the end of term and labels it', () => {
+    const tba = deliverable({ due: null, status: 'TBA', type: 'final' });
+    const item = itemFor(bare({ courses: [course({ deliverables: [tba] })] }), 'prep:d1')!;
+    expect(item.dueDate).toBe('2026-12-18');
+    expect(item.label).toBe('FNCE 341 Midterm (TBA)');
+  });
+
+  it('skips finished items and items with no date', () => {
+    const input = bare({
+      courses: [course({ deliverables: [deliverable({ status: 'done' }), deliverable({ id: 'd2', due: null })] })],
+    });
+    expect(buildWorkItems(input).filter((i) => i.kind === 'prep')).toEqual([]);
+  });
+
+  it('plans a rolling item without a date', () => {
+    const rolling = deliverable({ due: null, softDeadline: true });
+    const item = itemFor(bare({ courses: [course({ deliverables: [rolling] })] }), 'prep:d1')!;
+    expect(item.dueDate).toBe('2026-09-21');
   });
 });
