@@ -187,6 +187,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
   const header = (
     <PageHeader
       kicker="Crunch Radar"
+      icon="chart"
       title="Your semester, week by week"
       lead={
         input
@@ -246,7 +247,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
   const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
 
   const firstAhead = aheadWeeks[0]?.weekStart;
-  const renderRow = (week: WeekLoad) => {
+  const renderRow = (week: WeekLoad, i: number) => {
     const timing = weekTiming(week.weekStart, currentWeekStart);
     const canFix = week.status === 'red' && timing !== 'past';
     const open = openWeeks.has(week.weekStart);
@@ -262,6 +263,8 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
         onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
         showMessageLink={canFix && hasJob}
         labelLine={week.weekStart === firstAhead}
+        courses={input.courses}
+        revealDelay={Math.min(i, 3) * 70}
         fixPanel={
           canFix && open ? (
             <FixList
@@ -291,7 +294,7 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
         <section aria-labelledby="radar-weeks-title">
           <div className="mb-4 space-y-2">
-            <h2 id="radar-weeks-title" className="text-lg font-semibold text-ink">
+            <h2 id="radar-weeks-title" className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
               Week by week
             </h2>
             <RadarLegend />

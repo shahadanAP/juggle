@@ -1,4 +1,4 @@
-import { Banner, Button, ButtonLink, Icon } from '../ui';
+import { Banner, Button, ButtonLink, Icon, type IconName } from '../ui';
 import { formatHours, formatWeekLabel } from '../../lib/format';
 import type { FixSuggestion, ISODate, ScheduleResult, WeekLoad } from '../../types';
 import { fixKey, isActionableFix, pinnedHoursInWeek } from './applyFix';
@@ -27,16 +27,28 @@ function targetLabel(fix: FixSuggestion, weeksByStart: Map<ISODate, WeekLoad>): 
   return w ? formatWeekLabel(w.weekNumber, w.weekStart) : `the week of ${fix.toWeekStart}`;
 }
 
+/** A soft round tile with a line icon, so each suggestion reads at a glance. */
+function FixIcon({ name, tone }: { name: IconName; tone: string }) {
+  return (
+    <span aria-hidden="true" className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}>
+      <Icon name={name} size={18} />
+    </span>
+  );
+}
+
 function Guidance({ text }: { text: string }) {
   return (
-    <li className="rounded-control border border-line bg-paper px-3 py-3">
-      <p className="text-sm text-ink">{text}</p>
-      <p className="mt-1 text-sm text-ink-soft">
-        This week lists the unplaced hours with ranked options, like trimming a goal or asking to swap a shift.
-      </p>
-      <ButtonLink to="/week" variant="ghost" size="sm" className="mt-1 -ml-3.5" icon={<Icon name="calendar" size={16} />}>
-        See options on This week
-      </ButtonLink>
+    <li className="flex items-start gap-3 rounded-card border border-line bg-paper-raised px-3 py-3 shadow-card">
+      <FixIcon name="compare" tone="bg-course-lilac text-course-lilac-fg" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-ink">{text}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          This week lists the unplaced hours with ranked options, like trimming a goal or asking to swap a shift.
+        </p>
+        <ButtonLink to="/week" variant="ghost" size="sm" className="mt-1 -ml-3.5" icon={<Icon name="calendar" size={16} />}>
+          See options on This week
+        </ButtonLink>
+      </div>
     </li>
   );
 }
@@ -65,8 +77,11 @@ export function FixList({
   }
 
   return (
-    <div id={id} className="mt-3 border-t border-line pt-4">
-      <h4 className="text-sm font-semibold text-ink">Ways to start earlier</h4>
+    <div id={id} className="mt-4 rounded-card bg-paper-sunk/60 p-3 sm:p-4">
+      <h4 className="flex items-center gap-2 font-display text-base font-semibold text-ink">
+        <Icon name="sparkle" size={18} className="shrink-0 text-brand-700" />
+        Ways to start earlier
+      </h4>
       {fixes.length === 0 ? (
         <ul className="mt-2">
           <Guidance text="No earlier week has room for this week's prep." />
@@ -86,8 +101,12 @@ export function FixList({
             const targetShort = targetWeek ? `Week ${targetWeek.weekNumber}` : 'that week';
             const justApplied = status?.kind === 'applied';
             return (
-              <li key={key} className="rounded-control border border-line bg-paper px-3 py-3">
+              <li key={key} className="rounded-card border border-line bg-paper-raised px-3 py-3 shadow-card">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <FixIcon
+                    name={justApplied || pinned > 0 ? 'check' : 'arrow-left'}
+                    tone={justApplied || pinned > 0 ? 'bg-ok-bg text-ok' : 'bg-course-sky text-course-sky-fg'}
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-ink">{fix.text}</p>
                     <p className="nums mt-0.5 text-sm text-ink-soft">

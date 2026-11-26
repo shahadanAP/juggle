@@ -216,7 +216,8 @@ describe('Crunch Radar', () => {
     const badge = within(red).getByText('Overloaded').closest('[data-status]')!;
     expect(badge).toHaveAttribute('data-status', 'red');
     expect(badge.querySelector('svg')).not.toBeNull();
-    expect(within(red).getByText('113%')).toBeInTheDocument();
+    // The % counts up on screen; screen readers (and this test) read the final value.
+    expect(within(red).getByText('113%', { selector: '.sr-only' })).toBeInTheDocument();
     expect(within(red).getByText('45 h needed / 40 h free')).toBeInTheDocument();
     expect(within(red).getByRole('img', { name: /113% of free time: 13% more than fits/ })).toBeInTheDocument();
     expect(within(red).getByTestId('load-overflow')).toBeInTheDocument();
@@ -268,7 +269,8 @@ describe('Crunch Radar', () => {
   it('lists topItems under red weeks only', () => {
     const { container } = renderRadar();
     const red = row(container, '2026-10-12');
-    expect(within(red).getByText('FNCE 341 Midterm')).toBeInTheDocument();
+    // Course items wear their course colour, and always name the course too.
+    expect(within(red).getByText('FNCE 341 Midterm')).toHaveClass('bg-course-sky');
     expect(within(red).getByText('3 applications')).toBeInTheDocument();
     expect(screen.queryByText('Hidden amber item')).not.toBeInTheDocument();
     expect(screen.queryByText('Hidden green item')).not.toBeInTheDocument();
