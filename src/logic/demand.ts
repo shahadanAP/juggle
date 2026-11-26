@@ -1,0 +1,193 @@
+// Hours of work the semester needs, one item per task, spread over local calendar days.
+// Task ids are the ones the schedulers use: prep:<deliverableId>, upkeep:<courseId>:<weekStart>,
+// app:<applicationId>, buffer:<weekStart>.
+import type {
+  ApplicationTask,
+  Course,
+  Deliverable,
+  DeliverableType,
+  ISODate,
+  ISODateTime,
+  PaceKey,
+  PlannerInput,
+} from '../types';
+import { addDays, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
+
+const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
+const TARGET: Record<Course['targetBand'], number> = { A: 1.2, B: 1.0, C: 0.8 };
+const BASE_PREP_H: Record<DeliverableType, number> = {
+  quiz: 1,
+  assignment: 2,
+  case_report: 4,
+  project: 6,
+  midterm: 4,
+  final: 5,
+};
+const LEAD_DAYS: Record<DeliverableType, number> = {
+  quiz: 4,
+  assignment: 7,
+  midterm: 14,
+  case_report: 21,
+  project: 21,
+  final: 21,
+};
+const UPKEEP_H_PER_CREDIT = 0.55;
+const WEEKLY_LEAD_DAYS = 7;
+const BREAK_UPKEEP_FACTOR = 0.3;
+const APPLICATION_LEAD_DAYS = 7;
+const RECRUITING_BUFFER_H = 3;
+const ROLLING_DAYS = 21;
+const SUBMITTED_STAGES: ReadonlySet<ApplicationTask['stage']> = new Set(['applied', 'offer', 'rejected']);
+
+export type WorkKind = 'prep' | 'upkeep' | 'application' | 'buffer';
+
+export interface WorkItem {
+  taskId: string;
+  kind: WorkKind;
+  label: string;
+  hours: number;
+  dueDate: ISODate; // the spread ends the day before this date
+  dueAt: ISODateTime | null; // exact deadline; null = the start of dueDate
+  leadDays: number; // the work window opens this many days before dueDate
+  deliverableType?: DeliverableType; // prep only
+  days: { date: ISODate; hours: number }[];
+}
+
+const paceFor = (input: PlannerInput, key: PaceKey) => input.pace[key] ?? 1;
+
+/** Heavier assessments need more prep: weight ÷ 15, between 0.5 and 3. */
+export function weightFactor(weightPct: number): number {
+  return Math.min(3, Math.max(0.5, weightPct / 15));
+}
+
+/** Weekly reading and review for one course (30% of it in break weeks). */
+export function upkeepHours(input: PlannerInput, course: Course, weekStart: ISODate): number {
+  const hours =
+    course.credits * UPKEEP_H_PER_CREDIT * DIFFICULTY[course.difficulty] * TARGET[course.targetBand] * paceFor(input, 'upkeep');
+  return isBreakWeek(input, weekStart) ? hours * BREAK_UPKEEP_FACTOR : hours;
+}
+
+/** Total preparation for one deliverable. */
+export function prepHours(input: PlannerInput, course: Course, d: Deliverable): number {
+  return (
+    BASE_PREP_H[d.type] *
+    weightFactor(d.weightPct) *
+    DIFFICULTY[course.difficulty] *
+    TARGET[course.targetBand] *
+    paceFor(input, d.type) *
+    ((d.userSharePct ?? 100) / 100)
+  );
+}
+
+/** Keeps a day inside the term, so work outside it is counted on the first or last day, never lost. */
+function inTerm(input: PlannerInput, date: ISODate): ISODate {
+  if (date < input.semesterStart) return input.semesterStart;
+  return date > input.semesterEnd ? input.semesterEnd : date;
+}
+
+/** Linear ramp over the `lead` days before the due date: day i of 1..lead gets i / (1 + 2 + ... + lead). */
+export function rampDays(dueDate: ISODate, lead: number, hours: number): WorkItem['days'] {
+  const total = (lead * (lead + 1)) / 2;
+  return Array.from({ length: lead }, (_, k) => ({
+    date: addDays(dueDate, k - lead),
+    hours: (hours * (k + 1)) / total,
+  }));
+}
+
+/** The date a deliverable's work is planned towards, or null when it isn't scheduled at all. */
+function deliverableDueDate(input: PlannerInput, d: Deliverable): ISODate | null {
+  if (d.status === 'done') return null;
+  if (d.status === 'TBA') return input.semesterEnd;
+  if (d.due) return localDateOf(d.due, zoneOf(input));
+  return d.softDeadline ? addDays(input.semesterStart, ROLLING_DAYS) : null;
+}
+
+function prepItems(input: PlannerInput): WorkItem[] {
+  return input.courses.flatMap((course) =>
+    course.deliverables.flatMap((d): WorkItem[] => {
+      const dueDate = deliverableDueDate(input, d);
+      if (dueDate === null) return [];
+      const hours = prepHours(input, course, d);
+      return [
+        {
+          taskId: `prep:${d.id}`,
+          kind: 'prep',
+          label: `${course.code} ${d.title}${d.status === 'TBA' ? ' (TBA)' : ''}`,
+          hours,
+          dueDate,
+          dueAt: d.status === 'TBA' ? null : d.due,
+          leadDays: LEAD_DAYS[d.type],
+          deliverableType: d.type,
+          days: rampDays(dueDate, LEAD_DAYS[d.type], hours).map((day) => ({ ...day, date: inTerm(input, day.date) })),
+        },
+      ];
+    }),
+  );
+}
+
+function upkeepItems(input: PlannerInput): WorkItem[] {
+  return termWeeks(input).flatMap((week) =>
+    input.courses.map((course): WorkItem => {
+      const hours = upkeepHours(input, course, week);
+      return {
+        taskId: `upkeep:${course.id}:${week}`,
+        kind: 'upkeep',
+        label: `${course.code} weekly coursework`,
+        hours,
+        dueDate: addDays(week, WEEKLY_LEAD_DAYS),
+        dueAt: null,
+        leadDays: WEEKLY_LEAD_DAYS,
+        days: [{ date: inTerm(input, week), hours }],
+      };
+    }),
+  );
+}
+
+/** Applications not yet sent, spread evenly over the week before the deadline. */
+function applicationItems(input: PlannerInput): WorkItem[] {
+  return input.applications
+    .filter((a) => !SUBMITTED_STAGES.has(a.stage) && !a.submittedAt)
+    .map((a): WorkItem => {
+      const dueDate = a.deadline
+        ? localDateOf(a.deadline, zoneOf(input))
+        : addDays(input.semesterStart, ROLLING_DAYS);
+      const hours = a.hours * paceFor(input, 'application');
+      return {
+        taskId: `app:${a.id}`,
+        kind: 'application',
+        label: `${a.company} application`,
+        hours,
+        dueDate,
+        dueAt: a.deadline || null,
+        leadDays: APPLICATION_LEAD_DAYS,
+        days: Array.from({ length: APPLICATION_LEAD_DAYS }, (_, k) => ({
+          date: inTerm(input, addDays(dueDate, k - APPLICATION_LEAD_DAYS)),
+          hours: hours / APPLICATION_LEAD_DAYS,
+        })),
+      };
+    });
+}
+
+/** Weekly recruiting time (networking, searching) while a career goal is running. */
+function bufferItems(input: PlannerInput): WorkItem[] {
+  const ends = input.goals.filter((g) => g.type === 'career').map((g) => g.endDate);
+  if (ends.length === 0) return [];
+  const lastEnd = ends.reduce((a, b) => (a > b ? a : b));
+  return termWeeks(input)
+    .filter((week) => week <= lastEnd)
+    .map((week) => ({
+      taskId: `buffer:${week}`,
+      kind: 'buffer',
+      label: 'Recruiting time',
+      hours: RECRUITING_BUFFER_H,
+      dueDate: addDays(week, WEEKLY_LEAD_DAYS),
+      dueAt: null,
+      leadDays: WEEKLY_LEAD_DAYS,
+      days: [{ date: inTerm(input, week), hours: RECRUITING_BUFFER_H }],
+    }));
+}
+
+/** Every piece of work in the semester. Hours carried over from check-ins arrive with Task 5. */
+export function buildWorkItems(input: PlannerInput): WorkItem[] {
+  return [...prepItems(input), ...upkeepItems(input), ...applicationItems(input), ...bufferItems(input)];
+}

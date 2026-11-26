@@ -1,0 +1,486 @@
+{
+  "semesterStart": "2026-08-31",
+  "semesterEnd": "2026-12-18",
+  "breakWeeks": [
+    "2026-11-09"
+  ],
+  "profile": {
+    "timezone": "America/Edmonton",
+    "sleepStart": "23:00",
+    "sleepEnd": "07:00",
+    "livingTimeH": 21,
+    "socialReserveH": 7,
+    "commuteH": 5,
+    "slack": 0.1,
+    "maxFlexHoursPerDay": 6,
+    "intlWorkCap": false,
+    "preferredStudyStart": "08:00",
+    "preferredStudyEnd": "22:00",
+    "notifications": {
+      "email": true,
+      "crunch": true,
+      "deadlines": true,
+      "weeklyReview": true
+    }
+  },
+  "goals": [
+    {
+      "id": "ref-goal-apps",
+      "type": "career",
+      "title": "10 applications by Nov 30",
+      "target": "10 applications",
+      "priority": 1,
+      "endDate": "2026-11-30"
+    },
+    {
+      "id": "ref-goal-gpa",
+      "type": "academic",
+      "title": "A average this term",
+      "target": "A in every course",
+      "priority": 2,
+      "endDate": "2026-12-18"
+    }
+  ],
+  "courses": [
+    {
+      "id": "ref1",
+      "code": "REF 101",
+      "name": "Reference Course 1",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "08:00",
+          "end": "09:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "08:00",
+          "end": "09:15",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "ref1-mid",
+          "courseId": "ref1",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-28T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref1-final",
+          "courseId": "ref1",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-10T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref1-case",
+          "courseId": "ref1",
+          "title": "Case report",
+          "type": "case_report",
+          "due": "2026-10-01T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref1-part",
+          "courseId": "ref1",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "ref2",
+      "code": "REF 102",
+      "name": "Reference Course 2",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "09:30",
+          "end": "10:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "ref2-mid",
+          "courseId": "ref2",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-29T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref2-final",
+          "courseId": "ref2",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-11T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref2-case",
+          "courseId": "ref2",
+          "title": "Case report",
+          "type": "case_report",
+          "due": "2026-10-31T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref2-part",
+          "courseId": "ref2",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "ref3",
+      "code": "REF 103",
+      "name": "Reference Course 3",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "11:00",
+          "end": "12:15",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "11:00",
+          "end": "12:15",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "ref3-mid",
+          "courseId": "ref3",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-30T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref3-final",
+          "courseId": "ref3",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-12T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref3-case",
+          "courseId": "ref3",
+          "title": "Case report",
+          "type": "case_report",
+          "due": "2026-10-31T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref3-part",
+          "courseId": "ref3",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "ref4",
+      "code": "REF 104",
+      "name": "Reference Course 4",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "TUE",
+          "start": "12:30",
+          "end": "13:45",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "THU",
+          "start": "12:30",
+          "end": "13:45",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "ref4-mid",
+          "courseId": "ref4",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-10-31T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref4-final",
+          "courseId": "ref4",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-14T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref4-case",
+          "courseId": "ref4",
+          "title": "Case report",
+          "type": "case_report",
+          "due": "2026-11-19T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref4-part",
+          "courseId": "ref4",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    },
+    {
+      "id": "ref5",
+      "code": "REF 105",
+      "name": "Reference Course 5",
+      "credits": 3,
+      "difficulty": "normal",
+      "targetBand": "A",
+      "classMeetings": [
+        {
+          "day": "MON",
+          "start": "10:00",
+          "end": "11:00",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "WED",
+          "start": "10:00",
+          "end": "11:00",
+          "recurrence": "weekly"
+        },
+        {
+          "day": "FRI",
+          "start": "10:00",
+          "end": "11:00",
+          "recurrence": "weekly"
+        }
+      ],
+      "deliverables": [
+        {
+          "id": "ref5-mid",
+          "courseId": "ref5",
+          "title": "Midterm",
+          "type": "midterm",
+          "due": "2026-11-01T00:00:00Z",
+          "weightPct": 30,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref5-final",
+          "courseId": "ref5",
+          "title": "Final exam",
+          "type": "final",
+          "due": "2026-12-17T15:00:00Z",
+          "weightPct": 40,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref5-case",
+          "courseId": "ref5",
+          "title": "Case report",
+          "type": "case_report",
+          "due": "2026-11-26T05:59:00Z",
+          "weightPct": 15,
+          "status": "scheduled"
+        },
+        {
+          "id": "ref5-part",
+          "courseId": "ref5",
+          "title": "Participation",
+          "type": "assignment",
+          "due": null,
+          "weightPct": 15,
+          "status": "scheduled"
+        }
+      ]
+    }
+  ],
+  "shiftPatterns": [
+    {
+      "day": "WED",
+      "start": "17:00",
+      "end": "21:00",
+      "recurrence": "weekly",
+      "jobLabel": "Retail",
+      "offCampus": true
+    },
+    {
+      "day": "FRI",
+      "start": "17:00",
+      "end": "20:00",
+      "recurrence": "weekly",
+      "jobLabel": "Retail",
+      "offCampus": true
+    },
+    {
+      "day": "SAT",
+      "start": "09:00",
+      "end": "17:00",
+      "recurrence": "weekly",
+      "jobLabel": "Retail",
+      "offCampus": true
+    }
+  ],
+  "shifts": [],
+  "protectedBlocks": [
+    {
+      "id": "ref-prot-sun",
+      "label": "Sunday family time",
+      "day": "SUN",
+      "start": "14:00",
+      "end": "20:00",
+      "recurrence": "weekly"
+    }
+  ],
+  "applications": [
+    {
+      "id": "ref-app-1",
+      "company": "Reference Employer 1",
+      "role": "Summer Internship",
+      "deadline": "2026-09-26T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-2",
+      "company": "Reference Employer 2",
+      "role": "Summer Internship",
+      "deadline": "2026-10-10T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-3",
+      "company": "Reference Employer 3",
+      "role": "Summer Internship",
+      "deadline": "2026-10-17T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-4",
+      "company": "Reference Employer 4",
+      "role": "Summer Internship",
+      "deadline": "2026-10-31T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-5",
+      "company": "Reference Employer 5",
+      "role": "Summer Internship",
+      "deadline": "2026-11-01T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-6",
+      "company": "Reference Employer 6",
+      "role": "Summer Internship",
+      "deadline": "2026-11-02T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-7",
+      "company": "Reference Employer 7",
+      "role": "Summer Internship",
+      "deadline": "2026-11-14T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-8",
+      "company": "Reference Employer 8",
+      "role": "Summer Internship",
+      "deadline": "2026-11-21T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-9",
+      "company": "Reference Employer 9",
+      "role": "Summer Internship",
+      "deadline": "2026-11-28T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    },
+    {
+      "id": "ref-app-10",
+      "company": "Reference Employer 10",
+      "role": "Summer Internship",
+      "deadline": "2026-12-01T05:59:00Z",
+      "hours": 2.5,
+      "stage": "researching",
+      "source": "manual"
+    }
+  ],
+  "oneOffEvents": [],
+  "checkins": [],
+  "weeklyReviews": [],
+  "pace": {},
+  "grades": []
+}
