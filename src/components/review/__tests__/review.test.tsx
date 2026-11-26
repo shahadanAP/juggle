@@ -177,6 +177,16 @@ describe('review helpers', () => {
     expect(defaultReviewWeek([], '2026-10-21')).toBeNull();
   });
 
+  it('prefers a week that still needs a review over one already reviewed', () => {
+    const reviewed = (w: string) => w === '2026-10-12';
+    // The only finished week is reviewed (the demo case): open this week instead.
+    expect(defaultReviewWeek(['2026-10-19', '2026-10-12'], '2026-10-21', reviewed)).toBe('2026-10-19');
+    // An unreviewed finished week still comes before this week.
+    expect(defaultReviewWeek(['2026-10-19', '2026-10-12', '2026-10-05'], '2026-10-21', reviewed)).toBe('2026-10-05');
+    // Everything reviewed: fall back to the latest finished week, as before.
+    expect(defaultReviewWeek(['2026-10-19', '2026-10-12'], '2026-10-21', () => true)).toBe('2026-10-12');
+  });
+
   it('prefills from check-ins and done blocks, and reads hours safely', () => {
     const i = { ...input(), checkins: [{ date: '2026-10-20', results: { 'prep:mid#1': 'partly' as const } }] };
     expect(prefillAnswers(i, [PAST, { ...PAST_APP, done: true }, FUTURE_MID])).toEqual({ 'prep:mid#1': 'partial', 'app:rbc#1': 'done' });

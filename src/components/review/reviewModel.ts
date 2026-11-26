@@ -52,14 +52,23 @@ export function isSunday(date: ISODate): boolean {
   return DateTime.fromISO(date, { zone: 'utc' }).weekday === 7;
 }
 
-/** On Sundays this week; otherwise the latest finished week, or this week if it's the only one. */
-export function defaultReviewWeek(weeks: ISODate[], today: ISODate): ISODate | null {
+/**
+ * On Sundays this week; otherwise the latest finished week, or this week if it's the only one.
+ * A week that still needs a review wins over one that's done: a finished week first, then this week,
+ * so the screen never opens on an old reviewed week while this week has blocks to tick off.
+ */
+export function defaultReviewWeek(
+  weeks: ISODate[],
+  today: ISODate,
+  isReviewed: (week: ISODate) => boolean = () => false,
+): ISODate | null {
   const current = DateTime.fromISO(today, { zone: 'utc' }).startOf('week').toISODate() ?? today;
+  const open = weeks.filter((w) => !isReviewed(w));
   if (!isSunday(today)) {
-    const finished = weeks.find((w) => w < current);
+    const finished = open.find((w) => w < current);
     if (finished) return finished;
   }
-  return weeks[0] ?? null;
+  return open[0] ?? weeks.find((w) => w < current) ?? weeks[0] ?? null;
 }
 
 const FROM_CHECKIN: Record<CheckIn['results'][string], ReviewAnswer> = { done: 'done', partly: 'partial', not_done: 'skipped' };

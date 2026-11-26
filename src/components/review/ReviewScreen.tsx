@@ -61,7 +61,8 @@ export function ReviewScreen({ state }: { state: UserState }) {
   const weeks = reviewableWeeks(input, schedule, today);
   const [picked, setPicked] = useState<ISODate | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const weekStart = picked && weeks.includes(picked) ? picked : defaultReviewWeek(weeks, today);
+  const weekStart =
+    picked && weeks.includes(picked) ? picked : defaultReviewWeek(weeks, today, (w) => reviewFor(input, w) !== null);
 
   if (!schedule || !weekStart) {
     return (
