@@ -1,12 +1,18 @@
 // How much of a planned block can be treated as handled. A plan is not proof: the student may have
 // been busy, away, or simply skipped it, so a block that is over counts only if they said so.
 import type { PlanBlock, PlannerInput } from '../types';
-import { instantMs } from './time.js';
+import { addDays, instantMs, localDateOf, zoneOf } from './time.js';
 
-/** Every answer the student has given about one block, from check-ins and weekly reviews. */
-function answersFor(input: PlannerInput, blockId: string): string[] {
-  return [...input.checkins, ...input.weeklyReviews].flatMap((entry) => {
-    const answer = entry.results[blockId];
+/**
+ * The student's answers about this block. Ids are reused when a plan is rebuilt, so an answer given
+ * before the block's day was about an earlier block and is ignored.
+ */
+function answersFor(input: PlannerInput, block: PlanBlock): string[] {
+  const day = localDateOf(block.start, zoneOf(input));
+  const checkins = input.checkins.filter((c) => day <= c.date);
+  const reviews = input.weeklyReviews.filter((r) => day <= addDays(r.weekStart, 6));
+  return [...checkins, ...reviews].flatMap((entry) => {
+    const answer = entry.results[block.id];
     return answer ? [answer] : [];
   });
 }
@@ -18,7 +24,7 @@ function answersFor(input: PlannerInput, blockId: string): string[] {
  */
 export function countedShare(input: PlannerInput, block: PlanBlock, fromMs: number): number {
   if (block.done) return 1;
-  const answers = answersFor(input, block.id);
+  const answers = answersFor(input, block);
   if (answers.includes('done')) return 1;
   if (answers.some((a) => a === 'partly' || a === 'partial')) return 0.5;
   if (answers.length > 0) return 0;

@@ -48,8 +48,9 @@ describe('countedShare', () => {
     expect(countedShare(reviewed('partial'), block(), NOW)).toBe(0.5);
   });
 
-  it('counts nothing for a block answered as not done, even one still ahead', () => {
-    expect(countedShare(checkedIn('not_done'), block(ahead), NOW)).toBe(0);
+  it('counts nothing for a block answered as not done, even one still in progress', () => {
+    const today = { start: '2026-10-19T17:30:00Z', end: '2026-10-19T18:30:00Z' };
+    expect(countedShare(checkedIn('not_done'), block(today), instantMs(today.start))).toBe(0);
     expect(countedShare(reviewed('skipped'), block(), NOW)).toBe(0);
   });
 
