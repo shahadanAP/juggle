@@ -38,12 +38,12 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
 
       {schedule.options.length > 0 ? (
         <>
-          <h3 className="mt-6 mb-2 font-semibold text-ink">Options, best first</h3>
+          <h3 className="mt-6 mb-2 font-display text-lg font-semibold text-ink">Options, best first</h3>
           <ol className="space-y-2">
             {schedule.options.map((o, i) => (
               <li key={`${o.kind}-${i}`} className="rounded-control border border-line bg-paper px-3 py-2.5">
                 <div className="flex items-start gap-3">
-                  <span className="nums inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paper-sunk text-xs font-medium text-ink-soft" aria-hidden="true">
+                  <span className="nums inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-700 font-display text-sm font-bold text-white" aria-hidden="true">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">

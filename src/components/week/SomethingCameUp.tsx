@@ -111,11 +111,16 @@ export function ChangeSheet({ input, weekStart, initialChange, initialKind, onSu
               <button
                 type="button"
                 onClick={() => choose(k.kind)}
-                className="pressable flex min-h-16 w-full items-start gap-3 rounded-control border border-line bg-paper px-4 py-3 text-left hover:border-brand-700 hover:bg-brand-50"
+                className={`pressable flex min-h-20 w-full items-start gap-3 rounded-card border-2 border-transparent px-4 py-3.5 text-left hover:border-brand-700 ${KIND_TONE[k.kind].tile}`}
               >
-                <Icon name={KIND_ICON[k.kind]} size={18} className="mt-0.5 shrink-0 text-brand-800" />
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper-raised shadow-card ${KIND_TONE[k.kind].ink}`}
+                >
+                  <Icon name={KIND_ICON[k.kind]} size={20} />
+                </span>
                 <span className="min-w-0">
-                  <span className="block font-medium text-ink">{k.title}</span>
+                  <span className="block font-display text-[17px] font-semibold text-ink">{k.title}</span>
                   <span className="block text-sm text-ink-soft">{k.text}</span>
                 </span>
               </button>
@@ -148,10 +153,18 @@ export function ChangeSheet({ input, weekStart, initialChange, initialKind, onSu
   );
 }
 
-const KIND_ICON: Record<ChangeKind, 'plus' | 'trash' | 'calendar' | 'check-circle'> = {
+/** Each kind of change gets its own sticky-note colour, so the four choices read apart at a glance. */
+const KIND_TONE: Record<ChangeKind, { tile: string; ink: string }> = {
+  add_event: { tile: 'bg-course-sky', ink: 'text-course-sky-fg' },
+  remove_event: { tile: 'bg-course-coral', ink: 'text-course-coral-fg' },
+  add_shift: { tile: 'bg-course-teal', ink: 'text-course-teal-fg' },
+  confirm_week_shifts: { tile: 'bg-course-lilac', ink: 'text-course-lilac-fg' },
+};
+
+const KIND_ICON: Record<ChangeKind, 'plus' | 'trash' | 'briefcase' | 'check-circle'> = {
   add_event: 'plus',
   remove_event: 'trash',
-  add_shift: 'calendar',
+  add_shift: 'briefcase',
   confirm_week_shifts: 'check-circle',
 };
 

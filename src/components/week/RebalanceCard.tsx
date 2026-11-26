@@ -80,10 +80,15 @@ export function RebalanceCard({
     .join(', ');
 
   return (
-    <section aria-labelledby="rebalance-title" className="rounded-card border border-brand-200 bg-paper-raised p-4 shadow-card sm:p-5">
-      <h2 ref={heading} id="rebalance-title" tabIndex={-1} className="text-lg leading-snug font-semibold text-ink focus:outline-none">
-        Your plan changed
-      </h2>
+    <section aria-labelledby="rebalance-title" className="rounded-panel border-2 border-brand-700 bg-paper-raised p-4 shadow-float sm:p-6">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
+          <Icon name="refresh" size={20} />
+        </span>
+        <h2 ref={heading} id="rebalance-title" tabIndex={-1} className="font-display text-xl leading-snug font-bold tracking-[-0.01em] text-ink focus:outline-none">
+          Your plan changed
+        </h2>
+      </div>
       {summary ? <p className="mt-1 text-sm text-ink-soft">{summary}</p> : null}
 
       {result.diff.protectedTouched ? (
@@ -97,12 +102,12 @@ export function RebalanceCard({
           <h3 className="text-sm font-semibold text-ink">In your plan</h3>
           {counts ? <p className="nums text-[13px] text-ink-muted">{counts}</p> : null}
         </div>
-        <DiffList lines={lines} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} />
+        <DiffList lines={lines} unchanged={result.diff.protectedTouched ? null : unchangedLine(input)} courses={input.courses} />
       </div>
 
       {change || explanation ? (
-        <div className="mt-4 border-l-2 border-line-strong pl-3" aria-live="polite" aria-busy={writing || undefined}>
-          <p className="mb-1 text-[13px] font-medium text-ink-muted">Why</p>
+        <div className="mt-4 rounded-control border-l-4 border-highlight bg-highlight-soft/40 px-3 py-2.5" aria-live="polite" aria-busy={writing || undefined}>
+          <p className="mb-1 text-[13px] font-semibold text-ink-soft">Why</p>
           {text ? <p className="text-ink">{text}</p> : <p className="animate-shimmer text-ink-soft">Writing explanation…</p>}
           {explanation?.source === 'template' ? <p className="mt-1.5 text-xs text-ink-muted">Standard explanation</p> : null}
         </div>
