@@ -1,25 +1,64 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
-import { Landing } from './pages/Landing';
+import { LoadingState } from './components/ui';
+import { AppProvider } from './lib/appState';
+import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
-import { Privacy } from './pages/Privacy';
 import { Settings } from './pages/Settings';
 import { Start } from './pages/Start';
 import { Week } from './pages/Week';
 
+// Later screens load on demand, so the first screen stays fast on a phone.
+const ImportHub = lazy(() => import('./pages/ImportHub').then((m) => ({ default: m.ImportHub })));
+const WhatIf = lazy(() => import('./pages/WhatIf').then((m) => ({ default: m.WhatIf })));
+const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Review })));
+const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
+const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
+const Grades = lazy(() => import('./pages/Grades').then((m) => ({ default: m.Grades })));
+const Message = lazy(() => import('./pages/Message').then((m) => ({ default: m.Message })));
+const Interview = lazy(() => import('./pages/Interview').then((m) => ({ default: m.Interview })));
+const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
+const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
+const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
+const More = lazy(() => import('./pages/More').then((m) => ({ default: m.More })));
+const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })));
+
 export default function App() {
   return (
-    <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/start" element={<Start />} />
-          <Route path="/week" element={<Week />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Layout>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <Layout>
+            <ErrorBoundary>
+              <Suspense fallback={<LoadingState label="Loading…" />}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/start" element={<Start />} />
+                <Route path="/week" element={<Week />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/import" element={<ImportHub />} />
+                <Route path="/import/:kind" element={<ImportHub />} />
+                <Route path="/what-if" element={<WhatIf />} />
+                <Route path="/review" element={<Review />} />
+                <Route path="/retro" element={<Retro />} />
+                <Route path="/pipeline" element={<Pipeline />} />
+                <Route path="/grades" element={<Grades />} />
+                <Route path="/message" element={<Message />} />
+                <Route path="/interview" element={<Interview />} />
+                <Route path="/pricing" element={<Pricing />} />
+                <Route path="/cohort/:id" element={<Cohort />} />
+                <Route path="/buddy/:token" element={<Buddy />} />
+                <Route path="/more" element={<More />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </Layout>
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

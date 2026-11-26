@@ -1,0 +1,158 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../lib/supabase', () => ({ supabase: null }));
+vi.mock('../../../lib/engine', async () => {
+  const m = await import('../../../lib/__preview__/mocks');
+  return { defaultProfile: m.defaultProfile, emptyPlannerInput: m.emptyPlannerInput, goalTemplates: m.goalTemplates };
+});
+
+import { courseIssuesForEditor, issueStep, placeIssues } from '../issues';
+import {
+  DRAFT_KEY,
+  blankCourse,
+  courseDraftErrors,
+  courseFromDraft,
+  createDraft,
+  defaultGoalEndDate,
+  draftFromCourse,
+  draftFromExtraction,
+  draftToInput,
+  loadDraft,
+  localIssues,
+  termHint,
+  weightsTotal,
+} from '../model';
+import type { ExtractedSyllabus } from '../../../types';
+
+const TZ = 'America/Edmonton';
+
+const EXTRACTED: ExtractedSyllabus = {
+  course_code: 'FNCE 341',
+  course_name: 'Corporate Finance',
+  credits: 3,
+  class_meetings: [{ day: 'TUE', start: '10:00', end: '11:15', recurrence: 'weekly' }],
+  deliverables: [
+    { title: 'Midterm', type: 'midterm', due: '2026-10-21T18:00:00Z', weight_pct: 30, confidence: 0.95 },
+    { title: 'Final exam', type: 'final', due: null, status: 'TBA', weight_pct: 45, confidence: 0.6 },
+    { title: 'Group project', type: 'project', due: '2026-11-27T06:59:00Z', weight_pct: 25, confidence: 0.9 },
+  ],
+  weights_sum_pct: 100,
+  warnings: ['Final exam date is set by the Registrar.'],
+};
+
+afterEach(() => localStorage.clear());
+
+describe('issue placement', () => {
+  const draft = { ...createDraft(), goals: [{ id: 'g', type: 'career' as const, title: 'x', target: '10', priority: 1 as const, endDate: '2026-11-30' }] };
+
+  it('maps field paths to the step that shows them', () => {
+    expect(issueStep('semesterStart', draft)).toBe(0);
+    expect(issueStep('goals[0].target', draft)).toBe(0);
+    expect(issueStep('goals[3].target', draft)).toBeNull(); // no such goal on screen
+    expect(issueStep('courses', draft)).toBe(1);
+    expect(issueStep('shiftPatterns', draft)).toBe(2);
+    expect(issueStep('profile.sleepStart', draft)).toBe(3);
+    expect(issueStep('applications[0].deadline', draft)).toBeNull(); // playbook placeholder
+    expect(issueStep('somethingElse', draft)).toBeNull();
+  });
+
+  it('collects unmatched issues for the summary', () => {
+    const placed = placeIssues(
+      [
+        { field: 'goals[0].target', severity: 'error', message: 'a' },
+        { field: 'mystery', severity: 'warning', message: 'b' },
+      ],
+      draft,
+      5,
+    );
+    expect(placed.byStep[0]).toHaveLength(1);
+    expect(placed.unplaced.map((i) => i.message)).toEqual(['b']);
+  });
+
+  it('renames course issues to confirm-table fields', () => {
+    const renamed = courseIssuesForEditor(
+      [
+        { field: 'courses[1].deliverables[2].weightPct', severity: 'warning', message: 'w' },
+        { field: 'courses[1].deliverables[0].due', severity: 'info', message: 'd' },
+        { field: 'courses[1].deliverables', severity: 'warning', message: 'sum' },
+        { field: 'courses[0].deliverables', severity: 'warning', message: 'other course' },
+      ],
+      1,
+    );
+    expect(renamed.map((i) => i.field)).toEqual(['rows[2].weightPct', 'rows[0].dueDate', 'rows']);
+  });
+});
+
+describe('confirm table ↔ course', () => {
+  it('reads an extraction into editable rows in local time, keeping confidence and TBA', () => {
+    const cd = draftFromExtraction(EXTRACTED, TZ);
+    expect(cd.rows[0]).toMatchObject({ title: 'Midterm', dueDate: '2026-10-21', dueTime: '12:00', tba: false, confidence: 0.95 });
+    expect(cd.rows[1]).toMatchObject({ tba: true, dueDate: '', confidence: 0.6 });
+    expect(weightsTotal(cd.rows)).toBe(100);
+  });
+
+  it('saves through courseFromExtraction with stable ids, avoiding clashes', () => {
+    const cd = draftFromExtraction(EXTRACTED, TZ);
+    cd.rows[2].sharePct = '50';
+    const first = courseFromDraft(cd, [], TZ);
+    expect(first.id).toBe('course:fnce-341');
+    expect(first.deliverables[0]).toMatchObject({ due: '2026-10-21T18:00:00Z', status: 'scheduled', weightPct: 30 });
+    expect(first.deliverables[1]).toMatchObject({ due: null, status: 'TBA' });
+    expect(first.deliverables[2].userSharePct).toBe(50);
+    expect(courseFromDraft(cd, [first], TZ).id).toBe('course:fnce-341-2');
+
+    // Editing keeps the id and round-trips the rows.
+    const again = draftFromCourse(first, TZ);
+    expect(courseFromDraft(again, [first], TZ)).toEqual(first);
+  });
+
+  it('blocks saving rows without a title, date or weight', () => {
+    const cd = blankCourse();
+    const errors = courseDraftErrors(cd);
+    expect(Object.keys(errors).sort()).toEqual(['code', 'rows[0].dueDate', 'rows[0].title', 'rows[0].weightPct']);
+  });
+});
+
+describe('draft', () => {
+  it('starts with Fall 2026 and the default profile', () => {
+    const d = createDraft();
+    expect(d.term).toEqual({ start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] });
+    expect(d.profile.sleepStart).toBe('23:00');
+  });
+
+  it('requires a Monday start and at least one goal', () => {
+    const d = { ...createDraft(), term: { start: '2026-09-08', end: '2026-12-18', breakWeeks: [] } };
+    const fields = localIssues(d).map((i) => i.field);
+    expect(fields).toContain('semesterStart');
+    expect(fields).toContain('goals');
+  });
+
+  it('builds a PlannerInput with priorities from the order and no shifts when not working', () => {
+    const d = createDraft();
+    d.goals = [
+      { id: 'a', type: 'career', title: 'Apps', target: '10 applications', priority: 3, endDate: '2026-11-30' },
+      { id: 'b', type: 'academic', title: 'GPA', target: '3.7 GPA', priority: 1, endDate: '2026-12-18' },
+    ];
+    d.noWork = true;
+    d.shifts = [{ key: 'k', jobLabel: 'Cafe', day: 'SAT', start: '10:00', end: '16:00', offCampus: true, onCall: false, onCallPct: 100 }];
+    d.applications = [{ id: 'app-1', company: 'ATB', role: 'Analyst', deadline: '2026-10-15', url: '', hours: '2.5' }];
+    const input = draftToInput(d);
+    expect(input.goals.map((g) => g.priority)).toEqual([1, 2]);
+    expect(input.shiftPatterns).toEqual([]);
+    expect(input.applications[0]).toMatchObject({ deadline: '2026-10-16T05:59:00Z', hours: 2.5, stage: 'researching', source: 'manual' });
+    expect(input.applications[0].url).toBeUndefined();
+  });
+
+  it('ignores a corrupt saved draft', () => {
+    localStorage.setItem(DRAFT_KEY, '{not json');
+    expect(loadDraft()).toBeNull();
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 2 }));
+    expect(loadDraft()).toBeNull();
+  });
+
+  it('reads "by Nov 30" from a goal title and builds a term hint', () => {
+    expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term)).toBe('2026-11-30');
+    expect(defaultGoalEndDate('3.7+ GPA this term', createDraft().term)).toBe('2026-12-18');
+    expect(termHint(createDraft().term, TZ)).toMatch(/^Fall 2026, starts 2026-09-07/);
+  });
+});

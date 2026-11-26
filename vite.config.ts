@@ -47,19 +47,19 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg'],
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
           name: 'Juggle',
           short_name: 'Juggle',
           description: 'Plan your semester around classes, shifts and internship applications.',
-          theme_color: '#0f766e',
-          background_color: '#ffffff',
+          theme_color: '#2746a6',
+          background_color: '#f5f7fa',
           display: 'standalone',
           start_url: '/',
           icons: [
             { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
             { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-            { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
       }),

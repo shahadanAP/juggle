@@ -1,16 +1,403 @@
 @import "tailwindcss";
 
+/*
+ * Juggle design tokens. Direction: a student's planner, written in pen-blue ink on warm paper,
+ * with a yellow highlighter for the one thing that matters on each screen.
+ * Character: confident, organised, a little cheeky. Bold type, quiet chrome, rich moments.
+ * - Paper and ink are neutral and warm. The chrome (nav, cards, text) stays quiet.
+ * - Pen blue is the one accent: actions, the current selection, the load bars.
+ * - Highlighter yellow is the signature: one swipe per screen, drawn on as it scrolls in.
+ * - Course colours label courses only, never status or decoration.
+ * - Status colours are never used alone: StatusBadge always pairs them with an icon and a word.
+ * - Type: Archivo. Headlines set wide and heavy (the poster voice), the interface at normal width.
+ * Built with unslop (Damir Sokolovsky, CC BY 4.0), Emil Kowalski's design-engineering notes,
+ * and the frontend-design and impeccable skills.
+ */
 @theme {
-  --color-brand-50: #f0fdfa;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Same family, set wide and heavy for headlines and big numbers (see .font-display below). */
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  /* Planner meta: times, dates, counts. */
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Pen blue (theme colour #2746a6) */
+  --color-brand-50: #eef1fb;
+  --color-brand-100: #dce3f7;
+  --color-brand-200: #b9c7ef;
+  --color-brand-300: #8ea4e4;
+  --color-brand-500: #4766d0;
+  --color-brand-600: #3456c4;
+  --color-brand-700: #2746a6;
+  --color-brand-800: #1f3a8a;
+  --color-brand-900: #142661;
+  --color-brand-950: #0b1638;
+
+  /* Highlighter: the signature swipe and the logo */
+  --color-highlight: #ffd93d;
+  --color-highlight-soft: #fff1b3;
+
+/* Course colours: soft fill + readable ink (all ink colours pass 4.5:1 on their fill) */
+  --color-course-sky: #e0f0ff;
+  --color-course-sky-fg: #0b5a8a;
+  --color-course-coral: #ffe8df;
+  --color-course-coral-fg: #a3401f;
+  --color-course-lilac: #efe9ff;
+  --color-course-lilac-fg: #5b3fb0;
+  --color-course-teal: #d9f2ef;
+  --color-course-teal-fg: #0f6b66;
+  --color-course-rose: #ffe4ef;
+  --color-course-rose-fg: #a3285e;
+
+  /* Paper and ink: warm neutrals, so the pen blue and the highlighter do the talking */
+  --color-paper: #f5f4f0;
+  --color-paper-raised: #ffffff;
+  --color-paper-sunk: #ebe9e3;
+  --color-line: #e2dfd7;
+  --color-line-strong: #c8c4b9;
+  --color-ink: #0f1013;
+  --color-ink-soft: #43454b;
+  --color-ink-muted: #63656b;
+
+  /* Status: OK / Tight / Overloaded (always with icon + word) */
+  --color-ok: #17633a;
+  --color-ok-bg: #e7f4ea;
+  --color-ok-line: #a9d5b5;
+  --color-tight: #8a4b06;
+  --color-tight-bg: #fdf1dc;
+  --color-tight-line: #ebc27e;
+  --color-over: #a52222;
+  --color-over-bg: #fbe9e7;
+  --color-over-line: #e7aaa3;
+
+  /* Info is neutral, so blue only ever means "you can act on this" */
+  --color-info: #374151;
+  --color-info-bg: #eef1f5;
+  --color-info-line: #d3d9e3;
+
+  /* Radius by size: controls, cards, panels. Inner radius = outer minus padding, never below 4. */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+
+  /* Depth: neutral, soft and small, like a sheet of paper lifted off a desk */
+  --shadow-card: 0 1px 2px rgb(15 16 19 / 0.05), 0 2px 8px -4px rgb(15 16 19 / 0.08);
+  --shadow-float: 0 24px 48px -20px rgb(15 16 19 / 0.28), 0 2px 6px rgb(15 16 19 / 0.06);
+
+  /* Motion: one ease-out for everything that responds or enters, a drawer curve for sheets. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Entrances: the landing hero (rise) and a short rise when moving between screens (page). */
+  --animate-rise: rise 800ms var(--ease-out) both;
+  --animate-page: page-in 420ms var(--ease-out) backwards;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-top: 5rem;
 }
 
 body {
-  @apply bg-white text-slate-900 antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  /* Full-bleed backdrops may run past the content column; never let them scroll sideways. */
+  overflow-x: clip;
+  font-optical-sizing: auto;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+@layer components {
+  /* The poster voice: Archivo set wide. Only on large text; small text keeps its normal width. */
+  .font-display {
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+  @media (min-width: 640px) {
+    .font-display {
+      font-stretch: 118%;
+    }
+  }
+
+  /* Planner meta (times, dates, counts) in mono. */
+  .meta {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+
+  /* Keycaps for keyboard shortcuts. */
+  .kbd {
+    display: inline-flex;
+    min-width: 1.5rem;
+    height: 1.375rem;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--color-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--color-paper-raised);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+  }
+}
+
+/* ---------- Smooth scrolling (Lenis, see components/motion/SmoothScroll) ---------- */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+/* ---------- Scroll reveals (components/motion/Reveal) ---------- */
+.reveal {
+  transition:
+    opacity 700ms var(--ease-out),
+    transform 900ms var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal[data-reveal='pending'] {
+  opacity: 0;
+}
+.reveal[data-reveal='pending'][data-effect='rise'] {
+  transform: translateY(32px);
+}
+.reveal[data-reveal='pending'][data-effect='pop'] {
+  transform: translateY(16px) scale(0.95);
+}
+/* <SplitText>: each word rises through its own mask, one after another. */
+.split-word {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.12em;
+  vertical-align: top;
+  padding-block: 0.06em 0.1em;
+  margin-block: -0.06em -0.1em;
+}
+.split-word > span {
+  display: inline-block;
+  transition:
+    transform 1000ms var(--ease-out),
+    opacity 700ms var(--ease-out);
+  transition-delay: calc(var(--split-delay, 0ms) + var(--i, 0) * var(--split-stagger, 45ms));
+}
+.split[data-split='pending'] .split-word > span {
+  transform: translateY(108%) rotate(2deg);
+  opacity: 0;
+}
+
+/* Bars inside a Reveal grow from the left as it appears: the forecast sweeping ahead. */
+.fill-on-reveal {
+  transform-origin: left center;
+  transition: transform 1000ms var(--ease-out);
+  transition-delay: calc(var(--reveal-delay, 0ms) + 120ms);
+}
+.reveal[data-reveal='pending'] .fill-on-reveal {
+  transform: scaleX(0);
+}
+
+/* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */
+.on-brand :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-highlight);
+}
+
+/* ---------- Hover lift for cards and tiles you can open ---------- */
+.lift {
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 150ms ease;
+}
+/* On the same element as a Reveal, keep both transitions (otherwise the lift's would replace the reveal's). */
+.reveal.lift {
+  transition:
+    opacity 700ms var(--ease-out),
+    transform 900ms var(--ease-out),
+    box-shadow 220ms var(--ease-out),
+    border-color 150ms ease;
+  transition-delay: var(--reveal-delay, 0ms), var(--reveal-delay, 0ms), 0ms, 0ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+/* ---------- The juggle: the logo's two balls take turns in the air ---------- */
+@keyframes juggle-ball {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-9px);
+  }
+  55% {
+    transform: translateY(-9px);
+  }
+}
+.juggling .juggle-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: juggle-ball 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.juggling .juggle-ball-2 {
+  animation-delay: 0.55s;
+}
+
+/* ---------- Celebration burst (components/motion/Celebrate) ---------- */
+@keyframes celebrate-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+  }
+}
+.celebrate-piece {
+  animation: celebrate-burst 760ms var(--ease-out) both;
+}
+
+/* ---------- Planner grid: a faint ruled backdrop for hero bands ---------- */
+.planner-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Planner paper: faint pen-blue ruling (landing backdrop), and a lighter ruling for blue panels. */
+.planner-rule {
+  background-image: linear-gradient(rgb(39 70 166 / 0.09) 1px, transparent 1px);
+  background-size: 100% 32px;
+}
+.planner-rule-blue {
+  background-image: linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 100% 28px;
+}
+
+/* The signature: a highlighter stroke behind the one thing that matters on a screen. Once per screen. */
+.highlight {
+  background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
+  background-repeat: no-repeat;
+  background-position: 0 70%;
+  background-size: 100% 62%;
+  border-radius: 3px;
+  padding-inline: 0.12em;
+  margin-inline: -0.04em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size 900ms var(--ease-out);
+  transition-delay: var(--ink-delay, 250ms);
+}
+/* <Highlight> draws the stroke on, left to right, as it scrolls into view. */
+.highlight[data-inked='false'] {
+  background-size: 0% 62%;
+}
+
+/* Press feedback for anything tappable that isn't a <Button> (cards, rows). */
+.pressable {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+}
+.pressable:active {
+  transform: scale(0.98);
+}
+
+/* Tabular numbers wherever hours and percentages line up. */
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus everywhere, never on mouse click. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand-700);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Reduced motion keeps gentle fades and colour changes, and drops movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  /* Tailwind's scale-, translate- and rotate- utilities set their own properties, so name them too. */
+  * {
+    transition-property: color, background-color, border-color, outline-color, opacity, box-shadow, fill, stroke !important;
+  }
+  *:active {
+    transform: none !important;
+    scale: none !important;
+    translate: none !important;
+  }
+  .reveal[data-reveal='pending'] {
+    opacity: 1;
+    transform: none !important;
+  }
+  .split[data-split='pending'] .split-word > span {
+    opacity: 1;
+    transform: none;
+  }
+  .reveal[data-reveal='pending'] .fill-on-reveal {
+    transform: none;
+  }
+  .lift:hover {
+    transform: none;
+  }
+  .highlight[data-inked='false'] {
+    background-size: 100% 62%;
+  }
 }
