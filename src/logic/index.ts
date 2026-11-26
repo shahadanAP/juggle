@@ -16,13 +16,7 @@ import type {
 
 export { weeklyCapacity } from './capacity.js';
 export { computeWeeklyLoad } from './load.js';
-
-export function buildScheduleSimple(
-  _input: PlannerInput,
-  _opts: { from: ISODateTime; locked?: PlanBlock[] },
-): ScheduleResult {
-  throw new Error('not implemented: buildScheduleSimple');
-}
+export { buildScheduleSimple } from './simple.js';
 
 export function buildSchedule(
   _input: PlannerInput,

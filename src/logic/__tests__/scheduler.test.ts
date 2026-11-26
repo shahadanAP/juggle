@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Deliverable, PlanBlock, PlannerInput } from '../../types';
 import { busyTimes, overlaps } from '../busy';
-import { buildScheduleSimple } from '../simple';
+import { buildScheduleSimple } from '../index';
 import { instantMs, localDateOf } from '../time';
 import { course, deliverable, student, ZONE } from './fixtures';
 
