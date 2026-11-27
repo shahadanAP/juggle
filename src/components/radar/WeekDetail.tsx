@@ -1,0 +1,54 @@
+import { useId } from 'react';
+import { formatHours, formatWeekRange } from '../../lib/format';
+import { Icon, StatusBadge } from '../ui';
+import { EstBadge } from './EstBadge';
+import type { SemesterWeek } from './semesterModel';
+
+function StepButton({ label, icon, onClick }: { label: string; icon: 'arrow-left' | 'arrow-right'; onClick?: () => void }) {
+  return (
+    <button type="button" aria-label={label} disabled={!onClick} onClick={onClick} className="grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-paper-sunk disabled:opacity-30">
+      <Icon name={icon} size={18} />
+    </button>
+  );
+}
+
+export interface WeekDetailProps {
+  week: SemesterWeek;
+  onPrevious?: () => void;
+  onNext?: () => void;
+}
+
+/** The week picked on the chart: whether it fits. */
+export function WeekDetail({ week, onPrevious, onNext }: WeekDetailProps) {
+  const headingId = useId();
+  const current = week.timing === 'current';
+  const when = current ? 'This week' : week.timing === 'past' ? 'Past week' : week.isBreak ? 'Break week' : null;
+
+  return (
+    <section aria-labelledby={headingId} data-week={week.weekStart} data-timing={week.timing} className="scroll-mt-20 rounded-panel border border-line bg-paper-raised p-3 shadow-card sm:p-5">
+      <header className="flex items-center gap-2">
+        <StepButton label="Previous week" icon="arrow-left" onClick={onPrevious} />
+        <div className="min-w-0 flex-1 text-center">
+          <h2 id={headingId} aria-live="polite" className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink">
+            Week {week.weekNumber}
+          </h2>
+          <p className="text-sm text-ink-muted">{formatWeekRange(week.weekStart)}{when ? ` · ${when}` : ''}</p>
+        </div>
+        <StepButton label="Next week" icon="arrow-right" onClick={onNext} />
+      </header>
+
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+        <StatusBadge status={week.status} size="sm" />
+        <span className="nums text-sm text-ink-soft">{formatHours(week.demandH)} of work, {formatHours(week.capacityH)} free</span>
+        {week.confidence === 'estimated' ? <EstBadge /> : null}
+      </div>
+      {week.overWorkCap ? (
+        <p className="nums mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-over">
+          <Icon name="alert" size={15} />
+          {formatHours(week.offCampusH)} of off-campus work (limit 24 h)
+        </p>
+      ) : null}
+
+    </section>
+  );
+}
