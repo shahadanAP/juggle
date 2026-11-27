@@ -173,6 +173,14 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
+        {/* Deadlines first: they matter more than the rest of today's schedule. */}
+        {dueToday.length > 0 || dueTomorrow.length > 0 ? (
+          <div className="mb-5 grid gap-3 sm:grid-cols-2">
+            <DueList title="Due today" items={dueToday} tz={tz} courses={input.courses} />
+            <DueList title="Due tomorrow" items={dueTomorrow} tz={tz} courses={input.courses} />
+          </div>
+        ) : null}
+
         <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
 
         {schedule === null ? (
@@ -182,13 +190,6 @@ function TodayView({ state }: { state: UserState }) {
               Plan them on This week
             </ButtonLink>
           </p>
-        ) : null}
-
-        {dueToday.length > 0 || dueTomorrow.length > 0 ? (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <DueList title="Due today" items={dueToday} tz={tz} courses={input.courses} />
-            <DueList title="Due tomorrow" items={dueTomorrow} tz={tz} courses={input.courses} />
-          </div>
         ) : null}
 
         {pendingCheckin && pending ? (
@@ -364,20 +365,16 @@ function DueList({ title, items, tz, courses }: { title: string; items: DueItem[
   if (items.length === 0) return null;
   return (
     <div className="min-w-0">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <Icon name="bell" size={16} className="shrink-0 text-brand-700" />
-        {title}
-      </h3>
-      <ul className="mt-2 space-y-1.5">
+      <h3 className="meta mb-2 text-ink-muted">{title}</h3>
+      <ul className="space-y-1.5">
         {items.map((d) => {
           const course = courses.find((c) => d.key.startsWith('d:') && c.deliverables.some((x) => `d:${x.id}` === d.key));
           const tone = course ? COURSE_CLASSES[courseColor(course.id, courses)].chip : 'bg-paper-sunk text-ink';
           return (
-            <li key={d.key} className={`flex items-start gap-2 rounded-control px-3 py-2 text-sm font-medium ${tone}`}>
-              <Icon name={course ? 'star' : 'mail'} size={16} className="mt-0.5 shrink-0" />
-              <span>
-                {d.title} <span className="nums font-normal text-ink-soft">· {formatTime(d.due, tz)}</span>
-              </span>
+            <li key={d.key} className={`flex items-center gap-2 rounded-control px-3 py-2.5 font-semibold ${tone}`}>
+              <Icon name={course ? 'flag' : 'mail'} size={16} className="shrink-0" />
+              <span className="min-w-0 flex-1">{d.title}</span>
+              <span className="nums shrink-0 text-sm font-medium">{formatTime(d.due, tz)}</span>
             </li>
           );
         })}
