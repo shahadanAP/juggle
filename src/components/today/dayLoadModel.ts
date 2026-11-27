@@ -75,3 +75,18 @@ export function daySpans(items: WeekItem[], nameOf: (item: WeekItem) => string):
   }
   return spans;
 }
+
+const LONG_GAP_MS = 3 * 3_600_000;
+
+/** Stretches of at least three hours with nothing booked, between `from` and `to` (epoch milliseconds). */
+export function freeGaps(items: WeekItem[], from: number, to: number): { from: number; to: number }[] {
+  const gaps: { from: number; to: number }[] = [];
+  let free = from;
+  for (const item of [...items].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const start = Math.min(to, Date.parse(item.start));
+    if (start - free >= LONG_GAP_MS) gaps.push({ from: free, to: start });
+    free = Math.max(free, Date.parse(item.end));
+  }
+  if (to - free >= LONG_GAP_MS) gaps.push({ from: free, to });
+  return gaps;
+}
