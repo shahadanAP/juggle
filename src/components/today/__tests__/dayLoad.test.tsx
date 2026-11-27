@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WeekItem } from '../../week/weekModel';
 import { DayLoad } from '../DayLoad';
@@ -18,11 +18,11 @@ describe('DayLoad', () => {
     expect(screen.getByRole('list', { name: /Your day: 5.5 h booked. Class 1.5 h, Work 4 h./ })).toBeInTheDocument();
   });
 
-  it('describes every hour in words, free hours included', () => {
+  it('labels each activity with its name, kind and times', () => {
     view(items);
-    expect(screen.getByRole('listitem', { name: /10 – 11 am · Class 30 min/ })).toBeInTheDocument();
-    expect(screen.getByRole('listitem', { name: /5 – 6 pm · Work 60 min/ })).toBeInTheDocument();
-    expect(screen.getByRole('listitem', { name: /7 – 8 am · Free/ })).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: /Your day/ })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('FNCE 341 · Class9 – 10:30 am');
+    expect(rows[1]).toHaveTextContent('Cafe · Work5 – 9 pm');
   });
 
   it('renders nothing on an empty day', () => {

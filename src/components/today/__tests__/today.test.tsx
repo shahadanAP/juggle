@@ -77,7 +77,7 @@ describe('Today card', () => {
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
     // The next block is shown large at the top; the rest of the day is listed below it.
-    expect(screen.getByText('ACCT quiz prep')).toBeInTheDocument();
+    expect(screen.getByText('ACCT quiz prep', { selector: 'p' })).toBeInTheDocument();
     const list = screen.getByRole('list', { name: "Today's plan" });
     expect(list).toHaveTextContent('FNCE midterm prep');
     expect(list).toHaveTextContent('Shift · 4 h · est.');
