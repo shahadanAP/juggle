@@ -1,17 +1,12 @@
 import { DateTime } from 'luxon';
 import type { ISODate } from '../../types';
+import { CATEGORIES, categoryOf, type Category } from '../week/category';
 import type { WeekItem } from '../week/weekModel';
 
-/** What the day's time goes to, in a fixed order (it is also the stacking and legend order). */
-export const LOAD_KINDS = ['class', 'work', 'study', 'personal'] as const;
-export type LoadKind = (typeof LOAD_KINDS)[number];
-
-export function loadKind(item: WeekItem): LoadKind {
-  if (item.kind === 'class') return 'class';
-  if (item.kind === 'shift') return 'work';
-  if (item.kind === 'block') return 'study';
-  return 'personal';
-}
+/** What the day's time goes to: the shared categories, in stacking and legend order. */
+export const LOAD_KINDS = CATEGORIES;
+export type LoadKind = Category;
+export const loadKind = categoryOf;
 
 export interface HourLoad {
   start: string; // UTC ISO start of the local hour
@@ -19,7 +14,7 @@ export interface HourLoad {
   minutes: Record<LoadKind, number>;
 }
 
-const empty = (): Record<LoadKind, number> => ({ class: 0, work: 0, study: 0, personal: 0 });
+const empty = (): Record<LoadKind, number> => ({ class: 0, study: 0, work: 0, apply: 0, event: 0, personal: 0 });
 
 /**
  * Minutes booked in each local hour of a day, by kind, from 7 am to 11 pm (wider if something is

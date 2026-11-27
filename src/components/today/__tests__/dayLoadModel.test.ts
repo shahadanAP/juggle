@@ -28,11 +28,11 @@ describe('hourlyLoad', () => {
   it('never books more than 60 minutes in an hour', () => {
     const hours = hourlyLoad([shift, event], '2026-11-27', tz);
     const fivePm = hours[10];
-    expect(fivePm.minutes.work + fivePm.minutes.personal).toBe(60);
+    expect(fivePm.minutes.work + fivePm.minutes.event).toBe(60);
   });
 
   it('adds up hours per kind', () => {
     const totals = loadTotals(hourlyLoad([cls, shift], '2026-11-27', tz));
-    expect(totals).toEqual({ class: 1.5, work: 4, study: 0, personal: 0 });
+    expect(totals).toEqual({ class: 1.5, study: 0, work: 4, apply: 0, event: 0, personal: 0 });
   });
 });

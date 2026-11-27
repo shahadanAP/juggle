@@ -1,18 +1,11 @@
+import { CATEGORIES, CATEGORY } from '../week/category';
 import type { LoadKind } from './dayLoadModel';
 
-export const KIND_NAME: Record<LoadKind, string> = { class: 'Class', work: 'Work', study: 'Study', personal: 'Personal' };
+const pick = (key: 'label' | 'solid' | 'soft' | 'line') =>
+  Object.fromEntries(CATEGORIES.map((c) => [c, CATEGORY[c][key]])) as Record<LoadKind, string>;
 
-export const KIND_BG: Record<LoadKind, string> = {
-  class: 'bg-load-class',
-  work: 'bg-load-work shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]',
-  study: 'bg-load-study',
-  personal: 'bg-load-personal',
-};
-
-/** Tags are soft tints of each bar's theme colour, with dark text. */
-export const KIND_TAG: Record<LoadKind, string> = {
-  class: 'bg-brand-100 text-brand-900',
-  work: 'bg-highlight-soft text-ink',
-  study: 'bg-brand-50 text-brand-800',
-  personal: 'bg-paper-sunk text-ink-soft',
-};
+export const KIND_NAME = pick('label');
+export const KIND_BG = pick('solid');
+export const KIND_TAG = pick('soft');
+/** The line from a tag to its bars (yellow uses its darker edge, so it can be seen). */
+export const KIND_LINE = pick('line');
