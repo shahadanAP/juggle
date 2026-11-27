@@ -90,7 +90,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     const box = scroller.current;
     if (!box) return;
     if (wide) {
-      box.scrollTop = Math.max(0, y + head - box.clientHeight / 3);
+      // A third of the way down the part below the sticky day headers.
+      box.scrollTop = Math.max(0, y - (box.clientHeight - head) / 3);
     } else if (typeof window.scrollTo === 'function') {
       const top = box.getBoundingClientRect().top + window.scrollY + head + y;
       if (top > window.innerHeight * 0.8) window.scrollTo({ top: Math.max(0, top - window.innerHeight / 3) });

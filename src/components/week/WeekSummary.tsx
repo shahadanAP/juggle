@@ -47,13 +47,14 @@ export function WeekSummary({ items, only, onOnly }: { items: WeekItem[]; only: 
             type="button"
             aria-pressed={only === c}
             onClick={() => onOnly(only === c ? null : c)}
+            title={c === 'personal' ? 'Protected time is not counted in booked hours' : undefined}
             className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold transition-colors max-lg:min-h-10 ${
               only === c ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-line text-ink-soft hover:bg-paper-sunk'
             }`}
           >
             <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CATEGORY[c].solid}`} />
             {c === 'personal' ? 'Protected' : CATEGORY[c].label} <span className="nums text-ink">{wholeHours(totals[c])}</span>
-            {c === 'personal' ? <span className="font-normal text-ink-muted">not counted</span> : null}
+            {c === 'personal' ? <span className="font-normal text-ink-muted lg:max-xl:sr-only">not counted</span> : null}
           </button>
         ))}
       </div>
