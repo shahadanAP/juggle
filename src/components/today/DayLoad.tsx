@@ -1,4 +1,4 @@
-import { formatHours, formatTimeRange } from '../../lib/format';
+import { formatHours, formatTime, formatTimeRange } from '../../lib/format';
 import type { ISODate } from '../../types';
 import type { WeekItem } from '../week/weekModel';
 import { hourlyLoad, LOAD_KINDS, loadTotals, type LoadKind } from './dayLoadModel';
@@ -13,15 +13,18 @@ const BG: Record<LoadKind, string> = {
 
 /**
  * How busy today is, hour by hour: one column per hour, stacked by what the time goes to (class, work,
- * study, personal). A full column is a fully booked hour.
+ * study, personal). A full column is a fully booked hour. Hover or focus a column for its numbers.
  */
-export function DayLoad({ items, date, tz }: { items: WeekItem[]; date: ISODate; tz: string }) {
+export function DayLoad({ items, date, now, tz }: { items: WeekItem[]; date: ISODate; now: string; tz: string }) {
   if (items.length === 0) return null;
   const hours = hourlyLoad(items, date, tz);
   const totals = loadTotals(hours);
   const kinds = LOAD_KINDS.filter((k) => totals[k] > 0);
   const booked = kinds.reduce((sum, k) => sum + totals[k], 0);
   const summary = `Your day: ${formatHours(booked)} booked. ${kinds.map((k) => `${NAME[k]} ${formatHours(totals[k])}`).join(', ')}.`;
+  const t0 = Date.parse(hours[0].start);
+  const span = Date.parse(hours[hours.length - 1].end) - t0;
+  const nowAt = ((Date.parse(now) - t0) / span) * 100;
 
   return (
     <section aria-labelledby="day-load-title" className="mb-6">
@@ -41,11 +44,12 @@ export function DayLoad({ items, date, tz }: { items: WeekItem[]; date: ISODate;
       </ul>
       <div className="relative mt-3">
         <ol aria-label={summary} className="flex h-24 items-end gap-0.5 border-b border-line-strong">
-          {hours.map((h) => {
+          {hours.map((h, i) => {
             const parts = LOAD_KINDS.filter((k) => h.minutes[k] > 0);
             const label = `${formatTimeRange(h.start, h.end, tz)} · ${
               parts.length ? parts.map((k) => `${NAME[k]} ${h.minutes[k]} min`).join(', ') : 'Free'
             }`;
+            const edge = i < 3 ? 'left-0' : i > hours.length - 4 ? 'right-0' : 'left-1/2 -translate-x-1/2';
             return (
               <li key={h.start} tabIndex={0} aria-label={label} className="group relative h-full flex-1 outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
                 <span className="flex h-full flex-col-reverse gap-0.5 overflow-hidden">
@@ -57,11 +61,27 @@ export function DayLoad({ items, date, tz }: { items: WeekItem[]; date: ISODate;
                     />
                   ))}
                 </span>
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute bottom-full z-10 mb-1.5 hidden rounded-lg bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block ${edge}`}
+                >
+                  {label}
+                </span>
               </li>
             );
           })}
         </ol>
+        {nowAt > 0 && nowAt < 100 ? (
+          <span aria-hidden="true" className="pointer-events-none absolute -top-1 bottom-0 w-0.5 rounded-full bg-ink" style={{ left: `${nowAt}%` }} />
+        ) : null}
       </div>
+      <p className="nums mt-1.5 flex gap-0.5 text-xs text-ink-muted" aria-hidden="true">
+        {hours.map((h, i) => (
+          <span key={h.start} className="flex-1 whitespace-nowrap">
+            {i % 3 === 0 ? formatTime(h.start, tz) : ''}
+          </span>
+        ))}
+      </p>
     </section>
   );
 }
