@@ -37,9 +37,10 @@ export function NextLater({
       <button type="button" className={`${TILE} border-l-[6px] ${CATEGORY[next.category].stripe}`} onClick={() => onPick(runs.indexOf(next))} aria-label={`${label}: ${runName(t)}`}>
         <span className="meta text-ink-muted">{label}</span>
         <span className="nums mt-1 font-display text-lg leading-none font-extrabold text-ink">{formatTime(next.start, tz)}</span>
-        <span className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold text-ink">{t.title}</span>
+        {t.code && t.code !== t.title ? <span className="mt-1.5 text-[11px] font-semibold text-ink-soft">{t.code}</span> : null}
+        <span className={`${t.code && t.code !== t.title ? '' : 'mt-1.5 '}line-clamp-2 text-sm leading-snug font-semibold text-ink`}>{t.title}</span>
         <span className="nums mt-auto pt-1 text-xs text-ink-muted">
-          {[t.code && t.code !== t.title ? t.code : t.kind, t.length].join(' · ')}
+          {t.kind} · {t.length}
         </span>
       </button>
 

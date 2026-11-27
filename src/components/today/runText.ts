@@ -1,10 +1,10 @@
 // Words for one run on the Today screen: its course, a short title and what kind of time it is.
 import { formatTimeRange } from '../../lib/format';
 import type { Course } from '../../types';
-import { blockCourse, classCourse } from '../week/itemStyle';
+import { isSitting } from '../week/exams';
+import { itemLabel } from '../week/itemStyle';
 import { itemKindLabel } from '../week/weekText';
 import { spanText, type Run } from './dayPlan';
-import { shortTitle } from './nextUpText';
 
 export interface RunText {
   code?: string;
@@ -19,11 +19,10 @@ export interface RunText {
 
 export function runText(run: Run, courses: Course[], tz: string): RunText {
   const first = run.items[0];
-  const course = first.kind === 'block' ? blockCourse(first.block, courses) : classCourse(first, courses);
-  const code = course?.course.code;
+  // The one naming rule shared with the week grid: a course code label plus a short title.
+  const { code, title } = itemLabel(first, courses);
   // Application and buffer time are both time spent recruiting, with one word everywhere.
-  const kind = run.category === 'apply' ? 'Recruiting' : itemKindLabel(first);
-  const title = first.kind === 'class' ? (course?.course.name ?? first.title) : shortTitle(first, code);
+  const kind = isSitting(first) ? 'Exam' : run.category === 'apply' ? 'Recruiting' : itemKindLabel(first);
   return { code, title, kind, time: formatTimeRange(run.start, run.end, tz), length: spanText(run.items.reduce((ms, i) => ms + Date.parse(i.end) - Date.parse(i.start), 0)) };
 }
 

@@ -73,8 +73,9 @@ export function NowCard({
             <Icon name="chevron-right" size={14} />
           </Link>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="mt-1 font-display outline-none focus-visible:ring-2 focus-visible:ring-brand-700 text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl">{text.title}</h2>
-        <p className="nums mt-1 text-sm text-ink-soft">{[code, kind, when].filter(Boolean).join(' · ')}</p>
+        {code ? <p className="mt-1.5 text-[11px] font-semibold tracking-wide text-ink-soft">{code}</p> : null}
+        <h2 ref={heading} tabIndex={-1} className={`${code ? '' : 'mt-1 '}font-display outline-none focus-visible:ring-2 focus-visible:ring-brand-700 text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl`}>{text.title}</h2>
+        <p className="nums mt-1 text-sm text-ink-soft">{[kind, when].filter(Boolean).join(' · ')}</p>
 
         {onNow ? (
           <div className="mt-4">
