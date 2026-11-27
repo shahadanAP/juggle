@@ -135,22 +135,26 @@ function TodayView({ state }: { state: UserState }) {
 
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* What's on now or next, read in one glance, with the one action that matters. No coloured band:
-          the large title and the single accent button carry the attention. */}
-      <div className="relative border-b border-line px-5 pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="today-title" className="meta text-ink-muted">
+      {/* What's on now or next, read in one glance on a blue banner, with the one action that matters. */}
+      <div className="on-brand relative overflow-hidden bg-hero px-5 pt-5 pb-6 text-hero-ink sm:px-7 sm:pt-6 sm:pb-7">
+        {/* Soft circles for depth; decoration only. */}
+        <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-white/10" />
+        <span aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-20 size-40 rounded-full bg-brand-500/35" />
+        <div className="relative flex items-center justify-between gap-4">
+          <h2 id="today-title" className="meta text-hero-ink/85">
             Today, {formatDate(today, tz)}
           </h2>
-          <LogoMark size={32} animated={justSaved} className="hidden shrink-0 sm:block" />
+          <LogoMark size={32} tone="onBrand" animated={justSaved} className="hidden shrink-0 sm:block" />
         </div>
-        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="relative">
+          <NextUp item={next} now={now} tz={tz} courses={input.courses} />
+        </div>
+        <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
           {canCheckIn ? (
             <button
               type="button"
               onClick={() => openForm()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-brand-700 px-5 font-semibold text-white shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-brand-800 active:scale-[0.97]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-white px-5 font-semibold text-hero shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-brand-50 active:scale-[0.97]"
             >
               <Icon name="check-circle" size={18} />
               {checkedIn ? 'Check in the rest' : 'Check in'}
@@ -158,7 +162,7 @@ function TodayView({ state }: { state: UserState }) {
           ) : null}
           <a
             href="#crunch-radar"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-800 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-800"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-hero-ink underline decoration-white/40 underline-offset-4 hover:decoration-white"
           >
             Your weeks ahead
             <Icon name="arrow-right" size={16} className="rotate-90" />
