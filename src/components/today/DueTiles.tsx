@@ -5,7 +5,7 @@ import { CATEGORY } from '../week/category';
 import { hoursNumber } from './dayPlan';
 import { GROUP_COLOR, type DueDetail } from './dueDetails';
 import type { DuePrep } from './duePrep';
-import { timeLeft } from './dueText';
+import { BADGE_TONE, dueBadge } from './dueText';
 
 const SHOW = 3;
 
@@ -28,10 +28,10 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
   // A lone deadline (and every tile in the desktop side column) reads across in one row.
   const v = row
     ? { box: 'min-h-[92px] p-3.5', across: 'inline', stacked: 'hidden' }
-    : { box: 'min-h-[124px] p-3 lg:min-h-[92px] lg:p-3.5', across: 'hidden lg:inline', stacked: 'lg:hidden' };
+    : { box: 'min-h-[132px] p-3 lg:min-h-[92px] lg:p-3.5', across: 'hidden lg:inline', stacked: 'lg:hidden' };
   const look = CATEGORY[GROUP_COLOR[detail.group]];
-  const passed = Date.parse(detail.due.due) < Date.parse(now);
-  const left = passed ? 'Passed' : timeLeft(detail.due.due, now);
+  const badge = dueBadge(detail.due.due, now, tz);
+  const left = badge.text;
   return (
     <button
       type="button"
@@ -45,14 +45,14 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
           <Icon name={detail.icon} size={11} />
         </span>
         <span className="truncate text-[11px] font-bold text-ink-soft">{detail.course?.code ?? 'Application'}</span>
-        <span className={`nums ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${v.across} ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
+        <span className={`nums ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${v.across} ${BADGE_TONE[badge.tone]}`}>{left}</span>
       </span>
       <span className="mt-1.5 flex w-full items-baseline gap-2">
         <span className="nums font-display text-xl leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink">{formatTime(detail.due.due, tz)}</span>
         <span className={`min-w-0 truncate text-sm font-semibold text-ink ${v.across}`}>{detail.title}</span>
       </span>
-      <span className={`mt-1 w-full truncate text-[13px] font-semibold text-ink ${row ? 'hidden' : 'block lg:hidden'}`}>{detail.title}</span>
-      <span className={`nums mt-1.5 w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${v.stacked} ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
+      <span className={`mt-1 w-full text-[13px] leading-snug font-semibold break-normal text-ink ${row ? 'hidden' : 'line-clamp-2 lg:hidden'}`}>{detail.title}</span>
+      <span className={`nums mt-1.5 w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${v.stacked} ${BADGE_TONE[badge.tone]}`}>{left}</span>
       <span className="w-full">
         <PrepMeter prep={prep} />
       </span>
@@ -81,7 +81,7 @@ export function DueTiles({ details, preps, now, tz, onOpen }: { details: DueDeta
               type="button"
               onClick={() => setAll(true)}
               aria-label={`Show ${details.length - (SHOW - 1)} more`}
-              className="flex h-full min-h-[124px] w-full flex-col items-center justify-center gap-1 rounded-card border border-dashed border-line-strong text-sm font-semibold text-brand-800 hover:bg-brand-50 lg:min-h-12"
+              className="flex h-full min-h-[132px] w-full flex-col items-center justify-center gap-1 rounded-card border border-dashed border-line-strong text-sm font-semibold text-brand-800 hover:bg-brand-50 lg:min-h-12"
             >
               <span className="nums font-display text-xl font-extrabold">+{details.length - (SHOW - 1)}</span>
               more
