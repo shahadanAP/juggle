@@ -12,6 +12,7 @@ import { tzOf } from '../week/weekModel';
 import { MethodPicker } from './MethodPicker';
 import { MethodPreview } from './MethodPreview';
 import { methodInfo } from './methods';
+import { RoutineCard } from './RoutineCard';
 import { weekShape } from './shape';
 
 /** Choose a study method, see what it does to the week, and use it. Always undoable. */
@@ -73,6 +74,7 @@ export function StudyScreen({ state }: { state: UserState }) {
       ) : (
         <Banner tone="info" title="No study plan yet">Open your week once so Juggle can plan it, then come back.</Banner>
       )}
+      <RoutineCard state={state} />
     </div>
   );
 }
