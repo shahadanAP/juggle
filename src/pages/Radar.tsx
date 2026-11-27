@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FixList, type FixStatus } from '../components/radar/FixList';
-import { RadarLegend, RadarSummary, WorkCapBanner } from '../components/radar/RadarParts';
+import { WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
-import { dueItemsByDate, fixesByWeek, plural, summarize, weekTiming } from '../components/radar/radarUtils';
-import { WeekRow } from '../components/radar/WeekRow';
-import { BrandHeader, Button, ButtonLink, EmptyState, ErrorState, Icon, LoadingState } from '../components/ui';
+import { dueItemsByDate, fixesByWeek, summarize } from '../components/radar/radarUtils';
+import { SemesterChart } from '../components/radar/SemesterChart';
+import { buildSemester } from '../components/radar/semesterModel';
+import { TermHeadline } from '../components/radar/TermHeadline';
+import { WeekDetail } from '../components/radar/WeekDetail';
+import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
 import { keepCarried } from '../lib/carry';
 import {
@@ -17,13 +20,10 @@ import {
   suggestFixes,
   workCapMessages,
 } from '../lib/engine';
-import { DEFAULT_TIMEZONE, formatWeekLabel, nowIso, todayIso, weekStartOf } from '../lib/format';
+import { DEFAULT_TIMEZONE, nowIso, todayIso, weekStartOf } from '../lib/format';
 // Analytics only (never throws). Proposed: expose `track` from useApp() or a lib/analytics module.
 import { track } from '../lib/store';
 import type { FixSuggestion, ISODate, ScheduleResult, WeekLoad } from '../types';
-
-/** Weeks shown before "Show all": a month ahead is what a student plans around. */
-const AHEAD_FIRST = 4;
 
 interface UndoEntry {
   key: string;
@@ -38,9 +38,9 @@ function forecastErrorMessage(err: unknown): string {
 }
 
 /**
- * Crunch Radar (`/radar`). One row per week from `computeWeeklyLoad`, with
- * status (icon + word), load bar, hours, "est.", same-day flags (bolt icon), and for upcoming red weeks the top
- * items plus "See fixes" from `suggestFixes`.
+ * Crunch Radar (`/radar`): the whole term at a glance. A one-line answer (heavy weeks ahead, next
+ * exam, how full the term is), one chart of how full each week is with its exams counted, and the
+ * picked week underneath, with "See fixes" for overloaded weeks ahead.
  *
  * Apply a fix: the moved prep chunks are pinned into free time in the earlier week (see
  * components/radar/applyFix.ts), then the schedule is rebuilt with every current block locked
@@ -48,16 +48,15 @@ function forecastErrorMessage(err: unknown): string {
  * schedule is kept on an undo stack in this screen, so the latest Apply can be undone at once.
  * The planner input is never changed, so Undo restores the plan exactly.
  *
- * `/radar?week=YYYY-MM-DD` (Home's "See fixes") opens that week's fixes and scrolls to it.
+ * `/radar?week=YYYY-MM-DD` (Home's "See fixes") picks that week, opens its fixes and scrolls to them.
  */
 export function Radar() {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
-  const [showPast, setShowPast] = useState(false);
   const [params] = useSearchParams();
   const asked = params.get('week');
-  const [showAllAhead, setShowAllAhead] = useState(asked !== null);
+  const [picked, setPicked] = useState<ISODate | null>(asked);
   const [openWeeks, setOpenWeeks] = useState<ReadonlySet<ISODate>>(() => new Set(asked ? [asked] : []));
   const [statusByKey, setStatusByKey] = useState<Record<string, FixStatus | undefined>>({});
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
@@ -97,16 +96,17 @@ export function Radar() {
     try {
       return workCapMessages(open);
     } catch {
-      return []; // the per-week note on each row still shows the hours
+      return []; // the picked week still shows its hours
     }
   }, [weeks, currentWeekStart]);
 
   const dueByDate = useMemo(() => (input ? dueItemsByDate(input) : new Map<ISODate, string[]>()), [input]);
   const weeksByStart = useMemo(() => new Map(weeks.map((w) => [w.weekStart, w])), [weeks]);
   const summary = useMemo(() => summarize(weeks, currentWeekStart), [weeks, currentWeekStart]);
-  const pastWeeks = useMemo(() => weeks.filter((w) => w.weekStart < currentWeekStart), [weeks, currentWeekStart]);
-  const aheadWeeks = summary.ahead;
-  const semesterOver = weeks.length > 0 && aheadWeeks.length === 0;
+  const semester = useMemo(
+    () => (input && weeks.length > 0 ? buildSemester(input, weeks, currentWeekStart) : null),
+    [input, weeks, currentWeekStart],
+  );
 
   // Analytics: once per visit, after the forecast is shown.
   const viewed = useRef(false);
@@ -178,12 +178,6 @@ export function Radar() {
     [undoStack, setSchedule],
   );
 
-  const seeFixes = useCallback((weekStart: ISODate) => {
-    setShowAllAhead(true);
-    setOpenWeeks((prev) => new Set(prev).add(weekStart));
-    requestAnimationFrame(() => document.querySelector(`[data-week="${weekStart}"]`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
-  }, []);
-
   // Only the most recent Apply can be undone (undoing an older one would also undo later ones).
   const topKey = undoStack[undoStack.length - 1]?.key;
   const statusForRender = useMemo(() => {
@@ -199,7 +193,14 @@ export function Radar() {
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
 
-  const header = <BrandHeader compact kicker="Crunch Radar" title="Your semester, week by week" lead="How full each week of term is, and what to start sooner." />;
+  // A slim band, so the chart is on screen straight away.
+  const header = (
+    <header className="on-brand planner-rule-blue relative mb-4 overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:mb-5 sm:px-6 sm:py-4">
+      <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-24 rounded-full bg-highlight sm:-top-14 sm:-right-6 sm:size-32" />
+      <p className="meta relative text-brand-100">Crunch Radar</p>
+      <h1 className="relative mt-0.5 pr-14 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-[28px]">Your semester, week by week</h1>
+    </header>
+  );
 
   const previewHint =
     import.meta.env.DEV && usingMocks ? (
@@ -234,7 +235,7 @@ export function Radar() {
     );
   }
 
-  if (weeks.length === 0) {
+  if (!semester) {
     return (
       <div>
         {header}
@@ -247,107 +248,60 @@ export function Radar() {
     );
   }
 
-  const pastOpen = showPast || semesterOver;
+  // The week asked for or tapped; otherwise the first heavy week ahead, so the problem shows first.
+  const list = semester.weeks;
+  const at = Math.max(
+    0,
+    [picked, list.find((w) => w.status === 'red' && w.timing !== 'past')?.weekStart, currentWeekStart, list.at(-1)?.weekStart]
+      .map((start) => list.findIndex((w) => w.weekStart === start))
+      .find((i) => i >= 0) ?? 0,
+  );
+  const week = list[at];
+  const canFix = week.status === 'red' && week.timing !== 'past';
+  const open = openWeeks.has(week.weekStart);
   const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
-
-  const firstAhead = aheadWeeks[0]?.weekStart;
-  const renderRow = (week: WeekLoad, i: number) => {
-    const timing = weekTiming(week.weekStart, currentWeekStart);
-    const canFix = week.status === 'red' && timing !== 'past';
-    const open = openWeeks.has(week.weekStart);
-    return (
-      <WeekRow
-        key={week.weekStart}
-        week={week}
-        timing={timing}
-        tz={tz}
-        dueByDate={dueByDate}
-        fixesOpen={open}
-        onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
-        showMessageLink={canFix && hasJob}
-        labelLine={week.weekStart === firstAhead}
-        courses={input.courses}
-        revealDelay={Math.min(i, 3) * 70}
-        fixPanel={
-          canFix && open ? (
-            <FixList
-              fixes={fixes.byWeek.get(week.weekStart) ?? []}
-              error={fixes.error}
-              weeksByStart={weeksByStart}
-              currentWeekStart={currentWeekStart}
-              schedule={schedule}
-              tz={tz}
-              statusByKey={statusForRender}
-              onApply={onApply}
-              onUndo={onUndo}
-            />
-          ) : null
-        }
-      />
-    );
-  };
 
   return (
     <div>
       {header}
       {previewHint}
-      <div className="calm space-y-6">
-        <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} />
-        <WorkCapBanner messages={capMessages} />
-
-        <section aria-labelledby="radar-weeks-title">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="radar-weeks-title" className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
-              Week by week
-            </h2>
-            <details className="group text-sm">
-              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-brand-800">
-                <Icon name="info" size={16} />
-                What the colours mean
-              </summary>
-              <div className="mt-2 rounded-card bg-paper-sunk/60 p-3">
-                <RadarLegend />
-              </div>
-            </details>
-          </div>
-
-          {pastWeeks.length > 0 && !semesterOver ? (
-            <button
-              type="button"
-              onClick={() => setShowPast((v) => !v)}
-              aria-expanded={pastOpen}
-              aria-controls="radar-past-weeks"
-              className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper-sunk"
-            >
-              <Icon name="arrow-right" size={16} className={`transition-transform duration-150 ease-out ${pastOpen ? 'rotate-90' : ''}`} />
-              {pastOpen ? 'Hide earlier weeks' : `Show ${plural(pastWeeks.length, 'earlier week')}`}
-            </button>
-          ) : null}
-          <div id="radar-past-weeks">
-            {pastOpen && pastWeeks.length > 0 ? (
-              <ol aria-label="Earlier weeks" className="mb-3 space-y-3">
-                {pastWeeks.map(renderRow)}
-              </ol>
-            ) : null}
-          </div>
-
-          {aheadWeeks.length > 0 ? (
-            <ol aria-label="This week and the weeks ahead" className="space-y-3">
-              {(showAllAhead ? aheadWeeks : aheadWeeks.slice(0, AHEAD_FIRST)).map(renderRow)}
-            </ol>
-          ) : null}
-          {aheadWeeks.length > AHEAD_FIRST ? (
-            <Button variant="ghost" size="sm" className="mt-2 -ml-3.5" aria-expanded={showAllAhead} onClick={() => setShowAllAhead((v) => !v)}>
-              {showAllAhead ? 'Show fewer weeks' : `Show all ${aheadWeeks.length} weeks ahead`}
-            </Button>
+      <div className="calm space-y-4 sm:space-y-5">
+        <section aria-labelledby="radar-term-title" className="space-y-5 rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+          <TermHeadline semester={semester} today={todayIso(tz)} />
+          <SemesterChart semester={semester} selected={week.weekStart} onSelect={setPicked} />
+          {semester.undated > 0 ? (
+            <p className="text-xs text-ink-muted">{semester.undated} graded {semester.undated === 1 ? 'item has' : 'items have'} no date yet.</p>
           ) : null}
         </section>
 
-        {aheadWeeks.length > 0 ? (
-          <p className="nums text-center text-sm text-ink-muted">
-            Last week of term: {formatWeekLabel(weeks[weeks.length - 1].weekNumber, weeks[weeks.length - 1].weekStart)}
-          </p>
-        ) : null}
+        <WeekDetail
+          week={week}
+          tz={tz}
+          dueByDate={dueByDate}
+          onPrevious={at > 0 ? () => setPicked(list[at - 1].weekStart) : undefined}
+          onNext={at < list.length - 1 ? () => setPicked(list[at + 1].weekStart) : undefined}
+          onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
+          fixesOpen={open}
+          showMessageLink={canFix && hasJob}
+          fixPanel={
+            canFix && open ? (
+              <FixList
+                fixes={fixes.byWeek.get(week.weekStart) ?? []}
+                error={fixes.error}
+                weeksByStart={weeksByStart}
+                currentWeekStart={currentWeekStart}
+                schedule={schedule}
+                tz={tz}
+                statusByKey={statusForRender}
+                onApply={onApply}
+                onUndo={onUndo}
+              />
+            ) : null
+          }
+        />
+
+        <WorkCapBanner messages={capMessages} />
+
       </div>
     </div>
   );
