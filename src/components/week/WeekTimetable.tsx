@@ -9,6 +9,7 @@ import { useNow } from '../today/useNow';
 import { categoryOf, type Category } from './category';
 import { DayPicker } from './DayPicker';
 import { dueRows } from './dueTone';
+import { examSittingsOn } from './exams';
 import { GridDay } from './GridDay';
 import { busyHours, hourOn, hourRange } from './gridModel';
 import { ItemSheet } from './ItemSheet';
@@ -156,6 +157,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             key={day.date}
             date={day.date}
             items={day.items}
+            sittings={examSittingsOn(input, day.date)}
+            courses={input.courses}
             due={due.get(day.date) ?? []}
             range={[first, last]}
             now={now}

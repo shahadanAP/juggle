@@ -1,15 +1,20 @@
 import { DateTime } from 'luxon';
 import { formatDate, formatHours, formatTime } from '../../lib/format';
-import type { ISODate } from '../../types';
+import type { Course, ISODate } from '../../types';
 import type { DueDetail } from '../today/dueDetails';
+import { Icon } from '../ui';
 import { DUE_CHIP, DUE_FOLD, dueTimeLabel, dueTone } from './dueTone';
 import { GridBlock, type GridBlockProps } from './GridBlock';
+import { isSitting, sittingItem, type ExamSitting } from './exams';
 import { busyHours, hourOn, placeDay } from './gridModel';
 import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'wide' | 'compact' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
   date: ISODate;
   items: WeekItem[];
+  /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
+  sittings: ExamSitting[];
+  courses: Course[];
   due: DueDetail[];
   range: [number, number];
   today: ISODate;
@@ -109,11 +114,11 @@ export function GridDay(props: GridDayProps) {
           </span>
         ))}
         {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
-        {items.length === 0 ? (
+        {items.length === 0 && props.sittings.length === 0 ? (
           <p className="absolute inset-x-0 top-6 text-center text-xs text-ink-muted lg:sr-only">Nothing planned</p>
         ) : (
           <ul className="absolute inset-0">
-            {placeDay(items, date, tz, first, last).map((placed) => (
+            {placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last).map((placed) => (
               <GridBlock
                 key={placed.run.key}
                 placed={placed}
@@ -127,7 +132,13 @@ export function GridDay(props: GridDayProps) {
                 addedIds={props.addedIds}
                 pinDisabled={props.pinDisabled}
                 onTogglePin={props.onTogglePin}
-                onOpen={props.onOpenItem}
+                onOpen={(item) => {
+                  const sitting = isSitting(item) ? props.sittings.find((x) => x.id === item.id) : undefined;
+                  const detail = sitting && due.find((d) => d.due.key === sitting.dueKey);
+                  if (detail) props.onOpenDue(detail);
+                  else props.onOpenItem(item);
+                }}
+                courses={props.courses}
               />
             ))}
           </ul>
@@ -136,11 +147,12 @@ export function GridDay(props: GridDayProps) {
           // Only deadlines inside the hours shown get a marker; the chip above covers the rest.
           const at = hourOn(date, d.due.due, tz);
           const tone = dueTone(d.due.due, today, tz, now);
-          if (at < first || at > last || tone === 'past') return null;
+          // An exam already shows as its sitting block.
+          if (at < first || at > last || tone === 'past' || props.sittings.some((x) => x.dueKey === d.due.key)) return null;
           const urgent = tone === 'now' || tone === 'today';
           return (
             <div key={d.due.key} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[250] h-0" style={{ top: Math.min((at - first) * hourPx, height - 1) }}>
-              <span className={`absolute inset-x-0 -top-px h-[1.5px] ${urgent ? 'bg-due-now' : 'bg-load-work-edge'}`} />
+              <span className={`absolute inset-x-0 -top-px border-t-[1.5px] border-dashed ${urgent ? 'border-due-now' : 'border-load-work-edge'}`} />
               {props.wide ? null : (
                 <span className={`nums absolute right-8 -top-2 max-w-[45%] truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold shadow-card ${DUE_CHIP[tone]}`}>
                   {formatTime(d.due.due, tz)} {d.title}
@@ -152,7 +164,9 @@ export function GridDay(props: GridDayProps) {
                 onClick={() => props.onOpenDue(d)}
                 className="pointer-events-auto absolute right-0 grid size-8 -translate-y-1/2 place-items-center"
               >
-                <span className={`size-3 rounded-full ring-2 ring-paper-raised ${urgent ? 'bg-due-now' : 'bg-load-work-edge'}`} />
+                <span className={`grid size-4 place-items-center rounded-[4px] text-white ring-2 ring-paper-raised ${urgent ? 'bg-due-now' : 'bg-load-work-edge'}`}>
+                  <Icon name="flag" size={10} />
+                </span>
               </button>
             </div>
           );

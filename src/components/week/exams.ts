@@ -3,7 +3,7 @@
 import { EXAM_SITTING_MIN } from '../../logic/exams';
 import { toLocalDate } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput } from '../../types';
-import { tzOf } from './weekModel';
+import { tzOf, type WeekItem } from './weekModel';
 
 export interface ExamSitting {
   id: string; // "exam:<deliverableId>"
@@ -45,3 +45,11 @@ export function examSittingsOn(input: PlannerInput, date: ISODate): ExamSitting[
   const tz = tzOf(input);
   return examSittings(input).filter((s) => toLocalDate(s.start, tz) === date);
 }
+
+/** A sitting as a timetable item (drawn like an event), so it lays out with everything else. */
+export function sittingItem(s: ExamSitting): WeekItem {
+  return { kind: 'event', id: s.id, start: s.start, end: s.end, title: `${s.code} ${s.title}` };
+}
+
+/** Whether a timetable item is an exam sitting (see `sittingItem`). */
+export const isSitting = (item: WeekItem): boolean => item.kind === 'event' && item.id.startsWith('exam:');

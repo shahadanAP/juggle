@@ -61,19 +61,18 @@ export function withoutCode(title: string, code: string): string {
 
 /**
  * One naming rule for every screen: a small course code label plus a short title. Classes are
- * titled by the course name, study blocks by what the work is; shifts, events, protected time and
- * applications keep their own title and have no code.
+ * titled by the course name, study blocks by what the work is; anything else titled with a course
+ * code is split the same way. Shifts, protected time and applications keep their own title.
  */
 export function itemLabel(item: WeekItem, courses: Course[]): ItemLabel {
   if (item.kind === 'class') {
     const course = classCourse(item, courses)?.course;
     return { code: course?.code ?? item.title, title: course?.name || item.detail || item.title };
   }
-  if (item.kind === 'block') {
-    // The task's course, else a course whose code starts the title (e.g. carried-over or weekly work).
-    const course =
-      blockCourse(item.block, courses)?.course ?? courses.find((c) => c.code && item.title.toLowerCase().startsWith(c.code.toLowerCase()));
-    if (course) return { code: course.code, title: withoutCode(item.title, course.code) };
-  }
+  // A block's own course, else any course whose code starts the title (carried-over work, exam sittings).
+  const course =
+    (item.kind === 'block' ? blockCourse(item.block, courses)?.course : undefined) ??
+    courses.find((c) => c.code && item.title.toLowerCase().startsWith(c.code.toLowerCase()));
+  if (course) return { code: course.code, title: withoutCode(item.title, course.code) };
   return { title: item.title };
 }

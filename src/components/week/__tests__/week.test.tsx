@@ -76,7 +76,7 @@ describe('This week', () => {
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
     expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
-    expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(thu).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();
     expect(within(thu).getByText('Dentist')).toBeInTheDocument();
     expect(within(day(/^Fri/)).getByText('Application')).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe('This week', () => {
     schedule.blocks.push(second);
     renderWeek(testInput(), schedule);
     const thu = await screen.findByRole('region', { name: /^Thu/ });
-    expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument(); // the title once, for the run
+    expect(within(thu).getByText('Midterm prep')).toBeInTheDocument(); // the title once, for the run
     expect(within(thu).getByText('12:30 – 3 pm')).toBeInTheDocument(); // the run's whole span
     expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
     expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
@@ -135,6 +135,19 @@ describe('This week', () => {
     const blocks = app.current?.state?.schedule?.blocks ?? [];
     expect(blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(true);
     expect(blocks.find((b) => b.id === 'prep:fnce#2')?.pinned).toBe(false);
+  });
+
+  it('draws a midterm as its sitting on the grid; tapping it opens the deadline', async () => {
+    const input = testInput();
+    const c = input.courses[0];
+    c.deliverables = [{ id: 'mid', courseId: c.id, title: 'Midterm', type: 'midterm', due: '2026-10-23T18:00:00Z', weightPct: 30, status: 'scheduled' }];
+    renderWeek(input, testSchedule());
+    const fri = await screen.findByRole('region', { name: /^Fri/ });
+    const sitting = within(fri).getByRole('button', { name: `${c.code} Midterm, 12 – 2 pm: details` });
+    expect(within(fri).getByText('Exam')).toBeInTheDocument();
+    expect(within(fri).queryByRole('button', { name: /^Pin .*Midterm/ })).not.toBeInTheDocument();
+    fireEvent.click(sitting);
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Midterm' })).toBeInTheDocument();
   });
 
   it('shows unplaced hours with ranked options and a manager message draft', async () => {
@@ -168,7 +181,7 @@ describe('This week', () => {
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {
     mockBuild.mockReturnValueOnce(testSchedule());
     renderWeek(testInput(), null);
-    expect(await screen.findByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(await screen.findByText('Midterm prep')).toBeInTheDocument();
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ semesterStart: '2026-09-07' }), { from: expect.any(String) });
     cleanup();
 
@@ -326,7 +339,7 @@ describe('Rebalance card', () => {
     expect(card.querySelector('h2')).toHaveFocus();
     // The week view shows the new schedule with the moved block marked in text.
     const sat = screen.getByRole('region', { name: /^Sat/ });
-    expect(within(sat).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(sat).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(sat).getByText('Moved')).toBeInTheDocument();
     expect(within(sat).getByText('Was Thu 2 pm')).toBeInTheDocument();
     expect(mockExplain).toHaveBeenCalledWith(
@@ -392,7 +405,7 @@ describe('Rebalance card', () => {
     expect(signal.aborted).toBe(true);
     expect(screen.getByText('Back to your previous plan.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your plan changed' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /^Thu/ })).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: /^Thu/ })).getByText('Midterm prep')).toBeInTheDocument();
   });
 
   it('Accept keeps the new plan and closes the card', async () => {
