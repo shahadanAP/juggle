@@ -33,7 +33,7 @@ export function WeeksStrip({ input }: { input: PlannerInput }) {
         {weeks.map((w, i) => {
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
           return (
-            <li key={w.weekStart} className="min-w-0" aria-label={`${label(w, i)}: ${STATUS_WORD[w.status]}, ${Math.round(w.load * 100)}% of free time`}>
+            <li key={w.weekStart} className="min-w-0" aria-label={`${label(w, i)}: ${STATUS_WORD[w.status]}, ${Math.round(w.load * 100)}% of free time${w.overWorkCap ? ', off-campus work over 24 h' : ''}`}>
               <span aria-hidden="true" className="relative block h-12 overflow-hidden rounded-control bg-paper-sunk">
                 <span className={`absolute inset-x-0 bottom-0 ${FILL[w.status]}`} style={{ height: `${pct}%` }} />
                 {/* All free time used: the line every week is measured against. */}
@@ -43,8 +43,12 @@ export function WeeksStrip({ input }: { input: PlannerInput }) {
               <span aria-hidden="true" className={`flex items-center gap-1 truncate text-[11px] font-bold ${WORD_TONE[w.status]}`}>
                 {w.status === 'red' ? <Icon name="alert" size={12} /> : null}
                 {STATUS_WORD[w.status]}
-                {w.overWorkCap ? <span className="text-tight"> · 24 h+</span> : null}
               </span>
+              {w.overWorkCap ? (
+                <span aria-hidden="true" className="nums block truncate text-[11px] font-bold text-tight">
+                  Work 24 h+
+                </span>
+              ) : null}
             </li>
           );
         })}
