@@ -31,6 +31,13 @@ describe('TodayProgress', () => {
     expect(screen.getByRole('listitem', { name: /Study c · .* · On now/ })).toBeInTheDocument();
   });
 
+  it('says what is planned, not 0%, before any block has ended', () => {
+    view({}, '2026-11-27T15:00:00Z'); // 8 am
+    expect(screen.getByText('4 h planned')).toBeInTheDocument();
+    expect(screen.getByText('first at 9 am')).toBeInTheDocument();
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  });
+
   it('asks for a check-in when a finished block has no answer', () => {
     view({}, '2026-11-27T20:00:00Z');
     expect(screen.getByText('0%')).toBeInTheDocument();

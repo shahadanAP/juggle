@@ -65,16 +65,27 @@ export function TodayProgress({
   const t0 = Date.parse(segments[0].block.start);
   const span = Math.max(...segments.map((s) => Date.parse(s.block.end))) - t0;
   const pos = (iso: string) => ((Date.parse(iso) - t0) / span) * 100;
+  // Until something has ended (or been answered) a percentage can only say 0%, so say what's planned instead.
+  const started = segments.some((s) => Date.parse(s.block.end) <= nowMs || s.status === 'done' || s.status === 'partly' || s.status === 'not_done');
   const summary = `${pct}% of today's study done: ${formatHours(done)} of ${formatHours(planned)}, ${doneCount} of ${segments.length} blocks.`;
 
   return (
     <section aria-labelledby="today-progress-title" className="mb-6">
       <h3 id="today-progress-title" className="meta text-ink-muted">Today&apos;s study</h3>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="nums font-display text-[40px] leading-none font-extrabold tracking-[-0.04em] text-ink">{pct}%</span>
-        <span className="nums text-sm text-ink-muted">
-          {formatHours(done)} of {formatHours(planned)} · {doneCount} of {segments.length} {segments.length === 1 ? 'block' : 'blocks'}
-        </span>
+        {started ? (
+          <>
+            <span className="nums font-display text-[40px] leading-none font-extrabold tracking-[-0.04em] text-ink">{pct}%</span>
+            <span className="nums text-sm text-ink-muted">
+              {formatHours(done)} of {formatHours(planned)} · {doneCount} of {segments.length} {segments.length === 1 ? 'block' : 'blocks'}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="nums font-display text-[32px] leading-none font-extrabold tracking-[-0.03em] text-ink">{formatHours(planned)} planned</span>
+            <span className="nums text-sm text-ink-muted">first at {formatTime(segments[0].block.start, tz)}</span>
+          </>
+        )}
       </p>
       <ol aria-label={summary} className="relative mt-3 h-3 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-line">
         {segments.map(({ block, status, hours, doneHours, code }) => {
@@ -90,9 +101,7 @@ export function TodayProgress({
                 width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))`,
                 backgroundImage: status === 'not_done' ? MISSED : undefined,
               }}
-              className={`absolute inset-y-0 overflow-hidden rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-brand-700 ${status === 'not_done' ? 'bg-paper-sunk' : 'bg-line'} ${
-                status === 'now' ? 'ring-2 ring-brand-700 ring-offset-1 ring-offset-paper-raised' : ''
-              }`}
+              className={`absolute inset-y-0 overflow-hidden rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-brand-700 ${status === 'not_done' ? 'bg-paper-sunk' : status === 'now' ? 'bg-brand-300' : 'bg-line'}`}
             >
               <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(doneHours / hours) * 100}%` }} />
             </li>
