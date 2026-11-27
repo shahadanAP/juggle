@@ -1,7 +1,7 @@
 import { formatHours } from '../../lib/format';
 
-/** Two bars on one scale: what the current pace gets done, and what doing every session gets done. */
-export function PaceBars({ atPace, full, needed }: { atPace: number; full: number; needed: number }) {
+/** Bars on one scale: what the current pace gets done (only once there are check-ins), and what doing every session gets done. */
+export function PaceBars({ atPace, full, needed }: { atPace: number | null; full: number; needed: number }) {
   const max = Math.max(needed, full, 0.1);
   const row = (label: string, value: number, fill: string) => (
     <div>
@@ -16,7 +16,7 @@ export function PaceBars({ atPace, full, needed }: { atPace: number; full: numbe
   );
   return (
     <div className="mt-3 space-y-2.5">
-      {row('At your recent pace', atPace, 'bg-brand-300')}
+      {atPace !== null ? row('At your recent pace', atPace, 'bg-brand-300') : null}
       {row('If you do every planned session', full, 'bg-brand-700')}
       {needed > full + 0.01 ? row('All the prep it needs', needed, 'bg-highlight shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]') : null}
     </div>
