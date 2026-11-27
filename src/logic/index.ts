@@ -8,3 +8,4 @@ export { updatePace } from './pace.js';
 export { whatIf } from './whatif.js';
 export { buildScheduleSimple } from './simple.js';
 export { rebalance } from './rebalance.js';
+export { STUDY_RULES, type StudyMethodId, type StudyRules } from './methods.js';
