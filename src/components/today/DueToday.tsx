@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { formatDate, formatTime, toLocalDate } from '../../lib/format';
 import type { PlannerInput, ScheduleResult } from '../../types';
+import { ButtonLink, Icon } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { DayDone } from './DayDone';
 import { DayRibbon } from './DayRibbon';
@@ -16,9 +17,9 @@ import { TodayBanner } from './TodayBanner';
 import { answersFor, blocksOn, dueOn, itemsOn } from './todayModel';
 import { useNow } from './useNow';
 
-function headline(due: number, left: number, planned: number): string {
+function headline(due: number, left: number, planned: number, allDone: boolean): string {
   if (due === 0 && planned === 0) return 'A free day';
-  const parts = [due > 0 ? `${due} due` : 'Nothing due', planned === 0 ? null : left > 0 ? `${left} left` : 'all done'];
+  const parts = [due > 0 ? `${due} due` : 'Nothing due', planned === 0 ? null : left > 0 ? `${left} left` : allDone ? 'all done' : 'nothing left'];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -51,7 +52,7 @@ export function DueToday({ input, schedule }: { input: PlannerInput; schedule: S
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <TodayBanner kicker={formatDate(today, tz)} title={headline(items.length, left, runs.length)} progress={progress} />
+      <TodayBanner kicker={formatDate(today, tz)} title={headline(items.length, left, runs.length, progress.total > 0 && progress.fraction >= 1)} progress={progress} />
 
       <section aria-labelledby="today-day-title" className="rounded-panel border border-line bg-paper-raised px-3 pt-1 pb-2 shadow-card sm:px-5 sm:pb-3">
         <h2 id="today-day-title" className="sr-only">Your day</h2>
@@ -91,7 +92,13 @@ export function DueToday({ input, schedule }: { input: PlannerInput; schedule: S
         {details.length > 0 ? (
           <DueTiles details={details} preps={preps} now={now} tz={tz} onOpen={(key) => setOpenKeys([key])} />
         ) : (
-          <p className="rounded-card border border-dashed border-line-strong p-4 text-sm text-ink-muted">Nothing is due today.</p>
+          <section aria-label="Due today" className="flex items-center gap-3 rounded-card border border-dashed border-line-strong p-4">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-ok-bg text-ok">
+              <Icon name="check" size={18} />
+            </span>
+            <p className="min-w-0 flex-1 text-sm text-ink-soft">Nothing is due today.</p>
+            <ButtonLink to="/week" size="sm" variant="ghost" className="-mr-2">This week</ButtonLink>
+          </section>
         )}
       </div>
 
