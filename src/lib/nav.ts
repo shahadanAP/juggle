@@ -39,15 +39,6 @@ export const DESTINATIONS: Destination[] = [
     tab: true,
   },
   {
-    to: '/today',
-    label: 'Today',
-    hint: 'What is due today, and what comes next',
-    icon: 'bell',
-    group: 'plan',
-    keywords: ['due', 'deadlines', 'tonight', 'submit'],
-    tab: true,
-  },
-  {
     to: '/week',
     label: 'This week',
     hint: 'Study blocks, classes and shifts, day by day',
@@ -55,14 +46,6 @@ export const DESTINATIONS: Destination[] = [
     group: 'plan',
     keywords: ['schedule', 'calendar', 'days', 'something came up', 'replan', 'rebalance'],
     tab: true,
-  },
-  {
-    to: '/study',
-    label: 'Study style',
-    hint: 'Choose a study method and shape your plan around it',
-    icon: 'sparkle',
-    group: 'plan',
-    keywords: ['method', 'pomodoro', 'spaced', 'practice', 'interleave', 'routine', 'focus'],
   },
   {
     to: '/import',
@@ -98,20 +81,13 @@ export const DESTINATIONS: Destination[] = [
     tab: true,
   },
   {
-    to: '/message',
-    label: 'Message your manager',
-    hint: 'Draft a shift-change message to copy and send',
-    icon: 'message',
-    group: 'recruiting',
-    keywords: ['manager', 'shift swap', 'work', 'draft', 'email'],
-  },
-  {
     to: '/grades',
     label: 'Grades',
     hint: 'Your marks, and what each course still needs',
     icon: 'chart',
     group: 'progress',
     keywords: ['marks', 'gpa', 'target', 'courses'],
+    tab: true,
   },
   {
     to: '/retro',

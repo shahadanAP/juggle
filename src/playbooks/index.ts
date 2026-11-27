@@ -21,6 +21,5 @@ export { moveStage, followUpsDue, FOLLOW_UP_AFTER_DAYS } from './pipeline.js';
 
 export { parseICS, deliverablesFromCalendar } from './icsImport.js';
 export type { IcsEvent } from './icsImport.js';
-export { recruitingPacks, applyPack, SAMPLE_PACK_ID, SAMPLE_PACK_TITLE } from './packs.js';
 export { retrospective } from './retro.js';
 export { cohortStats, MIN_COHORT_SIZE, CRUNCH_SHARE } from './cohort.js';

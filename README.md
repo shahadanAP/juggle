@@ -39,14 +39,14 @@ and recruit in the fall.
   see a before-and-after of every block that moved, a short explanation, and an Undo button.
 - **Reading messy documents.** Upload a syllabus PDF, a photo of the roster or a job posting. The
   AI pulls out the dates and you confirm them in a table before anything is saved.
-- **Today and Week views.** What's on now, what's next, what's due, and a timetable for the week.
+- **Home and Week.** Home shows what's on now and next, what's due today and the Crunch Radar; Week is a timetable of every day.
 - **Daily check-in and weekly review.** Mark blocks done, partly done or not done. Unfinished work
   carries over, and your estimates adjust to how long things really take you.
 - **What-if.** Try a change (say, 8 more hours of work next week) and compare before saving it.
 - **Grade tracker.** Enter marks as they come back and see the average you need on the rest of the
   course to reach your target.
 - **Internship pipeline.** Track each application from researching to offer, with follow-up
-  reminders and drafted follow-up and manager messages you can copy (the app never sends them).
+  reminders and drafted follow-up emails you can copy (the app never sends them).
 - **Calendar.** A private `.ics` link for Google, Apple or Outlook Calendar, Google Calendar sync,
   and import of due dates from a D2L calendar feed.
 - **Also:** email reminders (at most one a day), a semester look-back, accountability-buddy links,
@@ -68,7 +68,7 @@ reported as "unplaced hours" with ranked options.
 ```
 Browser (React app, installable)
   ├─ src/logic       workload model, schedulers, rebalance, pace, what-if
-  ├─ src/playbooks   goal templates, input checks, email rules, grades, pipeline, ICS, packs
+  ├─ src/playbooks   goal templates, input checks, email rules, grades, pipeline, ICS
   ├─ Supabase        sign-in and saved plans (Postgres, row-level security)
   └─ Vercel functions
        ├─ api/ai/            Gemini: syllabus, roster, posting, explain, draft

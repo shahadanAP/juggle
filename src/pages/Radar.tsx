@@ -250,7 +250,6 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
   }
 
   const pastOpen = showPast || semesterOver;
-  const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
 
   const firstAhead = aheadWeeks[0]?.weekStart;
   const renderRow = (week: WeekLoad, i: number) => {
@@ -267,7 +266,6 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
         dueByDate={dueByDate}
         fixesOpen={open}
         onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
-        showMessageLink={canFix && hasJob}
         labelLine={week.weekStart === firstAhead}
         courses={input.courses}
         revealDelay={Math.min(i, 3) * 70}

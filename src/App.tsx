@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { LoadingState } from './components/ui';
@@ -8,7 +8,6 @@ import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Settings } from './pages/Settings';
 import { Start } from './pages/Start';
-import { Today } from './pages/Today';
 import { Week } from './pages/Week';
 
 // Later screens load on demand, so the first screen stays fast on a phone.
@@ -18,7 +17,6 @@ const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Rev
 const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
 const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
 const Grades = lazy(() => import('./pages/Grades').then((m) => ({ default: m.Grades })));
-const Message = lazy(() => import('./pages/Message').then((m) => ({ default: m.Message })));
 const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
 const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
@@ -37,7 +35,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/start" element={<Start />} />
-                <Route path="/today" element={<Today />} />
+                <Route path="/today" element={<Navigate to="/" replace />} />
                 <Route path="/week" element={<Week />} />
                 <Route path="/study" element={<Study />} />
                 <Route path="/settings" element={<Settings />} />
@@ -48,7 +46,6 @@ export default function App() {
                 <Route path="/retro" element={<Retro />} />
                 <Route path="/pipeline" element={<Pipeline />} />
                 <Route path="/grades" element={<Grades />} />
-                <Route path="/message" element={<Message />} />
                 <Route path="/pricing" element={<Pricing />} />
                 <Route path="/cohort/:id" element={<Cohort />} />
                 <Route path="/buddy/:token" element={<Buddy />} />

@@ -230,7 +230,7 @@ export const modelPostingJsonSchema = geminiJsonSchema(modelPostingSchema);
 // ---------- POST /api/ai/draft ----------
 
 export const draftRequestSchema: z.ZodType<DraftRequest> = z.object({
-  kind: z.enum(['manager_shift_change', 'application_follow_up']),
+  kind: z.enum(['application_follow_up']),
   context: z
     .record(z.string().max(40), z.string().max(300))
     .refine((c) => Object.keys(c).length <= 10),

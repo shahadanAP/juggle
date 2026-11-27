@@ -4,7 +4,6 @@ import type { DraftRequest, DraftResponse } from '../../../src/types/index.js';
 
 /** The only context keys each kind may use (data minimisation): everything else is ignored. */
 export const DRAFT_KEYS: Record<DraftRequest['kind'], readonly string[]> = {
-  manager_shift_change: ['managerName', 'dates', 'request', 'reason'],
   application_follow_up: ['company', 'role', 'appliedOn'],
 };
 
@@ -22,21 +21,7 @@ export function followUpSubject(ctx: Record<string, string>): string {
   return `Following up: ${ctx.role ?? 'my'} application`;
 }
 
-export function draftTemplate(kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse {
-  if (kind === 'manager_shift_change') {
-    const dates = ctx.dates ?? 'the dates I am scheduled';
-    const ask = ctx.request ? ` My request: ${ctx.request.charAt(0).toLowerCase()}${ctx.request.slice(1)}.` : '';
-    return {
-      body: [
-        ctx.managerName ? `Hi ${ctx.managerName},` : 'Hi,',
-        '',
-        `Could we look at my schedule for ${dates}?${ask} I have ${ctx.reason ?? 'a scheduling conflict'}, and I wanted to ask as early as I could.`,
-        '',
-        'If it helps, I can ask around for cover or pick up a different shift. Thank you for considering it.',
-      ].join('\n'),
-      source: 'template',
-    };
-  }
+export function draftTemplate(_kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse {
   const role = ctx.role ?? 'the role';
   const company = ctx.company ?? 'your company';
   const when = ctx.appliedOn ? ` on ${ctx.appliedOn}` : '';

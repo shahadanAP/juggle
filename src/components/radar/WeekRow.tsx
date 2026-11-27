@@ -1,5 +1,4 @@
 import { forwardRef, useId, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import { formatDate, formatHours, formatPercent, formatWeekLabel } from '../../lib/format';
 import type { Course, ISODate, WeekLoad } from '../../types';
@@ -30,8 +29,6 @@ export interface WeekRowProps {
   /** Shown for upcoming red weeks with suggestions. */
   fixesOpen: boolean;
   onToggleFixes?: () => void;
-  /** Show "Message your manager" (overloaded weeks, when the student has a job). */
-  showMessageLink?: boolean;
   /** Print "Free time" above the free-time line (the first row of the list). */
   labelLine?: boolean;
   /** The expanded fix panel (rendered under the row). */
@@ -94,7 +91,6 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
     dueByDate,
     fixesOpen,
     onToggleFixes,
-    showMessageLink,
     labelLine = false,
     fixPanel,
     courses = [],
@@ -187,7 +183,7 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
             </div>
           ) : null}
 
-          {onToggleFixes || showMessageLink ? (
+          {onToggleFixes ? (
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {onToggleFixes ? (
                 <button
@@ -206,13 +202,6 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
                   />
                   <span className="sr-only"> for week {week.weekNumber}</span>
                 </button>
-              ) : null}
-              {showMessageLink ? (
-                <Link to={`/message?week=${week.weekStart}`} className={`${ROW_ACTION} text-brand-800 hover:bg-brand-50`}>
-                  <Icon name="message" size={16} />
-                  Message your manager
-                  <span className="sr-only"> about week {week.weekNumber}</span>
-                </Link>
               ) : null}
             </div>
           ) : null}

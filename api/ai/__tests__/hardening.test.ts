@@ -207,19 +207,19 @@ const FICTIONAL_DISTRESS = "FICTIONAL TEST TEXT: I feel completely hopeless and 
 
 describe('wellbeing (fictional test text)', () => {
   it('draft: flags it when the model does, and the draft is still written', async () => {
-    generateContent.mockResolvedValue(reply({ subject: '', body: 'Hi Jo,\n\nCould I swap my Friday shift?', wellbeing: true }));
+    generateContent.mockResolvedValue(reply({ subject: 'Following up', body: 'Hello,\n\nI applied for the analyst role.', wellbeing: true }));
     const r = await call(
       draftHandler,
-      { kind: 'manager_shift_change', context: { dates: 'Fri Oct 23', reason: FICTIONAL_DISTRESS } },
+      { kind: 'application_follow_up', context: { company: 'ATB', role: FICTIONAL_DISTRESS } },
       signedIn,
     );
-    expect(r.body).toEqual({ body: 'Hi Jo,\n\nCould I swap my Friday shift?', source: 'llm', wellbeing: true });
+    expect(r.body).toEqual({ subject: 'Following up', body: 'Hello,\n\nI applied for the analyst role.', source: 'llm', wellbeing: true });
     expect(lastParams().config.systemInstruction).toContain('Never counsel');
   });
 
   it('adds no wellbeing flag of its own when the model does not raise one', async () => {
-    generateContent.mockResolvedValue(reply({ subject: '', body: 'Could I swap my Friday shift?', wellbeing: false }));
-    const r = await call(draftHandler, { kind: 'manager_shift_change', context: { dates: 'Fri Oct 23', reason: FICTIONAL_DISTRESS } }, signedIn);
+    generateContent.mockResolvedValue(reply({ subject: 'Following up', body: 'Hello,\n\nI applied for the analyst role.', wellbeing: false }));
+    const r = await call(draftHandler, { kind: 'application_follow_up', context: { company: 'ATB', role: FICTIONAL_DISTRESS } }, signedIn);
     expect(r.body).not.toHaveProperty('wellbeing');
   });
 });

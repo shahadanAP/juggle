@@ -317,10 +317,10 @@ export interface ExtractedRoster {
   warnings: string[];
 }
 
-/** POST /api/ai/draft — manager shift-change message (FR-15) or application follow-up (FR-12). */
+/** POST /api/ai/draft — application follow-up email (FR-12). */
 export interface DraftRequest {
-  kind: 'manager_shift_change' | 'application_follow_up';
-  context: Record<string, string>; // e.g. { managerName, dates, reason } or { company, role, appliedOn }
+  kind: 'application_follow_up';
+  context: Record<string, string>; // { company, role, appliedOn }
 }
 export interface DraftResponse {
   subject?: string;

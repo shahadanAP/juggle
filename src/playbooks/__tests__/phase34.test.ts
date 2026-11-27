@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplicationTask, PlanBlock, ScheduleResult } from '../../types/index.js';
 import {
-  applyPack,
   cohortStats,
   deliverablesFromCalendar,
   followUpsDue,
   moveStage,
   parseICS,
-  recruitingPacks,
   retrospective,
-  SAMPLE_PACK_TITLE,
 } from '../index.js';
 import { baseInput, course, deliverable, edm } from './fixture.js';
 
@@ -157,32 +154,6 @@ describe('deliverablesFromCalendar', () => {
   });
 });
 
-// ---------- Task 9: recruiting packs ----------
-
-describe('recruitingPacks / applyPack', () => {
-  it('shows one clearly labelled sample pack while packs.json has no real ones', () => {
-    const packs = recruitingPacks();
-    expect(packs).toHaveLength(1);
-    expect(packs[0]?.title).toBe(SAMPLE_PACK_TITLE);
-    for (const i of packs[0]!.items) expect(i.sourceUrl).toMatch(/^https:\/\//);
-  });
-
-  it('adds items as researching applications from the pack, without duplicates', () => {
-    const pack = recruitingPacks()[0]!;
-    const first = pack.items[0]!;
-    const input = baseInput({ applications: [app({ id: 'mine', company: first.company.toUpperCase(), role: first.role })] });
-    const once = applyPack(input, pack.id);
-    expect(once.applications).toHaveLength(pack.items.length);
-    const added = once.applications.slice(1);
-    for (const a of added) expect(a).toMatchObject({ source: 'pack', stage: 'researching', hours: 2.5 });
-    expect(applyPack(once, pack.id)).toBe(once);
-  });
-
-  it('an unknown pack changes nothing', () => {
-    const input = baseInput();
-    expect(applyPack(input, 'nope')).toBe(input);
-  });
-});
 
 // ---------- Task 10: retrospective ----------
 

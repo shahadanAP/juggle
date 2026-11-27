@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBlock, ScheduleResult } from '../../../types';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
@@ -6,7 +6,6 @@ import { useApp } from '../../../lib/appState';
 import { DueToday } from '../DueToday';
 import { dueBadge, timeLeft } from '../dueText';
 import { ringOffset } from '../dayPlan';
-import { TodaySkeleton } from '../TodaySkeleton';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -178,10 +177,6 @@ describe('DueToday', () => {
     expect(ringOffset(-1, 100)).toBe(100);
   });
 
-  it('holds the layout while the plan loads', () => {
-    render(<TodaySkeleton />);
-    expect(screen.getByRole('status', { name: 'Loading today…' })).toBeInTheDocument();
-  });
 });
 
 // Pure badge rules, kept apart from the screen tests: a fixed "now", UTC times and the UTC zone, so the

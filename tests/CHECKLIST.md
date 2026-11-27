@@ -72,7 +72,7 @@ Every ❌ gets a GitHub issue using the template at the bottom, with the owner t
 
 | # | Check | How to test | Pass if | Owner | Thu | Sat | Sun |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| E1 | Check-in carry-over | On Today, mark one block "not done" and one "partly" | Unfinished hours reappear later in the plan (partly = about half) | Abdul, Shahadan | | | |
+| E1 | Check-in carry-over | On Home, mark one block "not done" and one "partly" | Unfinished hours reappear later in the plan (partly = about half) | Abdul, Shahadan | | | |
 | E2 | Weekly review changes estimates | Do a Sunday review saying a task took much longer than planned | Future estimates for that kind of work go up a bit | Abdul, Shahadan | | | |
 | E3 | What-if saves nothing | Try a What-if (e.g. add a shift), look at the before/after, then leave without saving | The real plan and radar are unchanged | Abdul, Shahadan | ✅ | | |
 
@@ -83,7 +83,6 @@ Every ❌ gets a GitHub issue using the template at the bottom, with the owner t
 | F1 | Pipeline drag | Drag an application from Researching to Applied (and try it with the keyboard too) | Card moves and stays there after a reload | Shahadan, Prajnya | ⏭️ | | |
 | F2 | Follow-up draft | An application applied 7+ days ago → follow-up | A follow-up reminder appears with a sensible draft email to edit | Prajnya, Aniruddha | ⏭️ | | |
 | F3 | Grades "needed %" | Enter a midterm mark (e.g. 70 % on a 25 % midterm, aiming for B) | Shows the average needed on the rest (here 76.7 %) | Prajnya, Shahadan | ⏭️ | | |
-| F4 | Manager message draft | Ask for a shift-change message to a manager | A polite, editable draft; nothing is sent automatically | Aniruddha | | | |
 
 ## G. Calendars and payments
 

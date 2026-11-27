@@ -1,8 +1,7 @@
-import { useId, useState } from 'react';
 import { formatHours } from '../../lib/format';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
-import { Button, ButtonLink, Card, Icon } from '../ui';
-import { calmTimes, managerDraft } from './weekText';
+import { Card, Icon } from '../ui';
+import { calmTimes } from './weekText';
 
 export interface UnplacedCardProps {
   input: PlannerInput;
@@ -11,8 +10,7 @@ export interface UnplacedCardProps {
 }
 
 /** Work that didn't fit, with the ranked options. Never hidden. */
-export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) {
-  const [draftFor, setDraftFor] = useState<number | null>(null);
+export function UnplacedCard({ schedule }: UnplacedCardProps) {
   if (schedule.unplaced.length === 0) return null;
   const total = schedule.unplaced.reduce((s, u) => s + u.hours, 0);
 
@@ -49,86 +47,14 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
                   <div className="min-w-0 flex-1">
                     <p className="text-ink">{o.text}</p>
                     <p className="nums text-sm text-ink-soft">Frees {formatHours(o.hoursFreed)}</p>
-                    {o.kind === 'shift_message' ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="mt-2"
-                        icon={<Icon name="mail" size={16} />}
-                        aria-expanded={draftFor === i}
-                        onClick={() => setDraftFor((cur) => (cur === i ? null : i))}
-                      >
-                        Message your manager
-                      </Button>
-                    ) : null}
                   </div>
                 </div>
-                {o.kind === 'shift_message' && draftFor === i ? (
-                  <ManagerDraftPanel initial={managerDraft(input, weekStart, o)} weekStart={weekStart} onClose={() => setDraftFor(null)} />
-                ) : null}
               </li>
             ))}
           </ol>
         </>
       ) : null}
     </Card>
-  );
-}
-
-/** Editable message + Copy. Juggle never sends it. */
-export function ManagerDraftPanel({ initial, weekStart, onClose }: { initial: string; weekStart?: ISODate; onClose: () => void }) {
-  const id = useId();
-  const [text, setText] = useState(initial);
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
-
-  async function onCopy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy('copied');
-    } catch {
-      const el = document.getElementById(id) as HTMLTextAreaElement | null;
-      el?.select();
-      setCopy('failed');
-    }
-  }
-
-  return (
-    <section aria-label="Message your manager" className="mt-3 space-y-2 border-t border-line pt-3">
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        Message your manager
-      </label>
-      <p id={`${id}-hint`} className="text-sm text-ink-muted">
-        A starting point you can edit. Juggle never sends it for you.
-      </p>
-      <textarea
-        id={id}
-        aria-describedby={`${id}-hint`}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setCopy('idle');
-        }}
-        rows={7}
-        className="block w-full rounded-control border border-line-strong bg-paper-raised px-3.5 py-2.5 text-base text-ink transition-colors hover:border-ink-muted focus:outline-none focus-visible:border-brand-700"
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => void onCopy()} icon={<Icon name={copy === 'copied' ? 'check' : 'copy'} size={16} />}>
-          {copy === 'copied' ? 'Copied' : 'Copy message'}
-        </Button>
-        {weekStart ? (
-          <ButtonLink size="sm" variant="secondary" to={`/message?week=${weekStart}`}>
-            Get a fuller draft
-          </ButtonLink>
-        ) : null}
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-        <span role="status" className="text-sm text-ink-soft">
-          {copy === 'copied' ? 'Copied. Paste it into your usual chat with your manager.' : null}
-          {copy === 'failed' ? "Couldn't copy automatically. The text is selected, so copy it yourself." : null}
-        </span>
-      </div>
-    </section>
   );
 }
 
