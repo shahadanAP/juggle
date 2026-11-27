@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { formatTime } from '../../lib/format';
 import type { Course, ISODate, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
 import { ButtonLink, Icon } from '../ui';
+import { SectionCard } from '../ui/SectionCard';
 import type { WeekItem } from '../week/weekModel';
 import { DayRibbon } from './DayRibbon';
 import { dayRange, focusIndex, mergeRuns, studyLine } from './dayPlan';
@@ -50,17 +51,18 @@ export function HomeDay({
   const study = studyLine(blocks, answers, now, tz);
 
   return (
-    <section aria-labelledby="home-day-title" className="mb-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 id="home-day-title" className="meta text-ink-muted">Your day</h3>
-          {study ? <p className="nums mt-0.5 text-sm font-semibold text-ink">{study}</p> : null}
-        </div>
-        <ButtonLink to="/today" size="sm" variant="ghost" className="-mr-3 shrink-0">
+    <SectionCard
+      id="home-day-title"
+      title="Your day"
+      icon="calendar"
+      aside={
+        <ButtonLink to="/today" size="sm" variant="ghost" className="-mr-3">
           Whole day ({runs.length})
           <Icon name="arrow-right" size={14} className="ml-1 inline" />
         </ButtonLink>
-      </div>
+      }
+    >
+      {study ? <p className="nums mb-2 text-sm font-semibold text-ink">{study}</p> : null}
       <DayRibbon
         runs={runs}
         range={dayRange(runs, date, tz, now)}
@@ -83,6 +85,6 @@ export function HomeDay({
       {choosing ? (
         <DuePicker title={`Due at ${formatTime(choosing[0].due.due, tz)}`} details={choosing} onPick={(key) => setOpenKeys([key])} onClose={() => setOpenKeys(null)} />
       ) : null}
-    </section>
+    </SectionCard>
   );
 }
