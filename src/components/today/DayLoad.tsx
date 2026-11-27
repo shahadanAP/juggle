@@ -36,12 +36,19 @@ export function DayLoad({ items, date, now, tz }: { items: WeekItem[]; date: ISO
         ))}
       </ul>
       <DayRows rows={activityRows(items)} from={t0} to={end} now={now} tz={tz} label={summary} />
-      <p className="nums mt-1.5 flex gap-0.5 text-xs text-ink-muted" aria-hidden="true">
-        {hours.map((h, i) => (
-          <span key={h.start} className="flex-1 whitespace-nowrap">
-            {i % 3 === 0 ? formatTime(h.start, tz) : ''}
-          </span>
-        ))}
+      <p className="nums relative mt-1.5 h-4 text-xs text-ink-muted" aria-hidden="true">
+        {hours.map((h, i) =>
+          i % 3 === 0 ? (
+            // Each tick slides left by its own position, so the first and last stay inside the chart.
+            <span
+              key={h.start}
+              className="absolute whitespace-nowrap"
+              style={{ left: `${(i / hours.length) * 100}%`, transform: `translateX(-${(i / hours.length) * 100}%)` }}
+            >
+              {formatTime(h.start, tz)}
+            </span>
+          ) : null,
+        )}
       </p>
     </section>
   );
