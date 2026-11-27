@@ -6,6 +6,8 @@ import { dueWithin } from './todayModel';
 
 const DAYS_AHEAD = 14;
 const DAYS_SHOWN = 4;
+/** On wider screens the calm tiles share the row equally, so they line up with the tile above them. */
+const WIDE_COLUMNS = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'];
 
 /**
  * The next few deadline days as tiles. Only the closest one can ask for attention (a full-width tile in a
@@ -33,7 +35,7 @@ export function DueSoon({
   return (
     <section aria-labelledby="due-soon-title" className="mb-6">
       <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">{title}</h3>
-      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <ul className={`grid grid-cols-2 gap-2.5 ${WIDE_COLUMNS[calm]}`}>
         {days.map((day, i) =>
           i === 0 && alert ? (
             <DueAlertTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} />
