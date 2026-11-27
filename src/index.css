@@ -33,7 +33,8 @@
 
   /* Day overview chart: one fixed hue per kind of time (validated for colour-blind separation). */
   --color-load-class: #1a93c4;
-  --color-load-work: #b77a00;
+  --color-load-work: #fde047; /* Juggle yellow; always outlined, as yellow alone is too faint on white */
+  --color-load-work-edge: #a88400;
   --color-load-study: #4744c9;
   --color-load-personal: #c2477f;
 

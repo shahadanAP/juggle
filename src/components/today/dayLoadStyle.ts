@@ -4,7 +4,7 @@ export const KIND_NAME: Record<LoadKind, string> = { class: 'Class', work: 'Work
 
 export const KIND_BG: Record<LoadKind, string> = {
   class: 'bg-load-class',
-  work: 'bg-load-work',
+  work: 'bg-load-work shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]',
   study: 'bg-load-study',
   personal: 'bg-load-personal',
 };
