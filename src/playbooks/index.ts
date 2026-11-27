@@ -1,21 +1,5 @@
 // src/playbooks (owner: Prajnya). Plain TypeScript used by Shahadan's screens and Tristan's endpoints.
 // Contract: docs/tasks/prajnya.md. Pure functions only: no React, Supabase, fetch, clock or randomness.
-import type {
-  ApplicationTask,
-  CohortStats,
-  Course,
-  Deliverable,
-  GradeEntry,
-  GradeStatus,
-  ISODate,
-  ISODateTime,
-  PipelineStage,
-  PlannerInput,
-  RecruitingPack,
-  Retrospective,
-  ScheduleResult,
-} from '../types/index.js';
-
 export type { GoalTemplate, Issue } from './types.js';
 
 // ---------- Phase 1 ----------
@@ -28,42 +12,15 @@ export { validateInput, workCapMessages } from './validate.js';
 export { toICS } from './ics.js';
 export { planNotifications } from './notifications.js';
 
-// ---------- Phase 3 (placeholders until Thu – Sat Nov 28) ----------
+// ---------- Phase 3 ----------
 
-export function gradeStatus(_course: Course, _grades: GradeEntry[]): GradeStatus {
-  throw new Error('not implemented: gradeStatus');
-}
+export { gradeStatus, BAND_A_PCT, BAND_B_PCT, BAND_C_PCT } from './grades.js';
+export { moveStage, followUpsDue, FOLLOW_UP_AFTER_DAYS } from './pipeline.js';
 
-export function moveStage(_app: ApplicationTask, _stage: PipelineStage, _now: ISODateTime): ApplicationTask {
-  throw new Error('not implemented: moveStage');
-}
+// ---------- Phase 4 ----------
 
-export function followUpsDue(_apps: ApplicationTask[], _today: ISODate): ApplicationTask[] {
-  throw new Error('not implemented: followUpsDue');
-}
-
-// ---------- Phase 4 (placeholders until Sat – Sun Nov 29 noon) ----------
-
-export function parseICS(_text: string): { uid: string; title: string; start: ISODateTime; end: ISODateTime }[] {
-  throw new Error('not implemented: parseICS');
-}
-
-export function deliverablesFromCalendar(_events: ReturnType<typeof parseICS>, _courses: Course[]): Deliverable[] {
-  throw new Error('not implemented: deliverablesFromCalendar');
-}
-
-export function recruitingPacks(): RecruitingPack[] {
-  throw new Error('not implemented: recruitingPacks');
-}
-
-export function applyPack(_input: PlannerInput, _packId: string): PlannerInput {
-  throw new Error('not implemented: applyPack');
-}
-
-export function retrospective(_input: PlannerInput, _schedule: ScheduleResult): Retrospective {
-  throw new Error('not implemented: retrospective');
-}
-
-export function cohortStats(_cohortId: string, _members: { onTrack: boolean; crunchWeeks: ISODate[] }[]): CohortStats {
-  throw new Error('not implemented: cohortStats');
-}
+export { parseICS, deliverablesFromCalendar } from './icsImport.js';
+export type { IcsEvent } from './icsImport.js';
+export { recruitingPacks, applyPack, SAMPLE_PACK_ID, SAMPLE_PACK_TITLE } from './packs.js';
+export { retrospective } from './retro.js';
+export { cohortStats, MIN_COHORT_SIZE, CRUNCH_SHARE } from './cohort.js';

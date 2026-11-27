@@ -44,7 +44,7 @@ describe('integrations router: matching', () => {
 
   it('every route module loads and exports a handler', async () => {
     for (const r of ROUTES) expect(typeof (await r.load()).default).toBe('function');
-  });
+  }, 30_000); // the first import of every handler (Stripe, Google, MCP SDKs) is slow on a cold run
 });
 
 describe('integrations router: dispatch', () => {
