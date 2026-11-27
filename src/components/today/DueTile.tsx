@@ -1,0 +1,43 @@
+import { courseColor } from '../../lib/courseColor';
+import { formatDate } from '../../lib/format';
+import type { Course } from '../../types';
+import { DOT } from './courseDot';
+import { dayWord, dueName, thingCount, type DueDay } from './dueGroups';
+
+const SHOWN = 2;
+
+/** A calm tile for one later day: how far off it is, how many things, and their names. */
+export function DueTile({ day, courses, tz }: { day: DueDay; courses: Course[]; tz: string }) {
+  const hidden = day.items.length - SHOWN;
+  return (
+    <li className="flex min-w-0 flex-col rounded-card border border-line bg-paper-raised p-3.5 last:odd:col-span-full sm:last:odd:col-span-1">
+      <p className="flex items-baseline justify-between gap-2">
+        {day.daysLeft <= 1 ? (
+          <span className="font-display text-lg font-extrabold text-ink">{dayWord(day.daysLeft)}</span>
+        ) : (
+          <span className="nums flex items-baseline gap-1">
+            <span className="font-display text-[30px] leading-none font-extrabold tracking-[-0.04em] text-ink">{day.daysLeft}</span>
+            <span className="text-sm font-semibold text-ink-muted">days</span>
+          </span>
+        )}
+        {day.items.length > 1 ? <span className="nums rounded-full bg-paper-sunk px-2 py-0.5 text-xs font-bold text-ink">{thingCount(day.items.length)}</span> : null}
+      </p>
+      <ul className="mt-2.5 space-y-2">
+        {day.items.slice(0, SHOWN).map((d) => {
+          const { course, title } = dueName(d, courses);
+          return (
+            <li key={d.key} className="flex gap-2">
+              <span aria-hidden="true" className={`mt-[7px] size-2 shrink-0 rounded-full ${course ? DOT[courseColor(course.id, courses)] : 'bg-ink-muted'}`} />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink">{title}</span>
+                <span className="block text-[13px] text-ink-muted">{course?.code ?? 'Application'}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {hidden > 0 ? <p className="mt-1.5 text-[13px] font-semibold text-ink-muted">and {hidden} more</p> : null}
+      <p className="nums mt-auto pt-2 text-xs text-ink-muted">{formatDate(day.items[0].due, tz)}</p>
+    </li>
+  );
+}
