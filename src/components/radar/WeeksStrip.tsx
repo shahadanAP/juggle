@@ -1,30 +1,14 @@
 import { useMemo } from 'react';
 import { DateTime } from 'luxon';
-import { computeWeeklyLoad } from '../../lib/engine';
 import { STATUS_WORD } from '../../lib/status';
-import { DEFAULT_TIMEZONE, todayIso, weekStartOf } from '../../lib/format';
 import type { LoadStatus, PlannerInput, WeekLoad } from '../../types';
+import { weeksAhead } from './weeksAhead';
 import { Icon } from '../ui';
 import { BAR_MAX } from './LoadBar';
 
-const WEEKS = 4;
 /** The fill by status: calm pen blue, highlighter yellow when tight, red only when overloaded. Always with its word. */
 const FILL: Record<LoadStatus, string> = { green: 'bg-brand-300', amber: 'bg-highlight shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]', red: 'bg-over' };
 const WORD_TONE: Record<LoadStatus, string> = { green: 'text-ink-muted', amber: 'text-ink', red: 'text-over' };
-
-/** The next four weeks from this one, or none (no deliverables yet, or the forecast can't be worked out). */
-export function weeksAhead(input: PlannerInput): WeekLoad[] {
-  if (input.courses.every((c) => c.deliverables.length === 0)) return [];
-  const tz = input.profile.timezone || DEFAULT_TIMEZONE;
-  const current = weekStartOf(todayIso(tz), tz);
-  try {
-    return computeWeeklyLoad(input)
-      .filter((w) => w.weekStart >= current)
-      .slice(0, WEEKS);
-  } catch {
-    return [];
-  }
-}
 
 /**
  * Home's glance at the Crunch Radar: four columns, one per week, each a load bar on the same scale
