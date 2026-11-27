@@ -221,3 +221,69 @@ describe('POST /api/ai/explain: streaming', () => {
     expect(readStream(r.chunks.join('')).finals).toEqual([explainTemplate(request)]);
   });
 });
+
+// ---------- free-plan limits (Task 5) ----------
+
+const db = vi.hoisted(() => ({
+  verifyAccessToken: vi.fn(),
+  getTier: vi.fn(),
+  getUsageCount: vi.fn(),
+  setUsageCount: vi.fn(),
+}));
+vi.mock('../_lib/db.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../_lib/db.js')>()),
+  ...db,
+}));
+
+describe('POST /api/ai/explain: free-plan limits', () => {
+  async function callAs(body: unknown, opts: { stream?: boolean } = {}) {
+    const r = fakeRes();
+    const headers = { authorization: 'Bearer good-token', accept: opts.stream ? 'text/event-stream' : 'application/json' };
+    await handler(fakeReq({ method: 'POST', headers, body }), r.res);
+    return r;
+  }
+
+  beforeEach(() => {
+    delete process.env.PILOT_UNLOCK;
+    db.verifyAccessToken.mockReset().mockResolvedValue('user-1');
+    db.getTier.mockReset().mockResolvedValue('free');
+    db.getUsageCount.mockReset().mockResolvedValue(0);
+    db.setUsageCount.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('counts an AI explanation', async () => {
+    generateContent.mockResolvedValue({ text: GOOD });
+    expect((await callAs(request)).body).toEqual({ text: GOOD, source: 'llm' });
+    expect(db.setUsageCount).toHaveBeenCalledWith('user-1', expect.stringMatching(/^\d{4}-W\d{2}$/), 'explain', 1);
+  });
+
+  it('does not count a template fallback', async () => {
+    generateContent.mockRejectedValue(apiError(400));
+    expect((await callAs(request)).body).toEqual(explainTemplate(request));
+    expect(db.setUsageCount).not.toHaveBeenCalled();
+  });
+
+  it('uses the template, without calling Gemini, after 3 this week', async () => {
+    db.getUsageCount.mockResolvedValue(3);
+    const r = await callAs(request);
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toEqual(explainTemplate(request));
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('streams just the template when over the limit', async () => {
+    db.getUsageCount.mockResolvedValue(3);
+    const r = await callAs(request, { stream: true });
+    const { tokens, finals } = readStream(r.chunks.join(''));
+    expect(tokens).toEqual([]);
+    expect(finals).toEqual([explainTemplate(request)]);
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
+  it('counts a streamed AI explanation before the final event', async () => {
+    generateContentStream.mockResolvedValue(chunks(GOOD));
+    const r = await callAs(request, { stream: true });
+    expect(readStream(r.chunks.join('')).finals).toEqual([{ text: GOOD, source: 'llm' }]);
+    expect(db.setUsageCount).toHaveBeenCalledTimes(1);
+  });
+});

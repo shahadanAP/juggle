@@ -1,6 +1,7 @@
 // One Gemini client for every api/ai endpoint, plus timeout and retry helpers.
-import { GoogleGenAI } from '@google/genai';
-import { HttpError } from './http.js';
+import { GoogleGenAI, type Part } from '@google/genai';
+import type { z } from 'zod';
+import { HttpError, logError } from './http.js';
 import { MESSAGES } from './messages.js';
 
 /**
@@ -54,6 +55,54 @@ export function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: num
 export function isRetryable(err: unknown): boolean {
   const status = (err as { status?: unknown } | null)?.status;
   return typeof status === 'number' && (status === 429 || status >= 500);
+}
+
+/** Calls to Gemini when the output doesn't match the schema (first try + one retry). */
+const SCHEMA_ATTEMPTS = 2;
+
+/**
+ * Asks Gemini for JSON matching `jsonSchema` and validates it with `schema`. Retries once when
+ * the output doesn't match (and once on a 429/5xx, via withRetry). Returns null if both tries
+ * were unusable, so the caller can answer with its own calm message.
+ */
+export async function generateStructured<T>(opts: {
+  scope: string;
+  system: string;
+  parts: Part[];
+  schema: z.ZodType<T>;
+  jsonSchema: Record<string, unknown>;
+  signal: AbortSignal;
+}): Promise<T | null> {
+  const gemini = getGemini();
+  for (let attempt = 1; attempt <= SCHEMA_ATTEMPTS; attempt++) {
+    const response = await withRetry(
+      () =>
+        gemini.models.generateContent({
+          model: modelId(),
+          contents: [{ role: 'user', parts: opts.parts }],
+          config: {
+            systemInstruction: opts.system,
+            responseMimeType: 'application/json',
+            responseJsonSchema: opts.jsonSchema,
+            abortSignal: opts.signal,
+          },
+        }),
+      opts.signal,
+    );
+    const parsed = opts.schema.safeParse(parseJson(response.text));
+    if (parsed.success) return parsed.data;
+    logError(opts.scope, new Error(`invalid model output (attempt ${attempt})`));
+  }
+  return null;
+}
+
+function parseJson(text: string | undefined): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Calls `fn`; on a 429 or 5xx waits 2 s and tries once more (unless `signal` has aborted). */
