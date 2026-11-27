@@ -37,6 +37,10 @@ export function fakeRes(): FakeRes {
       out.body = body;
       return res;
     },
+    end(body?: unknown) {
+      if (body !== undefined) out.body = body;
+      return res;
+    },
     setHeader(name: string, value: string) {
       out.headers[name.toLowerCase()] = value;
       return res;
@@ -69,7 +73,7 @@ export function fakeSupabase() {
     const call: Call = { table, ops: [] };
     calls.push(call);
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'limit', 'maybeSingle', 'single']) {
+    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'in', 'limit', 'maybeSingle', 'single']) {
       builder[op] = (...args: unknown[]) => {
         call.ops.push({ op, args });
         return builder;

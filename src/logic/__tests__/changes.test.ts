@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { weeklyCapacity } from '../capacity';
-import { applyChange } from '../changes';
-import { course, deliverable, shift, student } from './fixtures';
+import { weeklyCapacity } from '../capacity.js';
+import { applyChange } from '../changes.js';
+import { course, deliverable, shift, student } from './fixtures.js';
 
 const event = { id: 'e1', title: 'Interview', start: '2026-09-17T18:00:00Z', end: '2026-09-17T19:00:00Z' };
 

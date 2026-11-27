@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Goal } from '../../types';
-import { buildSchedule } from '../full';
-import { course, deliverable, student } from './fixtures';
+import type { Goal } from '../../types/index.js';
+import { buildSchedule } from '../full.js';
+import { course, deliverable, student } from './fixtures.js';
 
 const goal = (type: Goal['type'], priority: Goal['priority'], title: string): Goal =>
   ({ id: title, type, title, target: 'x', priority, endDate: '2026-12-18' });

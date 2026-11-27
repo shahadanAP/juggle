@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Goal } from '../../types';
-import { schedulerTasks } from '../tasks';
-import { toIso } from '../time';
-import { course, deliverable, student } from './fixtures';
+import type { Goal } from '../../types/index.js';
+import { schedulerTasks } from '../tasks.js';
+import { toIso } from '../time.js';
+import { course, deliverable, student } from './fixtures.js';
 
 const goal = (type: Goal['type'], priority: Goal['priority']): Goal => ({
   id: `g-${type}-${priority}`,

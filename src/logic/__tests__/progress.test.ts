@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanBlock, PlannerInput } from '../../types';
-import { countedShare } from '../progress';
-import { instantMs } from '../time';
-import { student } from './fixtures';
+import type { PlanBlock, PlannerInput } from '../../types/index.js';
+import { countedShare } from '../progress.js';
+import { instantMs } from '../time.js';
+import { student } from './fixtures.js';
 
 const NOW = instantMs('2026-10-20T18:00:00Z');
 

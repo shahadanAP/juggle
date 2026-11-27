@@ -5,9 +5,9 @@ import { resetWorld, supabaseModule, world } from '../../../tests/helpers/fakeSe
 import type { UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { readRawBody } from '../_lib/stripe.js';
-import checkout from '../stripe/checkout.js';
-import webhook from '../stripe/webhook.js';
-import upgradeIntent from '../upgrade-intent.js';
+import checkout from '../_routes/stripe/checkout.js';
+import webhook from '../_routes/stripe/webhook.js';
+import upgradeIntent from '../_routes/upgrade-intent.js';
 import { fakeReq, fakeRes } from './_fakes.js';
 
 // A controllable Stripe: records sessions.create, and constructEventAsync returns `stripe.event`

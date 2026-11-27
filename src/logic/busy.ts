@@ -1,5 +1,5 @@
 // Time the scheduler may never use: sleep, classes, shifts, protected time, one-off events and exam sittings.
-import type { ISODate, PlannerInput, WeeklySlot } from '../types';
+import type { ISODate, PlannerInput, WeeklySlot } from '../types/index.js';
 import { shiftsInWeek } from './capacity.js';
 import { examSittings } from './exams.js';
 import {

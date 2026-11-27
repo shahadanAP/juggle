@@ -1,11 +1,11 @@
 // Random changes on random days: rebalance must never clash, move a fixed block or lose hours.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { ChangeEvent, PlanBlock } from '../../types';
-import { busyTimes, overlaps } from '../busy';
-import { buildSchedule, rebalance } from '../index';
-import { instantMs } from '../time';
-import { busyTerm, shift } from './fixtures';
+import type { ChangeEvent, PlanBlock } from '../../types/index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { buildSchedule, rebalance } from '../index.js';
+import { instantMs } from '../time.js';
+import { busyTerm, shift } from './fixtures.js';
 
 const input = busyTerm();
 const DAY = 86_400_000;

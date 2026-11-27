@@ -1,7 +1,7 @@
 // Daily check-in carry-over (FR-24): a block answered "not done" or "partly" becomes a
 // `carry:<blockId>` task, due when the original work is due. It is rebuilt from the check-ins each
 // time, so carried hours are never lost; if they can't fit they are reported as unplaced.
-import type { PlanBlock, PlannerInput } from '../types';
+import type { PlanBlock, PlannerInput } from '../types/index.js';
 import { gridMinutes } from './chunks.js';
 import { schedulerTasks, type SchedulerTask } from './tasks.js';
 import { elapsedHours, instantMs, localDateOf, toIso, zoneOf } from './time.js';

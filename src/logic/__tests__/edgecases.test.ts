@@ -1,10 +1,10 @@
 // PRD Appendix F: the awkward cases a real semester throws at the engine.
 import { describe, expect, it } from 'vitest';
-import type { PlanBlock, PlannerInput } from '../../types';
-import { buildSchedule, computeWeeklyLoad, rebalance, weeklyCapacity } from '../index';
-import { busyTimes, overlaps } from '../busy';
-import { instantMs, localDateOf, localMinuteOf } from '../time';
-import { busyTerm, course, deliverable, shift, student, ZONE } from './fixtures';
+import type { PlanBlock, PlannerInput } from '../../types/index.js';
+import { buildSchedule, computeWeeklyLoad, rebalance, weeklyCapacity } from '../index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { instantMs, localDateOf, localMinuteOf } from '../time.js';
+import { busyTerm, course, deliverable, shift, student, ZONE } from './fixtures.js';
 
 const FROM = '2026-08-31T06:00:00Z';
 const hoursOf = (blocks: PlanBlock[], taskId: string) =>

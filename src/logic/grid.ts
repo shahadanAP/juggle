@@ -1,5 +1,5 @@
 // The full scheduler's working state: free 30-minute cells, and what each day already holds.
-import type { ISODate } from '../types';
+import type { ISODate } from '../types/index.js';
 import type { Interval } from './busy.js';
 import type { StudySlot } from './slots.js';
 

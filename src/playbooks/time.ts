@@ -1,6 +1,6 @@
 // Small shared helpers for src/playbooks. Pure: no clock, no randomness.
 import { DateTime } from 'luxon';
-import type { HHMM, ISODateTime, PlannerInput, Weekday, WeeklySlot } from '../types';
+import type { HHMM, ISODateTime, PlannerInput, Weekday, WeeklySlot } from '../types/index.js';
 
 export const DEFAULT_TZ = 'America/Edmonton';
 

@@ -203,6 +203,59 @@ export async function getSubscriptionByCustomer(customerId: string): Promise<Sub
   return data?.[0] ?? null;
 }
 
+/** Postgres unique-violation code (e.g. a join code that already exists). */
+const UNIQUE_VIOLATION = '23505';
+
+/** Inserts a cohort. Returns false (instead of throwing) when the join code is already taken. */
+export async function insertCohort(row: Pick<CohortRow, 'id' | 'name' | 'join_code' | 'owner_id'>): Promise<boolean> {
+  const { error } = await getDb().from('cohorts').insert(row);
+  if (!error) return true;
+  if ((error as { code?: string }).code === UNIQUE_VIOLATION) return false;
+  throw new HttpError(500, 'Database error.');
+}
+
+export async function getCohort(id: string): Promise<CohortRow | null> {
+  return check(await getDb().from('cohorts').select('*').eq('id', id).maybeSingle()) as CohortRow | null;
+}
+
+export async function getCohortByCode(joinCode: string): Promise<CohortRow | null> {
+  return check(await getDb().from('cohorts').select('*').eq('join_code', joinCode).maybeSingle()) as CohortRow | null;
+}
+
+/** Joins (or re-joins) with explicit opt-in. */
+export async function upsertCohortMember(cohortId: string, userId: string): Promise<void> {
+  check(
+    await getDb()
+      .from('cohort_members')
+      .upsert({ cohort_id: cohortId, user_id: userId, opted_in: true }, { onConflict: 'cohort_id,user_id' }),
+  );
+}
+
+/** Leaving deletes the membership row (minimum data). */
+export async function deleteCohortMember(cohortId: string, userId: string): Promise<void> {
+  check(await getDb().from('cohort_members').delete().eq('cohort_id', cohortId).eq('user_id', userId));
+}
+
+export async function listOptedInMembers(cohortId: string): Promise<string[]> {
+  const data = check(
+    await getDb().from('cohort_members').select('user_id').eq('cohort_id', cohortId).eq('opted_in', true),
+  ) as Pick<CohortMemberRow, 'user_id'>[] | null;
+  return (data ?? []).map((r) => r.user_id);
+}
+
+/** Saved states for these users (users with no saved state are simply missing). */
+export async function getUserStates(userIds: string[]): Promise<UserStateRow[]> {
+  if (userIds.length === 0) return [];
+  const out: UserStateRow[] = [];
+  for (let i = 0; i < userIds.length; i += 200) {
+    const data = check(
+      await getDb().from('user_state').select('user_id, state, updated_at').in('user_id', userIds.slice(i, i + 200)),
+    ) as UserStateRow[] | null;
+    out.push(...(data ?? []));
+  }
+  return out;
+}
+
 /**
  * Applies `change` to the saved UserState with optimistic concurrency, retrying if the student saved
  * at the same moment. `change` returns null when nothing needs saving. No saved state → no-op.

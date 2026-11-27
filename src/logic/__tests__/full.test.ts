@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Deliverable, PlanBlock, PlannerInput } from '../../types';
-import { busyTimes, overlaps } from '../busy';
-import { buildSchedule } from '../full';
-import { instantMs, localDateOf } from '../time';
-import { course, deliverable, student, ZONE } from './fixtures';
+import type { Deliverable, PlanBlock, PlannerInput } from '../../types/index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { buildSchedule } from '../full.js';
+import { instantMs, localDateOf } from '../time.js';
+import { course, deliverable, student, ZONE } from './fixtures.js';
 
 const FROM = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00
 const minutes = (b: PlanBlock) => (instantMs(b.end) - instantMs(b.start)) / 60_000;

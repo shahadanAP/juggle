@@ -2,7 +2,7 @@
 // Calendar dates are 'YYYY-MM-DD' strings in the student's zone. Date arithmetic is done in UTC so a
 // clock change never shifts a day; real instants are only built through the student's zone.
 import { DateTime, IANAZone } from 'luxon';
-import type { HHMM, ISODate, ISODateTime, PlannerInput, Weekday, WeeklySlot } from '../types';
+import type { HHMM, ISODate, ISODateTime, PlannerInput, Weekday, WeeklySlot } from '../types/index.js';
 
 const DEFAULT_ZONE = 'America/Edmonton';
 const DAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];

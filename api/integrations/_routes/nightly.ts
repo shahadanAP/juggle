@@ -4,10 +4,10 @@
 // between a send and its log write. Only counts are logged, never emails, tokens or plan data.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { DateTime } from 'luxon';
-import { computeWeeklyLoad } from '../../src/logic/index.js';
-import { planNotifications } from '../../src/playbooks/index.js';
-import type { UserState, WeekLoad } from '../../src/types/index.js';
-import { requireCron } from './_lib/auth.js';
+import { computeWeeklyLoad } from '../../../src/logic/index.js';
+import { planNotifications } from '../../../src/playbooks/index.js';
+import type { UserState, WeekLoad } from '../../../src/types/index.js';
+import { requireCron } from '../_lib/auth.js';
 import {
   getSentKeys,
   getUserEmail,
@@ -15,10 +15,10 @@ import {
   logNotification,
   updateUserStateIfUnchanged,
   type UserStateRow,
-} from './_lib/db.js';
-import { emailText, sendEmail } from './_lib/email.js';
-import { allowMethods, handleError, requireEnv, sendJson } from './_lib/http.js';
-import { unsubscribeUrl } from './_lib/unsubscribe.js';
+} from '../_lib/db.js';
+import { emailText, sendEmail } from '../_lib/email.js';
+import { allowMethods, handleError, requireEnv, sendJson } from '../_lib/http.js';
+import { unsubscribeUrl } from '../_lib/unsubscribe.js';
 
 const DEFAULT_TZ = 'America/Edmonton';
 

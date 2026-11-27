@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PlannerInput } from '../../types';
-import { studySlots } from '../slots';
-import { instantAt, toIso } from '../time';
-import { student, ZONE } from './fixtures';
+import type { PlannerInput } from '../../types/index.js';
+import { studySlots } from '../slots.js';
+import { instantAt, toIso } from '../time.js';
+import { student, ZONE } from './fixtures.js';
 
 const free = (over: Partial<PlannerInput> = {}) =>
   student({ courses: [], shiftPatterns: [], protectedBlocks: [], ...over });

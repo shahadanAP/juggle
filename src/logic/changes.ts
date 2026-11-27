@@ -9,7 +9,7 @@ import type {
   PlanBlock,
   PlannerInput,
   Shift,
-} from '../types';
+} from '../types/index.js';
 import { localDateOf, mondayOf, zoneOf } from './time.js';
 
 function addEvent(input: PlannerInput, event: OneOffEvent): PlannerInput {

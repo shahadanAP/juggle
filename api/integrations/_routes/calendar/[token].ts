@@ -1,11 +1,11 @@
 // GET /api/integrations/calendar/:token: the user's plan as an .ics feed (FR-06).
 // Public URL: the secret token is the only credential. Unknown, revoked or malformed → 404.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { toICS } from '../../../src/playbooks/index.js';
-import type { ScheduleResult } from '../../../src/types/index.js';
-import { getUserState } from '../_lib/db.js';
-import { allowMethods, handleError, sendError } from '../_lib/http.js';
-import { verifyToken } from '../_lib/tokens.js';
+import { toICS } from '../../../../src/playbooks/index.js';
+import type { ScheduleResult } from '../../../../src/types/index.js';
+import { getUserState } from '../../_lib/db.js';
+import { allowMethods, handleError, sendError } from '../../_lib/http.js';
+import { verifyToken } from '../../_lib/tokens.js';
 
 const EMPTY: ScheduleResult = { blocks: [], unplaced: [], options: [] };
 

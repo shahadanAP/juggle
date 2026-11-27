@@ -13,6 +13,7 @@ import { GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
 import { MESSAGES } from './_lib/messages.js';
+import { demoCallAllowed } from './_lib/rateLimit.js';
 import { explainRequestSchema } from './_lib/schemas.js';
 import { explainTemplate } from './_lib/template.js';
 
@@ -109,8 +110,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     handleError(res, 'explain', err);
     return;
   }
-  // Over the free weekly limit: the deterministic template, never an error.
-  const useAi = await underLimit(caller, 'explain');
+  // Over the free weekly limit (or the demo's hourly one): the deterministic template, never an error.
+  const useAi = caller ? await underLimit(caller, 'explain') : demoCallAllowed(req);
   if (wantsStream(req)) {
     await respondWithStream(res, caller, body, useAi);
     return;

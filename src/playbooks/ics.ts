@@ -1,7 +1,7 @@
 // Task 4 (FR-06): the plan as an .ics calendar file (RFC 5545).
 import { DateTime } from 'luxon';
-import type { ISODateTime, PlannerInput, ScheduleResult } from '../types';
-import { tzOf } from './time';
+import type { ISODateTime, PlannerInput, ScheduleResult } from '../types/index.js';
+import { tzOf } from './time.js';
 
 const CRLF = '\r\n';
 const encoder = new TextEncoder();

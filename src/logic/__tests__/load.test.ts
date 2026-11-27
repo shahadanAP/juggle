@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ApplicationTask, PlannerInput, WeekLoad } from '../../types';
-import { buildWorkItems, prepHours, rampDays, upkeepHours, weightFactor } from '../demand';
-import { computeWeeklyLoad, weeklyCapacity } from '../index';
-import { course, deliverable, shift, student } from './fixtures';
+import type { ApplicationTask, PlannerInput, WeekLoad } from '../../types/index.js';
+import { buildWorkItems, prepHours, rampDays, upkeepHours, weightFactor } from '../demand.js';
+import { computeWeeklyLoad, weeklyCapacity } from '../index.js';
+import { course, deliverable, shift, student } from './fixtures.js';
 
 const NORMAL_WEEK = '2026-09-14'; // week 3
 

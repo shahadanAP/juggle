@@ -1,5 +1,5 @@
 // Free study slots on a fixed grid (1 hour or 30 minutes), inside preferred study hours, outside all busy time.
-import type { ISODate, PlannerInput } from '../types';
+import type { ISODate, PlannerInput } from '../types/index.js';
 import { busyTimes, mergeBusy, type Interval } from './busy.js';
 import { addDays, instantAt, localDateOf, localMinuteOf, toIso, zoneOf } from './time.js';
 

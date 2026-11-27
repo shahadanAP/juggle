@@ -1,7 +1,7 @@
 // Task 5 (FR-08): which emails go out today. Code decides; api/integrations sends.
 import { DateTime } from 'luxon';
-import type { ISODate, PlannedNotification, PlannerInput, WeekLoad } from '../types';
-import { fmtHours, tzOf } from './time';
+import type { ISODate, PlannedNotification, PlannerInput, WeekLoad } from '../types/index.js';
+import { fmtHours, tzOf } from './time.js';
 
 const CRUNCH_LEAD_DAYS = 14;
 const DEADLINE_LEAD_DAYS = 3;

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlannerInput, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { unsubscribeToken, unsubscribeUrl, verifyUnsubscribeToken } from '../_lib/unsubscribe.js';
-import unsubscribe from '../unsubscribe.js';
+import unsubscribe from '../_routes/unsubscribe.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 const A = '11111111-1111-4111-8111-111111111111';

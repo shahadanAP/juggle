@@ -41,6 +41,25 @@ export function handleError(res: VercelResponse, err: unknown): void {
   sendError(res, 500, 'Something went wrong.');
 }
 
+/**
+ * Parses a JSON request body (already parsed by Vercel, or a raw string) against `schema`.
+ * Anything that isn't a matching JSON object → 400 with `message`.
+ */
+export function parseBody<T>(body: unknown, schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }, message: string): T {
+  let value = body;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      throw new HttpError(400, message);
+    }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new HttpError(400, message);
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new HttpError(400, message);
+  return parsed.data;
+}
+
 /** Reads a required env var; never echoes its value. */
 export function requireEnv(name: string): string {
   const value = process.env[name];
