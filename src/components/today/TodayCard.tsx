@@ -6,6 +6,7 @@ import { track } from '../../lib/store';
 import type { Course, ISODate, UserState } from '../../types';
 import { courseColor } from '../../lib/courseColor';
 import { DOT } from './courseDot';
+import { DayLoad } from './DayLoad';
 import { DueSoon } from './DueSoon';
 import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
@@ -172,8 +173,9 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
-        {/* Today's study in one view, then deadlines as countdown tiles, then the rest of the day. */}
+        {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
         <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
+        <DayLoad items={items} date={today} now={now} tz={tz} />
 
         <DueSoon input={input} today={today} tz={tz} />
 
