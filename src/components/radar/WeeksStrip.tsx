@@ -74,9 +74,9 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${LOOK[s.status].tone}`}
+                  className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${w.overWorkCap ? 'text-over' : LOOK[s.status].tone}`}
                 >
-                  <Icon name={LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
+                  <Icon name={w.overWorkCap ? 'alert' : LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
                   <span className="truncate">{s.word}</span>
                 </span>
               </Link>
@@ -85,7 +85,10 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
         })}
       </ol>
       {overCap.length > 0 ? (
-        <p className="mt-2.5 text-[13px] text-ink-soft">Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</p>
+        <p className="mt-2.5 flex gap-1.5 text-[13px] text-ink">
+          <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-over" />
+          <span>Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</span>
+        </p>
       ) : null}
     </section>
   );
