@@ -1,96 +1,146 @@
+import { DateTime } from 'luxon';
 import { formatDate, formatHours, formatTime } from '../../lib/format';
-import type { ISODate, ISODateTime } from '../../types';
-import { CATEGORY } from './category';
+import type { ISODate } from '../../types';
+import type { DueDetail } from '../today/dueDetails';
+import { Icon } from '../ui';
+import { DUE_CHIP, dueTone } from './dueTone';
 import { GridBlock, type GridBlockProps } from './GridBlock';
 import { busyHours, hourOn, placeDay } from './gridModel';
 import type { WeekItem } from './weekModel';
-import { GROUP_COLOR, type DueDetail } from '../today/dueDetails';
-import { Icon } from '../ui';
 
-export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'pinDisabled' | 'onTogglePin' | 'hourPx'> {
+export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'wide' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
   date: ISODate;
   items: WeekItem[];
   due: DueDetail[];
   range: [number, number];
-  now: ISODateTime;
+  today: ISODate;
   isToday: boolean;
+  /** Time of day now (hours), when this week holds today; null otherwise. */
+  nowHour: number | null;
+  /** Busy hours of the busiest day shown, to scale the little bar under each date. */
+  maxBusy: number;
   /** On a phone only the chosen day is shown. */
   chosen: boolean;
   isDimmed: (item: WeekItem) => boolean;
-  movedFrom: Map<string, ISODateTime>;
-  addedIds: Set<string>;
   onOpenItem: (item: WeekItem) => void;
   onOpenDue: (due: DueDetail) => void;
 }
 
-/** One day of the timetable: its heading, what is due, and its items placed by time. */
+const dueLabel = (d: DueDetail) => [d.course?.code, d.title].filter(Boolean).join(' ');
+
+/** One day of the timetable: its date, what is due, and its items placed by time. */
 export function GridDay(props: GridDayProps) {
-  const { date, items, due, range: [first, last], now, tz, hourPx, isToday, chosen } = props;
+  const { date, items, due, range: [first, last], now, tz, hourPx, isToday, chosen, nowHour, today } = props;
   const headId = `day-${date}`;
   const busy = busyHours(items);
-  const nowHour = hourOn(date, now, tz);
+  const day = DateTime.fromISO(date, { zone: tz });
+  const height = (last - first) * hourPx;
+  const nowY = nowHour !== null && nowHour > first && nowHour < last ? (nowHour - first) * hourPx : null;
   return (
-    <section
-      aria-labelledby={headId}
-      className={`min-w-0 flex-col lg:flex ${chosen ? 'flex' : 'hidden'} ${isToday ? 'rounded-card bg-brand-50/70 ring-2 ring-brand-700' : 'lg:border-l lg:border-line'}`}
-    >
-      <h3 id={headId} className="flex h-[68px] flex-col items-center justify-center gap-0.5 text-center">
-        <span className={`text-sm leading-none font-bold ${isToday ? 'text-brand-800' : 'text-ink'}`}>
-          {formatDate(date, tz, { weekday: true }).split(',')[0]}
-        </span>{' '}
-        <span className="nums text-xs text-ink-muted">{formatDate(date, tz, { weekday: false })}</span>{' '}
-        {isToday ? <span className="rounded-full bg-brand-700 px-2 py-px text-[11px] font-semibold text-white">Today</span> : (
-          <span className="nums text-[11px] font-semibold text-ink-soft">{busy > 0 ? `${formatHours(busy)} booked` : 'Free'}</span>
-        )}
-      </h3>
-      <ul aria-label="Due" className="flex h-[var(--due-day)] flex-col gap-1 px-1 lg:h-[var(--due-week)]">
-        {due.map((d) => (
-          <li key={d.due.key}>
-            <button
-              type="button"
-              onClick={() => props.onOpenDue(d)}
-              aria-haspopup="dialog"
-              className="flex w-full items-center gap-1 rounded-full border border-over-line bg-over-bg px-1.5 py-1 text-left text-[11px] leading-tight font-bold text-over transition-transform hover:-translate-y-px"
-            >
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${CATEGORY[GROUP_COLOR[d.group]].solid}`} />
-              <span className="min-w-0 flex-1 truncate">{d.title}</span>
-              <Icon name="flag" size={10} className="shrink-0" />
-              <span className="sr-only">due {formatTime(d.due.due, tz)}</span>
-            </button>
-          </li>
+    <section aria-labelledby={headId} className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${isToday ? 'lg:bg-brand-50/50' : ''}`}>
+      <div className="z-30 bg-paper-raised lg:sticky lg:top-0 lg:border-b lg:border-line">
+        <h3 id={headId} className={`hidden h-16 flex-col items-center justify-center gap-1 lg:flex ${isToday ? 'bg-brand-50/50' : ''}`}>
+          <span className="text-[11px] leading-none font-semibold tracking-wide text-ink-muted uppercase">{day.toFormat('ccc', { locale: 'en-US' })}</span>
+          <span
+            className={`nums grid place-items-center font-display leading-none font-bold ${isToday ? 'size-8 rounded-full bg-brand-700 text-lg text-white' : 'h-8 text-[22px] text-ink'}`}
+          >
+            {day.day}
+          </span>
+          <span className="sr-only">
+            {formatDate(date, tz, { weekday: false })}
+            , {busy > 0 ? `${formatHours(busy)} booked` : 'free'}
+          </span>
+          <span aria-hidden="true" className="flex w-[70%] items-center gap-1">
+            <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-paper-sunk">
+              <span className="block h-full rounded-full bg-ink-soft" style={{ width: `${props.maxBusy ? (busy / props.maxBusy) * 100 : 0}%` }} />
+            </span>
+            <span className="nums text-[10px] leading-none text-ink-muted">{busy > 0 ? formatHours(Math.round(busy * 2) / 2) : 'Free'}</span>
+          </span>
+        </h3>
+        {isToday ? <span className="sr-only">Today</span> : null}
+        <ul aria-label="Due" className={`flex h-[var(--due-day)] flex-col gap-1 px-1 lg:h-[var(--due-week)] ${isToday ? 'lg:bg-brand-50/50' : ''}`}>
+          {due.map((d) => {
+            const tone = dueTone(d.due.due, today, tz);
+            return (
+              <li key={d.due.key}>
+                <button
+                  type="button"
+                  onClick={() => props.onOpenDue(d)}
+                  aria-haspopup="dialog"
+                  title={`${dueLabel(d)}, due ${formatTime(d.due.due, tz)}`}
+                  className={`flex h-6 w-full items-center gap-1 rounded-[8px] px-1.5 text-left text-[11px] leading-none font-semibold transition-transform hover:-translate-y-px ${DUE_CHIP[tone]} ${tone === 'past' ? 'opacity-70' : ''}`}
+                >
+                  <span className="nums shrink-0">{formatTime(d.due.due, tz)}</span>
+                  <span className="min-w-0 flex-1 truncate">{dueLabel(d)}</span>
+                  <span className="sr-only">due</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="relative border-t border-line lg:border-t-0" style={{ height }}>
+        {Array.from({ length: last - first }, (_, i) => (
+          <span key={i} aria-hidden="true">
+            {i > 0 ? <span className="absolute inset-x-0 border-t border-line/70" style={{ top: i * hourPx }} /> : null}
+            <span className="absolute inset-x-0 border-t border-dashed border-line/35" style={{ top: (i + 0.5) * hourPx }} />
+          </span>
         ))}
-      </ul>
-      <div className="relative border-t border-line" style={{ height: (last - first) * hourPx }}>
-        {Array.from({ length: last - first - 1 }, (_, i) => (
-          <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line/70" style={{ top: (i + 1) * hourPx }} />
-        ))}
+        {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
         {items.length === 0 ? (
-          <p className="absolute inset-x-1 top-3 rounded-control border border-dashed border-line-strong px-2 py-3 text-center text-xs text-ink-muted">Free day. Nothing planned.</p>
+          <p className="absolute inset-x-2 top-[22%] flex flex-col items-center gap-1 rounded-control border border-dashed border-line-strong px-2 py-4 text-center text-xs text-ink-muted">
+            <Icon name="heart" size={16} />
+            Free day
+          </p>
         ) : (
           <ul className="absolute inset-0">
-            {placeDay(items, date, tz, first, last).map((placed) => {
-              const blockId = placed.item.kind === 'block' ? placed.item.block.id : '';
-              return (
-                <GridBlock
-                  key={placed.item.id}
-                  placed={placed}
-                  hourPx={hourPx}
-                  tz={tz}
-                  dimmed={props.isDimmed(placed.item)}
-                  movedFrom={props.movedFrom.get(blockId)}
-                  added={props.addedIds.has(blockId)}
-                  pinDisabled={props.pinDisabled}
-                  onTogglePin={props.onTogglePin}
-                  onOpen={() => props.onOpenItem(placed.item)}
-                />
-              );
-            })}
+            {placeDay(items, date, tz, first, last).map((placed) => (
+              <GridBlock
+                key={placed.run.key}
+                placed={placed}
+                hourPx={hourPx}
+                tz={tz}
+                now={now}
+                wide={props.wide}
+                dimmed={placed.run.items.every((i) => props.isDimmed(i))}
+                movedFrom={props.movedFrom}
+                addedIds={props.addedIds}
+                pinDisabled={props.pinDisabled}
+                onTogglePin={props.onTogglePin}
+                onOpen={props.onOpenItem}
+              />
+            ))}
           </ul>
         )}
-        {isToday && nowHour > first && nowHour < last ? (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-over" style={{ top: (nowHour - first) * hourPx }}>
-            <span className="absolute -top-[5px] -left-1 size-3 rounded-full bg-over" />
-          </span>
+        {due.map((d) => {
+          const at = Math.min(Math.max(hourOn(date, d.due.due, tz), first), last);
+          const tone = dueTone(d.due.due, today, tz);
+          return (
+            <button
+              key={d.due.key}
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => props.onOpenDue(d)}
+              className="absolute inset-x-0 z-20 h-0"
+              style={{ top: Math.min((at - first) * hourPx, height - 1) }}
+            >
+              <span className={`absolute inset-x-0 -top-px h-[2px] ${tone === 'today' ? 'bg-due-now' : 'bg-load-work-edge'}`} />
+              <span className={`absolute -top-[3px] -left-1 size-1.5 rounded-full ${tone === 'today' ? 'bg-due-now' : 'bg-load-work-edge'}`} />
+              <span className={`nums absolute right-1 -top-2.5 max-w-[80%] truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold shadow-card ${DUE_CHIP[tone]}`}>
+                {formatTime(d.due.due, tz)} {d.title}
+              </span>
+            </button>
+          );
+        })}
+        {nowY !== null ? (
+          isToday ? (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-30 h-[2px] bg-due-now" style={{ top: nowY - 1 }}>
+              <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-due-now" />
+            </span>
+          ) : props.wide ? (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-30 h-px bg-due-now/30" style={{ top: nowY }} />
+          ) : null
         ) : null}
       </div>
     </section>
