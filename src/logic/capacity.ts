@@ -4,6 +4,7 @@
 // Repeating slots (sleep, classes, usual shifts, protected time) use wall-clock lengths. Dated items
 // (confirmed shifts, one-off events) use the real time between their start and end.
 import type { ISODate, PlannerInput, Shift, WeeklySlot } from '../types';
+import { examSittings } from './exams.js';
 import {
   clockHours,
   dayInWeek,
@@ -70,6 +71,12 @@ function eventHours(input: PlannerInput, weekStart: ISODate): number {
   );
 }
 
+/** Exam sitting time that falls inside the week (the scheduler treats it as busy too). */
+function examHours(input: PlannerInput, weekStart: ISODate): number {
+  const { startMs, endMs } = weekBounds(weekStart, zoneOf(input));
+  return examSittings(input).reduce((sum, x) => sum + elapsedHours(Math.max(x.startMs, startMs), Math.min(x.endMs, endMs)), 0);
+}
+
 /** Hours of free time for flexible work in the week containing `weekStart`. Never below 0. */
 export function weeklyCapacity(input: PlannerInput, weekStart: ISODate): number {
   const monday = mondayOf(weekStart);
@@ -89,6 +96,7 @@ export function weeklyCapacity(input: PlannerInput, weekStart: ISODate): number 
     profile.commuteH -
     profile.livingTimeH -
     profile.socialReserveH -
-    eventHours(input, monday);
+    eventHours(input, monday) -
+    examHours(input, monday);
   return roundH(Math.max(0, free * (1 - profile.slack)));
 }
