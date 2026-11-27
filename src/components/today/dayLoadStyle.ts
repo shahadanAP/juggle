@@ -11,7 +11,7 @@ export const KIND_BG: Record<LoadKind, string> = {
 
 /** Tags are soft tints of each bar's theme colour, with dark text. */
 export const KIND_TAG: Record<LoadKind, string> = {
-  class: 'bg-brand-100 text-hero',
+  class: 'bg-brand-100 text-brand-900',
   work: 'bg-highlight-soft text-ink',
   study: 'bg-brand-50 text-brand-800',
   personal: 'bg-paper-sunk text-ink-soft',
