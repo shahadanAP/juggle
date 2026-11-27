@@ -24,13 +24,13 @@ Every screen must answer its one question at a glance, and offer one obvious nex
    right, then down the left edge (F-pattern), and jump between headings. Put the key fact
    top-left; keep labels left-aligned; group related things tightly and separate groups with space,
    not with more boxes.
-7. **Colour is earned, and never the only signal.** Paper and ink stay quiet. Pen blue means "you
-   can act on this". Highlighter yellow is used once per screen, for the single thing that
-   matters. Status colours (OK / Tight / Overloaded) always come with an icon and a word.
+7. **Colour is earned, and never the only signal.** Paper and ink stay quiet. Navy, indigo and
+   Juggle yellow are the theme; use them before adding any other colour. Status colours (OK / Tight /
+   Overloaded) always come with an icon and a word.
 8. **Show the next thing, hide the rest.** Today shows what's on now and next; the whole day is one
    tap away. The Radar shows the coming weeks; past weeks fold away.
 9. **No guilt, no nagging.** Calm words, no streaks, no red for things the student "failed" to do.
-   Red only means "this week has more work than free time".
+   Red only means "act now": a week with more work than free time, or something due today.
 10. **Mobile first, thumb first.** Design at 375 px wide. Primary actions sit within thumb reach
     and never under the bottom navigation. Tap targets are at least 44 px.
 11. **Accessible by default.** Text contrast at least 4.5:1, a real heading order, labels for icons
@@ -46,8 +46,11 @@ Use the tokens in `src/index.css`. Never hard-code a colour or a shadow.
 | Page background / cards / sunk areas | `paper` / `paper-raised` / `paper-sunk` |
 | Text: main / secondary / hints | `ink` / `ink-soft` / `ink-muted` |
 | Actions, current selection, load bars | `brand-*` (pen blue, `brand-700` for primary) |
-| The one thing that matters on a screen | `highlight` / `highlight-soft` (once per screen) |
-| Courses (labels only, never status) | `course-*` via `lib/courseColor` |
+| The one thing that matters on a screen | `highlight` / `highlight-soft` |
+| Banners | `hero` / `hero-ink` (navy) |
+| Day chart: class, study, work, personal | `load-*` (navy, indigo, yellow, grey) |
+| How close a deadline is | `due-now` (red), `due-next` (yellow), `due-soon` (pale yellow), each with its word |
+| Courses (labels only, never status) | `course-*` via `lib/courseColor` (theme tints) |
 | Status, always with an icon and a word | `ok-*`, `tight-*`, `over-*` via `StatusBadge` |
 | Headlines and big numbers | `font-display`; times and counts use `.nums` |
 | Corners and depth | `rounded-control` / `rounded-card` / `rounded-panel`; `shadow-card`, `shadow-float` |
