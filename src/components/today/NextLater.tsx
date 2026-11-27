@@ -39,7 +39,7 @@ export function NextLater({
         <span className="nums mt-1 font-display text-lg leading-none font-extrabold text-ink">{formatTime(next.start, tz)}</span>
         <span className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold text-ink">{t.title}</span>
         <span className="nums mt-auto pt-1 text-xs text-ink-muted">
-          {t.kind} · {t.length}
+          {[t.code && t.code !== t.title ? t.code : t.kind, t.length].join(' · ')}
         </span>
       </button>
 
