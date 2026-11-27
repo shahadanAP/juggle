@@ -4,7 +4,13 @@ import { Icon } from '../ui';
 import { dayWord, dueName, thingCount, type DueDay } from './dueGroups';
 
 /** Strongest colour for today, softer for tomorrow, softest for the day after. */
-const TONE = ['bg-due-now text-due-now-ink', 'bg-due-next text-due-next-ink', 'bg-due-soon text-due-soon-ink'];
+const TONE = [
+  'bg-due-now text-due-now-ink',
+  'bg-due-next text-due-next-ink',
+  'bg-due-soon text-due-soon-ink ring-1 ring-inset ring-highlight',
+];
+/** The icon's circle: white on red, the banner's navy on yellow. */
+const BADGE = ['bg-white text-ink', 'bg-hero text-hero-ink', 'bg-hero text-hero-ink'];
 const SHOWN = 4;
 
 /** The one tile that asks for attention: the closest day's deadlines, each by name, on its warning colour. */
@@ -12,9 +18,9 @@ export function DueAlertTile({ day, courses, tz }: { day: DueDay; courses: Cours
   const hidden = day.items.length - SHOWN;
   return (
     <li data-days-left={day.daysLeft} className={`relative col-span-full overflow-hidden rounded-card p-4 shadow-float ${TONE[day.daysLeft]}`}>
-      <span aria-hidden="true" className="pointer-events-none absolute -top-14 -right-8 size-36 rounded-full bg-white/15" />
+      <span aria-hidden="true" className={`pointer-events-none absolute -top-14 -right-8 size-36 rounded-full ${day.daysLeft === 0 ? 'bg-white/15' : 'bg-white/35'}`} />
       <p className="relative flex items-center gap-2.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-ink">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${BADGE[day.daysLeft]}`}>
           <Icon name={day.daysLeft === 0 ? 'alert' : 'bell'} size={20} />
         </span>
         <span className="font-display text-[28px] leading-none font-extrabold tracking-[-0.03em]">{dayWord(day.daysLeft)}</span>

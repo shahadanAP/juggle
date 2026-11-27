@@ -67,13 +67,14 @@
   /* The deep-blue card and the warm "due soon" urgency colour */
   --color-hero: #1e3a8a;
   --color-hero-ink: #ffffff;
-  /* How close a deadline is, strongest first. Each is always shown with its word (Today, Tomorrow…). */
+  /* How close a deadline is, strongest first: red, then Juggle yellow, then its soft tint.
+     Each is always shown with its word (Today, Tomorrow…). */
   --color-due-now: #c0392b;
   --color-due-now-ink: #ffffff;
-  --color-due-next: #ff9600;
-  --color-due-next-ink: #3a1f00;
-  --color-due-soon: #ffd54a;
-  --color-due-soon-ink: #3a1f00;
+  --color-due-next: #fde047;
+  --color-due-next-ink: #2b2b2b;
+  --color-due-soon: #fef6c3;
+  --color-due-soon-ink: #2b2b2b;
 
   /* Status: OK / Tight / Overloaded (always with icon + word) */
   --color-ok: #2f7d55;
