@@ -180,8 +180,7 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
 
           {isRed && week.topItems.length > 0 ? (
             <div className="mt-4">
-              <p className="text-sm font-medium text-ink-soft">Biggest items this week</p>
-              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Biggest items in week ${week.weekNumber}`}>
+              <ul className="flex flex-wrap gap-1.5" aria-label={`Biggest items in week ${week.weekNumber}`}>
                 {week.topItems.map((item) => (
                   <ItemChip key={item} label={item} courses={courses} />
                 ))}
@@ -197,7 +196,7 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
                   onClick={onToggleFixes}
                   aria-expanded={fixesOpen}
                   aria-controls={panelId}
-                  className={`${ROW_ACTION} ${fixesOpen ? 'bg-brand-50 text-brand-800 hover:bg-brand-100' : 'bg-brand-700 text-white hover:bg-brand-800'}`}
+                  className={`${ROW_ACTION} ${fixesOpen ? 'bg-brand-50 text-brand-800 hover:bg-brand-100' : 'border border-brand-200 bg-paper-raised text-brand-800 hover:bg-brand-50'}`}
                 >
                   <Icon name="refresh" size={16} />
                   {fixesOpen ? 'Hide fixes' : 'See fixes'}
