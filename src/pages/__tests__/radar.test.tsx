@@ -170,9 +170,9 @@ function Harness({ input, schedule = SCHEDULE, overrides = {} }: { input: Planne
   return <Radar />;
 }
 
-function renderRadar(input = makeInput(), opts: { schedule?: ScheduleResult | null; overrides?: Partial<AppContextValue> } = {}) {
+function renderRadar(input = makeInput(), opts: { schedule?: ScheduleResult | null; overrides?: Partial<AppContextValue>; path?: string } = {}) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[opts.path ?? '/radar']}>
       <Harness input={input} schedule={opts.schedule === undefined ? SCHEDULE : opts.schedule} overrides={opts.overrides} />
     </MemoryRouter>,
   );
@@ -245,6 +245,12 @@ describe('Crunch Radar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'See fixes' }));
     expect(screen.getByRole('button', { name: /Hide fixes/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week?add=1');
+  });
+
+  it("opens the asked week's fixes, as linked from Home", () => {
+    const { container } = renderRadar(makeInput(), { path: '/radar?week=2026-10-12' });
+    expect(within(row(container, '2026-10-12')).getByRole('button', { name: /Hide fixes/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(MOVE_FIX.text)).toBeInTheDocument();
   });
 
   it('says nothing is overloaded when no week ahead is red', () => {

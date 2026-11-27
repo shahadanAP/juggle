@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FixList, type FixStatus } from '../components/radar/FixList';
 import { RadarLegend, RadarSummary, WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
 import { dueItemsByDate, fixesByWeek, plural, summarize, weekTiming } from '../components/radar/radarUtils';
 import { WeekRow } from '../components/radar/WeekRow';
-import { Button, ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
+import { BrandHeader, Button, ButtonLink, EmptyState, ErrorState, Icon, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
 import { keepCarried } from '../lib/carry';
 import {
@@ -37,7 +38,7 @@ function forecastErrorMessage(err: unknown): string {
 }
 
 /**
- * Crunch Radar (`/`, home once there's a plan). One row per week from `computeWeeklyLoad`, with
+ * Crunch Radar (`/radar`). One row per week from `computeWeeklyLoad`, with
  * status (icon + word), load bar, hours, "est.", same-day flags (bolt icon), and for upcoming red weeks the top
  * items plus "See fixes" from `suggestFixes`.
  *
@@ -47,16 +48,17 @@ function forecastErrorMessage(err: unknown): string {
  * schedule is kept on an undo stack in this screen, so the latest Apply can be undone at once.
  * The planner input is never changed, so Undo restores the plan exactly.
  *
- * `scrollToCurrent`: bring the current week into view on load. Home turns it off, because the Today card
- * sits above and would be scrolled away (earlier weeks are folded, so the current week is the first row).
+ * `/radar?week=YYYY-MM-DD` (Home's "See fixes") opens that week's fixes and scrolls to it.
  */
-export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCurrent?: boolean; /** On Home, under the Today card: a smaller heading, so it reads as a section of the page. */ embedded?: boolean }) {
+export function Radar() {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
   const [showPast, setShowPast] = useState(false);
-  const [showAllAhead, setShowAllAhead] = useState(false);
-  const [openWeeks, setOpenWeeks] = useState<ReadonlySet<ISODate>>(() => new Set());
+  const [params] = useSearchParams();
+  const asked = params.get('week');
+  const [showAllAhead, setShowAllAhead] = useState(asked !== null);
+  const [openWeeks, setOpenWeeks] = useState<ReadonlySet<ISODate>>(() => new Set(asked ? [asked] : []));
   const [statusByKey, setStatusByKey] = useState<Record<string, FixStatus | undefined>>({});
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
 
@@ -110,14 +112,13 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
     void track('radar_viewed', { weeks: weeks.length, overloaded: summary.red.length });
   }, [weeks, summary.red.length]);
 
-  // Bring the current week into view on load.
-  const currentRow = useRef<HTMLLIElement | null>(null);
+  // Bring the week that was asked for into view, once.
   const scrolled = useRef(false);
   useEffect(() => {
-    if (!scrollToCurrent || scrolled.current || !currentRow.current) return;
+    if (scrolled.current || !asked || weeks.length === 0) return;
     scrolled.current = true;
-    currentRow.current.scrollIntoView?.({ block: 'nearest' });
-  }, [weeks, scrollToCurrent]);
+    requestAnimationFrame(() => document.querySelector(`[data-week="${asked}"]`)?.scrollIntoView?.({ block: 'start' }));
+  }, [asked, weeks]);
 
   const toggleWeek = useCallback((weekStart: ISODate) => {
     setOpenWeeks((prev) => {
@@ -194,14 +195,7 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
 
-  const header = embedded ? (
-    <header className="mb-5">
-      <p className="meta mb-1.5 text-brand-700">Crunch Radar</p>
-      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] text-ink">Your semester, week by week</h1>
-    </header>
-  ) : (
-    <PageHeader kicker="Crunch Radar" icon="chart" title="Your semester, week by week" />
-  );
+  const header = <BrandHeader compact kicker="Crunch Radar" title="Your semester, week by week" lead="How full each week of term is, and what to start sooner." />;
 
   const previewHint =
     import.meta.env.DEV && usingMocks ? (
@@ -260,7 +254,6 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
     return (
       <WeekRow
         key={week.weekStart}
-        ref={timing === 'current' ? currentRow : undefined}
         week={week}
         timing={timing}
         tz={tz}
@@ -294,9 +287,8 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
     <div>
       {header}
       {previewHint}
-      <div className="space-y-6">
-        {/* On Home the weeks-ahead card above already gives this answer. */}
-        {embedded ? null : <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} />}
+      <div className="calm space-y-6">
+        <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} />
         <WorkCapBanner messages={capMessages} />
 
         <section aria-labelledby="radar-weeks-title">
