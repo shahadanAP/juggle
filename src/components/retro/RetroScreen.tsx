@@ -60,7 +60,7 @@ export function RetroScreen({ state }: { state: UserState }) {
           description="As you check in and review your weeks, your hours and goals show up here."
           action={
             <>
-              <ButtonLink to="/">Go to Today</ButtonLink>
+              <ButtonLink to="/">Go to Home</ButtonLink>
               <ButtonLink to="/review" variant="secondary">
                 Weekly review
               </ButtonLink>

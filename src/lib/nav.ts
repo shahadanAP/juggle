@@ -31,11 +31,20 @@ export const GROUP_ORDER: NavGroup[] = ['plan', 'recruiting', 'progress', 'accou
 export const DESTINATIONS: Destination[] = [
   {
     to: '/',
-    label: 'Today',
-    hint: "Today's blocks, the check-in and the Crunch Radar",
+    label: 'Home',
+    hint: 'Your day at a glance, the check-in and the Crunch Radar',
     icon: 'home',
     group: 'plan',
-    keywords: ['home', 'radar', 'crunch', 'forecast', 'check in', 'dashboard'],
+    keywords: ['overview', 'radar', 'crunch', 'forecast', 'check in', 'dashboard'],
+    tab: true,
+  },
+  {
+    to: '/today',
+    label: 'Today',
+    hint: 'What is due today, and what comes next',
+    icon: 'bell',
+    group: 'plan',
+    keywords: ['due', 'deadlines', 'tonight', 'submit'],
     tab: true,
   },
   {
@@ -103,7 +112,6 @@ export const DESTINATIONS: Destination[] = [
     icon: 'chart',
     group: 'progress',
     keywords: ['marks', 'gpa', 'target', 'courses'],
-    tab: true,
   },
   {
     to: '/retro',

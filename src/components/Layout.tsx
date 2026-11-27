@@ -98,7 +98,7 @@ function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-paper lg:flex">
       <div className="flex h-16 items-center justify-between px-5">
-        <Link to="/" className="-ml-1 inline-flex items-center rounded-lg px-1 py-1" aria-label="Juggle, today">
+        <Link to="/" className="-ml-1 inline-flex items-center rounded-lg px-1 py-1" aria-label="Juggle home">
           <Logo size={28} />
         </Link>
       </div>
