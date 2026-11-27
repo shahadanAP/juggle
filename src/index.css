@@ -31,24 +31,26 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* One colour per kind of time, the same on every screen: deep indigo class, indigo study, Juggle yellow
-     work, teal applications, rose exams, purple events, grey personal. Checked for colour-blind separation,
-     and every use also has a word or icon. Work is outlined, as yellow alone is too faint on white. */
-  --color-load-class: #312e81;
-  --color-load-class-soft: #e0e3ff;
-  --color-load-class-ink: #1e1b4b;
-  --color-load-study: var(--color-brand-500);
-  --color-load-work: var(--color-highlight);
-  --color-load-work-edge: #a88400;
-  --color-load-apply: #12a594;
-  --color-load-apply-soft: #d7f3ef;
-  --color-load-apply-ink: #0b5f55;
-  --color-load-exam: #e11d48;
-  --color-load-exam-soft: #ffe4e9;
-  --color-load-exam-ink: #9f1239;
-  --color-load-event: #a21caf;
-  --color-load-event-soft: #f7e3f9;
-  --color-load-event-ink: #7e1a85;
+  /* One colour per kind of time, the same on every screen, kept soft so a day reads calmly: slate indigo
+     class, periwinkle study, sand work, soft teal applications, berry exams, slate events, grey personal.
+     The five main ones pass the colour-blind separation check; every use also has a word or icon. */
+  --color-load-class: #4a4f9e;
+  --color-load-class-soft: #e4e6f8;
+  --color-load-class-ink: #262a66;
+  --color-load-study: #a3a8ee;
+  --color-load-work: #c9a85c;
+  --color-load-work-soft: #f6efdf;
+  --color-load-work-ink: #5e4a1c;
+  --color-load-work-edge: #a68a45;
+  --color-load-apply: #3db39a;
+  --color-load-apply-soft: #e1f3ee;
+  --color-load-apply-ink: #17604f;
+  --color-load-exam: #a8475c;
+  --color-load-exam-soft: #f6e7ea;
+  --color-load-exam-ink: #7e2f43;
+  --color-load-event: #64748b;
+  --color-load-event-soft: #edf0f4;
+  --color-load-event-ink: #3d4a5c;
   --color-load-personal: var(--color-line-strong);
 
   /* Highlighter: the signature swipe and the logo */
