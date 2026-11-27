@@ -30,18 +30,30 @@ function check<T>(result: { data: T; error: unknown }): T {
   return result.data;
 }
 
+/** Supabase couldn't be reached (network failure or a 5xx), as opposed to rejecting the token. */
+function isUnreachable(error: unknown): boolean {
+  const e = error as { name?: unknown; status?: unknown };
+  return e.name === 'AuthRetryableFetchError' || (typeof e.status === 'number' && (e.status === 0 || e.status >= 500));
+}
+
 /**
- * The user id for a Supabase access token, or null when the token isn't valid (a 4xx from auth).
- * Throws DbError when Supabase can't be reached, so callers can tell an outage from a bad token.
+ * The user id for a Supabase access token, or null when the token isn't valid.
+ * Throws DbError only when Supabase clearly can't be reached, so callers can tell an outage from a
+ * bad token; any other auth error counts as a bad token (401).
  */
 export async function verifyAccessToken(jwt: string): Promise<string | null> {
-  const { data, error } = await getDb().auth.getUser(jwt);
-  if (error) {
-    const status = (error as { status?: unknown }).status;
-    if (typeof status === 'number' && status >= 400 && status < 500) return null;
+  const db = getDb();
+  let result: Awaited<ReturnType<SupabaseClient['auth']['getUser']>>;
+  try {
+    result = await db.auth.getUser(jwt);
+  } catch {
     throw new DbError();
   }
-  return data?.user?.id ?? null;
+  if (result.error) {
+    if (isUnreachable(result.error)) throw new DbError();
+    return null;
+  }
+  return result.data?.user?.id ?? null;
 }
 
 /** The user's plan from `subscriptions` (written only by the server). No row = free. */
