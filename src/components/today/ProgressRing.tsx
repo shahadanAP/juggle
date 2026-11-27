@@ -6,7 +6,7 @@ export function ringOffset(fraction: number, c: number): number {
 }
 
 /**
- * A ring that fills to `fraction`, on the indigo band: yellow on a faint white track. It fills in
+ * A ring that fills to `fraction` (at empty, a dot marks where it starts, so it reads as a gauge), on the indigo band: yellow on a faint white track. It fills in
  * from empty when it first appears (instantly under reduced motion).
  */
 export function ProgressRing({ fraction, label, children, size = 68 }: { fraction: number; label: string; children: ReactNode; size?: number }) {
@@ -24,8 +24,8 @@ export function ProgressRing({ fraction, label, children, size = 68 }: { fractio
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="round"
-          style={{ '--c': c, '--o': ringOffset(fraction, c) } as CSSProperties}
-          className={`stroke-highlight [stroke-dasharray:var(--c)] [stroke-dashoffset:var(--o)] transition-[stroke-dashoffset] duration-[900ms] ease-[var(--ease-out)] starting:[stroke-dashoffset:var(--c)] motion-reduce:transition-none ${fraction <= 0 ? 'opacity-0' : ''}`}
+          style={{ '--c': c, '--o': ringOffset(Math.max(fraction, 0.012), c) } as CSSProperties}
+          className={`stroke-highlight [stroke-dasharray:var(--c)] [stroke-dashoffset:var(--o)] transition-[stroke-dashoffset] duration-[900ms] ease-[var(--ease-out)] starting:[stroke-dashoffset:var(--c)] motion-reduce:transition-none`}
         />
       </svg>
       <span aria-hidden="true" className="relative text-center leading-none">{children}</span>
