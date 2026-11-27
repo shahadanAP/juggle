@@ -32,7 +32,7 @@ export function DueToday({ input }: { input: PlannerInput }) {
                     {course ? course.code : 'Application'} · {formatTime(d.due, tz)}
                   </span>
                 </span>
-                <span className="nums shrink-0 rounded-full bg-urgent px-2.5 py-1 text-sm font-bold text-urgent-ink">{timeLeft(d.due, now)}</span>
+                <span className="nums shrink-0 rounded-full bg-due-now px-2.5 py-1 text-sm font-bold text-due-now-ink">{timeLeft(d.due, now)}</span>
               </li>
             );
           })}
