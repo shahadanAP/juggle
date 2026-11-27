@@ -1,4 +1,4 @@
-import { formatTimeRange } from '../../lib/format';
+import { formatTime, formatTimeRange } from '../../lib/format';
 import type { DaySpan, HourLoad } from './dayLoadModel';
 import { KIND_BG, KIND_NAME } from './dayLoadStyle';
 
@@ -33,5 +33,20 @@ export function DayBars({ hours, spans, tz, label }: { hours: HourLoad[]; spans:
         );
       })}
     </ol>
+  );
+}
+
+/** Hour labels every three hours; each slides left by its own position, so both ends stay inside. */
+export function DayTicks({ hours, tz }: { hours: HourLoad[]; tz: string }) {
+  return (
+    <p className="nums relative mt-1.5 h-4 text-xs text-ink-muted" aria-hidden="true">
+      {hours.map((h, i) =>
+        i % 3 === 0 ? (
+          <span key={h.start} className="absolute whitespace-nowrap" style={{ left: `${(i / hours.length) * 100}%`, transform: `translateX(-${(i / hours.length) * 100}%)` }}>
+            {formatTime(h.start, tz)}
+          </span>
+        ) : null,
+      )}
+    </p>
   );
 }
