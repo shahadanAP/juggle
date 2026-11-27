@@ -8,6 +8,7 @@ import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Settings } from './pages/Settings';
 import { Start } from './pages/Start';
+import { Today } from './pages/Today';
 import { Week } from './pages/Week';
 
 // Later screens load on demand, so the first screen stays fast on a phone.
@@ -36,6 +37,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/start" element={<Start />} />
+                <Route path="/today" element={<Today />} />
                 <Route path="/week" element={<Week />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/import" element={<ImportHub />} />
