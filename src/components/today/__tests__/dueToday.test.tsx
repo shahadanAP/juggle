@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBlock, ScheduleResult } from '../../../types';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
 import { DueToday } from '../DueToday';
 import { timeLeft } from '../dueText';
 import { ringOffset } from '../ProgressRing';
+import { TodaySkeleton } from '../TodaySkeleton';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -119,5 +120,10 @@ describe('DueToday', () => {
     expect(ringOffset(0, 100)).toBe(100);
     expect(ringOffset(1.4, 100)).toBe(0);
     expect(ringOffset(-1, 100)).toBe(100);
+  });
+
+  it('holds the layout while the plan loads', () => {
+    render(<TodaySkeleton />);
+    expect(screen.getByRole('status', { name: 'Loading today…' })).toBeInTheDocument();
   });
 });
