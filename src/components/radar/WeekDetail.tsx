@@ -72,11 +72,9 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFi
             {fixesOpen ? 'Hide fixes' : 'See fixes'}
           </Button>
         ) : null}
-        {week.timing !== 'past' ? (
-          <ButtonLink to={current ? '/week' : `/week?week=${week.weekStart}`} variant="ghost" size="sm" icon={<Icon name="calendar" size={16} />}>
-            Open this week
-          </ButtonLink>
-        ) : null}
+        <ButtonLink to={current ? '/week' : `/week?week=${week.weekStart}`} variant={onToggleFixes ? 'secondary' : 'primary'} size="sm" icon={<Icon name="calendar" size={16} />}>
+          Open week {week.weekNumber}
+        </ButtonLink>
         {showMessageLink ? (
           <Link to={`/message?week=${week.weekStart}`} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-brand-800 hover:bg-brand-50">
             <Icon name="message" size={16} />
