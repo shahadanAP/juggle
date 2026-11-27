@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../lib/appState';
-import { formatDate, formatHours, formatTime, hoursBetween, toLocalDate } from '../../lib/format';
+import { formatDate, formatHours, formatTime, hoursBetween } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
-import { track } from '../../lib/store';
 import type { Course, ISODate, UserState } from '../../types';
 import { courseColor } from '../../lib/courseColor';
 import { DOT } from './courseDot';
@@ -11,9 +10,8 @@ import { DueSoon } from './DueSoon';
 import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
 import { blockCourse, classCourse } from '../week/itemStyle';
-import { changeFor, rememberChange } from '../week/rebalanceChanges';
-import { tzOf, type WeekItem } from '../week/weekModel';
-import { describeChange, itemKindLabel, rebalanceErrorMessage } from '../week/weekText';
+import type { WeekItem } from '../week/weekModel';
+import { itemKindLabel } from '../week/weekText';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
@@ -22,14 +20,11 @@ import { TodayBoundary } from './TodayBoundary';
 import { TodayProgress } from './TodayProgress';
 import {
   answerCounts,
-  answersFor,
-  blocksOn,
-  checkedInOn,
-  checkinNow,
   itemsOn,
   missedCheckins,
   type CheckInAnswer,
 } from './todayModel';
+import { useCheckIn } from './useCheckIn';
 import { useNow } from './useNow';
 
 const ANSWER_WORD: Record<CheckInAnswer, string> = { done: 'Done', partly: 'Partly done', not_done: 'Not done' };
@@ -53,25 +48,15 @@ function TodayCardInner() {
 }
 
 function TodayView({ state }: { state: UserState }) {
-  const { mode, user, canUndo, applyRebalance, acceptRebalance, undoRebalance } = useApp();
+  const { mode, user } = useApp();
   const { input, schedule } = state;
-  const tz = tzOf(input);
   const now = useNow();
-  const today = toLocalDate(now, tz);
+  const flow = useCheckIn(state, now);
+  const { today, tz, answers, blocks, open, checkedIn, pending, pendingCheckin, form, showForm, canCheckIn, error, note, accepted, openForm } = flow;
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
-
-  const [form, setForm] = useState<{ initial: Record<string, CheckInAnswer> } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
-  const [accepted, setAccepted] = useState<{ date: ISODate; line: string } | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [, refresh] = useState(0);
 
   const items = useMemo(() => itemsOn(input, schedule, today), [input, schedule, today]);
-  const answers = useMemo(() => answersFor(input, today), [input, today]);
-  const blocks = useMemo(() => blocksOn(schedule, today, tz), [schedule, today, tz]);
-  const open = blocks.filter((b) => !b.done && !answers[b.id]);
-  const checkedIn = checkedInOn(input, today);
 
   // The first day this student could have checked in on this device (a new plan is never nagged).
   const firstSeen = useMemo(() => readLocal<ISODate>(scope, 'today:firstSeen', today), [scope, today]);
@@ -85,36 +70,10 @@ function TodayView({ state }: { state: UserState }) {
   const ended = today > input.semesterEnd;
   const showReminder = missed.count >= 2 && !reminderOff && !checkedIn && !form && !ended;
 
-  const pending = state.lastRebalance;
-  const remembered = changeFor(pending?.result);
-  const pendingCheckin = remembered?.change.type === 'checkin' ? remembered.change.checkin : null;
-
   function dismissReminder() {
     dismissedRuns.add(runId);
     writeLocal(scope, 'today:reminderOff', missed.runKey);
     refresh((n) => n + 1);
-  }
-
-  function openForm(initial: Record<string, CheckInAnswer> = {}) {
-    setError(null);
-    setNote(null);
-    setForm({ initial });
-  }
-
-  function save(results: Record<string, CheckInAnswer>) {
-    const change = { type: 'checkin' as const, checkin: { date: today, results } };
-    try {
-      const result = applyRebalance(change, checkinNow(blocks, results, now));
-      rememberChange(result, change, describeChange(change, input));
-      setForm(null);
-      setError(null);
-      setNote(null);
-      setAccepted(null);
-      setJustSaved(true);
-      void track('checkin_saved', { blocks: Object.keys(results).length });
-    } catch (err) {
-      setError(rebalanceErrorMessage(err));
-    }
   }
 
   if (ended && blocks.length === 0) {
@@ -128,8 +87,6 @@ function TodayView({ state }: { state: UserState }) {
     );
   }
 
-  const showForm = form !== null && open.length > 0;
-  const canCheckIn = open.length > 0 && !pendingCheckin && !showForm;
 
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
 
@@ -199,27 +156,11 @@ function TodayView({ state }: { state: UserState }) {
             checkin={pendingCheckin}
             result={pending.result}
             today={pendingCheckin.date}
-            canUndo={canUndo}
-            focus={justSaved}
-            onAccept={(line) => {
-              acceptRebalance();
-              setJustSaved(false);
-              setAccepted({ date: pendingCheckin.date, line });
-            }}
-            onEdit={
-              pendingCheckin.date === today
-                ? () => {
-                    undoRebalance();
-                    setJustSaved(false);
-                    openForm(pendingCheckin.results);
-                  }
-                : undefined
-            }
-            onUndo={() => {
-              undoRebalance();
-              setJustSaved(false);
-              setNote('Check-in undone. Your plan is back to how it was.');
-            }}
+            canUndo={flow.canUndo}
+            focus={flow.justSaved}
+            onAccept={flow.accept}
+            onEdit={flow.edit}
+            onUndo={flow.undo}
           />
         ) : null}
 
@@ -228,10 +169,10 @@ function TodayView({ state }: { state: UserState }) {
             blocks={open}
             tz={tz}
             now={now}
-            initial={form.initial}
+            initial={form?.initial}
             error={error}
-            onSave={save}
-            onCancel={() => setForm(null)}
+            onSave={flow.save}
+            onCancel={flow.cancel}
           />
         ) : null}
         {showForm && pending ? (
