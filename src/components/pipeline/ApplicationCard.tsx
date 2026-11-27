@@ -1,7 +1,7 @@
 import type { PointerEvent } from 'react';
 import { formatDate, formatHours, toLocalDate } from '../../lib/format';
 import type { ApplicationTask, ISODate, PipelineStage } from '../../types';
-import { Button, ButtonLink, Icon, Select } from '../ui';
+import { Button, Icon, Select } from '../ui';
 import { STAGES, appName, safeUrl } from './pipelineModel';
 import { companyChip, companyInitial } from './stageLook';
 
@@ -42,7 +42,6 @@ export function ApplicationCard({
   const name = appName(app);
   const url = safeUrl(app.url);
   const line = dateLine(app, tz, today);
-  const interviewQuery = new URLSearchParams({ role: app.role, company: app.company }).toString();
 
   return (
     <li
@@ -143,11 +142,6 @@ export function ApplicationCard({
           <Button size="sm" variant={followUpDue ? 'secondary' : 'ghost'} className="px-3!" aria-label={`Draft follow-up for ${name}`} onClick={onFollowUp}>
             Follow up
           </Button>
-        ) : null}
-        {app.stage === 'interview' ? (
-          <ButtonLink size="sm" variant="secondary" className="px-3!" to={`/interview?${interviewQuery}`} aria-label={`Practise interview for ${name}`}>
-            Practise
-          </ButtonLink>
         ) : null}
         <Button size="sm" variant="ghost" className="px-3!" disabled={paused} aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit

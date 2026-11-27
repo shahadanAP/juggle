@@ -97,10 +97,6 @@ describe('Pipeline board', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.queryByRole('link', { name: /Posting for Shady/ })).not.toBeInTheDocument();
     expect(screen.getAllByText('Follow-up due')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: /Practise interview for TD/ })).toHaveAttribute(
-      'href',
-      '/interview?role=Markets+%26+risk&company=TD',
-    );
     expect(screen.getByRole('link', { name: 'Add from a posting' })).toHaveAttribute('href', '/import/posting');
   });
 

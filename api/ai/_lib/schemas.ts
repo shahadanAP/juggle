@@ -6,8 +6,6 @@ import type {
   DeliverableType,
   DraftRequest,
   ExplainRequest,
-  InterviewQuestionsRequest,
-  InterviewScoreRequest,
   PostingRequest,
   RosterRequest,
   SyllabusRequest,
@@ -248,41 +246,3 @@ export const modelDraftSchema = modelDraftShape.refine((d) => d.body.trim() !== 
 export type ModelDraft = z.infer<typeof modelDraftSchema>;
 export const modelDraftJsonSchema = geminiJsonSchema(modelDraftShape);
 
-// ---------- POST /api/ai/interview/questions + /score ----------
-
-export const interviewQuestionsRequestSchema: z.ZodType<InterviewQuestionsRequest> = z.object({
-  role: z.string().trim().min(1).max(100),
-  company: z.string().trim().max(100).optional(),
-  count: z.number().int().min(1).max(10),
-});
-
-const modelQuestionsShape = z.object({
-  questions: z.array(z.string()).describe('Interview questions, one per item, in the order to ask them.'),
-});
-export const modelQuestionsSchema = modelQuestionsShape.refine((q) => q.questions.some((x) => x.trim() !== ''));
-export const modelQuestionsJsonSchema = geminiJsonSchema(modelQuestionsShape);
-
-export const interviewScoreRequestSchema: z.ZodType<InterviewScoreRequest> = z.object({
-  role: z.string().trim().min(1).max(100),
-  question: z.string().trim().min(1).max(500),
-  answer: z.string().trim().min(1).max(5_000),
-});
-
-/** Feedback must never comment on the student's chances of getting the job (checked in code). */
-export const CHANCES_COMMENT =
-  /\b(chances?|likel(y|ihood) (to|of) (be|get|land)|hire you|get hired|be hired|(get|land|secure|win) (the|an|this) (job|offer|role|position))\b/i;
-
-const rubric = (what: string) => z.number().int().min(1).max(5).describe(`${what}, 1 (weak) to 5 (strong)`);
-const modelScoreShape = z.object({
-  structure: rubric('STAR structure: situation, task, action, result'),
-  specificity: rubric('Specific details, numbers and the student’s own actions'),
-  relevance: rubric('How well the answer addresses the question for this role'),
-  clarity: rubric('Clear, concise, easy to follow'),
-  rewrite: z.string().describe('One concrete suggestion to improve the answer, ideally a rewritten sentence.'),
-  wellbeing: z.boolean().describe('true only if the answer suggests the student is in severe distress or danger.'),
-});
-export const modelScoreSchema = modelScoreShape.refine(
-  (s) => s.rewrite.trim() !== '' && s.rewrite.length <= 600 && !CHANCES_COMMENT.test(s.rewrite),
-);
-export type ModelScore = z.infer<typeof modelScoreSchema>;
-export const modelScoreJsonSchema = geminiJsonSchema(modelScoreShape);

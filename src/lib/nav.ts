@@ -98,14 +98,6 @@ export const DESTINATIONS: Destination[] = [
     tab: true,
   },
   {
-    to: '/interview',
-    label: 'Mock interview',
-    hint: 'Practise answers and get feedback on a rubric',
-    icon: 'mic',
-    group: 'recruiting',
-    keywords: ['practice', 'practise', 'questions', 'behavioural'],
-  },
-  {
     to: '/message',
     label: 'Message your manager',
     hint: 'Draft a shift-change message to copy and send',

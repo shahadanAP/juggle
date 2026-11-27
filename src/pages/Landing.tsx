@@ -447,7 +447,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'check-circle', title: 'Daily check-in', text: 'Tell Juggle what got done today. Anything unfinished is replanned for you, without the guilt.' },
   { icon: 'briefcase', title: 'Application pipeline', text: 'Every internship application on one board, with follow-up drafts. Sent work stops taking time in your plan.' },
   { icon: 'chart', title: 'Grade tracker', text: 'Add marks as you get them and see what the rest of a course needs for your target.' },
-  { icon: 'mic', title: 'Mock interviews', text: 'Practise answers out loud or in writing and get feedback on a simple rubric.' },
+  { icon: 'compare', title: 'What-if', text: 'Try a change first, like an extra shift, and compare the plan before you save anything.' },
   { icon: 'calendar', title: 'Calendar sync', text: 'Subscribe to your plan from any calendar app, or sync it with Google Calendar.' },
   { icon: 'lock', title: 'Private by default', text: 'Only what the plan needs is stored, and it is never sold. Export or delete everything from Settings.' },
 ];

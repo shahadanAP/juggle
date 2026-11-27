@@ -328,18 +328,6 @@ export interface DraftResponse {
   source: 'llm' | 'template';
 }
 
-/** Mock interview (FR-09). */
-export interface InterviewQuestionsRequest { role: string; company?: string; count: number; }
-export interface InterviewQuestionsResponse { questions: string[]; }
-export interface InterviewScoreRequest { role: string; question: string; answer: string; }
-export interface InterviewScore {
-  structure: 1 | 2 | 3 | 4 | 5;  // STAR structure
-  specificity: 1 | 2 | 3 | 4 | 5;
-  relevance: 1 | 2 | 3 | 4 | 5;
-  clarity: 1 | 2 | 3 | 4 | 5;
-  rewrite: string;               // one suggested improvement
-}
-
 /** Grade tracker (FR-13). */
 export interface GradeStatus {
   courseId: string;

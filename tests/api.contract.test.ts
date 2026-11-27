@@ -97,8 +97,6 @@ const ENDPOINTS: Endpoint[] = [
   },
   { file: 'ai/posting', methods: ['POST'], auth: 'user', badBodies: [...NOT_OBJECTS, {}] },
   { file: 'ai/draft', methods: ['POST'], auth: 'user', badBodies: [...NOT_OBJECTS, {}, { kind: 'love_letter', context: {} }] },
-  { file: 'ai/interview/questions', methods: ['POST'], auth: 'user', badBodies: [...NOT_OBJECTS, {}] },
-  { file: 'ai/interview/score', methods: ['POST'], auth: 'user', badBodies: [...NOT_OBJECTS, {}] },
   // api/integrations (Tristan)
   { file: 'integrations/health', methods: ['GET'], auth: 'public' },
   { file: 'integrations/calendar/token', methods: ['POST'], auth: 'user' },
