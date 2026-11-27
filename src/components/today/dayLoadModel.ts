@@ -53,3 +53,24 @@ export function loadTotals(hours: HourLoad[]): Record<LoadKind, number> {
   for (const h of hours) for (const k of LOAD_KINDS) totals[k] += h.minutes[k] / 60;
   return totals;
 }
+
+/** One activity on today's chart: what it is, and every stretch of the day it takes. */
+export interface ActivityRow {
+  key: string;
+  name: string;
+  kind: LoadKind;
+  spans: { start: string; end: string }[];
+}
+
+/** Today's items grouped by what they are (two sittings of one task share a row), earliest first. */
+export function activityRows(items: WeekItem[]): ActivityRow[] {
+  const rows = new Map<string, ActivityRow>();
+  for (const item of [...items].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const kind = loadKind(item);
+    const key = `${kind}:${item.title}`;
+    const row = rows.get(key) ?? { key, name: item.title, kind, spans: [] };
+    row.spans.push({ start: item.start, end: item.end });
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
