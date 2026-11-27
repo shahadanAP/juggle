@@ -14,6 +14,11 @@ describe('hourlyLoad', () => {
     expect(hours[0].start).toBe('2026-11-27T14:00:00.000Z');
   });
 
+  it('widens to show the current time late at night or early in the morning', () => {
+    expect(hourlyLoad([cls], '2026-11-27', tz, '2026-11-28T06:30:00Z')).toHaveLength(17); // 11:30 pm
+    expect(hourlyLoad([cls], '2026-11-27', tz, '2026-11-27T12:00:00Z')).toHaveLength(18); // 5 am
+  });
+
   it('splits an item across the hours it touches', () => {
     const hours = hourlyLoad([cls], '2026-11-27', tz);
     expect(hours[2].minutes.class).toBe(60); // 9 am

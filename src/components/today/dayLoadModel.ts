@@ -23,13 +23,14 @@ const empty = (): Record<LoadKind, number> => ({ class: 0, work: 0, study: 0, pe
 
 /**
  * Minutes booked in each local hour of a day, by kind, from 7 am to 11 pm (wider if something is
- * earlier or later). An hour never holds more than 60 minutes, even if items overlap.
+ * earlier or later, or if `now` is). An hour never holds more than 60 minutes, even if items overlap.
  */
-export function hourlyLoad(items: WeekItem[], date: ISODate, tz: string): HourLoad[] {
+export function hourlyLoad(items: WeekItem[], date: ISODate, tz: string, now?: string): HourLoad[] {
   const day = DateTime.fromISO(date, { zone: tz }).startOf('day');
   const hourOf = (iso: string) => DateTime.fromISO(iso, { zone: tz }).diff(day, 'hours').hours;
-  const first = Math.min(7, ...items.map((i) => Math.floor(hourOf(i.start))));
-  const last = Math.max(23, ...items.map((i) => Math.ceil(hourOf(i.end))));
+  const present = now ? [Math.floor(hourOf(now))] : [];
+  const first = Math.min(7, ...present, ...items.map((i) => Math.floor(hourOf(i.start))));
+  const last = Math.max(23, ...present.map((h) => h + 1), ...items.map((i) => Math.ceil(hourOf(i.end))));
   const hours: HourLoad[] = [];
   for (let h = Math.max(0, first); h < Math.min(24, last); h++) {
     const s = day.plus({ hours: h }).toMillis();
