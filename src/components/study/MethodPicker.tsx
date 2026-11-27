@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { StudyMethodId } from '../../logic';
 import { Icon } from '../ui';
 import { EVIDENCE_SOURCE, METHODS, methodInfo } from './methods';
@@ -13,7 +13,28 @@ const SHORT = { 'Strong evidence': 'Strong', 'Moderate evidence': 'Moderate', 'P
  */
 export function MethodPicker({ chosen, current, onChoose }: { chosen: StudyMethodId; current: StudyMethodId; onChoose: (id: StudyMethodId) => void }) {
   const group = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [caret, setCaret] = useState<number | null>(null);
   const info = methodInfo(chosen);
+
+  // Point the detail panel's caret at the chosen tile (the phone row scrolls, so measure it).
+  useLayoutEffect(() => {
+    const row = group.current;
+    const place = () => {
+      const tile = row?.querySelector<HTMLElement>(`[data-method="${chosen}"]`);
+      const box = panel.current?.getBoundingClientRect();
+      if (!tile || !box) return;
+      const t = tile.getBoundingClientRect();
+      setCaret(Math.min(Math.max(t.left + t.width / 2 - box.left, 16), box.width - 16));
+    };
+    place();
+    row?.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      row?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, [chosen]);
 
   function onKey(e: KeyboardEvent, index: number) {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -26,7 +47,7 @@ export function MethodPicker({ chosen, current, onChoose }: { chosen: StudyMetho
 
   return (
     <div>
-      <div ref={group} role="radiogroup" aria-label="Study method" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div ref={group} role="radiogroup" aria-label="Study method" className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 pt-0.5 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
         {METHODS.map((m, i) => {
           const on = chosen === m.id;
           return (
@@ -41,9 +62,9 @@ export function MethodPicker({ chosen, current, onChoose }: { chosen: StudyMetho
               data-method={m.id}
               onClick={() => onChoose(m.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative flex min-h-[120px] flex-col items-start gap-2 rounded-card border p-3 text-left transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+              className={`relative flex min-h-[120px] w-[132px] shrink-0 snap-start flex-col sm:w-auto items-start gap-2 rounded-card border p-3 text-left transition-[translate,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
                 on ? 'border-brand-700 bg-brand-50 ring-2 ring-brand-700' : 'border-line bg-paper-raised shadow-card'
-              } ${i === METHODS.length - 1 ? 'max-sm:col-span-2' : ''}`}
+              }`}
             >
               <span className="flex w-full items-start justify-between gap-2">
                 <span aria-hidden="true" className={`grid size-10 place-items-center rounded-full ${on ? 'bg-highlight text-ink' : 'bg-brand-50 text-brand-700'}`}>
@@ -60,7 +81,14 @@ export function MethodPicker({ chosen, current, onChoose }: { chosen: StudyMetho
           );
         })}
       </div>
-      <div aria-live="polite" className="mt-3 rounded-card border border-line bg-paper-raised p-4">
+      <div ref={panel} aria-live="polite" className="relative mt-3 rounded-card border border-brand-200 bg-brand-50 p-4">
+        {caret !== null ? (
+          <span
+            aria-hidden="true"
+            className="absolute -top-[6px] size-[10px] -translate-x-1/2 rotate-45 border-t border-l border-brand-200 bg-brand-50"
+            style={{ left: caret }}
+          />
+        ) : null}
         <p className="font-semibold text-ink">
           {info.name}: <span className="font-normal text-ink-soft">{info.tagline}</span>
         </p>
