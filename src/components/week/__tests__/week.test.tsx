@@ -14,7 +14,8 @@ vi.mock('../../../lib/api', () => ({ explainStream: vi.fn() }));
 import { explainStream } from '../../../lib/api';
 import { buildPlanSchedule, rebalance } from '../../../lib/engine';
 import type { ChangeEvent, ExplainResponse, PlannerInput, ScheduleResult } from '../../../types';
-import { BLOCK_THU, app, movedResult, renderWeek, testInput, testSchedule } from './weekFixture';
+import { BLOCK_THU, app, movedResult, renderWeek, renderWithPlan, testInput, testSchedule } from './weekFixture';
+import { Week } from '../../../pages/Week';
 
 const mockRebalance = vi.mocked(rebalance);
 const mockExplain = vi.mocked(explainStream);
@@ -97,6 +98,19 @@ describe('This week', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+  });
+
+  it('opens the week a link asks for, clamped to the semester, and keeps navigation in the URL', async () => {
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2026-10-28'); // a Wednesday: its week
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+    cleanup();
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=nonsense');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument(); // this week
+    cleanup();
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2030-01-07');
+    expect(await screen.findByRole('heading', { level: 1, name: /Dec/ })).toBeInTheDocument(); // the last week of term
   });
 
   it('stops at the semester bounds', async () => {

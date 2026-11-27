@@ -21,6 +21,7 @@ import {
   itemsForWeek,
   semesterWeeks,
   tzOf,
+  weekFromParam,
   weekHasConfirmedShifts,
   weekNumberOf,
 } from './weekModel';
@@ -82,13 +83,23 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const today = todayIso(tz);
   const weeks = semesterWeeks(input);
   const current = defaultWeek(input, today);
-  const [weekStart, setWeekStart] = useState<ISODate>(current);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [params, setParams] = useSearchParams();
+  // The week shown lives in the URL (/week?week=2026-10-26), so a link can open any week.
+  const weekStart = weekFromParam(params.get('week'), weeks, current);
+  const setWeekStart = (week: ISODate) =>
+    setParams(
+      (p) => {
+        if (week === current) p.delete('week');
+        else p.set('week', week);
+        return p;
+      },
+      { replace: true },
+    );
 
   // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
   useEffect(() => {
