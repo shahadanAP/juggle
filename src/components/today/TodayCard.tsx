@@ -89,7 +89,7 @@ function TodayView({ state }: { state: UserState }) {
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
       {/* What's on now or next, read in one glance, on the same ruled indigo band as Settings. */}
       <div className="on-brand planner-rule-blue relative overflow-hidden bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
-        <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-highlight sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
+        <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-white/10 sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
         <div className="relative">
           <h2 id="today-title" className="meta text-brand-100">
             Today, {formatDate(today, tz)}
@@ -112,7 +112,7 @@ function TodayView({ state }: { state: UserState }) {
         </div>
       </div>
 
-      <div className="p-4 sm:p-6">
+      <div className="calm p-4 sm:p-6">
         {showReminder ? (
           <Banner tone="info" className="mb-3" onDismiss={dismissReminder}>
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.

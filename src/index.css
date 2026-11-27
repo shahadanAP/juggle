@@ -259,6 +259,36 @@ html.lenis body {
 }
 
 /* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */
+/* Home keeps one focal point: the "what's now" banner. Below it, colour is quiet (greys and indigo) and
+   red is the only alert, for a week or a deadline that needs action. Every state still has its word. */
+.calm {
+  --color-ok: var(--color-ink-muted);
+  --color-ok-bg: var(--color-paper-sunk);
+  --color-ok-line: var(--color-line-strong);
+  --color-tight: var(--color-ink-soft);
+  --color-tight-bg: var(--color-paper-sunk);
+  --color-tight-line: var(--color-line-strong);
+  --color-highlight: var(--color-brand-100);
+  --color-highlight-soft: var(--color-brand-50);
+  --color-load-class: var(--color-brand-800);
+  --color-load-study: var(--color-brand-600);
+  --color-load-work: var(--color-line-strong);
+  --color-load-work-edge: var(--color-line-strong);
+  --color-load-apply: var(--color-brand-900);
+  --color-load-event: var(--color-brand-950);
+  --color-due-now: var(--color-ink);
+  --color-course-sky: var(--color-paper-sunk);
+  --color-course-sky-fg: var(--color-ink-soft);
+  --color-course-coral: var(--color-paper-sunk);
+  --color-course-coral-fg: var(--color-ink-soft);
+  --color-course-lilac: var(--color-paper-sunk);
+  --color-course-lilac-fg: var(--color-ink-soft);
+  --color-course-teal: var(--color-paper-sunk);
+  --color-course-teal-fg: var(--color-ink-soft);
+  --color-course-rose: var(--color-paper-sunk);
+  --color-course-rose-fg: var(--color-ink-soft);
+}
+
 .on-brand :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-color: var(--color-highlight);
 }
