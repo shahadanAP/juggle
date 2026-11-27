@@ -3,7 +3,8 @@ import { DateTime } from 'luxon';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY } from '../week/category';
+import { CATEGORY, pastStyle } from '../week/category';
+import { isSitting } from '../week/exams';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
 import type { CheckInAnswer } from './todayModel';
@@ -183,6 +184,10 @@ export function DayRibbon({
         onPointerCancel={up}
         className="relative h-14 cursor-pointer touch-pan-y rounded-control bg-paper-sunk sm:h-16"
       >
+        {/* Time already gone, under the blocks: past blocks carry the shared past style themselves. */}
+        {nowPos !== null && nowPos > 0 ? (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 rounded-l-control" style={{ width: pct(nowPos), backgroundImage: PAST_HATCH }} />
+        ) : null}
         {runs.map((run, i) => {
           const start = position(Date.parse(run.start), range);
           const end = position(Date.parse(run.end), range);
@@ -193,6 +198,11 @@ export function DayRibbon({
           const blocks = run.items.flatMap((it) => (it.kind === 'block' ? [it.block] : []));
           const ticked = blocks.length > 0 && blocks.every((b) => b.done || answers[b.id] === 'done');
           const name = `${runName(text)}${ticked ? ', done' : ''}`;
+          const past = Date.parse(run.end) <= at;
+          const look = past ? pastStyle(run.category) : null;
+          const fill = look ? `${look.solid} ${look.fade}` : CATEGORY[run.category].solid;
+          const ink = past && run.category === 'class' ? 'text-brand-900' : ON_SOLID[run.category];
+          const exam = isSitting(run.items[0]);
           return (
             <div
               key={run.key}
@@ -206,9 +216,10 @@ export function DayRibbon({
               tabIndex={on || (selected === null && i === 0) ? 0 : -1}
               onClick={() => onSelect(i)}
               style={{ left: `calc(${pct(start)} + 1px)`, width: `max(3px, calc(${pct(end - start)} - 2px))`, top: `calc(${h * lane[i]}% + 4px)`, height: `calc(${h}% - 8px)` }}
-              className={`absolute flex items-center overflow-hidden rounded-[6px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${CATEGORY[run.category].solid} ${ON_SOLID[run.category]} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
+              className={`absolute flex items-center overflow-hidden rounded-[6px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${fill} ${ink} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
             >
               {ticked && px >= 16 ? <Icon name="check-circle" size={13} className="mr-1 shrink-0" /> : null}
+              {exam && px >= 16 ? <Icon name="flag" size={12} className="mr-1 shrink-0" /> : null}
               {px >= MIN_LABEL_PX ? (
                 <span aria-hidden="true" className="truncate text-[11px] leading-tight font-bold">
                   {run.category === 'class' ? (text.code ?? text.title) : text.title}
@@ -218,9 +229,6 @@ export function DayRibbon({
             </div>
           );
         })}
-        {nowPos !== null && nowPos > 0 ? (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-l-control bg-paper/50" style={{ width: pct(nowPos), backgroundImage: PAST_HATCH }} />
-        ) : null}
         {nowPos !== null ? (
           <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1 z-30 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: pct(nowPos) }} />
         ) : null}
