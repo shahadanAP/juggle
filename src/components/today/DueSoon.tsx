@@ -17,14 +17,29 @@ function urgentWord(daysLeft: number): string | null {
  * The next few deadlines as countdown tiles: a big "8 days" reads faster than a date. The course is a
  * small dot and a code under the title; only the closest deadlines get the warm urgency colour.
  */
-export function DueSoon({ input, today, tz }: { input: PlannerInput; today: ISODate; tz: string }) {
-  const items = dueWithin(input, today, DAYS_AHEAD).slice(0, SHOWN);
+export function DueSoon({
+  input,
+  today,
+  tz,
+  from = 0,
+  title: heading = 'Due soon',
+}: {
+  input: PlannerInput;
+  today: ISODate;
+  tz: string;
+  /** Skip anything due in fewer than this many days (1 leaves today's out). */
+  from?: number;
+  title?: string;
+}) {
+  const items = dueWithin(input, today, DAYS_AHEAD)
+    .filter((d) => d.daysLeft >= from)
+    .slice(0, SHOWN);
   if (items.length === 0) return null;
   const courseOf = (key: string): Course | undefined =>
     input.courses.find((c) => key.startsWith('d:') && c.deliverables.some((x) => `d:${x.id}` === key));
   return (
     <section aria-labelledby="due-soon-title" className="mb-6">
-      <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">Due soon</h3>
+      <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">{heading}</h3>
       <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {items.map((d) => {
           const course = courseOf(d.key);
