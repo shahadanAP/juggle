@@ -13,7 +13,7 @@ export interface RunText {
   kind: string;
   /** "12 – 5 pm". */
   time: string;
-  /** "4 h 30 min". */
+  /** "4 h 30 min": the time actually booked (gaps inside a run don't count). */
   length: string;
 }
 
@@ -24,7 +24,7 @@ export function runText(run: Run, courses: Course[], tz: string): RunText {
   // Application and buffer time are both time spent recruiting, with one word everywhere.
   const kind = run.category === 'apply' ? 'Recruiting' : itemKindLabel(first);
   const title = first.kind === 'class' ? (course?.course.name ?? first.title) : shortTitle(first, code);
-  return { code, title, kind, time: formatTimeRange(run.start, run.end, tz), length: spanText(Date.parse(run.end) - Date.parse(run.start)) };
+  return { code, title, kind, time: formatTimeRange(run.start, run.end, tz), length: spanText(run.items.reduce((ms, i) => ms + Date.parse(i.end) - Date.parse(i.start), 0)) };
 }
 
 /** What a screen reader hears for a run: "ACCT 323 Midterm prep, Study, 12 to 5 pm". */
