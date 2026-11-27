@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBlock, ScheduleResult } from '../../../types';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
+import { useApp } from '../../../lib/appState';
 import { DueToday } from '../DueToday';
-import { timeLeft } from '../dueText';
+import { dueBadge, timeLeft } from '../dueText';
 import { ringOffset } from '../dayPlan';
 import { TodaySkeleton } from '../TodaySkeleton';
 
@@ -28,19 +29,26 @@ function inputDue(...dues: string[]) {
 const PREP: PlanBlock = { id: 'prep:d0#1', taskId: 'prep:d0', title: 'FNCE 341 Quiz 0 prep', kind: 'study', start: '2026-10-20T16:00:00Z', end: '2026-10-20T17:00:00Z', pinned: false, done: false };
 const withPrep = (): ScheduleResult => ({ blocks: [structuredClone(PREP)], unplaced: [], options: [] });
 
+/** Today as the page renders it: from the app's saved plan. */
+function Screen() {
+  const { state } = useApp();
+  return state ? <DueToday state={state} /> : null;
+}
+
 describe('DueToday', () => {
   it("shows today's deadlines as tiles with the time left and the prep planned, and nothing from later days", async () => {
     const input = inputDue('2026-10-20T21:00:00Z', '2026-10-23T21:00:00Z');
-    renderWithPlan(<DueToday input={input} schedule={withPrep()} />, input, withPrep());
+    renderWithPlan(<Screen />, input, withPrep());
     expect(await screen.findByRole('heading', { name: '1 due · 2 left' })).toBeInTheDocument();
     const tiles = screen.getByRole('list', { name: 'Due today' });
     for (const part of ['Quiz 0', 'FNCE 341', '3 pm', 'in 7 h', '0 of 1 h prep done']) expect(tiles).toHaveTextContent(part);
-    expect(screen.queryByText('Quiz 1')).not.toBeInTheDocument();
+    expect(tiles).not.toHaveTextContent('Quiz 1');
+    expect(screen.getByRole('region', { name: 'Coming up this week' })).toHaveTextContent('Quiz 1');
   });
 
   it('lays the day out as a ribbon and focuses what comes next', async () => {
     const input = inputDue('2026-10-23T21:00:00Z');
-    renderWithPlan(<DueToday input={input} schedule={withPrep()} />, input, withPrep());
+    renderWithPlan(<Screen />, input, withPrep());
     const day = await screen.findByRole('listbox', { name: 'Your day' });
     const options = within(day).getAllByRole('option');
     expect(options.map((o) => o.getAttribute('aria-label'))).toEqual(['FNCE 341 Quiz 0 prep, Study, 10 to 11 am', 'Cafe, Shift, 5 to 9 pm']);
@@ -51,7 +59,7 @@ describe('DueToday', () => {
 
   it('shows any part of the day when it is picked, by tap or arrow key', async () => {
     const input = inputDue();
-    renderWithPlan(<DueToday input={input} schedule={withPrep()} />, input, withPrep());
+    renderWithPlan(<Screen />, input, withPrep());
     const day = await screen.findByRole('listbox', { name: 'Your day' });
     const [prep, cafe] = within(day).getAllByRole('option');
     fireEvent.click(cafe);
@@ -68,7 +76,7 @@ describe('DueToday', () => {
 
   it('pins deadlines on the ribbon, and a pin opens the details', async () => {
     const input = inputDue('2026-10-20T21:00:00Z');
-    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    renderWithPlan(<Screen />, input, null);
     fireEvent.click(await screen.findByRole('button', { name: 'Due 3 pm: FNCE 341 Quiz 0' }));
     expect(screen.getByRole('dialog', { name: 'Quiz 0' })).toHaveTextContent('5% of the course');
   });
@@ -77,15 +85,40 @@ describe('DueToday', () => {
     vi.setSystemTime(new Date('2026-10-23T02:00:00Z')); // Thu 8 pm
     const input = inputDue();
     const schedule = testSchedule();
-    renderWithPlan(<DueToday input={input} schedule={schedule} />, input, schedule);
+    renderWithPlan(<Screen />, input, schedule);
     expect(await screen.findByRole('heading', { name: "That's today's plan" })).toBeInTheDocument();
     expect(screen.getByText(/One block has no check-in yet/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Study and recruiting checked in as done: 0 of 1 hours' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Study checked in as done: 0 of 1 hour' })).toBeInTheDocument();
+  });
+
+  it('checks in right here, and keeps the result with undo', async () => {
+    vi.setSystemTime(new Date('2026-10-23T02:00:00Z')); // Thu 8 pm, the 2 pm block is over
+    const input = inputDue();
+    const schedule = testSchedule();
+    renderWithPlan(<Screen />, input, schedule);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
+    const sheet = screen.getByRole('dialog', { name: 'Check in' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Mark all done' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save check-in' }));
+    expect(await screen.findByRole('heading', { name: /Checked in: 1 done/ })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Check in' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Check-in undone. Your plan is back to how it was.')).toBeInTheDocument();
+  });
+
+  it('offers no check-in while a block still has a while to go', async () => {
+    vi.setSystemTime(new Date('2026-10-22T20:10:00Z')); // Thu 2:10 pm, 50 min left of the 2–3 pm block
+    const input = inputDue();
+    const schedule = testSchedule();
+    renderWithPlan(<Screen />, input, schedule);
+    expect(await screen.findByText('On now')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Study planned today: 1 hour' })).toBeInTheDocument();
   });
 
   it('says so calmly when nothing is due today', async () => {
     const input = inputDue();
-    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    renderWithPlan(<Screen />, input, null);
     expect(await screen.findByRole('heading', { name: 'Nothing due · 1 left' })).toBeInTheDocument();
     expect(screen.getByText('Nothing is due today.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Due today' })).not.toBeInTheDocument();
@@ -93,7 +126,7 @@ describe('DueToday', () => {
 
   it('opens the details of a deadline from its tile', async () => {
     const input = inputDue('2026-10-20T21:00:00Z');
-    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    renderWithPlan(<Screen />, input, null);
     fireEvent.click(await screen.findByRole('button', { name: /^FNCE 341 Quiz 0, due/ }));
     const dialog = screen.getByRole('dialog', { name: 'Quiz 0' });
     expect(dialog).toHaveTextContent('Nothing more is planned before it is due.');
@@ -102,7 +135,7 @@ describe('DueToday', () => {
 
   it('keeps more than three deadlines to one row until asked', async () => {
     const input = inputDue('2026-10-20T19:00:00Z', '2026-10-20T20:00:00Z', '2026-10-20T21:00:00Z', '2026-10-20T22:00:00Z');
-    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    renderWithPlan(<Screen />, input, null);
     const tiles = await screen.findByRole('list', { name: 'Due today' });
     expect(within(tiles).getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(within(tiles).getByRole('button', { name: 'Show 2 more' }));
@@ -111,8 +144,16 @@ describe('DueToday', () => {
 
   it('words the time left', () => {
     expect(timeLeft('2026-10-20T14:40:00Z', '2026-10-20T14:00:00Z')).toBe('in 40 min');
-    expect(timeLeft('2026-10-20T22:59:00Z', '2026-10-20T14:00:00Z')).toBe('in 8 h 59 min');
+    expect(timeLeft('2026-10-20T22:59:00Z', '2026-10-20T14:00:00Z')).toBe('in 9 h');
     expect(timeLeft('2026-10-20T13:00:00Z', '2026-10-20T14:00:00Z')).toBe('Time has passed');
+  });
+
+  it('keeps solid red for deadlines under 3 hours away, and says Tonight for the end of the day', () => {
+    const now = '2026-10-20T14:00:00Z'; // 8 am in Denver
+    expect(dueBadge('2026-10-20T16:00:00Z', now, 'America/Denver')).toEqual({ text: 'in 2 h', tone: 'soon' });
+    expect(dueBadge('2026-10-20T21:00:00Z', now, 'America/Denver')).toEqual({ text: 'in 7 h', tone: 'today' });
+    expect(dueBadge('2026-10-21T05:59:00Z', now, 'America/Denver')).toEqual({ text: 'Tonight', tone: 'today' });
+    expect(dueBadge('2026-10-20T13:00:00Z', now, 'America/Denver').tone).toBe('passed');
   });
 
   it('fills the progress ring in proportion, never past full or below empty', () => {
