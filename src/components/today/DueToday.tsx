@@ -1,23 +1,25 @@
 import { courseColor } from '../../lib/courseColor';
 import { formatTime, toLocalDate } from '../../lib/format';
-import type { PlannerInput } from '../../types';
+import type { PlannerInput, ScheduleResult } from '../../types';
 import { tzOf } from '../week/weekModel';
 import { DOT } from './courseDot';
 import { DueHero } from './DueHero';
-import { DueSoon } from './DueSoon';
 import { timeLeft } from './dueText';
-import { dueOn } from './todayModel';
+import { answersFor, dueOn, itemsOn } from './todayModel';
+import { TodayWork } from './TodayWork';
 import { useNow } from './useNow';
 
-/** The Today screen: everything due today, soonest first, then what is coming after it. */
-export function DueToday({ input }: { input: PlannerInput }) {
+/** The Today screen: only today. What is due, soonest first, then the work on today's plan. */
+export function DueToday({ input, schedule }: { input: PlannerInput; schedule: ScheduleResult | null }) {
   const tz = tzOf(input);
   const now = useNow();
   const today = toLocalDate(now, tz);
   const items = dueOn(input, today);
+  // Classes, shifts, study and events. Protected time is yours, so it isn't listed as work.
+  const work = itemsOn(input, schedule, today).filter((i) => i.kind !== 'protected');
   return (
     <div className="space-y-5">
-      <DueHero count={items.length} today={today} tz={tz} />
+      <DueHero count={items.length} left={work.filter((i) => Date.parse(i.end) > Date.parse(now)).length} today={today} tz={tz} />
       {items.length > 0 ? (
         <ul aria-label="Due today" className="space-y-2.5">
           {items.map((d) => {
@@ -32,13 +34,15 @@ export function DueToday({ input }: { input: PlannerInput }) {
                     {course ? course.code : 'Application'} · {formatTime(d.due, tz)}
                   </span>
                 </span>
-                <span className="nums shrink-0 rounded-full bg-due-now px-2.5 py-1 text-sm font-bold text-due-now-ink">{timeLeft(d.due, now)}</span>
+                <span className={`nums shrink-0 rounded-full px-2.5 py-1 text-sm font-bold ${Date.parse(d.due) < Date.parse(now) ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>
+                  {timeLeft(d.due, now)}
+                </span>
               </li>
             );
           })}
         </ul>
       ) : null}
-      <DueSoon input={input} today={today} tz={tz} from={1} title="Coming up" />
+      <TodayWork items={work} answers={answersFor(input, today)} now={now} tz={tz} courses={input.courses} />
     </div>
   );
 }
