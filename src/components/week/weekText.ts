@@ -123,3 +123,10 @@ export function managerDraft(input: PlannerInput, weekStart: ISODate, option: Un
     "I'm happy to pick up a different shift later in the month if that helps. Thank you for considering it.",
   ].join('\n');
 }
+
+/** "Oct 29, 7:00 PM" → "Oct 29, 7 pm": the app's time style in reasons written by the planner. */
+export function calmTimes(text: string): string {
+  return text.replace(/\b(\d{1,2})(?::(\d{2}))?\s?(AM|PM)\b/g, (_, h: string, m: string | undefined, ap: string) =>
+    `${h}${m && m !== '00' ? `:${m}` : ''} ${ap.toLowerCase()}`,
+  );
+}
