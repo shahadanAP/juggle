@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { formatDayTime, formatTime, formatTimeRange } from '../../lib/format';
+import { DateTime } from 'luxon';
+import { formatDayTime, formatTimeRange } from '../../lib/format';
 import type { ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { CATEGORY, categoryOf } from './category';
@@ -12,8 +13,10 @@ export interface GridBlockProps {
   hourPx: number;
   tz: string;
   now: ISODateTime;
-  /** Desktop week view (narrow overlapping boxes still show their times). */
+  /** Desktop week view (all seven days at once). */
   wide: boolean;
+  /** Narrow day columns (under ~110 px): times show their start only. */
+  compact: boolean;
   /** Faded because another kind is being looked at. */
   dimmed: boolean;
   movedFrom: Map<string, ISODateTime>;
@@ -26,54 +29,79 @@ export interface GridBlockProps {
 /** Protected time: a faint hatch, so it stays quiet next to real work. */
 const HATCH = 'repeating-linear-gradient(135deg, rgb(95 103 121 / 0.05) 0 6px, transparent 6px 12px)';
 const HOUR = 3_600_000;
+/** A run's blocks sit this far apart, so each reads as its own piece. */
+const GAP = 2;
+
+/**
+ * Stacking order: later starts sit on top (like a desktop calendar), and fixed commitments
+ * (classes, shifts) always sit above flexible time, so an event never hides a class.
+ */
+function stackOrder(item: WeekItem, tz: string): number {
+  const at = DateTime.fromISO(item.start, { zone: tz });
+  const fixed = item.kind === 'class' || item.kind === 'shift';
+  return 10 + Math.round((at.hour * 60 + at.minute) / 15) + (fixed ? 100 : 0);
+}
 
 /**
  * One box on the timetable: an item, or a run of back-to-back blocks of one task. Height is its
  * length and colour its kind; the kind's word stays for screen readers, and only news (est., Moved,
- * New, Protected) gets a visible tag. Each block in a run keeps its own tap target and pin.
+ * New, Protected) gets a visible tag. Each block in a run keeps its own time, tap target and pin.
  */
-export function GridBlock({ placed, hourPx, tz, now, wide, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen }: GridBlockProps) {
+export function GridBlock({ placed, hourPx, tz, now, wide, compact, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen }: GridBlockProps) {
   const { run, top, height, depth } = placed;
   const first = run.items[0];
-  const look = CATEGORY[categoryOf(first)];
+  const category = categoryOf(first);
+  const look = CATEGORY[category];
   const box = cascadeBox(depth);
   const px = Math.max(22, height * hourPx - 2);
   const past = Date.parse(run.end) <= Date.parse(now);
   const projected = first.kind === 'shift' && first.projected;
+  const multi = run.items.length > 1;
+  // Past classes turn a light indigo (a filled colour faded over white turns muddy); the rest fade.
+  const fill = past && category === 'class' ? 'bg-brand-200 text-brand-900 border-l-load-class' : look.block;
   const style: CSSProperties = {
     top: top * hourPx + 1,
     height: px,
     left: `calc(${box.left}% + 2px)`,
     width: `calc(${box.width}% - 4px)`,
-    zIndex: 1 + depth,
+    zIndex: stackOrder(first, tz),
   };
   return (
     <li className="absolute" style={style}>
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[8px] border-l-4 transition-[opacity,box-shadow,filter] duration-200 hover:z-10 hover:shadow-float ${look.block} ${
-          depth > 0 ? 'shadow-[0_0_0_2px_var(--color-paper-raised)]' : ''
-        } ${dimmed ? 'opacity-25' : ''}`}
+        className={`group relative h-full overflow-clip rounded-[8px] border-l-4 transition-[opacity,box-shadow] duration-200 hover:shadow-float ${fill} ${
+          depth > 0 ? 'ring-2 ring-paper-raised' : ''
+        } ${dimmed ? 'opacity-25' : past && category !== 'class' ? 'opacity-60' : ''}`}
         style={{
           ...(projected ? { borderLeftStyle: 'dashed' } : {}),
           ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
         }}
       >
-        {past && !dimmed ? <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-paper-raised/50" /> : null}
+        {multi ? (
+          <p className={`pointer-events-none px-1.5 pt-1 leading-tight font-bold break-normal hyphens-auto ${compact ? 'text-[11px] tracking-[-0.01em]' : 'text-xs'} ${wide ? 'line-clamp-2' : 'line-clamp-1'}`}>
+            {first.title}
+            <span className="nums font-semibold opacity-80"> · {durationText(runHours(run))}</span>
+            <span className="sr-only"> {formatTimeRange(run.start, run.end, tz)}</span>
+          </p>
+        ) : null}
         {run.items.map((item, i) => {
           const offset = ((Date.parse(item.start) - Date.parse(run.start)) / HOUR) * hourPx;
-          const segPx = i === run.items.length - 1 ? px - offset : ((Date.parse(item.end) - Date.parse(item.start)) / HOUR) * hourPx;
+          const end = i === run.items.length - 1 ? px : ((Date.parse(item.end) - Date.parse(run.start)) / HOUR) * hourPx;
+          // The run's title takes the top of its first block.
+          const head = multi && i === 0 ? (wide ? 36 : 22) : 0;
           return (
             <Segment
               key={item.id}
               item={item}
               index={i}
-              total={run.items.length > 1 ? runHours(run) : null}
-              runTime={run.items.length > 1 ? formatTimeRange(run.start, run.end, tz) : null}
-              offset={offset}
-              px={segPx}
+              inRun={multi}
+              top={offset + (i > 0 ? GAP : 0)}
+              px={end - offset - (i > 0 ? GAP : 0)}
+              padTop={head}
               tz={tz}
-              narrow={wide && depth >= 2}
+              compact={compact}
+              tone={category === 'study' ? 'text-brand-800' : ''}
               movedFrom={item.kind === 'block' ? movedFrom.get(item.block.id) : undefined}
               added={item.kind === 'block' && addedIds.has(item.block.id)}
               pinDisabled={pinDisabled}
@@ -90,12 +118,13 @@ export function GridBlock({ placed, hourPx, tz, now, wide, dimmed, movedFrom, ad
 function Segment({
   item,
   index,
-  total,
-  runTime,
-  offset,
+  inRun,
+  top,
   px,
+  padTop,
   tz,
-  narrow,
+  compact,
+  tone,
   movedFrom,
   added,
   pinDisabled,
@@ -104,14 +133,16 @@ function Segment({
 }: {
   item: WeekItem;
   index: number;
-  /** Hours in the whole run, shown on its first block when it has more than one. */
-  total: number | null;
-  /** The whole run's start – end, shown on its first block. */
-  runTime: string | null;
-  offset: number;
+  /** Part of a run: the run shows the title, the block shows only its own time. */
+  inRun: boolean;
+  top: number;
   px: number;
+  /** Room left at the top for the run's title. */
+  padTop: number;
   tz: string;
-  narrow: boolean;
+  compact: boolean;
+  /** Text colour for the block's own time inside a run. */
+  tone: string;
   movedFrom?: ISODateTime;
   added: boolean;
   pinDisabled: boolean;
@@ -121,9 +152,8 @@ function Segment({
   const block = item.kind === 'block' ? item.block : undefined;
   const projected = item.kind === 'shift' && item.projected;
   const time = formatTimeRange(item.start, item.end, tz);
-  const tight = px < 40;
-  const lead = index === 0;
-  const shown = lead && runTime ? runTime : time;
+  const shownTime = compact ? DateTime.fromISO(item.start, { zone: tz }).toFormat('h:mm') : time;
+  const tight = px - padTop < 40;
   const tags = [
     projected ? <span key="est" className="rounded-[4px] border border-dashed border-current px-1">est.</span> : null,
     movedFrom ? <span key="moved" className="rounded-[4px] bg-brand-700 px-1 text-white">Moved</span> : null,
@@ -139,8 +169,8 @@ function Segment({
   );
   return (
     <div
-      className={`absolute inset-x-0 px-1.5 ${index > 0 ? 'border-t border-current/15' : ''} ${movedFrom || added ? 'rounded-[6px] outline-2 -outline-offset-2 outline-brand-700' : ''}`}
-      style={{ top: offset, height: px }}
+      className={`absolute inset-x-0 ${compact ? "px-1" : "px-1.5"} ${index > 0 ? 'border-t border-brand-200' : ''} ${movedFrom || added ? 'rounded-[6px] outline-2 -outline-offset-2 outline-brand-700' : ''}`}
+      style={{ top, height: Math.max(px, 14) }}
       title={tight ? `${item.title}, ${time}` : undefined}
     >
       <button
@@ -150,33 +180,38 @@ function Segment({
         aria-label={`${item.title}, ${time}: details`}
         className="absolute inset-0 rounded-[6px] focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset"
       />
-      <div className={`pointer-events-none ${tight ? 'flex h-full items-center' : 'py-1 lg:sticky lg:top-[calc(var(--grid-head,0px)+4px)]'} ${block ? 'pr-5' : ''}`}>
+      <div style={padTop ? { paddingTop: padTop } : undefined} className={`pointer-events-none ${tight ? 'flex h-full items-center' : 'py-1 lg:sticky lg:top-[calc(var(--grid-head,0px)+4px)]'} ${block ? 'pr-5' : ''}`}>
         <span className="sr-only">
           <span>{itemKindLabel(item)}</span>
           {block?.done ? ', done' : ''}.{' '}
         </span>
-        {tight ? (
-          <p className="min-w-0 truncate text-[11px] leading-tight">
-            {lead ? <b className="font-bold">{titleText}</b> : null}
-            <span className="nums">{lead ? ' · ' : ''}{formatTime(item.start, tz)}</span>
-            {tags.length && lead ? <span className="ml-1 inline-flex gap-1 text-[10px] font-semibold">{tags}</span> : null}
+        {inRun ? (
+          <p className={`nums truncate text-[11px] leading-tight font-semibold ${tone}`}>
+            {block?.done ? <Icon name="check" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
+            <span>{shownTime}</span>
+            {tags.length ? <span className="ml-1 inline-flex gap-1 text-[10px]">{tags}</span> : null}
+          </p>
+        ) : tight ? (
+          <p className="line-clamp-1 min-w-0 text-[11px] leading-tight break-normal hyphens-auto">
+            <b className="font-bold">{titleText}</b>
+            <span className="nums"> · {DateTime.fromISO(item.start, { zone: tz }).toFormat('h:mm')}</span>
+            {tags.length ? <span className="ml-1 inline-flex gap-1 text-[10px] font-semibold">{tags}</span> : null}
           </p>
         ) : (
           <>
-            {lead ? (
-              <p className={`text-xs leading-tight font-bold ${px < 56 ? 'truncate' : 'line-clamp-2'}`}>
-                {titleText}
-                {total !== null ? <span className="nums font-semibold opacity-80"> · {durationText(total)}</span> : null}
-              </p>
-            ) : null}
-            <p className={`nums truncate text-[11px] leading-tight ${narrow && lead ? 'sr-only' : lead ? '' : 'font-semibold opacity-80'}`}>{shown}</p>
+            <p className={`leading-tight font-bold break-normal hyphens-auto ${compact ? 'text-[11px] tracking-[-0.01em]' : 'text-xs'} ${px < 56 ? 'line-clamp-1' : 'line-clamp-2'}`}>{titleText}</p>
+            <p className="nums truncate text-[11px] leading-tight">
+              <span>{shownTime}</span>
+              {compact ? <span className="sr-only"> ({time})</span> : null}
+            </p>
             {tags.length && px >= 56 ? <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] leading-tight font-semibold">{tags}</p> : null}
             {tags.length && px < 56 ? <span className="sr-only">{tags}</span> : null}
-            {item.kind === 'class' && px >= 76 ? <p className="mt-0.5 truncate text-[11px] opacity-85">{item.detail}</p> : null}
+            {item.kind === 'class' && px >= 76 && !compact ? <p className="mt-0.5 line-clamp-1 text-[11px] break-normal opacity-85">{item.detail}</p> : null}
             {movedFrom && px >= 72 ? <p className="text-[11px]">Was {formatDayTime(movedFrom, tz)}</p> : null}
             {movedFrom && px < 72 ? <span className="sr-only">Was {formatDayTime(movedFrom, tz)}</span> : null}
           </>
         )}
+        {inRun && movedFrom ? <span className="sr-only">Was {formatDayTime(movedFrom, tz)}</span> : null}
       </div>
       {block && !block.done ? (
         <>

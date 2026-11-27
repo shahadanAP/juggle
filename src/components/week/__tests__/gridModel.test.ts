@@ -23,12 +23,12 @@ describe('week grid model', () => {
     ]);
   });
 
-  it('cascades overlapping items: each later one is inset to the first free depth', () => {
+  it('cascades overlapping items: each later one is inset once per earlier item still going', () => {
     const placed = placeDay([event('a', '15:00', '19:00'), event('b', '16:00', '18:00'), event('c', '17:00', '18:30'), event('d', '18:30', '19:00')], date, tz, 8, 20);
     expect(placed.map((p) => [p.item.id, p.depth])).toEqual([['a', 0], ['b', 1], ['c', 2], ['d', 1]]);
     expect(cascadeBox(0)).toEqual({ left: 0, width: 100 });
-    expect(cascadeBox(1)).toEqual({ left: 28, width: 72 });
-    expect(cascadeBox(5)).toEqual({ left: 56, width: 44 });
+    expect(cascadeBox(1)).toEqual({ left: 18, width: 82 });
+    expect(cascadeBox(5)).toEqual({ left: 45, width: 55 });
   });
 
   it('merges back-to-back blocks of the same task into one run, and nothing else', () => {

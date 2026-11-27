@@ -92,7 +92,7 @@ export function durationText(hours: number): string {
 
 /**
  * Positions one day's items, merged into runs. Overlaps cascade like a desktop calendar: a later
- * overlapping run takes the first free depth and is inset from the left (see `cascadeBox`).
+ * overlapping run is inset one step per earlier run still going (see `cascadeBox`).
  */
 export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number): Placed[] {
   const spans = mergeRuns(items)
@@ -115,8 +115,8 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
     const active = cluster.filter((c) => c.end > s.start);
     let lane = 0;
     while (active.some((c) => c.p.lane === lane)) lane++;
-    let depth = 0;
-    while (active.some((c) => c.p.depth === depth)) depth++;
+    // Inset by how many earlier runs are still going (Google Calendar style).
+    const depth = active.length;
     const p: Placed = { run: s.run, item: s.run.items[0], top: s.start - first, height: s.end - s.start, lane, lanes: 1, depth };
     placed.push(p);
     cluster.push({ p, end: s.end });
@@ -126,9 +126,9 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
   return placed;
 }
 
-/** Left offset and width (in %) of a cascaded box: inset 28% per step, at most two steps. */
+/** Left offset and width (in %) of a cascaded box: inset 18% per step, never narrower than 55%. */
 export function cascadeBox(depth: number): { left: number; width: number } {
-  const left = Math.min(depth, 2) * 28;
+  const left = Math.min(depth * 18, 45);
   return { left, width: 100 - left };
 }
 
