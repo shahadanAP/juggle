@@ -32,6 +32,11 @@ describe('DayLoad', () => {
     expect(columns[10]).toHaveAccessibleName(/5 – 6 pm · Cafe \(Work\) 60 min/);
   });
 
+  it('writes the free time over long gaps', () => {
+    view(items);
+    expect(screen.getByText('6.5 h')).toBeInTheDocument(); // 10:30 am to 5 pm
+  });
+
   it('renders nothing on an empty day', () => {
     const { container } = view([]);
     expect(container).toBeEmptyDOMElement();

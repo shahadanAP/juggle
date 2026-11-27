@@ -3,7 +3,8 @@ import type { Course, ISODate } from '../../types';
 import { blockCourse } from '../week/itemStyle';
 import type { WeekItem } from '../week/weekModel';
 import { DayBars, DayTicks } from './DayBars';
-import { daySpans, hourlyLoad, LOAD_KINDS, loadTotals } from './dayLoadModel';
+import { DayFree } from './DayFree';
+import { daySpans, freeGaps, hourlyLoad, LOAD_KINDS, loadTotals } from './dayLoadModel';
 import { KIND_NAME } from './dayLoadStyle';
 import { DayTags } from './DayTags';
 import { layoutTags } from './dayTagLayout';
@@ -23,7 +24,8 @@ export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; 
   const spans = daySpans(items, (i) => (i.kind === 'block' ? blockCourse(i.block, courses)?.course.code : undefined) ?? i.title);
   const from = Date.parse(hours[0].start);
   const tags = layoutTags(spans, from, hours.length, (s) => `${KIND_NAME[s.kind]} · ${formatHours(hoursBetween(s.start, s.end))}`);
-  const nowAt = (Date.parse(now) - from) / (hours.length * 3_600_000);
+  const to = from + hours.length * 3_600_000;
+  const nowAt = (Date.parse(now) - from) / (to - from);
 
   return (
     <section aria-labelledby="day-load-title" className="mb-6">
@@ -36,6 +38,7 @@ export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; 
       <DayTags tags={tags} />
       <div className="relative">
         <DayBars hours={hours} spans={spans} tz={tz} label={summary} />
+        <DayFree gaps={freeGaps(items, from, to)} from={from} to={to} />
         {nowAt > 0 && nowAt < 1 ? (
           <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1.5 border-l-2 border-dashed border-ink" style={{ left: `${nowAt * 100}%` }} />
         ) : null}
