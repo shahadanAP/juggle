@@ -35,6 +35,20 @@ export const MESSAGES = {
   postingTimeout: 'Reading that posting took too long.',
 
   draftBadRequest: "Juggle couldn't use that request for a draft.",
+
+  emailBadRequest: 'Paste the email text, with your time zone and courses.',
+  emailTextTooLong: 'That email is too long to read in one go. Paste just the message, without the earlier replies.',
+  emailUnreadable: "Juggle couldn't read that email.",
+  emailTimeout: 'Reading that email took too long.',
+} as const;
+
+/** Notes shown above the email confirm table. */
+export const EMAIL_WARNINGS = {
+  droppedItems: (n: number) =>
+    n === 1
+      ? "One date in the email couldn't be read, so it isn't listed. Add it by hand if you need it."
+      : `${n} dates in the email couldn't be read, so they aren't listed. Add them by hand if you need them.`,
+  tooManyItems: (n: number) => `Juggle lists the first ${n} dates in the email. Add any others by hand.`,
 } as const;
 
 /** Warnings shown on the roster confirm table. */

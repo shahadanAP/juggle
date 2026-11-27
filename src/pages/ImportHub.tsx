@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { D2lImport, PostingImport, RosterImport } from '../components/imports';
+import { D2lImport, EmailImport, PostingImport, RosterImport } from '../components/imports';
 import { Reveal } from '../components/motion';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
@@ -23,6 +23,12 @@ const CHOICES: { to: string; title: string; text: string; icon: IconName }[] = [
     title: 'D2L calendar',
     text: 'Bring due dates from D2L into your courses.',
     icon: 'calendar',
+  },
+  {
+    to: '/import/email',
+    title: 'Email',
+    text: 'Paste an email from your manager or a professor and Juggle picks out what changes.',
+    icon: 'mail',
   },
 ];
 const TITLE = 'Add to your plan';
@@ -61,6 +67,7 @@ export function ImportHub() {
   if (kind === 'roster') return <RosterImport key={`${key}:${week ?? ''}`} state={state} week={week} />;
   if (kind === 'posting') return <PostingImport key={key} state={state} />;
   if (kind === 'd2l') return <D2lImport key={key} state={state} />;
+  if (kind === 'email') return <EmailImport key={key} state={state} />;
 
   if (kind) {
     return (
@@ -68,7 +75,7 @@ export function ImportHub() {
         <PageHeader title={TITLE} icon="plus" />
         <EmptyState
           title="That import doesn't exist"
-          description="Juggle can read roster photos, job postings and your D2L calendar."
+          description="Juggle can read roster photos, job postings, your D2L calendar and emails you paste."
           action={<ButtonLink to="/import">See what you can add</ButtonLink>}
         />
       </div>
@@ -78,7 +85,7 @@ export function ImportHub() {
   return (
     <div>
       <PageHeader title={TITLE} icon="plus" lead="Juggle reads it, you check it. Nothing changes until you confirm, and you can undo it." />
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {CHOICES.map((c, i) => (
           <Reveal as="li" key={c.to} delay={i * 60} effect="pop">
             <Link to={c.to} className="group pressable lift flex h-full flex-col rounded-card border border-line bg-paper-raised p-5 shadow-card sm:p-6">
@@ -95,7 +102,9 @@ export function ImportHub() {
       </ul>
       <p className="mt-6 flex items-start gap-2 text-sm text-ink-soft">
         <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
-        <span>Roster photos are cropped to your own row before Juggle reads them.</span>
+        <span>
+          Roster photos are cropped to your own row before Juggle reads them. Juggle reads only the email you paste. Nothing else from your inbox.
+        </span>
       </p>
     </div>
   );

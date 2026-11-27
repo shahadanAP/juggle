@@ -37,8 +37,13 @@ and recruit in the fall.
   at least 14 days ahead, with suggestions to start earlier.
 - **Auto-Rebalance.** Add a shift or move a deadline and Juggle replans the next three weeks. You
   see a before-and-after of every block that moved, a short explanation, and an Undo button.
+- **Set up the whole term at once.** Drop in all your course outlines together and pull every due
+  date from your D2L calendar in the same step. You confirm each course before it's saved.
 - **Reading messy documents.** Upload a syllabus PDF, a photo of the roster or a job posting. The
   AI pulls out the dates and you confirm them in a table before anything is saved.
+- **Add from an email.** Paste an email from your manager or a professor (or drop a saved `.eml`
+  file) and Juggle picks out the shifts, deadlines and events in it. Juggle reads only the email
+  you give it, never your inbox.
 - **Home and Week.** Home shows what's on now and next, what's due today and the Crunch Radar; Week is a timetable of every day.
 - **Daily check-in and weekly review.** Mark blocks done, partly done or not done. Unfinished work
   carries over, and your estimates adjust to how long things really take you.
@@ -71,7 +76,7 @@ Browser (React app, installable)
   ├─ src/playbooks   goal templates, input checks, email rules, grades, pipeline, ICS
   ├─ Supabase        sign-in and saved plans (Postgres, row-level security)
   └─ Vercel functions
-       ├─ api/ai/            Gemini: syllabus, roster, posting, explain, draft
+       ├─ api/ai/            Gemini: syllabus, roster, posting, email, explain, draft
        └─ api/integrations/  email, nightly job, calendar feed, Stripe (test mode), Google Calendar,
                              cohorts, buddy links, D2L import, AI-assistant connector
 ```

@@ -11,8 +11,10 @@ import type {
   CohortStats,
   DraftRequest,
   DraftResponse,
+  EmailExtractRequest,
   ExplainRequest,
   ExplainResponse,
+  ExtractedEmail,
   ExtractedRoster,
   ExtractedSyllabus,
   ISODateTime,
@@ -210,6 +212,11 @@ export interface ExtractedPosting {
 /** POST /api/ai/posting: pasted posting text, or `{ url }` for best-effort URL mode. */
 export function extractPosting(req: PostingRequest | { url: string }, opts: RequestOptions = {}) {
   return request<WithWellbeing<ExtractedPosting>>('POST', '/api/ai/posting', req, { timeoutMs: 30_000, ...opts });
+}
+
+/** POST /api/ai/email: the shifts, deadlines and events in one email the student pasted (never an inbox). */
+export function extractEmail(req: EmailExtractRequest, opts: RequestOptions = {}) {
+  return request<WithWellbeing<ExtractedEmail>>('POST', '/api/ai/email', req, { timeoutMs: 30_000, ...opts });
 }
 
 /** POST /api/ai/draft: an application follow-up email. Never sent by the app. */
