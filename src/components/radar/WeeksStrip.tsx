@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { DateTime } from 'luxon';
+import { Link } from 'react-router-dom';
 import { formatHours } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
@@ -38,7 +39,9 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   return (
     <section aria-labelledby="weeks-strip-title" className="mb-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id="weeks-strip-title" className="meta text-ink-muted">Your weeks ahead</h3>
+        <h3 id="weeks-strip-title" className="meta text-ink-muted">
+          Your weeks ahead
+        </h3>
         <a href="#crunch-radar" className="-mr-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-sm font-semibold text-brand-800">
           Crunch Radar
           <Icon name="chevron-down" size={16} />
@@ -56,16 +59,28 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           const s = shown(w);
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
           return (
-            <li key={w.weekStart} className="min-w-0" aria-label={`${label(w, i)}: ${s.word}, ${Math.round(w.load * 100)}% of free time`}>
-              <span aria-hidden="true" className="relative mx-auto block h-14 w-full max-w-24 rounded-[6px] bg-paper-sunk">
-                <span className={`absolute inset-x-0 bottom-0 rounded-[6px] ${STRIP[s.status]}`} style={{ height: `${Math.max(pct, 4)}%` }} />
-                <span className="absolute inset-x-0 border-t border-dashed border-ink-muted/60" style={{ bottom: `${100 / BAR_MAX}%` }} />
-              </span>
-              <span aria-hidden="true" className="mt-1.5 block truncate text-center text-xs font-semibold text-ink">{label(w, i)}</span>
-              <span aria-hidden="true" className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${LOOK[s.status].tone}`}>
-                <Icon name={LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
-                <span className="truncate">{s.word}</span>
-              </span>
+            <li key={w.weekStart} className="min-w-0">
+              {/* Opens This week. (Jumping straight to a later week needs a ?week= parameter on /week.) */}
+              <Link
+                to="/week"
+                aria-label={`${label(w, i)}: ${s.word}, ${Math.round(w.load * 100)}% of free time`}
+                className="block rounded-control p-0.5 hover:bg-paper-sunk focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
+              >
+                <span aria-hidden="true" className="relative mx-auto block h-14 w-full max-w-24 rounded-[6px] bg-paper-sunk">
+                  <span className={`absolute inset-x-0 bottom-0 rounded-[6px] ${STRIP[s.status]}`} style={{ height: `${Math.max(pct, 4)}%` }} />
+                  <span className="absolute inset-x-0 border-t border-dashed border-ink-muted/60" style={{ bottom: `${100 / BAR_MAX}%` }} />
+                </span>
+                <span aria-hidden="true" className="mt-1.5 block truncate text-center text-xs font-semibold text-ink">
+                  {label(w, i)}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${LOOK[s.status].tone}`}
+                >
+                  <Icon name={LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
+                  <span className="truncate">{s.word}</span>
+                </span>
+              </Link>
             </li>
           );
         })}
