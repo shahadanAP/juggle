@@ -9,10 +9,10 @@ export const KIND_BG: Record<LoadKind, string> = {
   personal: 'bg-load-personal',
 };
 
-/** Tags are soft tints from the app's course colours and highlighter, with dark text. */
+/** Tags are soft tints of each bar's theme colour, with dark text. */
 export const KIND_TAG: Record<LoadKind, string> = {
-  class: 'bg-course-sky text-course-sky-fg',
+  class: 'bg-brand-100 text-hero',
   work: 'bg-highlight-soft text-ink',
   study: 'bg-brand-50 text-brand-800',
-  personal: 'bg-course-rose text-course-rose-fg',
+  personal: 'bg-paper-sunk text-ink-soft',
 };

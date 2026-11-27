@@ -31,12 +31,13 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* Day overview chart: one fixed hue per kind of time (validated for colour-blind separation). */
-  --color-load-class: #1a93c4;
-  --color-load-work: #fde047; /* Juggle yellow; always outlined, as yellow alone is too faint on white */
+  /* Day overview chart, from the theme: banner navy, indigo, Juggle yellow and grey (checked for
+     colour-blind separation). Work is always outlined, as yellow alone is too faint on white. */
+  --color-load-class: var(--color-hero);
+  --color-load-study: var(--color-brand-500);
+  --color-load-work: var(--color-highlight);
   --color-load-work-edge: #a88400;
-  --color-load-study: #4744c9;
-  --color-load-personal: #c2477f;
+  --color-load-personal: var(--color-line-strong);
 
   /* Highlighter: the signature swipe and the logo */
   --color-highlight: #fde047;
