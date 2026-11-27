@@ -81,6 +81,8 @@
   --color-due-next-ink: #2b2b2b;
   --color-due-soon: #fef6c3;
   --color-due-soon-ink: #2b2b2b;
+  /* Today's marker on Home's calendar: the Juggle yellow, kept even where Home calms other colours. */
+  --color-today: #fde047;
 
   /* Status: OK / Tight / Overloaded (always with icon + word) */
   --color-ok: #2f7d55;

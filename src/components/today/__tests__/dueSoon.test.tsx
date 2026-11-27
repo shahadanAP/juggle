@@ -18,27 +18,29 @@ function view(...dates: string[]) {
     </MemoryRouter>,
   );
 }
-const rows = () => within(screen.getByRole('region', { name: 'Due soon' })).getAllByRole('listitem');
+const region = () => within(screen.getByRole('region', { name: 'Due soon' }));
+const day = (name: RegExp) => region().getByRole('button', { name });
 
 describe('DueSoon', () => {
-  it('lists the next deadlines as the same rows Today uses, with one countdown wording', () => {
-    view('2026-10-20', '2026-10-21', '2026-10-23');
-    const [today, tomorrow, later] = rows();
-    expect(today).toHaveTextContent('Today');
-    expect(today).toHaveTextContent('3 pm');
-    expect(tomorrow).toHaveTextContent('Tomorrow');
-    expect(later).toHaveTextContent('In 3 days');
+  it('marks each day with work on a calendar and starts on the soonest one', () => {
+    view('2026-10-21', '2026-10-23', '2026-10-23');
+    expect(day(/^Wed, Oct 21, 1 due: FNCE 341 Quiz 0$/)).toHaveAttribute('aria-pressed', 'true');
+    expect(day(/^Fri, Oct 23, 2 due/)).toHaveAttribute('aria-pressed', 'false');
+    expect(region().getByText(/Tomorrow · Wed, Oct 21/)).toBeInTheDocument();
+    expect(region().queryByRole('button', { name: /^FNCE 341 Quiz 1/ })).not.toBeInTheDocument();
   });
 
-  it('shows four, then says how many more', () => {
-    view('2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-26');
-    expect(rows()).toHaveLength(5);
-    expect(screen.getByRole('link', { name: /2 more in the next two weeks/ })).toBeInTheDocument();
+  it('shows the chosen day with its deadlines side by side', () => {
+    view('2026-10-21', '2026-10-23', '2026-10-23');
+    fireEvent.click(day(/^Fri, Oct 23/));
+    expect(region().getByText(/In 3 days · Fri, Oct 23/)).toBeInTheDocument();
+    expect(region().getByRole('button', { name: 'FNCE 341 Quiz 1, due 3 pm' })).toBeInTheDocument();
+    expect(region().getByRole('button', { name: 'FNCE 341 Quiz 2, due 3 pm' })).toBeInTheDocument();
   });
 
   it('opens a deadline in place', () => {
     view('2026-10-21');
-    fireEvent.click(screen.getByRole('button', { name: /FNCE 341 Quiz 0/ }));
+    fireEvent.click(region().getByRole('button', { name: 'FNCE 341 Quiz 0, due 3 pm' }));
     expect(screen.getByRole('dialog', { name: 'Quiz 0' })).toBeInTheDocument();
   });
 
