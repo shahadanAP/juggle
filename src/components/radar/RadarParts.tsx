@@ -5,14 +5,8 @@ import type { WeekLoad } from '../../types';
 import { CountUp, useInView } from '../motion';
 import { BAR_MAX } from './LoadBar';
 import { EstBadge } from './WeekRow';
-import { plural, splitLinks, type RadarSummaryData } from './radarUtils';
+import { plural, splitLinks, STRIP, type RadarSummaryData } from './radarUtils';
 
-/** Status → the strip colour in the summary (decorative; every week is listed with icon + word below). */
-export const STRIP: Record<WeekLoad['status'], string> = {
-  green: 'bg-ok/70',
-  amber: 'bg-tight-line',
-  red: 'bg-over',
-};
 
 /**
  * The one-glance answer at the top, said with confidence: a big number (how many weeks ahead look

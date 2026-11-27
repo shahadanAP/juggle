@@ -5,8 +5,7 @@ import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
 import { Icon, type IconName } from '../ui';
 import { BAR_MAX } from './LoadBar';
-import { plural } from './radarUtils';
-import { STRIP } from './RadarParts';
+import { plural, STRIP } from './radarUtils';
 import { unplacedHours, weeksAhead } from './weeksAhead';
 
 const SHOWN = 4;
