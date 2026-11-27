@@ -20,19 +20,40 @@ function paceKeyOf(input: PlannerInput, taskId: string): PaceKey | null {
   return d?.type ?? null;
 }
 
-/** 1 for done, 0.5 for partly done, 0 for not done, null when the student never said. */
-function answerFor(input: PlannerInput, block: PlanBlock): number | null {
-  if (block.done) return 1;
-  let answer: number | null = null;
+/** Every answer the student gave, by block id: 1 done, 0.5 partly, 0 not done. Check-ins win over reviews. */
+function answers(input: PlannerInput): Map<string, number> {
+  const out = new Map<string, number>();
   for (const r of input.weeklyReviews) {
-    const a = r.results[block.id];
-    if (a) answer = a === 'done' ? 1 : a === 'partial' ? 0.5 : 0;
+    for (const [id, a] of Object.entries(r.results)) out.set(id, a === 'done' ? 1 : a === 'partial' ? 0.5 : 0);
   }
   for (const c of input.checkins) {
-    const a = c.results[block.id];
-    if (a) answer = a === 'done' ? 1 : a === 'partly' ? 0.5 : 0;
+    for (const [id, a] of Object.entries(c.results)) out.set(id, a === 'done' ? 1 : a === 'partly' ? 0.5 : 0);
   }
-  return answer;
+  return out;
+}
+
+/** A block id is its task id plus `#n`. */
+const taskOf = (blockId: string): string => blockId.replace(/(#\d+)+$/, '');
+const familyOf = (taskId: string): string => taskId.replace(/^(carry:)+/, '').split(':')[0] ?? '';
+
+/**
+ * Hours for a reported block that is no longer in the plan (the plan only keeps what is still
+ * ahead, e.g. right after a rebuild): the plan's usual block length for that kind of work.
+ */
+function usualHours(blocks: PlanBlock[]): (taskId: string) => number {
+  const sums = new Map<string, { h: number; n: number }>();
+  let all = 0;
+  for (const b of blocks) {
+    const f = familyOf(b.taskId);
+    const cur = sums.get(f) ?? { h: 0, n: 0 };
+    sums.set(f, { h: cur.h + hoursOf(b), n: cur.n + 1 });
+    all += hoursOf(b);
+  }
+  const fallback = blocks.length ? all / blocks.length : 1;
+  return (taskId) => {
+    const s = sums.get(familyOf(taskId));
+    return s && s.n ? s.h / s.n : fallback;
+  };
 }
 
 /** The end of the latest day the student reported on (ms), or null if they never did. */
@@ -92,25 +113,37 @@ function goalLine(input: PlannerInput, goal: Goal): { hit: boolean; note: string
  */
 export function retrospective(input: PlannerInput, schedule: ScheduleResult): Retrospective {
   const blocks = schedule.blocks.filter((b) => b.kind !== 'buffer');
+  const byId = new Map(schedule.blocks.map((b) => [b.id, b]));
+  const said = answers(input);
+  const usual = usualHours(blocks);
   const until = reportedUntil(input, blocks);
-  const past = until === null ? [] : blocks.filter((b) => Date.parse(b.end) <= until || answerFor(input, b) !== null);
 
+  // Blocks in the plan up to the latest report (or answered, or marked done)…
   let planned = 0;
   let done = 0;
-  for (const b of past) {
+  for (const b of blocks) {
+    const answer = b.done ? 1 : said.get(b.id);
+    if (answer === undefined && (until === null || Date.parse(b.end) > until)) continue;
     const h = hoursOf(b);
     planned += h;
-    done += h * (answerFor(input, b) ?? 0);
+    done += h * (answer ?? 0);
+  }
+  // …plus answered blocks the plan no longer holds. Buffers are never counted.
+  for (const [id, answer] of said) {
+    if (byId.has(id) || familyOf(taskOf(id)) === 'buffer') continue;
+    const h = usual(taskOf(id));
+    planned += h;
+    done += h * answer;
   }
 
   const totals = new Map<PaceKey, { plannedH: number; actualH: number }>();
-  const byId = new Map(schedule.blocks.map((b) => [b.id, b]));
   for (const review of input.weeklyReviews) {
     const plannedByTask = new Map<string, number>();
     for (const [blockId, answer] of Object.entries(review.results)) {
+      if (answer === 'skipped') continue;
       const b = byId.get(blockId);
-      if (!b || answer === 'skipped') continue;
-      plannedByTask.set(b.taskId, (plannedByTask.get(b.taskId) ?? 0) + hoursOf(b));
+      const taskId = b?.taskId ?? taskOf(blockId);
+      plannedByTask.set(taskId, (plannedByTask.get(taskId) ?? 0) + (b ? hoursOf(b) : usual(taskId)));
     }
     for (const [taskId, plannedH] of plannedByTask) {
       const actual = review.actualHours[taskId];

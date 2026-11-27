@@ -244,6 +244,16 @@ describe('retrospective', () => {
     expect(retrospective(input, schedule).estimateAccuracy).toEqual([{ key: 'midterm', plannedH: 4, actualH: 5 }]);
   });
 
+  it('counts answered blocks the plan no longer holds at its usual block length', () => {
+    // The plan only has b4 (1 h, an a1 prep block), as after a rebuild from today.
+    const future = { ...schedule, blocks: [schedule.blocks[3]!] };
+    const withCheckin = { ...input, weeklyReviews: [], checkins: [{ date: '2026-10-20', results: { 'prep:m1#1': 'done' as const, 'prep:a1#2': 'partly' as const } }] };
+    const r = retrospective(withCheckin, future);
+    expect(r.plannedH).toBe(2);
+    expect(r.doneH).toBe(1.5);
+    expect(r.completionPct).toBe(75);
+  });
+
   it('is empty before anything is reported', () => {
     const r = retrospective(baseInput(), { ...schedule, blocks: schedule.blocks.map((b) => ({ ...b, done: false })) });
     expect([r.plannedH, r.doneH, r.completionPct, r.estimateAccuracy]).toEqual([0, 0, 0, []]);
