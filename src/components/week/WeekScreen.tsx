@@ -223,18 +223,18 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         onTogglePin={togglePin}
         note={
           estimated ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-paper-sunk px-3 py-1.5 text-sm text-ink-soft sm:min-h-11 sm:flex-nowrap">
+            <div className="flex min-h-11 items-center gap-2 rounded-control bg-paper-sunk py-0.5 pr-1 pl-3 text-sm text-ink-soft sm:gap-3">
               <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
-              <p className="min-w-0 flex-1">
-                <span className="font-semibold text-ink">Shifts this week are estimates</span>
+              <p className="min-w-0 flex-1 truncate">
+                <span className="font-semibold text-ink">Shifts are estimates</span>
                 <span className="max-sm:hidden"> from your usual week.</span>
               </p>
               <button
                 type="button"
                 onClick={() => sheet.current?.openKind('confirm_week_shifts')}
-                className="min-h-11 shrink-0 rounded-control px-2 text-sm font-semibold text-brand-700 hover:bg-paper max-sm:w-full max-sm:border max-sm:border-line max-sm:bg-paper-raised"
+                className="min-h-10 shrink-0 rounded-control px-2.5 text-sm font-semibold text-brand-700 hover:bg-paper"
               >
-                Confirm roster
+                Confirm<span className="max-sm:hidden"> roster</span>
               </button>
             </div>
           ) : null

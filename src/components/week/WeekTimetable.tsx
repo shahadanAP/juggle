@@ -30,7 +30,9 @@ export interface WeekTimetableProps {
   note?: ReactNode;
 }
 
-const HEAD_PX = 64; // the day header row on wide screens
+const HEAD_PX = 72; // the day header row on wide screens
+const GUTTER_PX = 52;
+const COMPACT_COL_PX = 110; // narrower day columns show start times only
 const SWIPE_PX = 48;
 
 /** The week as a timetable: time down the side, days across (one day at a time on a phone). */
@@ -44,6 +46,15 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const [openDue, setOpenDue] = useState<DueDetail | null>(null);
   const [allDue, setAllDue] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const [gridPx, setGridPx] = useState(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => setGridPx(entry.contentRect.width));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const compact = wide && gridPx > 0 && (gridPx - GUTTER_PX) / 7 < COMPACT_COL_PX;
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const slide = useRef(0);
   const dates = days.map((d) => d.date);
@@ -53,7 +64,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
   // The "due" strip is as tall as the busiest day shown (all week on wide screens, one day on a
   // phone), so the hours line up across days.
-  const stripHeight = (rows: number) => (rows ? rows * 28 + 4 : 0);
+  // Chips are 36 px (two lines) on wide screens and 24 px on a phone.
+  const stripHeight = (rows: number) => (rows ? rows * (wide ? 40 : 28) + 4 : 0);
   const weekStrip = stripHeight(Math.max(0, ...[...due.values()].map((list) => dueRows(list.length, allDue))));
   const dayStrip = stripHeight(dueRows(due.get(chosen)?.length ?? 0, allDue));
   const items = days.flatMap((d) => d.items);
@@ -111,8 +123,9 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   return (
     <div className="space-y-3">
       <WeekSummary items={items} only={only} onOnly={setOnly} />
-      <DayPicker days={days} range={[first, last]} tz={tz} today={today} chosen={chosen} due={due} onChoose={choose} />
+      <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={choose} />
       {note}
+      {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
         ref={scroller}
         style={vars}
@@ -123,10 +136,10 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
       >
         <div aria-hidden="true" className="nums text-right text-[11px] text-ink-muted">
           <div className="z-30 bg-paper-raised lg:sticky lg:top-0 lg:rounded-tl-card lg:border-b lg:border-line" style={{ height: wide ? head + 1 : head }} />
-          <div className="relative border-t border-transparent" style={{ height: (last - first) * hourPx }}>
+          <div className="relative isolate border-t border-transparent" style={{ height: (last - first) * hourPx }}>
             {Array.from({ length: last - first + 1 }, (_, i) =>
               nowY !== null && Math.abs(nowY - i * hourPx) < 12 ? null : (
-                <span key={i} className="absolute right-1.5 -translate-y-1/2 whitespace-nowrap" style={{ top: i * hourPx }}>
+                <span key={i} className={`absolute right-1.5 whitespace-nowrap ${i === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`} style={{ top: i * hourPx }}>
                   {formatTime(midnight.plus({ hours: first + i }).toUTC().toISO() ?? '', tz)}
                 </span>
               ),
@@ -149,6 +162,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             tz={tz}
             hourPx={hourPx}
             wide={wide}
+            compact={compact}
             today={today}
             isToday={day.date === nowDate}
             nowHour={nowHour}

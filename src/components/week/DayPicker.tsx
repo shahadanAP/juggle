@@ -2,20 +2,18 @@ import { DateTime } from 'luxon';
 import { formatDate } from '../../lib/format';
 import type { ISODate } from '../../types';
 import type { DueDetail } from '../today/dueDetails';
-import { CATEGORY, categoryOf } from './category';
 import { DUE_DOT, nearestTone } from './dueTone';
-import { placeDay } from './gridModel';
+import { busyHours } from './gridModel';
 import type { WeekItem } from './weekModel';
 
-const TONE_WORD = { today: 'due today', tomorrow: 'due tomorrow', later: 'something due', past: 'was due' } as const;
+const TONE_WORD = { now: 'due soon', today: 'due today', tomorrow: 'due tomorrow', later: 'something due', past: 'was due' } as const;
 
 /**
- * Phones: a date strip for the week. Each day shows its weekday, date, a tiny picture of how full it
- * is, and a dot when something is due (coloured by how close it is). Tap a day to see it.
+ * Phones: a date strip for the week. Each day shows its weekday, date, a thin bar for how full it is
+ * (against the busiest day), and a dot when something is due (coloured by how close it is). Tap a day to see it.
  */
 export function DayPicker({
   days,
-  range: [first, last],
   tz,
   today,
   chosen,
@@ -23,13 +21,13 @@ export function DayPicker({
   onChoose,
 }: {
   days: { date: ISODate; items: WeekItem[] }[];
-  range: [number, number];
   tz: string;
   today: ISODate;
   chosen: ISODate;
   due: Map<ISODate, DueDetail[]>;
   onChoose: (date: ISODate) => void;
 }) {
+  const maxBusy = Math.max(0, ...days.map((d) => busyHours(d.items)));
   return (
     <div
       role="group"
@@ -58,14 +56,8 @@ export function DayPicker({
             >
               {dt.day}
             </span>
-            <span aria-hidden="true" className="relative h-7 w-4 overflow-hidden rounded-[4px] bg-paper-sunk">
-              {placeDay(day.items, day.date, tz, first, last).map((p) => (
-                <span
-                  key={p.run.key}
-                  className={`absolute inset-x-0 ${CATEGORY[categoryOf(p.item)].solid}`}
-                  style={{ top: `${(p.top / (last - first)) * 100}%`, height: `${(p.height / (last - first)) * 100}%` }}
-                />
-              ))}
+            <span aria-hidden="true" className="h-[3px] w-6 overflow-hidden rounded-full bg-paper-sunk">
+              <span className="block h-full rounded-full bg-ink-soft" style={{ width: `${maxBusy ? (busyHours(day.items) / maxBusy) * 100 : 0}%` }} />
             </span>
             <span aria-hidden="true" className={`size-1.5 rounded-full ${tone ? DUE_DOT[tone] : 'bg-transparent'}`} />
           </button>

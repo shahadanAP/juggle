@@ -81,7 +81,7 @@ describe('This week', () => {
     expect(within(thu).getByText('Dentist')).toBeInTheDocument();
     expect(within(day(/^Fri/)).getByText('Application')).toBeInTheDocument();
     expect(within(day(/^Tue/)).getByText('Today')).toBeInTheDocument();
-    expect(screen.getByText('Shifts this week are estimates')).toBeInTheDocument();
+    expect(screen.getByText('Shifts are estimates')).toBeInTheDocument();
   });
 
   it('navigates weeks: confirmed shifts are solid, biweekly classes skip even weeks, empty days say so', async () => {
@@ -92,8 +92,8 @@ describe('This week', () => {
     const tue = screen.getByRole('region', { name: /^Tue/ });
     expect(within(tue).getByText('Cafe')).toBeInTheDocument();
     expect(within(tue).queryByText('est.')).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free day')).toBeInTheDocument();
-    expect(screen.queryByText('Shifts this week are estimates')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free')).toBeInTheDocument();
+    expect(screen.queryByText('Shifts are estimates')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
