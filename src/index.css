@@ -31,6 +31,12 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
+  /* Day overview chart: one fixed hue per kind of time (validated for colour-blind separation). */
+  --color-load-class: #2a8fb0;
+  --color-load-work: #c8641f;
+  --color-load-study: #4744c9;
+  --color-load-personal: #b8407a;
+
   /* Highlighter: the signature swipe and the logo */
   --color-highlight: #fde047;
   --color-highlight-soft: #fef6c3;
