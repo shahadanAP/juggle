@@ -2,10 +2,13 @@ import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatPercent } from '../../lib/format';
 import type { ISODate } from '../../types';
 import { shortDay, weekName } from './chartText';
+import { KIND } from './kinds';
 import type { Semester, SemesterWeek } from './semesterModel';
 
-/** Width of the left column, where the rows are named. */
-const LABEL = '2.75rem';
+/** Width of the left column, where the rows are named (wider once there is room for whole words). */
+const LABEL = 'var(--label)';
+/** The deadline rows under the chart, most important first. */
+const ROWS = ['exam', 'graded', 'application'] as const;
 const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 /** A week belongs to the month most of it falls in (its Thursday's, three days on). */
 const monthOf = (w: SemesterWeek) => shortDay(new Date(Date.parse(w.weekStart) + 3 * 86_400_000).toISOString().slice(0, 10), 'LLL');
@@ -18,9 +21,9 @@ function barColour(w: SemesterWeek, picked: boolean): string {
 }
 
 /**
- * The whole term on one chart. A bar per week shows how full it is (work against free time), one
- * line marks full, and a count under a week says how many exams it has. Every column is a button (tap, drag along it,
- * or use the arrow keys) that picks the week shown underneath.
+ * The whole term on one chart. A bar per week shows how full it is (work against free time) and one
+ * line marks full; under it, how many exams, assignments and applications are due each week. Every
+ * column is a button: tap, drag along it or use the arrow keys to pick the week shown underneath.
  */
 export function SemesterChart({ semester, selected, onSelect }: { semester: Semester; selected: ISODate; onSelect: (weekStart: ISODate) => void }) {
   const { weeks } = semester;
@@ -63,7 +66,7 @@ export function SemesterChart({ semester, selected, onSelect }: { semester: Seme
   }
 
   return (
-    <div className="relative select-none">
+    <div className="relative select-none [--label:2.75rem] sm:[--label:5.75rem]">
       <div aria-hidden="true">
         {/* How full each week is */}
         <div className="relative grid h-44 sm:h-56" style={cols}>
@@ -97,19 +100,27 @@ export function SemesterChart({ semester, selected, onSelect }: { semester: Seme
             </span>
           ))}
         </div>
-        {/* Exams */}
-        <div className="grid h-8 items-center border-t border-line" style={cols}>
-          <span className="text-xs font-semibold text-ink-muted">Exams</span>
-          {weeks.map((w) => (
-            <span key={w.weekStart} className="flex items-center justify-center">
-              {w.exams > 0 ? (
-                <span data-exams={w.weekStart} className={`nums grid size-3.5 place-items-center rounded-full bg-ink text-[10px] leading-none font-bold text-paper sm:size-5 sm:text-[11px] ${w.timing === 'past' ? 'opacity-30' : ''}`}>
-                  {w.exams}
-                </span>
-              ) : null}
+        {/* What's due: one row per kind, named at the left, so no legend is needed */}
+        {ROWS.filter((kind) => weeks.some((w) => w.due.some((d) => d.kind === kind))).map((kind) => (
+          <div key={kind} data-row={kind} className="grid h-7 items-center border-t border-line sm:h-9" style={cols}>
+            <span className="text-xs font-semibold text-ink-soft">
+              <span className="sm:hidden">{KIND[kind].short}</span>
+              <span className="hidden sm:inline">{KIND[kind].row}</span>
             </span>
-          ))}
-        </div>
+            {weeks.map((w) => {
+              const n = w.due.filter((d) => d.kind === kind).length;
+              return (
+                <span key={w.weekStart} className="flex items-center justify-center">
+                  {n > 0 ? (
+                    <span data-week-count={w.weekStart} className={`nums grid size-3.5 place-items-center rounded-full text-[10px] leading-none font-extrabold ring-1 ring-current/25 ring-inset max-[359px]:size-3 max-[359px]:text-[8px] sm:size-6 sm:text-xs ${KIND[kind].tint} ${w.timing === 'past' ? 'opacity-40' : ''}`}>
+                      {n}
+                    </span>
+                  ) : null}
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       <div

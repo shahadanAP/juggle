@@ -19,8 +19,6 @@ export interface SemesterWeek extends WeekLoad {
   timing: WeekTiming;
   isBreak: boolean;
   due: DueEntry[];
-  /** Midterms and finals written this week. */
-  exams: number;
 }
 
 export interface Semester {
@@ -54,8 +52,7 @@ export function buildSemester(input: PlannerInput, weeks: WeekLoad[], currentWee
   }
   const breaks = new Set(input.breakWeeks.map((d) => weekStartOf(d, tz)));
   const out = weeks.map((w): SemesterWeek => {
-    const due = byWeek.get(w.weekStart) ?? [];
-    return { ...w, timing: weekTiming(w.weekStart, currentWeekStart), isBreak: breaks.has(w.weekStart), due, exams: due.filter((d) => d.kind === 'exam').length };
+    return { ...w, timing: weekTiming(w.weekStart, currentWeekStart), isBreak: breaks.has(w.weekStart), due: byWeek.get(w.weekStart) ?? [] };
   });
   const demand = weeks.reduce((a, w) => a + w.demandH, 0);
   const capacity = weeks.reduce((a, w) => a + w.capacityH, 0);

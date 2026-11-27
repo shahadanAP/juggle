@@ -27,8 +27,8 @@ describe('buildSemester', () => {
 
   it('puts exams and applications in their week', () => {
     const week = (start: string) => semester.weeks.find((w) => w.weekStart === start)!;
-    expect(week('2026-10-26')).toMatchObject({ exams: 1, due: [{ kind: 'exam', title: 'Midterm', date: '2026-10-30' }] });
-    expect(week('2026-10-19')).toMatchObject({ exams: 0, timing: 'current', due: [{ kind: 'application', code: 'ATB', done: false }] });
+    expect(week('2026-10-26')).toMatchObject({ due: [{ kind: 'exam', title: 'Midterm', date: '2026-10-30' }] });
+    expect(week('2026-10-19')).toMatchObject({ timing: 'current', due: [{ kind: 'application', code: 'ATB', done: false }] });
   });
 
   it('counts the graded items that have no date yet', () => {
