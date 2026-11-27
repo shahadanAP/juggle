@@ -4,7 +4,7 @@ export const KIND_NAME: Record<LoadKind, string> = { class: 'Class', work: 'Work
 
 export const KIND_BG: Record<LoadKind, string> = {
   class: 'bg-load-class',
-  work: 'bg-load-work shadow-[inset_0_2px_0_var(--color-load-work-edge)]',
+  work: 'bg-load-work shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]',
   study: 'bg-load-study',
   personal: 'bg-load-personal',
 };
@@ -16,6 +16,3 @@ export const KIND_TAG: Record<LoadKind, string> = {
   study: 'bg-brand-50 text-brand-800',
   personal: 'bg-course-rose text-course-rose-fg',
 };
-
-/** The line from a tag to its bars. Yellow is too faint for a thin line, so work uses its darker edge. */
-export const KIND_LINE: Record<LoadKind, string> = { ...KIND_BG, work: 'bg-load-work-edge' };
