@@ -49,7 +49,7 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           <Icon name={red > 0 ? 'alert' : 'check-circle'} size={18} />
           {red > 0 ? `${plural(red, 'week')} overloaded` : 'Nothing overloaded'}
         </span>
-        {unplaced > 0 ? <span className="nums inline-flex items-center gap-1.5 text-tight">· {formatHours(unplaced)} not placed yet</span> : null}
+        {unplaced > 0 ? <span className="nums w-full text-sm text-tight sm:w-auto">{formatHours(unplaced)} not placed yet</span> : null}
       </p>
       <ol className="grid grid-cols-4 gap-2 sm:gap-3">
         {weeks.map((w, i) => {
@@ -63,7 +63,7 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
               </span>
               <span aria-hidden="true" className="mt-1.5 block truncate text-center text-xs font-semibold text-ink">{label(w, i)}</span>
               <span aria-hidden="true" className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${LOOK[s.status].tone}`}>
-                <Icon name={LOOK[s.status].icon} size={12} className="shrink-0" />
+                <Icon name={LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
                 <span className="truncate">{s.word}</span>
               </span>
             </li>

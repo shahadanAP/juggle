@@ -54,7 +54,7 @@ export function HomeDay({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 id="home-day-title" className="meta text-ink-muted">Your day</h3>
-          {study ? <p className="nums mt-0.5 font-semibold text-ink">{study}</p> : null}
+          {study ? <p className="nums mt-0.5 text-sm font-semibold text-ink">{study}</p> : null}
         </div>
         <ButtonLink to="/today" size="sm" variant="ghost" className="-mr-3 shrink-0">
           Whole day ({runs.length})
