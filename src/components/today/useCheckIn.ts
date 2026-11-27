@@ -13,6 +13,8 @@ import { answersFor, blocksOn, checkedInOn, checkinNow, type CheckInAnswer } fro
  * still open, the form, saving (a rebalance that carries unfinished work over), and the result with
  * Accept, Change answers and Undo.
  */
+const READY_MS = 10 * 60_000;
+
 export function useCheckIn(state: UserState, now: string) {
   const { canUndo, applyRebalance, acceptRebalance, undoRebalance } = useApp();
   const { input, schedule } = state;
@@ -28,6 +30,8 @@ export function useCheckIn(state: UserState, now: string) {
   const answers = useMemo(() => answersFor(input, today), [input, today]);
   const blocks = useMemo(() => blocksOn(schedule, today, tz), [schedule, today, tz]);
   const open = blocks.filter((b) => !b.done && !answers[b.id]);
+  // Check-in is offered once a block is within 10 minutes of ending, or has ended without an answer.
+  const ready = open.filter((b) => Date.parse(b.end) - READY_MS <= Date.parse(now));
   const checkedIn = checkedInOn(input, today);
 
   const pending = state.lastRebalance;
@@ -69,7 +73,8 @@ export function useCheckIn(state: UserState, now: string) {
     canUndo,
     form,
     showForm,
-    canCheckIn: open.length > 0 && !pendingCheckin && !showForm,
+    ready,
+    canCheckIn: ready.length > 0 && !pendingCheckin && !showForm,
     error,
     note,
     justSaved,

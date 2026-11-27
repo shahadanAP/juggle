@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe('Today card', () => {
-  it("shows today's blocks, shifts and what's due, and a check-in button even in the morning", async () => {
+  it("shows today's blocks, shifts and what's due, and no check-in before a block is ending", async () => {
     vi.setSystemTime(new Date('2026-10-20T14:00:00Z')); // 8 am
     const input = testInput();
     input.courses[0].deliverables = [
@@ -88,7 +88,8 @@ describe('Today card', () => {
     expect(due).toHaveTextContent('Tomorrow');
     expect(due).toHaveTextContent('Midterm');
     expect(due).toHaveTextContent('FNCE 341');
-    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+    // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
+    expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
 
   it("heads Home's day with study done, ticks checked-in blocks and opens a deadline pin in place", async () => {
@@ -164,6 +165,12 @@ describe('Today card', () => {
     answer(/ACCT quiz prep/, 'Done');
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    // The 1–3 pm block can't be checked in yet; at 2:55 pm it can.
+    expect(screen.queryByRole('button', { name: 'Check in the rest' })).not.toBeInTheDocument();
+    act(() => {
+      vi.setSystemTime(new Date('2026-10-20T20:55:00Z'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Check in the rest' }));
     expect(screen.queryByRole('group', { name: /ACCT quiz prep/ })).not.toBeInTheDocument();
     answer(/FNCE midterm prep/, 'Not done');
