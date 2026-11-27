@@ -1,24 +1,22 @@
 @import "tailwindcss";
 
 /*
- * Juggle design tokens. Direction: a student's planner, written in pen-blue ink on warm paper,
- * with a yellow highlighter for the one thing that matters on each screen.
- * Character: confident, organised, a little cheeky. Bold type, quiet chrome, rich moments.
- * - Paper and ink are neutral and warm. The chrome (nav, cards, text) stays quiet.
- * - Pen blue is the one accent: actions, the current selection, the load bars.
- * - Highlighter yellow is the signature: one swipe per screen, drawn on as it scrolls in.
- * - Course colours label courses only, never status or decoration.
+ * Juggle design tokens. Direction: calm and quiet, like Things 3 or Apple's own apps, so a tired
+ * student sees the one thing that matters without reading.
+ * - White paper and near-black ink. The chrome (nav, cards, text) stays quiet.
+ * - Indigo is the one accent: links, the current selection, the load bars.
+ * - Yellow is the signature: the single most important action or marker on a screen.
+ * - Course colours label courses only (small dots and chips), never status or decoration.
  * - Status colours are never used alone: StatusBadge always pairs them with an icon and a word.
- * - Type: Archivo. Headlines set wide and heavy (the poster voice), the interface at normal width.
- * Built with unslop (Damir Sokolovsky, CC BY 4.0), Emil Kowalski's design-engineering notes,
- * and the frontend-design and impeccable skills.
+ * - Type: the device's system font. Hierarchy comes from size and weight, not from extra fonts.
+ * See UI-GUIDELINES.md for the rules behind these choices.
  */
 @theme {
-  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Same family, set wide and heavy for headlines and big numbers (see .font-display below). */
-  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  /* Planner meta: times, dates, counts. */
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* The device's own font (SF Pro on Apple, Segoe on Windows, Roboto on Android): familiar, crisp, no download. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Only for keycaps. */
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, monospace;
 
   /* Indigo: the one accent. Actions, the current selection, the load bars. */
   --color-brand-50: #eef0ff;
@@ -140,21 +138,15 @@ h2 {
 }
 
 @layer components {
-  /* The poster voice: Archivo set wide. Only on large text; small text keeps its normal width. */
+  /* Headlines and big numbers: the same font, tightened slightly as it gets large. */
   .font-display {
-    font-stretch: 112%;
-    letter-spacing: -0.015em;
-  }
-  @media (min-width: 640px) {
-    .font-display {
-      font-stretch: 118%;
-    }
+    letter-spacing: -0.02em;
   }
 
-  /* Planner meta (times, dates, counts) in mono. */
+  /* Small labels above a group (dates, "Due tomorrow"): quiet, not shouty. */
   .meta {
-    font-family: var(--font-mono);
     font-size: 0.8125rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
   }
