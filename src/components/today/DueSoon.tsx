@@ -17,17 +17,16 @@ export function DueSoon({ input, today, tz }: { input: PlannerInput; today: ISOD
   const days = groupByDay(dueWithin(input, today, DAYS_AHEAD)).slice(0, DAYS_SHOWN);
   if (days.length === 0) return null;
   const alert = isClose(days[0].daysLeft);
-  const calm = days.length - (alert ? 1 : 0);
   return (
     <section aria-labelledby="due-soon-title" className="mb-6">
       <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">Due soon</h3>
-      <ul className={`grid grid-cols-2 gap-2.5 ${WIDE_COLUMNS[calm]}`}>
+      <ul className={`grid grid-cols-2 gap-2.5 ${WIDE_COLUMNS[days.length]}`}>
         {days.map((day, i) =>
           i === 0 && alert ? (
-            <DueAlertTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} />
+            <DueAlertTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} wide={days.length % 2 === 1 && i === days.length - 1} />
           ) : (
             // An odd one out takes the whole row on a phone, so no tile sits beside a gap.
-            <DueTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} wide={calm % 2 === 1 && i === days.length - 1} />
+            <DueTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} wide={days.length % 2 === 1 && i === days.length - 1} />
           ),
         )}
       </ul>

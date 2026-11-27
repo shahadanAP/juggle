@@ -16,14 +16,15 @@ function view(...dates: string[]) {
 const alerts = () => document.querySelectorAll('[data-days-left]');
 
 describe('DueSoon', () => {
-  it('puts several things due the same day in one tile, each by name', () => {
+  it('puts several things due the same day in one even tile: the first by name, then a count', () => {
     view('2026-10-20', '2026-10-20');
     expect(alerts()).toHaveLength(1);
     const tile = within(alerts()[0] as HTMLElement);
     expect(tile.getByText('Today')).toBeInTheDocument();
-    expect(tile.getByText('2 things due')).toBeInTheDocument();
+    expect(alerts()[0]).toHaveTextContent('2 things due');
     expect(tile.getByText('Quiz 0')).toBeInTheDocument();
-    expect(tile.getByText('Quiz 1')).toBeInTheDocument();
+    expect(tile.getByText('+1 more')).toBeInTheDocument();
+    expect(alerts()[0]).toHaveClass('h-[132px]');
   });
 
   it('gives only the closest day the attention tile', () => {
@@ -40,8 +41,8 @@ describe('DueSoon', () => {
     expect(screen.getByText('2 things')).toBeInTheDocument();
   });
 
-  it('gives the calm tiles an equal share of the row', () => {
+  it('gives every tile an equal share of the row', () => {
     view('2026-10-21', '2026-10-25', '2026-10-28');
-    expect(screen.getAllByRole('list')[0]).toHaveClass('sm:grid-cols-2');
+    expect(screen.getAllByRole('list')[0]).toHaveClass('sm:grid-cols-3');
   });
 });

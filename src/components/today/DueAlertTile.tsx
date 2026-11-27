@@ -11,36 +11,35 @@ const TONE = [
 ];
 /** The icon's circle: white on red, the banner's indigo on yellow. */
 const BADGE = ['bg-white text-ink', 'bg-brand-700 text-white', 'bg-brand-700 text-white'];
-const SHOWN = 4;
+const SHOWN = 1;
 
 /** The one tile that asks for attention: the closest day's deadlines, each by name, on its warning colour. */
-export function DueAlertTile({ day, courses, tz }: { day: DueDay; courses: Course[]; tz: string }) {
+export function DueAlertTile({ day, courses, tz, wide = false }: { day: DueDay; courses: Course[]; tz: string; wide?: boolean }) {
   const hidden = day.items.length - SHOWN;
   return (
-    <li data-days-left={day.daysLeft} className={`relative col-span-full overflow-hidden rounded-card p-4 shadow-float ${TONE[day.daysLeft]}`}>
-      <span aria-hidden="true" className={`pointer-events-none absolute -top-14 -right-8 size-36 rounded-full ${day.daysLeft === 0 ? 'bg-white/15' : 'bg-white/35'}`} />
-      <p className="relative flex flex-wrap items-center gap-2.5">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${BADGE[day.daysLeft]}`}>
-          <Icon name={day.daysLeft === 0 ? 'alert' : 'bell'} size={20} />
+    <li data-days-left={day.daysLeft} className={`relative flex h-[132px] min-w-0 flex-col overflow-hidden rounded-card p-3.5 shadow-card ${TONE[day.daysLeft]} ${wide ? 'col-span-full sm:col-span-1' : ''}`}>
+      <span aria-hidden="true" className={`pointer-events-none absolute -top-10 -right-8 size-24 rounded-full ${day.daysLeft === 0 ? 'bg-white/15' : 'bg-white/35'}`} />
+      <p className="relative flex items-center gap-2">
+        <span className={`grid size-7 shrink-0 place-items-center rounded-full ${BADGE[day.daysLeft]}`}>
+          <Icon name={day.daysLeft === 0 ? 'alert' : 'bell'} size={15} />
         </span>
-        <span className="font-display text-[28px] leading-none font-extrabold tracking-[-0.03em]">{dayWord(day.daysLeft)}</span>
-        <span className="nums ml-auto rounded-full bg-white px-3 py-1 text-sm font-bold whitespace-nowrap text-ink">{thingCount(day.items.length)} due</span>
+        <span className="font-display text-lg leading-none font-extrabold">{dayWord(day.daysLeft)}</span>
+        <span className="sr-only">: {thingCount(day.items.length)} due</span>
       </p>
-      <ul className="relative mt-3">
+      <ul className="relative mt-2">
         {day.items.slice(0, SHOWN).map((d) => {
           const { course, title } = dueName(d, courses);
           return (
-            <li key={d.key} className="flex items-center justify-between gap-3 border-t border-current/25 py-2 last:pb-0">
-              <span className="min-w-0">
-                <span className="block truncate text-[17px] leading-snug font-bold">{title}</span>
-                <span className="block text-[13px] font-medium">{course?.code ?? 'Application'}</span>
+            <li key={d.key} className="flex flex-col">
+              <span className="line-clamp-2 text-[15px] leading-snug font-bold">{title}</span>
+              <span className="nums text-[13px] font-medium">
+                {course?.code ?? 'Application'} · {formatTime(d.due, tz)}
               </span>
-              <span className="nums shrink-0 text-sm font-bold">{formatTime(d.due, tz)}</span>
             </li>
           );
         })}
       </ul>
-      {hidden > 0 ? <p className="relative mt-2 text-sm font-semibold">and {hidden} more</p> : null}
+      {hidden > 0 ? <p className="relative mt-auto text-xs font-bold">+{hidden} more</p> : null}
     </li>
   );
 }
