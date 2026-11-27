@@ -20,6 +20,7 @@ import { Privacy } from '../../../pages/Privacy';
 import { Retro } from '../../../pages/Retro';
 import { Review } from '../../../pages/Review';
 import { Settings } from '../../../pages/Settings';
+import { Study } from '../../../pages/Study';
 import { Today } from '../../../pages/Today';
 import { Week } from '../../../pages/Week';
 import { WhatIf } from '../../../pages/WhatIf';
@@ -59,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Home />} />
             <Route path="/today" element={<Today />} />
             <Route path="/week" element={<Week />} />
+            <Route path="/study" element={<Study />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/import" element={<ImportHub />} />
             <Route path="/import/:kind" element={<ImportHub />} />

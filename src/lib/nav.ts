@@ -57,6 +57,14 @@ export const DESTINATIONS: Destination[] = [
     tab: true,
   },
   {
+    to: '/study',
+    label: 'Study style',
+    hint: 'Choose a study method and shape your plan around it',
+    icon: 'sparkle',
+    group: 'plan',
+    keywords: ['method', 'pomodoro', 'spaced', 'practice', 'interleave', 'routine', 'focus'],
+  },
+  {
     to: '/import',
     label: 'Add to your plan',
     hint: 'A roster photo, a job posting or your D2L calendar',
