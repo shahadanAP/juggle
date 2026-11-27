@@ -4,18 +4,21 @@ import { Link } from 'react-router-dom';
 import { formatHours } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
-import { Icon, type IconName } from '../ui';
+import { ButtonLink, Icon } from '../ui';
 import { BAR_MAX } from './LoadBar';
-import { plural, STRIP } from './radarUtils';
+import { plural } from './radarUtils';
+import { weekHeadline } from './weekHeadline';
 import { unplacedHours, weeksAhead } from './weeksAhead';
 
-const SHOWN = 4;
-/** The Radar's own words, icons and colours, so Home and the Radar read the same. */
-const LOOK: Record<LoadStatus, { icon: IconName; tone: string }> = {
-  green: { icon: 'check-circle', tone: 'text-ok' },
-  amber: { icon: 'tight', tone: 'text-tight' },
-  red: { icon: 'alert', tone: 'text-over' },
-};
+const SHOWN = 6;
+/** Only a week that needs attention is coloured; calm weeks are grey. Every bar also has its word. */
+const BAR: Record<LoadStatus, string> = { green: 'bg-line-strong', amber: 'bg-brand-300', red: 'bg-over' };
+
+const PRIMARY =
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-brand-700 px-4 font-semibold whitespace-nowrap text-white shadow-card hover:bg-brand-800 sm:flex-none';
+
+/** Short words for narrow phone columns (the full word is in the link's name and on wider screens). */
+const SHORT: Record<string, string> = { 'On track': 'OK', Overloaded: 'Over', 'Work 24 h+': '24 h+' };
 
 /** A week over the 24 h off-campus limit is at least tight, and says why. */
 function shown(w: WeekLoad): { status: LoadStatus; word: string } {
@@ -23,10 +26,12 @@ function shown(w: WeekLoad): { status: LoadStatus; word: string } {
   return { status: w.status, word: STATUS_WORD[w.status] };
 }
 
+const day = (weekStart: string) => DateTime.fromISO(weekStart).toFormat('LLL d', { locale: 'en-US' });
+
 /**
- * Home's glance at the Crunch Radar, drawn like the Radar's own strip: one bar per week (height = how
- * full the week is, the dashed line = all free time) with its status in words. The headline counts
- * overloaded weeks to the end of term and any hours the plan couldn't place yet.
+ * Home's one focal point: is a heavy week coming? A plain-words answer, the next weeks as tall bars
+ * (height = how full the week is, the dashed line = all your free time) and one next step. The card turns
+ * warm only when a week needs action.
  */
 export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule: ScheduleResult | null }) {
   const all = useMemo(() => weeksAhead(input), [input]);
@@ -34,62 +39,92 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   const weeks = all.slice(0, SHOWN);
   const red = all.filter((w) => w.status === 'red').length;
   const unplaced = unplacedHours(schedule);
-  const overCap = weeks.filter((w) => w.overWorkCap);
-  const label = (w: WeekLoad, i: number) => (i === 0 ? 'This week' : DateTime.fromISO(w.weekStart).toFormat('LLL d', { locale: 'en-US' }));
+  const head = weekHeadline(all);
+  const overCap = weeks.some((w) => w.overWorkCap);
   return (
-    <section aria-labelledby="weeks-strip-title" className="mb-6">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 id="weeks-strip-title" className="meta text-ink-muted">
-          Your weeks ahead
-        </h3>
-        <a href="#crunch-radar" className="-mr-1 inline-flex min-h-11 items-center gap-0.5 px-1 text-sm font-semibold text-brand-800">
-          Crunch Radar
-          <Icon name="chevron-down" size={16} />
-        </a>
+    <section
+      aria-labelledby="weeks-strip-title"
+      className={`overflow-hidden rounded-panel border-2 bg-paper-raised shadow-float ${head.alarm ? 'border-over' : 'border-brand-700'}`}
+    >
+      <div className={`px-4 py-4 sm:px-6 sm:py-5 ${head.alarm ? 'bg-over-bg' : 'bg-brand-50'}`}>
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="weeks-strip-title" className="meta text-ink-soft">Your weeks ahead</h3>
+          <a href="#crunch-radar" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-brand-800">
+            All weeks
+            <Icon name="chevron-down" size={16} />
+          </a>
+        </div>
+        <div className="mt-1 flex items-start gap-3">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-full text-white ${head.alarm ? 'bg-over' : 'bg-brand-700'}`}>
+            <Icon name={head.alarm ? 'alert' : head.icon} size={22} />
+          </span>
+          <div className="min-w-0">
+            <p className="font-display text-[26px] leading-[1.1] font-black tracking-[-0.03em] text-balance text-ink sm:text-[34px]">{head.title}</p>
+            <p className="nums mt-1 text-sm text-ink-soft sm:text-base">{head.detail}</p>
+          </div>
+        </div>
+        <p className="mt-3 flex flex-wrap gap-2 text-[13px] font-bold">
+          {red > 0 ? <span className="rounded-full bg-paper-raised px-3 py-1 text-over">{plural(red, 'week')} overloaded</span> : null}
+          {unplaced > 0 ? <span className="nums rounded-full bg-paper-raised px-3 py-1 text-ink">{formatHours(unplaced)} not placed yet</span> : null}
+        </p>
       </div>
-      <p className="-mt-1 mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-ink">
-        <span className={`inline-flex items-center gap-1.5 ${red > 0 ? 'text-over' : 'text-ok'}`}>
-          <Icon name={red > 0 ? 'alert' : 'check-circle'} size={18} />
-          {red > 0 ? `${plural(red, 'week')} overloaded` : 'Nothing overloaded'}
-        </span>
-        {unplaced > 0 ? <span className="nums w-full text-sm text-tight sm:w-auto">{formatHours(unplaced)} not placed yet</span> : null}
-      </p>
-      <ol className="grid grid-cols-4 gap-2 sm:gap-3">
+
+      <ol className="grid gap-1.5 px-3 pt-4 sm:gap-4 sm:px-6" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
         {weeks.map((w, i) => {
           const s = shown(w);
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
+          const label = i === 0 ? 'Now' : day(w.weekStart);
+          const word = i === 0 ? 'This week' : `Week of ${day(w.weekStart)}`;
+          const hot = s.status === 'red' || w.overWorkCap;
           return (
             <li key={w.weekStart} className="min-w-0">
-<Link
+              <Link
                 to={i === 0 ? '/week' : `/week?week=${w.weekStart}`}
-                aria-label={`${i === 0 ? 'This week' : `Week of ${label(w, i)}`}, ${s.word.toLowerCase()}, ${Math.round(w.load * 100)}% of free time, open`}
-                className="block rounded-control p-0.5 hover:bg-paper-sunk focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
+                aria-label={`${word}, ${s.word.toLowerCase()}, ${Math.round(w.load * 100)}% of free time, open`}
+                className="group block rounded-control py-1 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
               >
-                <span aria-hidden="true" className="relative mx-auto block h-14 w-full max-w-24 rounded-[6px] bg-paper-sunk">
-                  <span className={`absolute inset-x-0 bottom-0 rounded-[6px] ${STRIP[s.status]}`} style={{ height: `${Math.max(pct, 4)}%` }} />
-                  <span className="absolute inset-x-0 border-t border-dashed border-ink-muted/60" style={{ bottom: `${100 / BAR_MAX}%` }} />
+                <span aria-hidden="true" className={`nums block text-center text-xs font-bold ${hot ? 'text-over' : 'text-ink-muted'}`}>{Math.round(w.load * 100)}%</span>
+                <span aria-hidden="true" className="relative mx-auto mt-1 block h-28 w-full max-w-16 overflow-hidden rounded-[8px] bg-paper-sunk sm:h-36">
+                  <span className={`absolute inset-x-0 bottom-0 rounded-[8px] transition-[height,filter] duration-500 group-hover:brightness-95 ${BAR[s.status]}`} style={{ height: `${Math.max(pct, 5)}%` }} />
+                  <span className="absolute inset-x-0 border-t-2 border-dashed border-ink/50" style={{ bottom: `${100 / BAR_MAX}%` }} />
                 </span>
-                <span aria-hidden="true" className="mt-1.5 block truncate text-center text-xs font-semibold text-ink">
-                  {label(w, i)}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${w.overWorkCap ? 'text-over' : LOOK[s.status].tone}`}
-                >
-                  <Icon name={w.overWorkCap ? 'alert' : LOOK[s.status].icon} size={12} className="hidden shrink-0 sm:inline" />
-                  <span className="truncate">{s.word}</span>
+                <span aria-hidden="true" className={`mt-1.5 block truncate text-center text-xs font-bold ${i === 0 ? 'text-brand-800' : 'text-ink'}`}>{label}</span>
+                <span aria-hidden="true" className={`block truncate text-center text-[11px] leading-tight font-semibold ${hot ? 'text-over' : 'text-ink-muted'}`}>
+                  <span className="sm:hidden">{SHORT[s.word] ?? s.word}</span>
+                  <span className="hidden sm:inline">{s.word}</span>
                 </span>
               </Link>
             </li>
           );
         })}
       </ol>
-      {overCap.length > 0 ? (
-        <p className="mt-2.5 flex gap-1.5 text-[13px] text-ink">
+      {overCap ? (
+        <p className="mx-4 mt-3 flex gap-1.5 text-[13px] text-ink sm:mx-6">
           <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-over" />
           <span>Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</span>
         </p>
       ) : null}
+      <p className="px-4 pt-2 text-xs text-ink-muted sm:px-6">Dashed line: all your free time.</p>
+      <div className="flex flex-wrap gap-2 px-4 pt-3 pb-4 sm:px-6 sm:pb-5">
+        {head.fix ? (
+          <>
+            {head.fix.kind === 'overload' ? (
+              <a href="#crunch-radar" className={PRIMARY}>
+                <Icon name="bolt" size={18} />
+                See fixes
+              </a>
+            ) : (
+              <Link to={`/message?week=${head.fix.weekStart}`} className={PRIMARY}>
+                <Icon name="message" size={18} />
+                Ask for a swap
+              </Link>
+            )}
+            <ButtonLink to="/week" variant="ghost">Open this week</ButtonLink>
+          </>
+        ) : (
+          <ButtonLink to="/week" variant="secondary">Open this week</ButtonLink>
+        )}
+      </div>
     </section>
   );
 }
