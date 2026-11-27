@@ -82,6 +82,14 @@ export function runHours(run: Run): number {
   return run.items.reduce((sum, i) => sum + hours(i), 0);
 }
 
+/** A length without decimals: "45 min", "2 h", "2 h 45 min" (to the nearest 5 minutes). */
+export function durationText(hours: number): string {
+  const mins = Math.round((hours * 60) / 5) * 5;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
 /**
  * Positions one day's items, merged into runs. Overlaps cascade like a desktop calendar: a later
  * overlapping run takes the first free depth and is inset from the left (see `cascadeBox`).
