@@ -68,6 +68,13 @@
   --color-hero-ink: #ffffff;
   --color-urgent: #ff9600;
   --color-urgent-ink: #3a1f00;
+  /* How close a deadline is, strongest first. Each is always shown with its word (Today, Tomorrow…). */
+  --color-due-now: #c0392b;
+  --color-due-now-ink: #ffffff;
+  --color-due-next: #ff9600;
+  --color-due-next-ink: #3a1f00;
+  --color-due-soon: #ffd54a;
+  --color-due-soon-ink: #3a1f00;
 
   /* Status: OK / Tight / Overloaded (always with icon + word) */
   --color-ok: #2f7d55;
