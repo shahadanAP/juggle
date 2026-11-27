@@ -128,7 +128,6 @@ export const WeekRow = forwardRef<HTMLLIElement, WeekRowProps>(function WeekRow(
       <Reveal delay={revealDelay}>
         <div className={`relative overflow-hidden rounded-card border p-4 sm:p-5 ${surface} ${onToggleFixes && !fixesOpen ? 'lift' : ''}`}>
           {/* Overloaded weeks carry a red tab on the left edge, like a flagged page in a planner. */}
-          {isRed && !past ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 bg-over" /> : null}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {current ? (
