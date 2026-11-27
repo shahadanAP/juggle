@@ -97,3 +97,23 @@ export function memberSummary(state: UserState, nowMs: number): { onTrack: boole
   const onTrack = done >= ON_TRACK_COMPLETION && !missedDeadline(input, startMs, nowMs);
   return { onTrack, crunchWeeks: redWeeks(input) };
 }
+
+/**
+ * What a buddy sees (FR-19): this week's completion so far, counting only blocks that have already
+ * started. Early in the week, before any block has started, it shows last week instead.
+ */
+export function buddyWeek(state: UserState, nowMs: number): { weekStart: ISODate; completionPct: number } {
+  const input = state.input;
+  const zone = zoneOf(input);
+  const blocks = state.schedule?.blocks ?? [];
+  const thisMonday = mondayOf(nowMs, zone);
+  const started = blocksInWeek(blocks, thisMonday, zone).filter((b) => Date.parse(b.start) <= nowMs);
+  let weekStart = thisMonday;
+  let share = completion(input, started, zone);
+  if (share === null) {
+    weekStart = DateTime.fromISO(thisMonday, { zone }).minus({ weeks: 1 }).toISODate()!;
+    share = completion(input, blocksInWeek(blocks, weekStart, zone), zone);
+    if (share === null) weekStart = thisMonday;
+  }
+  return { weekStart, completionPct: Math.round(100 * (share ?? 0)) };
+}

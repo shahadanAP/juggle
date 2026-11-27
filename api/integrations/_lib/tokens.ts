@@ -37,6 +37,35 @@ export async function verifyToken(token: unknown, kind: TokenKind): Promise<stri
   return row.user_id;
 }
 
+/** The active token's owner and display name, or null if malformed, unknown, the wrong kind or revoked. */
+export async function lookupToken(token: unknown, kind: TokenKind): Promise<{ userId: string; displayName: string | null } | null> {
+  if (!isWellFormedToken(token)) return null;
+  const { data, error } = await getDb()
+    .from('access_tokens')
+    .select('user_id, kind, revoked, display_name')
+    .eq('token', token)
+    .maybeSingle();
+  if (error) throw new HttpError(500, 'Database error.');
+  const row = data as Pick<AccessTokenRow, 'user_id' | 'kind' | 'revoked' | 'display_name'> | null;
+  if (!row || row.kind !== kind || row.revoked) return null;
+  return { userId: row.user_id, displayName: row.display_name };
+}
+
+/** Revokes one token, only if it belongs to this user. Returns true if it was active and is now revoked. */
+export async function revokeOwnToken(userId: string, token: unknown, kind: TokenKind): Promise<boolean> {
+  if (!isWellFormedToken(token)) return false;
+  const { data, error } = await getDb()
+    .from('access_tokens')
+    .update({ revoked: true })
+    .eq('token', token)
+    .eq('user_id', userId)
+    .eq('kind', kind)
+    .eq('revoked', false)
+    .select('token');
+  if (error) throw new HttpError(500, 'Database error.');
+  return Array.isArray(data) && data.length > 0;
+}
+
 /** Revokes every active token of this kind for the user. */
 export async function revokeTokens(userId: string, kind: TokenKind): Promise<void> {
   const { error } = await getDb()
