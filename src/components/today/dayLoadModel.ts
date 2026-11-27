@@ -47,3 +47,9 @@ export function hourlyLoad(items: WeekItem[], date: ISODate, tz: string): HourLo
   return hours;
 }
 
+/** Hours booked per kind across the day. */
+export function loadTotals(hours: HourLoad[]): Record<LoadKind, number> {
+  const totals = empty();
+  for (const h of hours) for (const k of LOAD_KINDS) totals[k] += h.minutes[k] / 60;
+  return totals;
+}

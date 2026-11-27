@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WeekItem } from '../../week/weekModel';
-import { hourlyLoad } from '../dayLoadModel';
+import { hourlyLoad, loadTotals } from '../dayLoadModel';
 
 const tz = 'America/Edmonton'; // UTC-7 in late November
 const cls: WeekItem = { kind: 'class', id: 'c', title: 'FNCE 341', detail: '', start: '2026-11-27T16:00:00Z', end: '2026-11-27T17:30:00Z' };
@@ -26,4 +26,8 @@ describe('hourlyLoad', () => {
     expect(fivePm.minutes.work + fivePm.minutes.personal).toBe(60);
   });
 
+  it('adds up hours per kind', () => {
+    const totals = loadTotals(hourlyLoad([cls, shift], '2026-11-27', tz));
+    expect(totals).toEqual({ class: 1.5, work: 4, study: 0, personal: 0 });
+  });
 });
