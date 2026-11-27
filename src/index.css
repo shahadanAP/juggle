@@ -43,17 +43,18 @@
   --color-highlight: #fde047;
   --color-highlight-soft: #fef6c3;
 
-/* Course colours: soft fill + readable ink (all ink colours pass 4.5:1 on their fill) */
-  --color-course-sky: #e0f0ff;
-  --color-course-sky-fg: #0b5a8a;
-  --color-course-coral: #ffe8df;
-  --color-course-coral-fg: #a3401f;
-  --color-course-lilac: #efe9ff;
-  --color-course-lilac-fg: #5b3fb0;
-  --color-course-teal: #d9f2ef;
-  --color-course-teal-fg: #0f6b66;
-  --color-course-rose: #ffe4ef;
-  --color-course-rose-fg: #a3285e;
+/* Course colours, all from the theme: navy, indigo, yellow and grey tints (every ink passes 4.5:1 on its
+     fill). The course code is always shown, so colour is never the only way to tell courses apart. */
+  --color-course-sky: #e0e3ff;
+  --color-course-sky-fg: #1e3a8a;
+  --color-course-coral: #fef6c3;
+  --color-course-coral-fg: #7a5f00;
+  --color-course-lilac: #eef0ff;
+  --color-course-lilac-fg: #4744c9;
+  --color-course-teal: #f3f6f4;
+  --color-course-teal-fg: #454a46;
+  --color-course-rose: #e6ebf7;
+  --color-course-rose-fg: #1c1a4d;
 
   /* White and near-black: neutral and quiet, so the yellow action and the status colours stand out */
   --color-paper: #ffffff;
