@@ -16,12 +16,12 @@ export function TodayBanner({ kicker, title, progress }: { kicker: string; title
         </div>
         {progress.total > 0 ? (
           <div className="flex items-center gap-3">
-            <ProgressRing fraction={progress.fraction} label={`Study checked in as done: ${hoursNumber(progress.done)} of ${hoursNumber(progress.total)} hours`}>
+            <ProgressRing fraction={progress.fraction} label={`Study and recruiting checked in as done: ${hoursNumber(progress.done)} of ${hoursNumber(progress.total)} hours`}>
               <span className="nums block font-display text-lg font-extrabold">{hoursNumber(progress.done)}</span>
               <span className="nums mt-0.5 block text-[10px] font-semibold text-brand-100">of {hoursNumber(progress.total)} h</span>
             </ProgressRing>
             <span aria-hidden="true" className="hidden max-w-[9ch] text-sm leading-tight font-semibold text-brand-100 sm:block">
-              study done
+              checked in as done
             </span>
           </div>
         ) : null}
