@@ -48,11 +48,14 @@ export function StudyScreen({ state }: { state: UserState }) {
     setCurrent(undo.method);
     setChosen(undo.method);
     setUndo(null);
+    // The Undo button goes away with the banner: put focus on the method that is back in use.
+    const method = undo.method;
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-method="${method}"]`)?.focus());
   }
 
   return (
     <div className="space-y-6">
-      <BrandHeader kicker="Study style" title="Study your way" lead="Pick a method and Juggle shapes your sessions around it. Your deadlines, classes and shifts stay put." />
+      <BrandHeader compact kicker="Study style" title="Study your way" lead="Pick a method. Deadlines, classes and shifts stay put." />
       <PlanChangeNotice />
       {undo ? (
         <Banner tone="success" title={`Your plan now uses ${methodInfo(current).name}`} action={<Button size="sm" variant="secondary" onClick={revert}>Undo</Button>}>
@@ -62,13 +65,13 @@ export function StudyScreen({ state }: { state: UserState }) {
       <MethodPicker chosen={chosen} current={current} onChoose={setChosen} />
       {schedule && shown ? (
         <Card title={chosen === current ? 'Your next 7 days' : `Your next 7 days with ${methodInfo(chosen).name}`}>
-          <MethodPreview next={weekShape(shown, now, tz)} now={weekShape(schedule, now, tz)} tz={tz} />
+          <MethodPreview next={weekShape(shown, now, tz)} now={chosen !== current ? weekShape(schedule, now, tz) : undefined} tz={tz} />
           {preview?.stale ? <p className="mt-3 text-sm text-ink-soft">Planning isn&apos;t available right now, so nothing would change.</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {chosen !== current ? (
               <Button onClick={apply} disabled={canUndo || !preview?.schedule || preview.stale}>Use {methodInfo(chosen).name}</Button>
             ) : null}
-            <ButtonLink to="/week" variant="secondary">See your week</ButtonLink>
+            {shown.unplaced.length ? null : <ButtonLink to="/week" variant="secondary">See your week</ButtonLink>}
           </div>
         </Card>
       ) : (

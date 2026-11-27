@@ -36,6 +36,22 @@ describe('Study style', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(getStudyMethod()).toBe('balanced');
     expect(app.current?.state?.schedule?.blocks).toEqual(schedule.blocks);
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Balanced' })).toHaveFocus());
+  });
+
+  it('works as a radio group from the keyboard, and compares every number with the plan now', async () => {
+    const input = testInput();
+    const schedule = testSchedule();
+    renderWithPlan(<StudyScreen state={{ input, schedule } as never} />, input, schedule);
+    const balanced = await screen.findByRole('radio', { name: 'Balanced' });
+    expect(balanced).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('radio', { name: 'Spaced practice' })).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(balanced, { key: 'ArrowRight' }); // wraps to the first method
+    const spaced = screen.getByRole('radio', { name: 'Spaced practice' });
+    expect(spaced).toHaveAttribute('aria-checked', 'true');
+    expect(spaced).toHaveFocus();
+    expect(spaced).toHaveAccessibleDescription(/Strong evidence\. Little and often/);
+    expect(screen.getAllByText(/^(Now: |Same as now)/)).toHaveLength(4);
   });
 });
 
