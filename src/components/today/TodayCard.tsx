@@ -144,13 +144,14 @@ function TodayView({ state }: { state: UserState }) {
 
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* The pen-blue band: what's on now or next, read in one glance, with the one action that matters. */}
-      <div className="on-brand relative bg-ink px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
+      {/* What's on now or next, read in one glance, with the one action that matters. No coloured band:
+          the large title and the single accent button carry the attention. */}
+      <div className="relative border-b border-line px-5 pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="today-title" className="meta text-white/60">
+          <h2 id="today-title" className="meta text-ink-muted">
             Today, {formatDate(today, tz)}
           </h2>
-          <LogoMark size={32} tone="onBrand" animated={justSaved} className="hidden shrink-0 sm:block" />
+          <LogoMark size={32} animated={justSaved} className="hidden shrink-0 sm:block" />
         </div>
         <NextUp item={next} now={now} tz={tz} courses={input.courses} />
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -158,7 +159,7 @@ function TodayView({ state }: { state: UserState }) {
             <button
               type="button"
               onClick={() => openForm()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-highlight px-5 font-semibold text-ink shadow-card transition-transform duration-150 ease-out active:scale-[0.97]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-brand-700 px-5 font-semibold text-white shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-brand-800 active:scale-[0.97]"
             >
               <Icon name="check-circle" size={18} />
               {checkedIn ? 'Check in the rest' : 'Check in'}
@@ -166,7 +167,7 @@ function TodayView({ state }: { state: UserState }) {
           ) : null}
           <a
             href="#crunch-radar"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-800 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-800"
           >
             Your weeks ahead
             <Icon name="arrow-right" size={16} className="rotate-90" />
