@@ -76,11 +76,13 @@ describe('Today card', () => {
     ];
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
-    // The next block is shown large at the top; the rest of the day is listed below it.
-    expect(screen.getByText('ACCT quiz prep', { selector: 'p' })).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: "Today's plan" });
-    expect(list).toHaveTextContent('FNCE midterm prep');
-    expect(list).toHaveTextContent('Shift · 4 h · est.');
+    // The next block is shown large at the top; the whole day is the same ribbon as on Today.
+    expect(screen.getAllByText('ACCT quiz prep', { selector: 'p' })[0]).toHaveClass('font-display');
+    const day = screen.getByRole('listbox', { name: 'Your day' });
+    const names = within(day).getAllByRole('option').map((o) => o.getAttribute('aria-label'));
+    expect(names.some((n) => n?.startsWith('FNCE midterm prep'))).toBe(true);
+    expect(names.some((n) => n?.startsWith('Cafe, Shift'))).toBe(true);
+    expect(screen.getByRole('link', { name: /Whole day/ })).toHaveAttribute('href', '/today');
     // Deadlines show as countdown tiles; tomorrow's gets the "Tomorrow" pill.
     const due = screen.getByRole('region', { name: 'Due soon' });
     expect(due).toHaveTextContent('Tomorrow');

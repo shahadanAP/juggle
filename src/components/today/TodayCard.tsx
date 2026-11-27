@@ -1,34 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../lib/appState';
-import { formatDate, formatHours, formatTime, hoursBetween } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
-import type { Course, ISODate, UserState } from '../../types';
-import { courseColor } from '../../lib/courseColor';
-import { DOT } from './courseDot';
-import { DayLoad } from './DayLoad';
+import type { ISODate, UserState } from '../../types';
+import { HomeDay } from './HomeDay';
 import { DueSoon } from './DueSoon';
 import { InsightsCard } from '../insights/InsightsCard';
-import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
-import { blockCourse, classCourse } from '../week/itemStyle';
-import type { WeekItem } from '../week/weekModel';
-import { itemKindLabel } from '../week/weekText';
+import { Banner, ButtonLink, Card, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
-import { shortTitle } from './nextUpText';
 import { TodayBoundary } from './TodayBoundary';
 import { TodayProgress } from './TodayProgress';
 import {
   answerCounts,
   itemsOn,
   missedCheckins,
-  type CheckInAnswer,
 } from './todayModel';
 import { useCheckIn } from './useCheckIn';
 import { useNow } from './useNow';
 
-const ANSWER_WORD: Record<CheckInAnswer, string> = { done: 'Done', partly: 'Partly done', not_done: 'Not done' };
-const SHOW_FIRST = 5;
 
 /** Reminders dismissed in this session (also remembered per device when signed in). */
 const dismissedRuns = new Set<string>();
@@ -133,12 +124,11 @@ function TodayView({ state }: { state: UserState }) {
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
         <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
-        <DayLoad items={items} date={today} now={now} tz={tz} courses={input.courses} />
+        <HomeDay input={input} items={items} date={today} now={now} tz={tz} courses={input.courses} />
 
         <DueSoon input={input} today={today} tz={tz} />
         <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
 
-        <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
 
         {schedule === null ? (
           <p className="mt-2 text-sm text-ink-soft">
@@ -205,100 +195,3 @@ function TodayView({ state }: { state: UserState }) {
     </section>
   );
 }
-
-function statusWord(item: WeekItem, answers: Record<string, CheckInAnswer>): string | null {
-  if (item.kind !== 'block') return null;
-  const a = answers[item.block.id];
-  if (item.block.done) return 'Done';
-  return a ? ANSWER_WORD[a] : null;
-}
-
-function DayList({
-  items,
-  skipId,
-  tz,
-  now,
-  answers,
-  courses,
-}: {
-  items: WeekItem[];
-  /** The item already shown large in the blue band. */
-  skipId: string | undefined;
-  tz: string;
-  now: string;
-  answers: Record<string, CheckInAnswer>;
-  courses: Course[];
-}) {
-  const [showAll, setShowAll] = useState(false);
-  if (items.length === 0) {
-    return (
-      <p className="flex items-center gap-3 rounded-card border border-dashed border-line-strong px-4 py-4 text-sm text-ink-soft">
-        <Icon name="heart" size={18} className="shrink-0 text-course-rose-fg" />
-        Nothing planned today.
-      </p>
-    );
-  }
-  // Only what's still ahead (minus the one already up top); the whole day is one tap away.
-  const ahead = items.filter((i) => Date.parse(i.end) > Date.parse(now) && i.id !== skipId);
-  const visible = showAll ? items : ahead.slice(0, SHOW_FIRST);
-  return (
-    <>
-      {visible.length > 0 ? (
-        <>
-          <h3 className="meta mb-2 text-ink-muted">{showAll ? 'All of today' : 'Later today'}</h3>
-          {/* A timeline: times on the left, one dot per item on a single line. */}
-          <ul aria-label="Today's plan" className="relative before:absolute before:top-4 before:bottom-4 before:left-[91px] before:w-0.5 before:rounded-full before:bg-line">
-            {visible.map((item) => (
-              <DayRow key={item.id} item={item} tz={tz} now={now} status={statusWord(item, answers)} courses={courses} />
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {items.length > visible.length || showAll ? (
-        <Button variant="ghost" size="sm" className="mt-1 -ml-3.5" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show less' : `Whole day (${items.length})`}
-        </Button>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * One stop on the timeline: start time, a course-colour dot on the line, then the task with its course
- * and length underneath. The item on now is marked; finished items fade.
- */
-function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string; now: string; status: string | null; courses: Course[] }) {
-  const past = Date.parse(item.end) <= Date.parse(now);
-  const live = !past && Date.parse(item.start) <= Date.parse(now);
-  const course = item.kind === 'block' ? blockCourse(item.block, courses) : classCourse(item, courses);
-  const isBlock = item.kind === 'block';
-  const dot = course ? DOT[courseColor(course.course.id, courses)] : isBlock ? 'bg-brand-700' : 'bg-line-strong';
-  const detail = [course?.course.code, isBlock ? null : itemKindLabel(item), formatHours(hoursBetween(item.start, item.end))]
-    .filter(Boolean)
-    .join(' · ');
-
-  return (
-    <li data-kind={item.kind} className="relative flex items-start gap-3 py-2">
-      <span className="nums w-[74px] shrink-0 pt-0.5 text-right text-[13px] whitespace-nowrap text-ink-muted">{formatTime(item.start, tz)}</span>
-      <span aria-hidden="true" className={`relative z-10 mt-1.5 h-3 w-3 shrink-0 rounded-full ring-4 ring-paper-raised ${dot}`} />
-      <span className="min-w-0 flex-1">
-        <span className={`flex flex-wrap items-center gap-x-2 font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
-          {shortTitle(item, course?.course.code)}
-          {live ? <span className="rounded-full bg-brand-700 px-2 py-px text-xs font-bold text-white">Now</span> : null}
-        </span>
-        <span className="block text-[13px] text-ink-muted">
-          {detail}
-          {item.kind === 'shift' && item.projected ? ' · est.' : ''}
-        </span>
-      </span>
-      {status ? (
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${status === 'Done' ? 'bg-ok-bg text-ok' : 'bg-paper-sunk text-ink-soft'}`}>
-          {status === 'Done' ? <Icon name="check" size={12} /> : null}
-          <span className="sr-only">: </span>
-          {status}
-        </span>
-      ) : null}
-    </li>
-  );
-}
-
