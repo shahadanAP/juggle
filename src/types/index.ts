@@ -274,6 +274,36 @@ export interface PostingRequest {
   text: string;                // pasted job posting
 }
 
+/**
+ * Body of POST /api/ai/email: one email the student pasted or opened (Juggle never reads an inbox).
+ * The response is ExtractedEmail (plus `wellbeing: true` when flagged); the student confirms every row.
+ */
+export interface EmailExtractRequest {
+  text: string;                // subject + body, at most 20,000 characters
+  sentAt?: ISODateTime | null; // the Date header; "next Tuesday" counts from here (default: now)
+  timezone: string;            // IANA zone the email's times are read in, e.g. 'America/Edmonton'
+  courses: { code: string; name: string }[]; // so a deadline can be matched to a course
+}
+
+/** One dated item read from an email. Code converts the model's local times to UTC. */
+export interface ExtractedEmailItem {
+  kind: 'deadline' | 'event' | 'shift';
+  title: string;
+  courseCode: string | null;   // one of the request's course codes, or null
+  deliverableType: DeliverableType | null; // deadlines only
+  start: ISODateTime;          // the due time for a deadline (11:59 pm local when only a date is given)
+  end: ISODateTime | null;     // null for deadlines, and when the email gives no end
+  allDay: boolean;             // the email gave a date but no time
+  confidence: number;          // 0..1; under 0.8 gets flagged for the student
+  quote: string;               // the words of the email it came from (at most 160 characters)
+}
+
+/** Response of POST /api/ai/email. */
+export interface ExtractedEmail {
+  items: ExtractedEmailItem[]; // in date order; empty when the email has no dates that change the plan
+  warnings: string[];
+}
+
 /** Output of POST /api/ai/syllabus. Same shape as PRD Appendix G.2. */
 export interface ExtractedSyllabus {
   course_code: string;
