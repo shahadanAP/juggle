@@ -12,9 +12,9 @@ export function SectionCard({ id, title, icon, aside, children }: { id: string; 
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-today text-ink">
           <Icon name={icon} size={18} />
         </span>
-        <h3 id={id} className="font-display text-lg font-extrabold tracking-[-0.02em] text-ink">
+        <h2 id={id} className="font-display text-lg font-extrabold tracking-[-0.02em] text-ink">
           {title}
-        </h3>
+        </h2>
         {aside ? <div className="ml-auto">{aside}</div> : null}
       </header>
       <div className="p-4 sm:p-5">{children}</div>
