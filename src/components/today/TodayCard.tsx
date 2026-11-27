@@ -4,7 +4,7 @@ import { formatDate, formatTime, formatTimeRange, toLocalDate } from '../../lib/
 import { readLocal, writeLocal } from '../../lib/localData';
 import { track } from '../../lib/store';
 import type { Course, ISODate, UserState } from '../../types';
-import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
+import { courseColor, type CourseColor } from '../../lib/courseColor';
 import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
 import { ITEM_ICON, PROTECTED_STRIPES, blockCourse, classCourse } from '../week/itemStyle';
@@ -33,6 +33,14 @@ import { useNow } from './useNow';
 
 const ANSWER_WORD: Record<CheckInAnswer, string> = { done: 'Done', partly: 'Partly done', not_done: 'Not done' };
 const SHOW_FIRST = 5;
+/** A course's colour as a small dot (written out in full so Tailwind finds the classes). */
+const DOT: Record<CourseColor, string> = {
+  sky: 'bg-course-sky-fg',
+  coral: 'bg-course-coral-fg',
+  lilac: 'bg-course-lilac-fg',
+  teal: 'bg-course-teal-fg',
+  rose: 'bg-course-rose-fg',
+};
 
 /** Reminders dismissed in this session (also remembered per device when signed in). */
 const dismissedRuns = new Set<string>();
@@ -339,7 +347,7 @@ function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string
       className={`flex items-center gap-3 rounded-control border-l-4 bg-paper px-3 py-2 ${stripe} ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
       style={item.kind === 'protected' ? { backgroundImage: PROTECTED_STRIPES } : undefined}
     >
-      <span className="nums w-[5.25rem] shrink-0 text-sm text-ink-muted sm:w-28">{formatTimeRange(item.start, item.end, tz)}</span>
+      <span className="nums w-[6.25rem] shrink-0 text-[13px] whitespace-nowrap text-ink-muted sm:w-28 sm:text-sm">{formatTimeRange(item.start, item.end, tz)}</span>
       {icon ? <Icon name={icon} size={16} className="shrink-0 text-ink-muted" /> : null}
       <span className={`min-w-0 flex-1 truncate font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
         {shortTitle(item, course?.course.code)}
@@ -369,12 +377,13 @@ function DueList({ title, items, tz, courses }: { title: string; items: DueItem[
       <ul className="space-y-1.5">
         {items.map((d) => {
           const course = courses.find((c) => d.key.startsWith('d:') && c.deliverables.some((x) => `d:${x.id}` === d.key));
-          const tone = course ? COURSE_CLASSES[courseColor(course.id, courses)].chip : 'bg-paper-sunk text-ink';
+          // The course shows as a small dot, not a tinted box: colour labels, it doesn't shout.
+          const dot = course ? DOT[courseColor(course.id, courses)] : 'bg-ink-muted';
           return (
-            <li key={d.key} className={`flex items-center gap-2 rounded-control px-3 py-2.5 font-semibold ${tone}`}>
-              <Icon name={course ? 'flag' : 'mail'} size={16} className="shrink-0" />
-              <span className="min-w-0 flex-1">{d.title}</span>
-              <span className="nums shrink-0 text-sm font-medium">{formatTime(d.due, tz)}</span>
+            <li key={d.key} className="flex items-center gap-3 rounded-control bg-paper-sunk px-3 py-2.5">
+              <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+              <span className="min-w-0 flex-1 font-semibold text-ink">{d.title}</span>
+              <span className="nums shrink-0 text-sm text-ink-muted">{formatTime(d.due, tz)}</span>
             </li>
           );
         })}
