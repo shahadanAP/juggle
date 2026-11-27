@@ -37,17 +37,34 @@ export function DayBars({ hours, spans, tz, label }: { hours: HourLoad[]; spans:
   );
 }
 
-/** Hour labels every three hours; each slides left by its own position, so both ends stay inside. */
-export function DayTicks({ hours, tz }: { hours: HourLoad[]; tz: string }) {
+const NOW_WIDTH = 96; // px, about "Now 11:20 pm"
+const TICK_WIDTH = 40;
+
+/** Where a label's middle lands when it slides left by its own position (0–1), so both ends stay inside. */
+const middle = (at: number, label: number, chart: number) => at * (chart - label) + label / 2;
+const slide = (at: number) => ({ left: `${at * 100}%`, transform: `translateX(-${at * 100}%)` });
+
+/** Under the columns: an hour every three hours, and the current time where the dashed line is. */
+export function DayTicks({ hours, now, nowAt, tz, width }: { hours: HourLoad[]; now: string; nowAt: number; tz: string; width: number }) {
+  const shown = nowAt >= 0 && nowAt <= 1;
+  const nowMiddle = middle(nowAt, NOW_WIDTH, width);
   return (
-    <p className="nums relative mt-1.5 h-4 text-xs text-ink-muted" aria-hidden="true">
-      {hours.map((h, i) =>
-        i % 3 === 0 ? (
-          <span key={h.start} className="absolute whitespace-nowrap" style={{ left: `${(i / hours.length) * 100}%`, transform: `translateX(-${(i / hours.length) * 100}%)` }}>
+    <p className="nums relative mt-2 h-6 text-xs text-ink-muted">
+      {hours.map((h, i) => {
+        const at = i / hours.length;
+        // An hour that would sit under the current time gives way to it.
+        const covered = shown && Math.abs(middle(at, TICK_WIDTH, width) - nowMiddle) < (NOW_WIDTH + TICK_WIDTH) / 2;
+        return i % 3 === 0 && !covered ? (
+          <span key={h.start} aria-hidden="true" className="absolute top-1 whitespace-nowrap" style={slide(at)}>
             {formatTime(h.start, tz)}
           </span>
-        ) : null,
-      )}
+        ) : null;
+      })}
+      {shown ? (
+        <span className="absolute top-0 rounded-full bg-ink px-2.5 py-1 font-bold whitespace-nowrap text-white" style={slide(nowAt)}>
+          Now {formatTime(now, tz)}
+        </span>
+      ) : null}
     </p>
   );
 }
