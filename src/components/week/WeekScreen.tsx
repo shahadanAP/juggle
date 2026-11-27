@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
-import { formatWeekLabel, nowIso, todayIso } from '../../lib/format';
+import { formatWeekRange, nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
-import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
+import { Banner, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
+
+const NAV_BUTTON = 'grid min-w-11 place-items-center text-ink-soft transition-colors hover:bg-paper-sunk disabled:cursor-not-allowed disabled:opacity-40 lg:min-w-9';
 import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
 import { changeFor } from './rebalanceChanges';
@@ -124,48 +126,37 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        kicker={weekStart === current ? 'This week' : 'Your week'}
-        icon="calendar"
-        title={formatWeekLabel(weekNumber, weekStart)}
-        lead={isBreak ? 'Break week: no classes.' : undefined}
-        actions={<SomethingCameUp ref={sheet} weekStart={weekStart} onApplied={() => setNotice(null)} />}
-        className="mb-2!"
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="meta text-brand-700">
+            {weekStart === current ? 'This week · ' : ''}Week {weekNumber}
+          </p>
+          <h1 className="nums mt-1 font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
+        </div>
+        <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
+          <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
+            <Icon name="chevron-right" size={18} className="rotate-180" />
+          </button>
+          {weekStart === current ? (
+            <span aria-hidden="true" className="w-px bg-line" />
+          ) : (
+            <button type="button" onClick={() => setWeekStart(current)} className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
+              Today
+            </button>
+          )}
+          <button type="button" aria-label="Next week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => setWeekStart(weeks[index + 1])} className={NAV_BUTTON}>
+            <Icon name="chevron-right" size={18} />
+          </button>
+        </nav>
+      </header>
+      {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
+      <SomethingCameUp
+        ref={sheet}
+        weekStart={weekStart}
+        onApplied={() => setNotice(null)}
+        buttonLabel={<span className="sr-only">Something came up</span>}
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 size-14 rounded-full! p-0! shadow-float lg:hidden"
       />
-
-      <nav aria-label="Weeks" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="whitespace-nowrap"
-          disabled={index <= 0}
-          onClick={() => setWeekStart(weeks[index - 1])}
-          aria-label="Previous week"
-          icon={<Icon name="arrow-left" size={16} />}
-        >
-          Previous<span className="hidden sm:inline">&nbsp;week</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="whitespace-nowrap"
-          disabled={weekStart === current}
-          onClick={() => setWeekStart(current)}
-        >
-          This week
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="flex-row-reverse whitespace-nowrap"
-          disabled={index < 0 || index >= weeks.length - 1}
-          onClick={() => setWeekStart(weeks[index + 1])}
-          aria-label="Next week"
-          icon={<Icon name="arrow-right" size={16} />}
-        >
-          Next<span className="hidden sm:inline">&nbsp;week</span>
-        </Button>
-      </nav>
 
       {notice ? (
         <div ref={noticeRef} tabIndex={-1} className="relative focus:outline-none">
@@ -230,21 +221,25 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
+        note={
+          estimated ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-paper-sunk px-3 py-1.5 text-sm text-ink-soft sm:min-h-11 sm:flex-nowrap">
+              <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
+              <p className="min-w-0 flex-1">
+                <span className="font-semibold text-ink">Shifts this week are estimates</span>
+                <span className="max-sm:hidden"> from your usual week.</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => sheet.current?.openKind('confirm_week_shifts')}
+                className="min-h-11 shrink-0 rounded-control px-2 text-sm font-semibold text-brand-700 hover:bg-paper max-sm:w-full max-sm:border max-sm:border-line max-sm:bg-paper-raised"
+              >
+                Confirm roster
+              </button>
+            </div>
+          ) : null
+        }
       />
-
-      {estimated ? (
-        <Banner
-          tone="info"
-          title="Shifts this week are estimates"
-          action={
-            <Button size="sm" variant="secondary" onClick={() => sheet.current?.openKind('confirm_week_shifts')}>
-              Confirm roster
-            </Button>
-          }
-        >
-          Shifts marked est. come from your usual week. Confirm them when your roster is out.
-        </Banner>
-      ) : null}
 
       <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
     </div>
