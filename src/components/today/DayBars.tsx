@@ -37,8 +37,7 @@ export function DayBars({ hours, spans, tz, label }: { hours: HourLoad[]; spans:
   );
 }
 
-const NOW_WIDTH = 96; // px, about "Now 11:20 pm"
-const TICK_WIDTH = 40;
+const TICK_WIDTH = 32;
 
 /** Where a label's middle lands when it slides left by its own position (0–1), so both ends stay inside. */
 const middle = (at: number, label: number, chart: number) => at * (chart - label) + label / 2;
@@ -47,13 +46,15 @@ const slide = (at: number) => ({ left: `${at * 100}%`, transform: `translateX(-$
 /** Under the columns: an hour every three hours, and the current time where the dashed line is. */
 export function DayTicks({ hours, now, nowAt, tz, width }: { hours: HourLoad[]; now: string; nowAt: number; tz: string; width: number }) {
   const shown = nowAt >= 0 && nowAt <= 1;
-  const nowMiddle = middle(nowAt, NOW_WIDTH, width);
+  const label = `Now ${formatTime(now, tz)}`;
+  const nowWidth = label.length * 6.5 + 20; // px, estimated from the words
+  const nowMiddle = middle(nowAt, nowWidth, width);
   return (
     <p className="nums relative mt-2 h-6 text-xs text-ink-muted">
       {hours.map((h, i) => {
         const at = i / hours.length;
         // An hour that would sit under the current time gives way to it.
-        const covered = shown && Math.abs(middle(at, TICK_WIDTH, width) - nowMiddle) < (NOW_WIDTH + TICK_WIDTH) / 2;
+        const covered = shown && Math.abs(middle(at, TICK_WIDTH, width) - nowMiddle) < (nowWidth + TICK_WIDTH) / 2;
         return i % 3 === 0 && !covered ? (
           <span key={h.start} aria-hidden="true" className="absolute top-1 whitespace-nowrap" style={slide(at)}>
             {formatTime(h.start, tz)}
@@ -62,7 +63,7 @@ export function DayTicks({ hours, now, nowAt, tz, width }: { hours: HourLoad[]; 
       })}
       {shown ? (
         <span className="absolute top-0 rounded-full bg-hero px-2.5 py-1 font-bold whitespace-nowrap text-hero-ink" style={slide(nowAt)}>
-          Now {formatTime(now, tz)}
+          {label}
         </span>
       ) : null}
     </p>
