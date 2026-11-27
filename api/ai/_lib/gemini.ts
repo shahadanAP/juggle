@@ -1,5 +1,5 @@
 // One Gemini client for every api/ai endpoint, plus timeout and retry helpers.
-import { GoogleGenAI, type Part } from '@google/genai';
+import { GoogleGenAI, type Part, type ThinkingConfig, type ThinkingLevel } from '@google/genai';
 import type { z } from 'zod';
 import { HttpError, logError } from './http.js';
 import { MESSAGES } from './messages.js';
@@ -26,6 +26,35 @@ export function getGemini(): GoogleGenAI {
 
 export function modelId(): string {
   return process.env.GEMINI_MODEL || DEFAULT_MODEL;
+}
+
+let thinkingAccepted = true;
+
+/**
+ * Reading a document and writing 1–3 sentences don't need long reasoning. Low thinking keeps the
+ * readers inside their time limits and uses less of the free quota. Undefined once the model has
+ * turned the setting down (see `dropThinkingIfRejected`).
+ */
+export function thinkingConfig(): ThinkingConfig | undefined {
+  return thinkingAccepted ? { thinkingLevel: 'LOW' as ThinkingLevel } : undefined;
+}
+
+/**
+ * A 400 that names the thinking setting means this model doesn't take it. Stop sending it (for
+ * this server instance) and return true, so the caller can retry straight away without it.
+ */
+export function dropThinkingIfRejected(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  if (!thinkingAccepted || status !== 400 || !/thinking/i.test(message)) return false;
+  thinkingAccepted = false;
+  logError('gemini', new Error('model rejected thinkingConfig; sending requests without it'));
+  return true;
+}
+
+/** Test-only: start each test with the thinking setting on. */
+export function __resetThinkingForTests(): void {
+  thinkingAccepted = true;
 }
 
 export class TimeoutError extends Error {
@@ -84,6 +113,7 @@ export async function generateStructured<T>(opts: {
             systemInstruction: opts.system,
             responseMimeType: 'application/json',
             responseJsonSchema: opts.jsonSchema,
+            thinkingConfig: thinkingConfig(),
             abortSignal: opts.signal,
           },
         }),
@@ -105,11 +135,16 @@ function parseJson(text: string | undefined): unknown {
   }
 }
 
-/** Calls `fn`; on a 429 or 5xx waits 2 s and tries once more (unless `signal` has aborted). */
+/**
+ * Calls `fn`; on a 429 or 5xx waits 2 s and tries once more (unless `signal` has aborted). If the
+ * model turns down the thinking setting, tries again at once without it. `fn` must build its
+ * request each time it runs, so the retry picks up the change.
+ */
 export async function withRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
     return await fn();
   } catch (err) {
+    if (!signal?.aborted && dropThinkingIfRejected(err)) return withRetry(fn, signal);
     if (!isRetryable(err) || signal?.aborted) throw err;
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     if (signal?.aborted) throw err;
