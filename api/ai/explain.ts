@@ -8,7 +8,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { ExplainRequest, ExplainResponse } from '../../src/types/index.js';
 import { getCaller, type Caller } from './_lib/auth.js';
 import { buildExplainPrompt, finalizeExplanation } from './_lib/explain.js';
-import { getGemini, modelId, withRetry, withTimeout } from './_lib/gemini.js';
+import { getGemini, modelId, thinkingConfig, withRetry, withTimeout } from './_lib/gemini.js';
 import { GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
@@ -24,7 +24,7 @@ function geminiParams(body: ExplainRequest, signal: AbortSignal) {
   return {
     model: modelId(),
     contents: buildExplainPrompt(body),
-    config: { systemInstruction: GUARDRAILS, abortSignal: signal },
+    config: { systemInstruction: GUARDRAILS, thinkingConfig: thinkingConfig(), abortSignal: signal },
   };
 }
 
