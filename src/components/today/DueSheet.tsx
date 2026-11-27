@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { formatDate, formatHours, formatTime, formatTimeRange } from '../../lib/format';
 import { STAGE_LABEL } from '../pipeline/pipelineModel';
 import { ButtonLink } from '../ui';
@@ -18,7 +19,11 @@ function Fact({ label, value }: { label: string; value: string }) {
 /** Everything about one deadline: the facts, the time still planned for it, and what it means for the grade. */
 export function DueSheet({ detail, input, now, tz, onClose }: { detail: DueDetail; input: PlannerInput; now: string; tz: string; onClose: () => void }) {
   const { application: app, course } = detail;
-  const grade = course ? gradeNote(course, input) : undefined;
+  // Worked out after the first paint: the grade engine may report back to the app while it runs.
+  const [grade, setGrade] = useState<ReturnType<typeof gradeNote>>();
+  useEffect(() => setGrade(course ? gradeNote(course, input) : undefined), [course, input]);
+  // "Midterm" as a title already says the type.
+  const showType = !detail.title.toLowerCase().startsWith(detail.typeLabel.toLowerCase());
   return (
     <Sheet
       title={detail.title}
@@ -32,7 +37,7 @@ export function DueSheet({ detail, input, now, tz, onClose }: { detail: DueDetai
       }
     >
       <dl className="grid grid-cols-2 gap-2">
-        <Fact label="Type" value={detail.typeLabel} />
+        {showType ? <Fact label="Type" value={detail.typeLabel} /> : null}
         <Fact label="Time left" value={timeLeft(detail.due.due, now)} />
         <Fact label="Due" value={`${formatDate(detail.due.due, tz)}, ${formatTime(detail.due.due, tz)}`} />
         {detail.weightPct !== undefined ? <Fact label="Worth" value={`${detail.weightPct}% of the course`} /> : null}
