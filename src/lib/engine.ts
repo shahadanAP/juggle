@@ -126,7 +126,7 @@ export const whatIf = wrap('whatIf', logic.whatIf, () => mocks?.whatIf);
  */
 export function buildPlanSchedule(
   input: PlannerInput,
-  opts: { from: ISODateTime; locked?: PlanBlock[] },
+  opts: { from: ISODateTime; locked?: PlanBlock[]; method?: logic.StudyRules },
 ): ScheduleResult {
   try {
     return logic.buildSchedule(input, { method: studyRules(), ...opts });
