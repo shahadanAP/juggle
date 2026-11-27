@@ -27,6 +27,7 @@ export type IconName =
   | 'link'
   | 'briefcase'
   | 'chart'
+  | 'radar'
   | 'message'
   | 'users'
   | 'compare'
@@ -114,6 +115,7 @@ const PATHS: Record<IconName, ReactNode> = {
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   briefcase: <><rect x="3.5" y="7.5" width="17" height="12" rx="2" /><path d="M9 7.5V5h6v2.5M3.5 12.5h17" /></>,
   chart: <path d="M4 20h16M7 16.5V11M12 16.5V5.5M17 16.5V9" />,
+  radar: <><path d="M19.4 7.5A8.6 8.6 0 1 1 12 3.4M16.1 9.6a4.8 4.8 0 1 1-4.1-2.4" /><path d="M12 12l6-6" /><circle cx="12" cy="12" r="1" /></>,
   message: <path d="M4 5h16v11.5H11L6.5 20v-3.5H4z" />,
   users: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 19.5c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 5.3a3.5 3.5 0 0 1 0 6.4M18 14.4c2 .8 3.2 2.6 3.5 5.1" /></>,
   compare: <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />,
