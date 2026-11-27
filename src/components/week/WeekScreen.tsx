@@ -12,7 +12,7 @@ import { RebalanceCard } from './RebalanceCard';
 import { changeFor } from './rebalanceChanges';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
 import { UnplacedCard } from './UnplacedCard';
-import { WeekDays } from './WeekDays';
+import { WeekTimetable } from './WeekTimetable';
 import {
   defaultWeek,
   itemsByDay,
@@ -213,6 +213,25 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         />
       ) : null}
 
+      {pending ? (
+        <p className="text-sm text-ink-soft">
+          Blocks marked <span className="font-medium text-brand-800">Moved</span> or <span className="font-medium text-brand-800">New</span>{' '}
+          changed with this update. Pinning is paused until you accept or undo it.
+        </p>
+      ) : null}
+
+      <WeekTimetable
+        input={input}
+        schedule={schedule}
+        days={days}
+        tz={tz}
+        today={today}
+        movedFrom={movedFrom}
+        addedIds={addedIds}
+        pinDisabled={!!pending}
+        onTogglePin={togglePin}
+      />
+
       {estimated ? (
         <Banner
           tone="info"
@@ -226,24 +245,6 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           Shifts marked est. come from your usual week. Confirm them when your roster is out.
         </Banner>
       ) : null}
-
-      {pending ? (
-        <p className="text-sm text-ink-soft">
-          Blocks marked <span className="font-medium text-brand-800">Moved</span> or <span className="font-medium text-brand-800">New</span>{' '}
-          changed with this update. Pinning is paused until you accept or undo it.
-        </p>
-      ) : null}
-
-      <WeekDays
-        days={days}
-        tz={tz}
-        today={today}
-        movedFrom={movedFrom}
-        addedIds={addedIds}
-        pinDisabled={!!pending}
-        onTogglePin={togglePin}
-        courses={input.courses}
-      />
 
       <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
     </div>
