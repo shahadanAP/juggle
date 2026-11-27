@@ -35,14 +35,6 @@ export const MESSAGES = {
   postingTimeout: 'Reading that posting took too long.',
 
   draftBadRequest: "Juggle couldn't use that request for a draft.",
-
-  // Mock interviews. The scoring screen appends "Your answer is still here."
-  questionsBadRequest: 'Add the role (and optionally the company) and how many questions you want.',
-  questionsUnreadable: "Juggle couldn't write questions for that role right now.",
-  questionsTimeout: 'Writing questions took too long.',
-  scoreBadRequest: 'Write an answer first, then ask for feedback.',
-  scoreUnreadable: "Feedback didn't come through properly. Try again.",
-  scoreTimeout: 'Feedback took too long. Try again.',
 } as const;
 
 /** Warnings shown on the roster confirm table. */

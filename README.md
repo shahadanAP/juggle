@@ -47,7 +47,6 @@ and recruit in the fall.
   course to reach your target.
 - **Internship pipeline.** Track each application from researching to offer, with follow-up
   reminders and drafted follow-up and manager messages you can copy (the app never sends them).
-- **Mock interviews.** Practise questions for a posting and get rubric feedback.
 - **Calendar.** A private `.ics` link for Google, Apple or Outlook Calendar, Google Calendar sync,
   and import of due dates from a D2L calendar feed.
 - **Also:** email reminders (at most one a day), a semester look-back, accountability-buddy links,
@@ -72,7 +71,7 @@ Browser (React app, installable)
   ├─ src/playbooks   goal templates, input checks, email rules, grades, pipeline, ICS, packs
   ├─ Supabase        sign-in and saved plans (Postgres, row-level security)
   └─ Vercel functions
-       ├─ api/ai/            Gemini: syllabus, roster, posting, explain, draft, interview
+       ├─ api/ai/            Gemini: syllabus, roster, posting, explain, draft
        └─ api/integrations/  email, nightly job, calendar feed, Stripe (test mode), Google Calendar,
                              cohorts, buddy links, D2L import, AI-assistant connector
 ```
@@ -104,7 +103,7 @@ The front end and the demo work with an empty `.env`. To run the serverless func
 | --- | --- |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | sign-in and saving plans |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | all `api/` functions (server only) |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | reading documents, explanations, drafts, interviews |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | reading documents, explanations, drafts |
 | `RESEND_API_KEY`, `EMAIL_FROM` | email reminders |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Calendar sync |
 | `STRIPE_*` | Stripe test-mode checkout (optional; the pilot is free) |

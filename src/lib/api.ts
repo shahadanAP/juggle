@@ -15,10 +15,6 @@ import type {
   ExplainResponse,
   ExtractedRoster,
   ExtractedSyllabus,
-  InterviewQuestionsRequest,
-  InterviewQuestionsResponse,
-  InterviewScore,
-  InterviewScoreRequest,
   ISODateTime,
   PostingRequest,
   RosterRequest,
@@ -221,15 +217,6 @@ export function draftMessage(req: DraftRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<DraftResponse>>('POST', '/api/ai/draft', req, opts);
 }
 
-/** POST /api/ai/interview/questions */
-export function interviewQuestions(req: InterviewQuestionsRequest, opts: RequestOptions = {}) {
-  return request<InterviewQuestionsResponse>('POST', '/api/ai/interview/questions', req, opts);
-}
-
-/** POST /api/ai/interview/score: rubric feedback within about 15 s. */
-export function scoreInterview(req: InterviewScoreRequest, opts: RequestOptions = {}) {
-  return request<WithWellbeing<InterviewScore>>('POST', '/api/ai/interview/score', req, { timeoutMs: 20_000, ...opts });
-}
 
 // ---------- Explanations (FR-07) ----------
 

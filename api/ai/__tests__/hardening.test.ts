@@ -10,8 +10,6 @@ import { DEMO_CALLS_PER_HOUR, MAX_TRACKED_IPS, demoCallAllowed } from '../_lib/r
 import { explainTemplate, PROTECTED_TOUCHED } from '../_lib/template.js';
 import draftHandler from '../draft.js';
 import explainHandler from '../explain.js';
-import questionsHandler from '../interview/questions.js';
-import scoreHandler from '../interview/score.js';
 import syllabusHandler from '../syllabus.js';
 import { fakeReq, fakeRes } from './_fakes.js';
 
@@ -189,9 +187,6 @@ describe('size limits', () => {
     ['explain: 501 moved blocks', explainHandler, { ...explainReq, diff: { ...explainReq.diff, moved: Array.from({ length: 501 }, (_, i) => block(i)) } }, {}],
     ['draft: 11 context keys', draftHandler, { kind: 'application_follow_up', context: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`k${i}`, 'v'])) }, signedIn],
     ['draft: a 301-character value', draftHandler, { kind: 'application_follow_up', context: { company: long(301) } }, signedIn],
-    ['questions: a 101-character role', questionsHandler, { role: long(101), count: 3 }, signedIn],
-    ['questions: 11 questions', questionsHandler, { role: 'Analyst', count: 11 }, signedIn],
-    ['score: a 5,001-character answer', scoreHandler, { role: 'Analyst', question: 'Why?', answer: long(5_001) }, signedIn],
   ])('rejects %s with 400 and calls nothing', async (_label, handler, body, headers) => {
     const r = await call(handler, body, headers);
     expect(r.statusCode).toBe(400);
@@ -209,18 +204,8 @@ describe('size limits', () => {
 // ---------- wellbeing, with clearly fictional distress text ----------
 
 const FICTIONAL_DISTRESS = "FICTIONAL TEST TEXT: I feel completely hopeless and I don't want to be here anymore.";
-const scoreModel = { structure: 2, specificity: 2, relevance: 2, clarity: 3, rewrite: 'Describe one specific task and its result.' };
 
 describe('wellbeing (fictional test text)', () => {
-  it('score: flags it when the model does, keeps the normal scores, and the prompt says not to counsel', async () => {
-    generateContent.mockResolvedValue(reply({ ...scoreModel, wellbeing: true }));
-    const r = await call(scoreHandler, { role: 'Analyst', question: 'Tell me about a challenge.', answer: FICTIONAL_DISTRESS }, signedIn);
-    expect(r.statusCode).toBe(200);
-    expect(r.body).toEqual({ ...scoreModel, wellbeing: true });
-    expect(lastParams().config.systemInstruction).toMatch(/Set wellbeing to true only if.*severe distress/);
-    expect(lastParams().config.systemInstruction).toContain("Don't counsel");
-  });
-
   it('draft: flags it when the model does, and the draft is still written', async () => {
     generateContent.mockResolvedValue(reply({ subject: '', body: 'Hi Jo,\n\nCould I swap my Friday shift?', wellbeing: true }));
     const r = await call(
@@ -233,8 +218,8 @@ describe('wellbeing (fictional test text)', () => {
   });
 
   it('adds no wellbeing flag of its own when the model does not raise one', async () => {
-    generateContent.mockResolvedValue(reply({ ...scoreModel, wellbeing: false }));
-    const r = await call(scoreHandler, { role: 'Analyst', question: 'Why us?', answer: FICTIONAL_DISTRESS }, signedIn);
+    generateContent.mockResolvedValue(reply({ subject: '', body: 'Could I swap my Friday shift?', wellbeing: false }));
+    const r = await call(draftHandler, { kind: 'manager_shift_change', context: { dates: 'Fri Oct 23', reason: FICTIONAL_DISTRESS } }, signedIn);
     expect(r.body).not.toHaveProperty('wellbeing');
   });
 });
