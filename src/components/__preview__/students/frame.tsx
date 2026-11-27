@@ -10,7 +10,6 @@ import { nowIso } from '../../../lib/format';
 import { Grades } from '../../../pages/Grades';
 import { Home } from '../../../pages/Home';
 import { ImportHub } from '../../../pages/ImportHub';
-import { Message } from '../../../pages/Message';
 import { More } from '../../../pages/More';
 import { NotFound } from '../../../pages/NotFound';
 import { Pipeline } from '../../../pages/Pipeline';
@@ -20,7 +19,6 @@ import { Retro } from '../../../pages/Retro';
 import { Review } from '../../../pages/Review';
 import { Settings } from '../../../pages/Settings';
 import { Study } from '../../../pages/Study';
-import { Today } from '../../../pages/Today';
 import { Week } from '../../../pages/Week';
 import { WhatIf } from '../../../pages/WhatIf';
 import type { PlannerInput } from '../../../types';
@@ -57,7 +55,6 @@ createRoot(document.getElementById('root')!).render(
         <Layout>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/today" element={<Today />} />
             <Route path="/week" element={<Week />} />
             <Route path="/study" element={<Study />} />
             <Route path="/settings" element={<Settings />} />
@@ -68,7 +65,6 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/retro" element={<Retro />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/grades" element={<Grades />} />
-            <Route path="/message" element={<Message />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/more" element={<More />} />
             <Route path="/privacy" element={<Privacy />} />

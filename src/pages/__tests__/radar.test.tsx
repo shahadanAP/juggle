@@ -341,19 +341,6 @@ describe('Crunch Radar', () => {
     expect(screen.queryByText('Off-campus work over 24 h')).not.toBeInTheDocument();
   });
 
-  it('links overloaded weeks ahead to the manager message, only for students with a job', () => {
-    const shiftPatterns = [{ day: 'SAT' as const, start: '10:00', end: '17:00', jobLabel: 'Cafe', offCampus: true }];
-    const { container, unmount } = renderRadar(makeInput({ shiftPatterns }));
-    expect(within(row(container, '2026-10-12')).getByRole('link', { name: /Message your manager/ })).toHaveAttribute(
-      'href',
-      '/message?week=2026-10-12',
-    );
-    expect(within(row(container, '2026-10-05')).queryByRole('link', { name: /Message your manager/ })).not.toBeInTheDocument();
-    unmount();
-    renderRadar();
-    expect(screen.queryByRole('link', { name: /Message your manager/ })).not.toBeInTheDocument();
-  });
-
   it('shows an empty state linking to /start when there are no courses', () => {
     renderRadar(makeInput({ courses: [] }));
     expect(screen.getByText('No weeks to forecast yet')).toBeInTheDocument();

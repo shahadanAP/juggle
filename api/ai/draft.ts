@@ -1,4 +1,4 @@
-// POST /api/ai/draft: an editable manager shift-change message (FR-15) or application follow-up
+// POST /api/ai/draft: an editable application follow-up email
 // (FR-12). Slow, failed or unusable AI output falls back to a template; never an error page.
 // The app never sends anything itself.
 import type { VercelRequest, VercelResponse } from '@vercel/node';

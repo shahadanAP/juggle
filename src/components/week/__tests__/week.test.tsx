@@ -164,7 +164,7 @@ describe('This week', () => {
     expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Midterm' })).toBeInTheDocument();
   });
 
-  it('shows unplaced hours with ranked options and a manager message draft', async () => {
+  it('shows unplaced hours with ranked options', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderWeek();
@@ -175,21 +175,6 @@ describe('This week', () => {
     expect(options[0]).toHaveTextContent('Do one fewer application this week');
     expect(options[1]).toHaveTextContent('Ask your manager to swap your Sat Cafe shift');
     expect(options[1]).toHaveTextContent('Frees 7 h');
-
-    fireEvent.click(within(card).getByRole('button', { name: 'Message your manager' }));
-    const draft = within(card).getByRole('textbox', { name: 'Message your manager' }) as HTMLTextAreaElement;
-    expect(draft.value).toContain('Sat, Oct 24 (10 am – 5 pm)');
-    expect(draft.value).toContain('7 h');
-    expect(within(card).getByText(/never sends it/)).toBeInTheDocument();
-    expect(within(card).queryByText(/coming soon/i)).not.toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Get a fuller draft' })).toHaveAttribute('href', '/message?week=2026-10-19');
-
-    fireEvent.change(draft, { target: { value: 'Edited message' } });
-    await act(async () => {
-      fireEvent.click(within(card).getByRole('button', { name: 'Copy message' }));
-    });
-    expect(writeText).toHaveBeenCalledWith('Edited message');
-    expect(within(card).getByText(/Copied\./)).toBeInTheDocument();
   });
 
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {

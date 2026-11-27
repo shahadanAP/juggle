@@ -212,7 +212,7 @@ export function extractPosting(req: PostingRequest | { url: string }, opts: Requ
   return request<WithWellbeing<ExtractedPosting>>('POST', '/api/ai/posting', req, { timeoutMs: 30_000, ...opts });
 }
 
-/** POST /api/ai/draft: manager shift-change message or application follow-up. Never sent by the app. */
+/** POST /api/ai/draft: an application follow-up email. Never sent by the app. */
 export function draftMessage(req: DraftRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<DraftResponse>>('POST', '/api/ai/draft', req, opts);
 }

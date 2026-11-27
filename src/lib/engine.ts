@@ -150,6 +150,4 @@ export const moveStage = wrap('moveStage', playbooks.moveStage, () => mocks?.mov
 export const followUpsDue = wrap('followUpsDue', playbooks.followUpsDue, () => mocks?.followUpsDue);
 export const parseICS = wrap('parseICS', playbooks.parseICS, () => mocks?.parseICS);
 export const deliverablesFromCalendar = wrap('deliverablesFromCalendar', playbooks.deliverablesFromCalendar, () => mocks?.deliverablesFromCalendar);
-export const recruitingPacks = wrap('recruitingPacks', playbooks.recruitingPacks, () => mocks?.recruitingPacks);
-export const applyPack = wrap('applyPack', playbooks.applyPack, () => mocks?.applyPack);
 export const retrospective = wrap('retrospective', playbooks.retrospective, () => mocks?.retrospective);

@@ -1,4 +1,4 @@
-// Message drafts (FR-15 manager shift change, FR-12 application follow-up): prompts and the code
+// Message drafts (FR-12 application follow-up): prompts and the code
 // that turns the model's answer into a DraftResponse. The student edits and sends it themselves.
 import type { DraftRequest, DraftResponse } from '../../../src/types/index.js';
 import { followUpSubject } from './draftTemplate.js';
@@ -8,16 +8,6 @@ const WELLBEING_RULE =
   '- Set wellbeing to true only if the data suggests the student is in severe distress or danger. Never counsel; still write the message.';
 
 const INSTRUCTIONS: Record<DraftRequest['kind'], string> = {
-  manager_shift_change: `TASK: Write a short message (3 to 5 sentences) from a student to their work manager asking to change a shift. The facts are inside the <data> tags.
-
-Rules:
-- Start with "Hi <managerName>," if a name is given, otherwise "Hi,".
-- Name the dates exactly as given and say what the student is asking for (the request).
-- Give only the reason provided, in a few words. Don't add personal details, health, grades or anything not in the data.
-- Offer to help make it work: swap with a coworker, find cover or pick up a different shift.
-- Polite and plain; not apologetic and not over-explaining. End with a thank-you. No signature line.
-- subject is "" (this is a chat or text message). body is plain text with line breaks, no markdown.
-${WELLBEING_RULE}`,
   application_follow_up: `TASK: Write a follow-up email from a student about a job application they sent. The facts are inside the <data> tags.
 
 Rules:
@@ -40,13 +30,10 @@ export function contextLines(ctx: Record<string, string>): string {
     .join('\n');
 }
 
-/** A manager message never has a subject; a follow-up always does (code fills a missing one). */
-export function toDraft(raw: ModelDraft, kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse & { wellbeing?: true } {
+/** A follow-up always has a subject (code fills a missing one). */
+export function toDraft(raw: ModelDraft, _kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse & { wellbeing?: true } {
   const body = raw.body.trim();
-  const draft: DraftResponse & { wellbeing?: true } =
-    kind === 'manager_shift_change'
-      ? { body, source: 'llm' }
-      : { subject: raw.subject.trim() || followUpSubject(ctx), body, source: 'llm' };
+  const draft: DraftResponse & { wellbeing?: true } = { subject: raw.subject.trim() || followUpSubject(ctx), body, source: 'llm' };
   if (raw.wellbeing) draft.wellbeing = true;
   return draft;
 }
