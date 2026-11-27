@@ -39,4 +39,9 @@ describe('DueSoon', () => {
     expect(alerts()).toHaveLength(0);
     expect(screen.getByText('2 things')).toBeInTheDocument();
   });
+
+  it('gives the calm tiles an equal share of the row', () => {
+    view('2026-10-21', '2026-10-25', '2026-10-28');
+    expect(screen.getAllByRole('list')[0]).toHaveClass('sm:grid-cols-2');
+  });
 });
