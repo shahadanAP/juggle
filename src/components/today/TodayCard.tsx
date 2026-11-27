@@ -103,7 +103,8 @@ function TodayView({ state }: { state: UserState }) {
       {/* The one focal point: is a heavy week coming? Everything below is quiet. */}
       <WeeksStrip input={input} schedule={schedule} />
 
-      <div className="calm rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+      {/* Each section is its own card, so they read apart. */}
+      <div className="calm space-y-4">
         {showReminder ? (
           <Banner tone="info" className="mb-3" onDismiss={dismissReminder}>
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
