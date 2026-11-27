@@ -1,3 +1,4 @@
+import { capFirst } from './nextUpText';
 import type { Course } from '../../types';
 import type { UpcomingDue } from './todayModel';
 
@@ -31,6 +32,6 @@ export const thingCount = (n: number): string => `${n} ${n === 1 ? 'thing' : 'th
 /** A deadline's course (none for an application) and its title without the repeated course code. */
 export function dueName(due: UpcomingDue, courses: Course[]): { course: Course | undefined; title: string } {
   const course = courses.find((c) => c.deliverables.some((x) => `d:${x.id}` === due.key));
-  const title = course && due.title.startsWith(`${course.code} `) ? due.title.slice(course.code.length + 1) : due.title;
+  const title = course && due.title.startsWith(`${course.code} `) ? capFirst(due.title.slice(course.code.length + 1)) : due.title;
   return { course, title };
 }

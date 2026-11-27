@@ -5,6 +5,7 @@ import { hoursBetween } from '../../lib/format';
 import type { ApplicationTask, Course, DeliverableType, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
 import type { IconName } from '../ui';
 import type { Category } from '../week/category';
+import { capFirst } from './nextUpText';
 import type { DueItem } from './todayModel';
 
 export type DueGroup = 'tests' | 'coursework' | 'applications';
@@ -60,6 +61,6 @@ export function dueDetail(due: DueItem, input: PlannerInput, schedule: ScheduleR
   const course = input.courses.find((c) => c.deliverables.some((d) => d.id === id));
   const item = course?.deliverables.find((d) => d.id === id);
   const type = TYPE[item?.type ?? 'assignment'];
-  const title = course && due.title.startsWith(`${course.code} `) ? due.title.slice(course.code.length + 1) : due.title;
+  const title = course && due.title.startsWith(`${course.code} `) ? capFirst(due.title.slice(course.code.length + 1)) : due.title;
   return { ...base, title, typeLabel: type.label, group: type.group, icon: type.icon, course, weightPct: item?.weightPct, sharePct: item?.userSharePct };
 }

@@ -13,7 +13,12 @@ export function whenText(item: WeekItem, now: string, tz: string): string {
   return `At ${DateTime.fromISO(item.start, { zone: tz }).toFormat('h:mm a').replace(':00', '').toLowerCase()}`;
 }
 
+/** "weekly coursework" → "Weekly coursework" (titles lose their course code, and with it the capital). */
+export function capFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** The course code is shown in its own chip, so the title doesn't repeat it. */
 export function shortTitle(item: WeekItem, code: string | undefined): string {
-  return code && item.title.startsWith(`${code} `) ? item.title.slice(code.length + 1) : item.title;
+  return code && item.title.startsWith(`${code} `) ? capFirst(item.title.slice(code.length + 1)) : item.title;
 }
