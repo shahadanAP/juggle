@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FixList, type FixStatus } from '../components/radar/FixList';
 import { WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
@@ -39,7 +39,7 @@ function forecastErrorMessage(err: unknown): string {
 
 /**
  * Crunch Radar (`/radar`): the whole term at a glance. A one-line answer (heavy weeks ahead, next
- * exam, how full the term is), one chart of how full each week is with its exams counted, and the
+ * exam, how full the term is), one chart of how full each week is with its deadlines counted, and the
  * picked week underneath, with "See fixes" for overloaded weeks ahead.
  *
  * Apply a fix: the moved prep chunks are pinned into free time in the earlier week (see
@@ -54,6 +54,7 @@ export function Radar() {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const asked = params.get('week');
   const [picked, setPicked] = useState<ISODate | null>(asked);
@@ -268,7 +269,12 @@ export function Radar() {
       <div className="calm space-y-4 sm:space-y-5">
         <section aria-labelledby="radar-term-title" className="space-y-5 rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
           <TermHeadline semester={semester} today={todayIso(tz)} />
-          <SemesterChart semester={semester} selected={week.weekStart} onSelect={setPicked} />
+          <SemesterChart
+            semester={semester}
+            selected={week.weekStart}
+            onSelect={setPicked}
+            onOpen={(start) => navigate(start === currentWeekStart ? '/week' : `/week?week=${start}`)}
+          />
           {semester.undated > 0 ? (
             <p className="text-xs text-ink-muted">{semester.undated} graded {semester.undated === 1 ? 'item has' : 'items have'} no date yet.</p>
           ) : null}

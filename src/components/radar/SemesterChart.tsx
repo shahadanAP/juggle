@@ -23,9 +23,20 @@ function barColour(w: SemesterWeek, picked: boolean): string {
 /**
  * The whole term on one chart. A bar per week shows how full it is (work against free time) and one
  * line marks full; under it, how many exams, assignments and applications are due each week. Every
- * column is a button: tap, drag along it or use the arrow keys to pick the week shown underneath.
+ * column is a button: tap, drag along it or use the arrow keys to pick the week shown underneath;
+ * double-click or Enter opens that week.
  */
-export function SemesterChart({ semester, selected, onSelect }: { semester: Semester; selected: ISODate; onSelect: (weekStart: ISODate) => void }) {
+export function SemesterChart({
+  semester,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  semester: Semester;
+  selected: ISODate;
+  onSelect: (weekStart: ISODate) => void;
+  onOpen: (weekStart: ISODate) => void;
+}) {
   const { weeks } = semester;
   const track = useRef<HTMLDivElement>(null);
   const options = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,6 +68,11 @@ export function SemesterChart({ semester, selected, onSelect }: { semester: Seme
     dragging.current = false;
   };
   function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onOpen(selected);
+      return;
+    }
     const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: weeks.length - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
@@ -146,7 +162,8 @@ export function SemesterChart({ semester, selected, onSelect }: { semester: Seme
             role="option"
             aria-selected={w.weekStart === selected}
             aria-label={weekName(w)}
-            title={`Week ${w.weekNumber}: ${formatPercent(w.load)} full`}
+            title={`Week ${w.weekNumber}: ${formatPercent(w.load)} full. Double-click to open it.`}
+            onDoubleClick={() => onOpen(w.weekStart)}
             tabIndex={w.weekStart === selected ? 0 : -1}
             onClick={() => onSelect(w.weekStart)}
             className={`rounded-[8px] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none ${w.weekStart === selected ? 'bg-brand-700/6' : 'hover:bg-ink/5'}`}
