@@ -1,5 +1,5 @@
 import { KIND_BG, KIND_TAG } from './dayLoadStyle';
-import type { Tag } from './dayTags';
+import type { Tag } from './dayTagLayout';
 
 const ROW = 44; // px from one tag row to the next
 const HEIGHT = 36;

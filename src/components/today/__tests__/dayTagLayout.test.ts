@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DaySpan } from '../dayLoadModel';
-import { layoutTags } from '../dayTags';
+import { layoutTags } from '../dayTagLayout';
 
 const from = Date.parse('2026-11-27T14:00:00Z');
 const span = (key: string, hour: number, hours = 1): DaySpan => ({
