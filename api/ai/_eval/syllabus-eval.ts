@@ -26,6 +26,7 @@ const TARGET = 0.9;
 
 const pct = (n: number, d: number) => (d === 0 ? '—' : `${((100 * n) / d).toFixed(0)}%`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** 'CPSC217_F24.pdf' → a term hint like the onboarding screen sends; undefined when unknown. */
 function termHint(file: string): string | undefined {
@@ -42,12 +43,14 @@ async function main() {
   }
   const labels = JSON.parse(await readFile(new URL('labels.json', SEED_DIR), 'utf8')) as Label[];
   let dated = 0, datedOk = 0, undated = 0, undatedOk = 0, failedFiles = 0;
+  const times: number[] = [];
   console.log(`Model: ${process.env.GEMINI_MODEL || '(default)'}\n`);
-  console.log('file'.padEnd(20), 'dates'.padEnd(12), 'no-date'.padEnd(10), 'extra', ' misses');
+  console.log('file'.padEnd(20), 'dates'.padEnd(12), 'no-date'.padEnd(10), 'time'.padEnd(8), 'extra', ' misses');
 
   for (const [i, label] of labels.entries()) {
     if (i > 0) await sleep(PAUSE_MS);
     let result: ExtractedSyllabus;
+    const started = performance.now();
     try {
       const fileBase64 = (await readFile(new URL(label.file, SEED_DIR))).toString('base64');
       result = await withTimeout((signal) => readSyllabus({ fileBase64, termHint: termHint(label.file) }, signal), 60_000);
@@ -58,6 +61,8 @@ async function main() {
       console.log(label.file.padEnd(20), `FAILED (${err instanceof Error ? `${err.name}: ${err.message}` : 'error'})`);
       continue;
     }
+    const took = performance.now() - started;
+    times.push(took);
     const score = scoreSyllabus(label.deliverables, result);
     dated += score.dated;
     datedOk += score.datedOk;
@@ -67,6 +72,7 @@ async function main() {
       label.file.padEnd(20),
       `${score.datedOk}/${score.dated}`.padEnd(12),
       `${score.undatedOk}/${score.undated}`.padEnd(10),
+      secs(took).padEnd(8),
       String(score.extra).padEnd(5),
       score.misses.join('; '),
     );
@@ -76,6 +82,13 @@ async function main() {
   console.log(`\nDate accuracy: ${datedOk}/${dated} = ${pct(datedOk, dated)} (target ≥ ${TARGET * 100}%) ${accuracy >= TARGET ? 'PASS' : 'BELOW TARGET'}`);
   console.log(`Undated items left without a date: ${undatedOk}/${undated} = ${pct(undatedOk, undated)}`);
   if (failedFiles) console.log(`Files that failed to read: ${failedFiles} (counted as wrong)`);
+  const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0;
+  const slowest = times.length ? Math.max(...times) : 0;
+  console.log(`Time per syllabus: average ${secs(avg)}, slowest ${secs(slowest)} (the screen waits up to 60 s)`);
+  console.log(
+    `\nSummary for Bryan: syllabus extraction on ${labels.length} real UCalgary outlines, model ${process.env.GEMINI_MODEL || 'default'}, ${new Date().toISOString().slice(0, 10)}: ` +
+      `date accuracy ${pct(datedOk, dated)} (${datedOk}/${dated}, target ≥ ${TARGET * 100}%), average ${secs(avg)} per syllabus.`,
+  );
 }
 
 void main();

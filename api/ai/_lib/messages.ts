@@ -18,6 +18,7 @@ export const MESSAGES = {
 
   signInAgain: 'Please sign in again.',
   syllabusLimit: "You've used this term's 5 free syllabus reads.",
+  demoLimit: 'The demo has used its AI reads for this hour. Sign in to keep going, or try again later.',
 
   // Images (roster photos). The import screens append their own manual-path sentence.
   imageTooLarge: 'That image is over 3 MB. Try a tighter crop.',
@@ -32,6 +33,16 @@ export const MESSAGES = {
   postingLinkFailed: "Juggle couldn't open that link.",
   postingUnreadable: "Juggle couldn't read that posting.",
   postingTimeout: 'Reading that posting took too long.',
+
+  draftBadRequest: "Juggle couldn't use that request for a draft.",
+
+  // Mock interviews. The scoring screen appends "Your answer is still here."
+  questionsBadRequest: 'Add the role (and optionally the company) and how many questions you want.',
+  questionsUnreadable: "Juggle couldn't write questions for that role right now.",
+  questionsTimeout: 'Writing questions took too long.',
+  scoreBadRequest: 'Write an answer first, then ask for feedback.',
+  scoreUnreadable: "Feedback didn't come through properly. Try again.",
+  scoreTimeout: 'Feedback took too long. Try again.',
 } as const;
 
 /** Warnings shown on the roster confirm table. */
