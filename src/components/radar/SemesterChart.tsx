@@ -1,10 +1,14 @@
 import { formatPercent } from '../../lib/format';
 import type { ISODate } from '../../types';
+import { shortDay } from './chartText';
 import type { Semester, SemesterWeek } from './semesterModel';
 
 /** Width of the left column, where the rows are named. */
 const LABEL = '2.75rem';
 const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
+/** A week belongs to the month most of it falls in (its Thursday's, three days on). */
+const monthOf = (w: SemesterWeek) => shortDay(new Date(Date.parse(w.weekStart) + 3 * 86_400_000).toISOString().slice(0, 10), 'LLL');
+
 /** Colour says one thing at a time: red doesn't fit, dark is the picked week, grey has passed. */
 function barColour(w: SemesterWeek, picked: boolean): string {
   if (w.timing === 'past') return picked ? 'bg-ink-muted' : 'bg-line-strong';
@@ -47,6 +51,30 @@ export function SemesterChart({ semester, selected }: { semester: Semester; sele
               </span>
             );
           })}
+        </div>
+        {/* Week numbers, then the month each run of weeks starts */}
+        <div className="grid border-t border-line-strong pt-1.5" style={cols}>
+          <span className="text-xs font-semibold text-ink-muted">Week</span>
+          {weeks.map((w, i) => (
+            <span key={w.weekStart} className="flex flex-col items-center">
+              <span className={`nums grid h-5 w-full max-w-6 place-items-center rounded-[6px] text-[11px] font-bold max-[359px]:text-[9px] ${w.weekStart === selected ? 'bg-brand-700 text-white' : w.timing === 'past' ? 'text-ink-muted' : 'text-ink'}`}>{w.weekNumber}</span>
+              <span className={`mt-0.5 h-1 w-1 rounded-full ${w.timing === 'current' ? 'bg-brand-700' : ''}`} />
+              <span className="h-4 self-start text-[11px] whitespace-nowrap text-ink-muted">{i === 0 || monthOf(weeks[i - 1]) !== monthOf(w) ? monthOf(w) : ''}</span>
+            </span>
+          ))}
+        </div>
+        {/* Exams */}
+        <div className="grid h-8 items-center border-t border-line" style={cols}>
+          <span className="text-xs font-semibold text-ink-muted">Exams</span>
+          {weeks.map((w) => (
+            <span key={w.weekStart} className="flex items-center justify-center">
+              {w.exams > 0 ? (
+                <span data-exams={w.weekStart} className={`nums grid size-3.5 place-items-center rounded-full bg-ink text-[10px] leading-none font-bold text-paper sm:size-5 sm:text-[11px] ${w.timing === 'past' ? 'opacity-30' : ''}`}>
+                  {w.exams}
+                </span>
+              ) : null}
+            </span>
+          ))}
         </div>
       </div>
     </div>
