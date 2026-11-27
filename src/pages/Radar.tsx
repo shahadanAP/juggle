@@ -50,7 +50,7 @@ function forecastErrorMessage(err: unknown): string {
  * `scrollToCurrent`: bring the current week into view on load. Home turns it off, because the Today card
  * sits above and would be scrolled away (earlier weeks are folded, so the current week is the first row).
  */
-export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean }) {
+export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCurrent?: boolean; /** On Home, under the Today card: a smaller heading, so it reads as a section of the page. */ embedded?: boolean }) {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
@@ -194,12 +194,13 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
 
-  const header = (
-    <PageHeader
-      kicker="Crunch Radar"
-      icon="chart"
-      title="Your semester, week by week"
-    />
+  const header = embedded ? (
+    <header className="mb-5">
+      <p className="meta mb-1.5 text-brand-700">Crunch Radar</p>
+      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] text-ink">Your semester, week by week</h1>
+    </header>
+  ) : (
+    <PageHeader kicker="Crunch Radar" icon="chart" title="Your semester, week by week" />
   );
 
   const previewHint =
