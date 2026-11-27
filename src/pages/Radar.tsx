@@ -80,22 +80,26 @@ export function Radar() {
   const weeks = forecast.weeks;
 
   const fixes = useMemo<{ byWeek: Map<ISODate, FixSuggestion[]>; error: string | null }>(() => {
-    if (!input || weeks.length === 0 || !weeks.some((w) => w.status === 'red')) return { byWeek: new Map(), error: null };
+    // Only this week onwards: prep can't be moved into a week that has already passed.
+    const open = weeks.filter((w) => w.weekStart >= currentWeekStart);
+    if (!input || !open.some((w) => w.status === 'red')) return { byWeek: new Map(), error: null };
     try {
-      return { byWeek: fixesByWeek(suggestFixes(input, weeks)), error: null };
+      return { byWeek: fixesByWeek(suggestFixes(input, open)), error: null };
     } catch {
       return { byWeek: new Map(), error: "Suggestions aren't available right now." };
     }
-  }, [input, weeks]);
+  }, [input, weeks, currentWeekStart]);
 
   const capMessages = useMemo(() => {
-    if (weeks.length === 0) return [];
+    // Only weeks that can still change: a warning about a past week is noise.
+    const open = weeks.filter((w) => w.weekStart >= currentWeekStart);
+    if (open.length === 0) return [];
     try {
-      return workCapMessages(weeks);
+      return workCapMessages(open);
     } catch {
       return []; // the per-week note on each row still shows the hours
     }
-  }, [weeks]);
+  }, [weeks, currentWeekStart]);
 
   const dueByDate = useMemo(() => (input ? dueItemsByDate(input) : new Map<ISODate, string[]>()), [input]);
   const weeksByStart = useMemo(() => new Map(weeks.map((w) => [w.weekStart, w])), [weeks]);
