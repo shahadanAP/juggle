@@ -17,19 +17,28 @@ function statusOf(block: PlanBlock, answer: CheckInAnswer | undefined, now: numb
 
 const SHARE: Record<Status, number> = { done: 1, partly: 0.5, not_done: 0, now: 0, ahead: 0, unanswered: 0 };
 
-/** Today's study in one figure: the share of planned study time done, from check-ins. */
+/**
+ * Today's study in one view: the share of planned study time done, and a time axis from the first block's
+ * start to the last one's end with each block at its real time. Blocks fill as work is done.
+ */
 export function TodayProgress({ blocks, answers, now }: { blocks: PlanBlock[]; answers: Record<string, CheckInAnswer>; now: string }) {
   if (blocks.length === 0) return null;
   const nowMs = Date.parse(now);
-  const segments = blocks.map((block) => {
-    const status = statusOf(block, answers[block.id], nowMs);
-    const hours = hoursBetween(block.start, block.end);
-    return { status, hours, doneHours: hours * SHARE[status] };
-  });
+  const segments = [...blocks]
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map((block) => {
+      const status = statusOf(block, answers[block.id], nowMs);
+      const hours = hoursBetween(block.start, block.end);
+      return { block, status, hours, doneHours: hours * SHARE[status] };
+    });
   const planned = segments.reduce((sum, s) => sum + s.hours, 0);
   const done = segments.reduce((sum, s) => sum + s.doneHours, 0);
   const pct = planned > 0 ? Math.round((done / planned) * 100) : 0;
   const doneCount = segments.filter((s) => s.status === 'done').length;
+  const t0 = Date.parse(segments[0].block.start);
+  const span = Math.max(...segments.map((s) => Date.parse(s.block.end))) - t0;
+  const pos = (iso: string) => ((Date.parse(iso) - t0) / span) * 100;
+  const summary = `${pct}% of today's study done: ${formatHours(done)} of ${formatHours(planned)}, ${doneCount} of ${segments.length} blocks.`;
 
   return (
     <section aria-labelledby="today-progress-title" className="mb-6">
@@ -40,6 +49,17 @@ export function TodayProgress({ blocks, answers, now }: { blocks: PlanBlock[]; a
           {formatHours(done)} of {formatHours(planned)} · {doneCount} of {segments.length} {segments.length === 1 ? 'block' : 'blocks'}
         </span>
       </p>
+      <ol aria-label={summary} className="relative mt-3 h-3 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-line">
+        {segments.map(({ block, hours, doneHours }) => (
+          <li
+            key={block.id}
+            style={{ left: `${pos(block.start)}%`, width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))` }}
+            className="absolute inset-y-0 overflow-hidden rounded-[4px] bg-line"
+          >
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(doneHours / hours) * 100}%` }} />
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
