@@ -295,7 +295,7 @@ export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCu
       {header}
       {previewHint}
       <div className="space-y-6">
-        <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} />
+        <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} quiet={embedded} />
         <WorkCapBanner messages={capMessages} />
 
         <section aria-labelledby="radar-weeks-title">

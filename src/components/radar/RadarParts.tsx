@@ -16,7 +16,10 @@ export function RadarSummary({
   summary,
   semesterOver,
   onSeeFixes,
+  quiet = false,
 }: {
+  /** As a section of Home: the number in ink and the button outlined, so it doesn't compete with the banner. */
+  quiet?: boolean;
   summary: RadarSummaryData;
   semesterOver: boolean;
   /** Opens the fixes for a red week further down. */
@@ -33,7 +36,7 @@ export function RadarSummary({
     const first = red[0];
     title = (
       <>
-        <span className="mr-2 inline-block align-[-0.06em] font-display text-[64px] leading-[0.8] font-bold tracking-[-0.04em] text-over sm:text-[76px]">
+        <span className={`mr-2 inline-block align-[-0.06em] font-display leading-[0.8] font-bold tracking-[-0.04em] ${quiet ? 'text-[40px] text-ink sm:text-[48px]' : 'text-[64px] text-over sm:text-[76px]'}`}>
           <CountUp value={red.length} />
         </span>{' '}
         <span>{red.length === 1 ? 'week looks' : 'weeks look'} overloaded</span>{' '}
@@ -71,7 +74,7 @@ export function RadarSummary({
       <div className="flex flex-wrap gap-2 border-t border-line bg-paper-sunk/50 px-5 py-3 sm:px-6">
         {/* One clear next step: fix the heavy week if there is one, otherwise open this week. */}
         {alarm && onSeeFixes ? (
-          <Button size="sm" onClick={() => onSeeFixes(red[0].weekStart)} icon={<Icon name="bolt" size={16} />}>
+          <Button size="sm" variant={quiet ? 'secondary' : 'primary'} onClick={() => onSeeFixes(red[0].weekStart)} icon={<Icon name="bolt" size={16} />}>
             See fixes
           </Button>
         ) : (
