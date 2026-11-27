@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../lib/appState';
-import { formatDate, formatTime, formatTimeRange, toLocalDate } from '../../lib/format';
+import { formatDate, formatTimeRange, toLocalDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import { track } from '../../lib/store';
 import type { Course, ISODate, UserState } from '../../types';
-import { courseColor, type CourseColor } from '../../lib/courseColor';
+import { courseColor } from '../../lib/courseColor';
+import { DOT } from './courseDot';
+import { DueSoon } from './DueSoon';
 import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
 import { ITEM_ICON, PROTECTED_STRIPES, blockCourse, classCourse } from '../week/itemStyle';
@@ -17,30 +19,19 @@ import { NextUp } from './NextUp';
 import { shortTitle } from './nextUpText';
 import { TodayBoundary } from './TodayBoundary';
 import {
-  addDays,
   answerCounts,
   answersFor,
   blocksOn,
   checkedInOn,
   checkinNow,
-  dueOn,
   itemsOn,
   missedCheckins,
   type CheckInAnswer,
-  type DueItem,
 } from './todayModel';
 import { useNow } from './useNow';
 
 const ANSWER_WORD: Record<CheckInAnswer, string> = { done: 'Done', partly: 'Partly done', not_done: 'Not done' };
 const SHOW_FIRST = 5;
-/** A course's colour as a small dot (written out in full so Tailwind finds the classes). */
-const DOT: Record<CourseColor, string> = {
-  sky: 'bg-course-sky-fg',
-  coral: 'bg-course-coral-fg',
-  lilac: 'bg-course-lilac-fg',
-  teal: 'bg-course-teal-fg',
-  rose: 'bg-course-rose-fg',
-};
 
 /** Reminders dismissed in this session (also remembered per device when signed in). */
 const dismissedRuns = new Set<string>();
@@ -75,8 +66,6 @@ function TodayView({ state }: { state: UserState }) {
   const [, refresh] = useState(0);
 
   const items = useMemo(() => itemsOn(input, schedule, today), [input, schedule, today]);
-  const dueToday = useMemo(() => dueOn(input, today), [input, today]);
-  const dueTomorrow = useMemo(() => dueOn(input, addDays(today, 1)), [input, today]);
   const answers = useMemo(() => answersFor(input, today), [input, today]);
   const blocks = useMemo(() => blocksOn(schedule, today, tz), [schedule, today, tz]);
   const open = blocks.filter((b) => !b.done && !answers[b.id]);
@@ -182,13 +171,8 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
-        {/* Deadlines first: they matter more than the rest of today's schedule. */}
-        {dueToday.length > 0 || dueTomorrow.length > 0 ? (
-          <div className="mb-5 grid gap-3 sm:grid-cols-2">
-            <DueList title="Due today" items={dueToday} tz={tz} courses={input.courses} />
-            <DueList title="Due tomorrow" items={dueTomorrow} tz={tz} courses={input.courses} />
-          </div>
-        ) : null}
+        {/* Deadlines first, as countdown tiles: they matter more than the rest of today's schedule. */}
+        <DueSoon input={input} today={today} tz={tz} />
 
         <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
 
@@ -371,25 +355,3 @@ function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string
   );
 }
 
-function DueList({ title, items, tz, courses }: { title: string; items: DueItem[]; tz: string; courses: Course[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="min-w-0">
-      <h3 className="meta mb-2 text-ink-muted">{title}</h3>
-      <ul className="space-y-1.5">
-        {items.map((d) => {
-          const course = courses.find((c) => d.key.startsWith('d:') && c.deliverables.some((x) => `d:${x.id}` === d.key));
-          // The course shows as a small dot, not a tinted box: colour labels, it doesn't shout.
-          const dot = course ? DOT[courseColor(course.id, courses)] : 'bg-ink-muted';
-          return (
-            <li key={d.key} className="flex items-center gap-3 rounded-control bg-paper-sunk px-3 py-2.5">
-              <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
-              <span className="min-w-0 flex-1 font-semibold text-ink">{d.title}</span>
-              <span className="nums shrink-0 text-sm text-ink-muted">{formatTime(d.due, tz)}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}

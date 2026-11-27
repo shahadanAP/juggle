@@ -81,8 +81,11 @@ describe('Today card', () => {
     const list = screen.getByRole('list', { name: "Today's plan" });
     expect(list).toHaveTextContent('FNCE midterm prep');
     expect(list).toHaveTextContent('Shift · est.');
-    expect(screen.getByRole('heading', { name: 'Due tomorrow' })).toBeInTheDocument();
-    expect(screen.getByText(/FNCE 341 Midterm/)).toBeInTheDocument();
+    // Deadlines show as countdown tiles; tomorrow's gets the "Tomorrow" pill.
+    const due = screen.getByRole('region', { name: 'Due soon' });
+    expect(due).toHaveTextContent('Tomorrow');
+    expect(due).toHaveTextContent('Midterm');
+    expect(due).toHaveTextContent('FNCE 341');
     expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
   });
 
