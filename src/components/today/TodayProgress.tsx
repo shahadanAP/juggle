@@ -1,8 +1,16 @@
-import { formatHours, hoursBetween } from '../../lib/format';
+import { formatHours, formatTime, formatTimeRange, hoursBetween } from '../../lib/format';
 import type { PlanBlock } from '../../types';
 import type { CheckInAnswer } from './todayModel';
 
 type Status = 'done' | 'partly' | 'not_done' | 'now' | 'ahead' | 'unanswered';
+const WORD: Record<Status, string> = {
+  done: 'Done',
+  partly: 'Partly done',
+  not_done: 'Not done',
+  now: 'On now',
+  ahead: 'Coming up',
+  unanswered: 'Not checked in yet',
+};
 
 function statusOf(block: PlanBlock, answer: CheckInAnswer | undefined, now: number): Status {
   if (block.done) return 'done';
@@ -12,7 +20,7 @@ function statusOf(block: PlanBlock, answer: CheckInAnswer | undefined, now: numb
   if (answer === 'partly') return 'partly';
   if (answer === 'not_done') return 'not_done';
   if (Date.parse(block.end) <= now) return 'unanswered';
-  return 'now';
+  return Date.parse(block.start) <= now ? 'now' : 'ahead';
 }
 
 const SHARE: Record<Status, number> = { done: 1, partly: 0.5, not_done: 0, now: 0, ahead: 0, unanswered: 0 };
@@ -21,7 +29,17 @@ const SHARE: Record<Status, number> = { done: 1, partly: 0.5, not_done: 0, now: 
  * Today's study in one view: the share of planned study time done, and a time axis from the first block's
  * start to the last one's end with each block at its real time. Blocks fill as work is done.
  */
-export function TodayProgress({ blocks, answers, now }: { blocks: PlanBlock[]; answers: Record<string, CheckInAnswer>; now: string }) {
+export function TodayProgress({
+  blocks,
+  answers,
+  now,
+  tz,
+}: {
+  blocks: PlanBlock[];
+  answers: Record<string, CheckInAnswer>;
+  now: string;
+  tz: string;
+}) {
   if (blocks.length === 0) return null;
   const nowMs = Date.parse(now);
   const segments = [...blocks]
@@ -50,16 +68,26 @@ export function TodayProgress({ blocks, answers, now }: { blocks: PlanBlock[]; a
         </span>
       </p>
       <ol aria-label={summary} className="relative mt-3 h-3 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-line">
-        {segments.map(({ block, hours, doneHours }) => (
-          <li
-            key={block.id}
-            style={{ left: `${pos(block.start)}%`, width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))` }}
-            className="absolute inset-y-0 overflow-hidden rounded-[4px] bg-line"
-          >
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(doneHours / hours) * 100}%` }} />
-          </li>
-        ))}
+        {segments.map(({ block, status, hours, doneHours }) => {
+          const label = `${block.title} · ${formatTimeRange(block.start, block.end, tz)} · ${WORD[status]}`;
+          return (
+            <li
+              key={block.id}
+              tabIndex={0}
+              title={label}
+              aria-label={label}
+              style={{ left: `${pos(block.start)}%`, width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))` }}
+              className="absolute inset-y-0 overflow-hidden rounded-[4px] bg-line outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+            >
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(doneHours / hours) * 100}%` }} />
+            </li>
+          );
+        })}
       </ol>
+      <p className="nums mt-1.5 flex justify-between text-xs text-ink-muted" aria-hidden="true">
+        <span>{formatTime(segments[0].block.start, tz)}</span>
+        <span>{formatTime(segments[segments.length - 1].block.end, tz)}</span>
+      </p>
     </section>
   );
 }
