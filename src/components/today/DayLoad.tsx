@@ -17,7 +17,7 @@ import { useWidth } from './useWidth';
 export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; date: ISODate; now: string; tz: string; courses: Course[] }) {
   const [chart, width] = useWidth(NARROWEST);
   if (items.length === 0) return null;
-  const hours = hourlyLoad(items, date, tz);
+  const hours = hourlyLoad(items, date, tz, now);
   const totals = loadTotals(hours);
   const kinds = LOAD_KINDS.filter((k) => totals[k] > 0);
   const booked = kinds.reduce((sum, k) => sum + totals[k], 0);
@@ -41,11 +41,11 @@ export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; 
       <div className="relative">
         <DayBars hours={hours} spans={spans} tz={tz} label={summary} />
         <DayFree gaps={freeGaps(items, from, to)} from={from} to={to} />
-        {nowAt > 0 && nowAt < 1 ? (
-          <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1.5 border-l-2 border-dashed border-ink" style={{ left: `${nowAt * 100}%` }} />
+        {nowAt >= 0 && nowAt <= 1 ? (
+          <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -bottom-2 z-10 border-l-2 border-dashed border-ink" style={{ left: `${nowAt * 100}%` }} />
         ) : null}
       </div>
-      <DayTicks hours={hours} tz={tz} />
+      <DayTicks hours={hours} now={now} nowAt={nowAt} tz={tz} width={width} />
     </section>
   );
 }

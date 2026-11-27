@@ -37,6 +37,11 @@ describe('DayLoad', () => {
     expect(screen.getByText('6.5 h')).toBeInTheDocument(); // 10:30 am to 5 pm
   });
 
+  it('shows the current time on the chart', () => {
+    view(items);
+    expect(screen.getByText('Now 3 pm')).toBeInTheDocument();
+  });
+
   it('renders nothing on an empty day', () => {
     const { container } = view([]);
     expect(container).toBeEmptyDOMElement();
