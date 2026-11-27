@@ -7,13 +7,14 @@ import type { Course, ISODate, UserState } from '../../types';
 import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
-import { BLOCK_ICON, ITEM_ICON, PROTECTED_STRIPES, blockCourse, classCourse } from '../week/itemStyle';
+import { ITEM_ICON, PROTECTED_STRIPES, blockCourse, classCourse } from '../week/itemStyle';
 import { changeFor, rememberChange } from '../week/rebalanceChanges';
 import { tzOf, type WeekItem } from '../week/weekModel';
 import { describeChange, itemKindLabel, rebalanceErrorMessage } from '../week/weekText';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
+import { shortTitle } from './nextUpText';
 import { TodayBoundary } from './TodayBoundary';
 import {
   addDays,
@@ -172,7 +173,7 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
-        <DayList items={items} tz={tz} now={now} answers={answers} courses={input.courses} />
+        <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
 
         {schedule === null ? (
           <p className="mt-2 text-sm text-ink-soft">
@@ -272,12 +273,15 @@ function statusWord(item: WeekItem, answers: Record<string, CheckInAnswer>): str
 
 function DayList({
   items,
+  skipId,
   tz,
   now,
   answers,
   courses,
 }: {
   items: WeekItem[];
+  /** The item already shown large in the blue band. */
+  skipId: string | undefined;
   tz: string;
   now: string;
   answers: Record<string, CheckInAnswer>;
@@ -292,84 +296,61 @@ function DayList({
       </p>
     );
   }
-  // What's on now and next first; the rest of the day is one tap away.
-  const ahead = items.filter((i) => Date.parse(i.end) > Date.parse(now));
+  // Only what's still ahead (minus the one already up top); the whole day is one tap away.
+  const ahead = items.filter((i) => Date.parse(i.end) > Date.parse(now) && i.id !== skipId);
   const visible = showAll ? items : ahead.slice(0, SHOW_FIRST);
   return (
     <>
-      {visible.length === 0 ? (
-        <p className="text-sm text-ink-soft">Nothing more planned today.</p>
-      ) : (
-        <ul aria-label="Today's plan" className="space-y-2">
-          {visible.map((item) => (
-            <DayRow key={item.id} item={item} tz={tz} now={now} status={statusWord(item, answers)} courses={courses} />
-          ))}
-        </ul>
-      )}
-      {items.length > ahead.length || ahead.length > SHOW_FIRST ? (
+      {visible.length > 0 ? (
+        <>
+          <h3 className="meta mb-2 text-ink-muted">{showAll ? 'All of today' : 'Later today'}</h3>
+          <ul aria-label="Today's plan" className="space-y-1.5">
+            {visible.map((item) => (
+              <DayRow key={item.id} item={item} tz={tz} now={now} status={statusWord(item, answers)} courses={courses} />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {items.length > visible.length || showAll ? (
         <Button variant="ghost" size="sm" className="mt-1 -ml-3.5" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show what is next' : `Show the whole day (${items.length})`}
+          {showAll ? 'Show less' : `Whole day (${items.length})`}
         </Button>
       ) : null}
     </>
   );
 }
 
-/** One thing on today's plan: study blocks in their course colour, everything else neutral with its own icon. */
+/**
+ * One line per thing: time, a course-colour stripe, and the task. The course code sits in a small chip
+ * and is never repeated in the title; non-study items say what they are (shift, class) in one word.
+ */
 function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string; now: string; status: string | null; courses: Course[] }) {
   const past = Date.parse(item.end) <= Date.parse(now);
   const live = !past && Date.parse(item.start) <= Date.parse(now);
   const course = item.kind === 'block' ? blockCourse(item.block, courses) : classCourse(item, courses);
   const isBlock = item.kind === 'block';
-  // Past items fade to plain paper (not opacity, so their text keeps its contrast).
-  const surface = past
-    ? `border border-line bg-paper ${isBlock ? `border-l-4 ${course ? course.cls.stripe : 'border-l-brand-200'}` : ''}`
-    : isBlock
-    ? course
-      ? `border-l-4 ${course.cls.stripe} ${course.cls.fill}`
-      : 'border-l-4 border-l-brand-700 bg-brand-50'
-    : item.kind === 'protected'
-      ? 'border border-line bg-paper-sunk'
-      : 'border border-line bg-paper-raised';
-  const icon = isBlock ? (course ? null : BLOCK_ICON[item.block.kind]) : ITEM_ICON[item.kind];
+  const stripe = isBlock ? (course ? course.cls.stripe : 'border-l-brand-700') : 'border-l-line-strong';
+  const icon = isBlock ? null : ITEM_ICON[item.kind];
 
   return (
     <li
       data-kind={item.kind}
-      className={`flex items-center gap-3 rounded-control px-3 py-2.5 ${surface} ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
+      className={`flex items-center gap-3 rounded-control border-l-4 bg-paper px-3 py-2 ${stripe} ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
       style={item.kind === 'protected' ? { backgroundImage: PROTECTED_STRIPES } : undefined}
     >
-      <span className="nums w-[5.5rem] shrink-0 text-sm font-medium text-ink-soft sm:w-28">
-        {formatTimeRange(item.start, item.end, tz)}
+      <span className="nums w-[5.25rem] shrink-0 text-sm text-ink-muted sm:w-28">{formatTimeRange(item.start, item.end, tz)}</span>
+      {icon ? <Icon name={icon} size={16} className="shrink-0 text-ink-muted" /> : null}
+      <span className={`min-w-0 flex-1 truncate font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
+        {shortTitle(item, course?.course.code)}
+        {isBlock ? null : <span className="font-normal text-ink-muted"> · {itemKindLabel(item)}{item.kind === 'shift' && item.projected ? ' · est.' : ''}</span>}
       </span>
-      {icon ? (
-        <span
-          aria-hidden="true"
-          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isBlock ? 'bg-paper-raised text-brand-700' : 'bg-paper-sunk text-ink-soft'}`}
-        >
-          <Icon name={icon} size={16} />
+      {course ? (
+        <span className={`hidden shrink-0 rounded-full px-2 py-px text-xs font-bold min-[400px]:inline ${course.cls.fill} ${course.cls.text}`}>
+          {course.course.code}
         </span>
       ) : null}
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          {isBlock && course ? (
-            <span className={`rounded-full bg-paper-raised/80 px-2 py-px text-xs font-bold ${course.cls.text}`}>{course.course.code}</span>
-          ) : null}
-          {item.kind === 'class' && course ? <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${course.cls.fill} ring-2 ring-current ${course.cls.text}`} /> : null}
-          <span className={`leading-snug font-semibold break-words ${past ? 'text-ink-soft' : 'text-ink'}`}>{item.title}</span>
-        </span>
-        <span className="mt-0.5 block text-xs text-ink-soft">
-          {itemKindLabel(item)}
-          {item.kind === 'shift' && item.projected ? ' · est.' : ''}
-          {live ? <span className="font-semibold text-brand-800"> · On now</span> : null}
-        </span>
-      </span>
       {status ? (
-        <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-            status === 'Done' ? 'bg-ok-bg text-ok' : 'bg-paper-raised text-ink-soft'
-          }`}
-        >
+        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${status === 'Done' ? 'bg-ok-bg text-ok' : 'bg-paper-sunk text-ink-soft'}`}>
           {status === 'Done' ? <Icon name="check" size={12} /> : null}
           <span className="sr-only">: </span>
           {status}
