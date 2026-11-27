@@ -38,6 +38,13 @@
   --color-load-work: var(--color-highlight);
   --color-load-work-edge: #a88400;
   --color-load-personal: var(--color-line-strong);
+  /* Applications and events: teal and plum, chosen to stay apart for colour-blind readers. */
+  --color-load-apply: #12a594;
+  --color-load-apply-soft: #d7f3ef;
+  --color-load-apply-ink: #0b5f55;
+  --color-load-event: #9d174d;
+  --color-load-event-soft: #fbe4ee;
+  --color-load-event-ink: #8a1546;
 
   /* Highlighter: the signature swipe and the logo */
   --color-highlight: #fde047;
