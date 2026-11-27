@@ -4,10 +4,10 @@ import type { WeekItem } from '../../week/weekModel';
 import { DayLoad } from '../DayLoad';
 
 const items: WeekItem[] = [
-  { kind: 'class', id: 'c', title: 'FNCE 341', detail: '', start: '2026-11-27T16:00:00Z', end: '2026-11-27T17:30:00Z' },
-  { kind: 'shift', id: 's', title: 'Cafe', projected: true, offCampus: true, start: '2026-11-28T00:00:00Z', end: '2026-11-28T04:00:00Z' },
+  { kind: 'class', id: 'c', title: 'FNCE 341', detail: '', start: '2026-10-27T15:00:00Z', end: '2026-10-27T16:30:00Z' },
+  { kind: 'shift', id: 's', title: 'Cafe', projected: true, offCampus: true, start: '2026-10-27T23:00:00Z', end: '2026-10-28T03:00:00Z' },
 ];
-const view = (list: WeekItem[]) => render(<DayLoad items={list} date="2026-11-27" now="2026-11-27T22:00:00Z" tz="America/Edmonton" courses={[]} />);
+const view = (list: WeekItem[]) => render(<DayLoad items={list} date="2026-10-27" now="2026-10-27T21:00:00Z" tz="America/Edmonton" courses={[]} />);
 
 afterEach(cleanup);
 
