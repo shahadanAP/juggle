@@ -7,13 +7,15 @@ import { DayFree } from './DayFree';
 import { daySpans, freeGaps, hourlyLoad, LOAD_KINDS, loadTotals } from './dayLoadModel';
 import { KIND_NAME } from './dayLoadStyle';
 import { DayTags } from './DayTags';
-import { layoutTags } from './dayTagLayout';
+import { layoutTags, NARROWEST } from './dayTagLayout';
+import { useWidth } from './useWidth';
 
 /**
  * How busy today is and with what: hours booked, then a bar for each hour of the day with a tag naming
  * the class, shift or study over it. The dashed line is now.
  */
 export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; date: ISODate; now: string; tz: string; courses: Course[] }) {
+  const [chart, width] = useWidth(NARROWEST);
   if (items.length === 0) return null;
   const hours = hourlyLoad(items, date, tz);
   const totals = loadTotals(hours);
@@ -23,12 +25,12 @@ export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; 
   // Study blocks are tagged by course code, which is short; the full title shows on the column and tag.
   const spans = daySpans(items, (i) => (i.kind === 'block' ? blockCourse(i.block, courses)?.course.code : undefined) ?? i.title);
   const from = Date.parse(hours[0].start);
-  const tags = layoutTags(spans, from, hours.length, (s) => `${KIND_NAME[s.kind]} · ${formatHours(hoursBetween(s.start, s.end))}`);
+  const tags = layoutTags(spans, from, hours.length, (s) => `${KIND_NAME[s.kind]} · ${formatHours(hoursBetween(s.start, s.end))}`, width);
   const to = from + hours.length * 3_600_000;
   const nowAt = (Date.parse(now) - from) / (to - from);
 
   return (
-    <section aria-labelledby="day-load-title" className="mb-6">
+    <section ref={chart} aria-labelledby="day-load-title" className="mb-6">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h3 id="day-load-title" className="meta text-ink-muted">Your day</h3>
         <p className="nums text-sm text-ink-muted">
