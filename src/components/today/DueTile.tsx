@@ -7,10 +7,10 @@ import { dayWord, dueName, thingCount, type DueDay } from './dueGroups';
 const SHOWN = 2;
 
 /** A calm tile for one later day: how far off it is, how many things, and their names. */
-export function DueTile({ day, courses, tz }: { day: DueDay; courses: Course[]; tz: string }) {
+export function DueTile({ day, courses, tz, wide = false }: { day: DueDay; courses: Course[]; tz: string; wide?: boolean }) {
   const hidden = day.items.length - SHOWN;
   return (
-    <li className="flex min-w-0 flex-col rounded-card border border-line bg-paper-raised p-3.5 last:odd:col-span-full sm:last:odd:col-span-1">
+    <li className={`flex min-w-0 flex-col rounded-card border border-line bg-paper-raised p-3.5 ${wide ? 'col-span-full sm:col-span-1' : ''}`}>
       <p className="flex items-baseline justify-between gap-2">
         {day.daysLeft <= 1 ? (
           <span className="font-display text-lg font-extrabold text-ink">{dayWord(day.daysLeft)}</span>
@@ -29,7 +29,7 @@ export function DueTile({ day, courses, tz }: { day: DueDay; courses: Course[]; 
             <li key={d.key} className="flex gap-2">
               <span aria-hidden="true" className={`mt-[7px] size-2 shrink-0 rounded-full ${course ? DOT[courseColor(course.id, courses)] : 'bg-ink-muted'}`} />
               <span className="min-w-0">
-                <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink">{title}</span>
+                <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-ink">{title}</span>
                 <span className="block text-[13px] text-ink-muted">{course?.code ?? 'Application'}</span>
               </span>
             </li>
