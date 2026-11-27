@@ -8,6 +8,10 @@ export function fakeReq(init: { method?: string; headers?: Record<string, string
     headers: init.headers ?? {},
     query: init.query ?? {},
     body: init.body,
+    // Raw-body readers (the Stripe webhook) iterate the request like a Node stream.
+    async *[Symbol.asyncIterator]() {
+      if (init.body !== undefined) yield Buffer.from(typeof init.body === 'string' ? init.body : JSON.stringify(init.body));
+    },
   } as unknown as VercelRequest;
 }
 
