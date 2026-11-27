@@ -2,14 +2,9 @@ import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { ButtonLink, Icon } from '../ui';
 import { CATEGORY } from '../week/category';
-import { spanText, type Run } from './dayPlan';
+import { spanText, unanswered, type Run } from './dayPlan';
 import { runText } from './runText';
 import type { CheckInAnswer } from './todayModel';
-
-/** Blocks in a run that have started and have no answer yet (an unanswered block is never assumed done). */
-export function unanswered(run: Run, answers: Record<string, CheckInAnswer>, now: string): number {
-  return run.items.filter((i) => i.kind === 'block' && !i.block.done && !answers[i.block.id] && Date.parse(i.start) <= Date.parse(now)).length;
-}
 
 /** How a run went, from check-ins only: "Done", "2 of 3 done", or nothing yet. */
 function answeredText(run: Run, answers: Record<string, CheckInAnswer>): string | null {

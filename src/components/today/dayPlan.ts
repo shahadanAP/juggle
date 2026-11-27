@@ -99,3 +99,13 @@ export function spanText(ms: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
+
+/** Stroke length to leave empty for a fraction of a ring with circumference `c`. */
+export function ringOffset(fraction: number, c: number): number {
+  return c * (1 - Math.min(1, Math.max(0, fraction)));
+}
+
+/** Blocks in a run that have started and have no answer yet (an unanswered block is never assumed done). */
+export function unanswered(run: Run, answers: Record<string, CheckInAnswer>, now: string): number {
+  return run.items.filter((i) => i.kind === 'block' && !i.block.done && !answers[i.block.id] && Date.parse(i.start) <= Date.parse(now)).length;
+}

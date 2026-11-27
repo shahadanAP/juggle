@@ -1,9 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-
-/** Stroke length to leave empty for a fraction of a ring with circumference `c`. */
-export function ringOffset(fraction: number, c: number): number {
-  return c * (1 - Math.min(1, Math.max(0, fraction)));
-}
+import { ringOffset } from './dayPlan';
 
 /**
  * A ring that fills to `fraction` (at empty, a dot marks where it starts, so it reads as a gauge), on the indigo band: yellow on a faint white track. It fills in

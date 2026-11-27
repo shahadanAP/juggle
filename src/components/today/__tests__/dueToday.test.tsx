@@ -4,7 +4,7 @@ import type { PlanBlock, ScheduleResult } from '../../../types';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
 import { DueToday } from '../DueToday';
 import { timeLeft } from '../dueText';
-import { ringOffset } from '../ProgressRing';
+import { ringOffset } from '../dayPlan';
 import { TodaySkeleton } from '../TodaySkeleton';
 
 beforeEach(() => {

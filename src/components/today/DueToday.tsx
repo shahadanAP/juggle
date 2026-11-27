@@ -1,18 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { formatDate, formatTime, toLocalDate } from '../../lib/format';
 import type { PlannerInput, ScheduleResult } from '../../types';
 import { ButtonLink, Icon } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { DayDone } from './DayDone';
 import { DayRibbon } from './DayRibbon';
-import { dayRange, focusIndex, mergeRuns, studyProgress } from './dayPlan';
+import { dayRange, focusIndex, mergeRuns, studyProgress, unanswered } from './dayPlan';
 import { dueDetail } from './dueDetails';
 import { duePrep } from './duePrep';
 import { DuePicker } from './DuePicker';
 import { DueSheet } from './DueSheet';
 import { DueTiles } from './DueTiles';
 import { NextLater } from './NextLater';
-import { NowCard, unanswered } from './NowCard';
+import { NowCard } from './NowCard';
 import { TodayBanner } from './TodayBanner';
 import { answersFor, blocksOn, dueOn, itemsOn } from './todayModel';
 import { useNow } from './useNow';
@@ -32,9 +32,9 @@ export function DueToday({ input, schedule }: { input: PlannerInput; schedule: S
   const now = useNow();
   const today = toLocalDate(now, tz);
   const items = dueOn(input, today);
-  const answers = useMemo(() => answersFor(input, today), [input, today]);
+  const answers = answersFor(input, today);
   // Classes, shifts, study and events. Protected time is yours, so it isn't planned work.
-  const runs = useMemo(() => mergeRuns(itemsOn(input, schedule, today).filter((i) => i.kind !== 'protected')), [input, schedule, today]);
+  const runs = mergeRuns(itemsOn(input, schedule, today).filter((i) => i.kind !== 'protected'));
   const range = dayRange(runs, today, tz, now);
   const progress = studyProgress(blocksOn(schedule, today, tz), answers);
   const details = items.map((d) => dueDetail(d, input, schedule, now));
