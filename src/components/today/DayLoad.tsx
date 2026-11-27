@@ -25,7 +25,20 @@ export function DayLoad({ items, date, tz }: { items: WeekItem[]; date: ISODate;
 
   return (
     <section aria-labelledby="day-load-title" className="mb-6">
-      <h3 id="day-load-title" className="meta text-ink-muted">Your day</h3>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id="day-load-title" className="meta text-ink-muted">Your day</h3>
+        <p className="nums text-sm text-ink-muted">
+          <span className="font-semibold text-ink">{formatHours(booked)}</span> booked
+        </p>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-soft" aria-hidden="true">
+        {kinds.map((k) => (
+          <li key={k} className="inline-flex items-center gap-1.5">
+            <span className={`size-2.5 rounded-[3px] ${BG[k]}`} />
+            {NAME[k]} <span className="nums font-semibold text-ink">{formatHours(totals[k])}</span>
+          </li>
+        ))}
+      </ul>
       <div className="relative mt-3">
         <ol aria-label={summary} className="flex h-24 items-end gap-0.5 border-b border-line-strong">
           {hours.map((h) => {
