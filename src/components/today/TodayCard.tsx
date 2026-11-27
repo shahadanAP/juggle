@@ -5,6 +5,7 @@ import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
 import { HomeDay } from './HomeDay';
 import { WeeksStrip } from '../radar/WeeksStrip';
+import { weeksAhead } from '../radar/weeksAhead';
 import { DueSoon } from './DueSoon';
 import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, ButtonLink, Card, Icon } from '../ui';
@@ -49,6 +50,8 @@ function TodayView({ state }: { state: UserState }) {
   const [, refresh] = useState(0);
 
   const items = useMemo(() => itemsOn(input, schedule, today), [input, schedule, today]);
+  // The Radar below offers "See fixes" for overloaded weeks; then How you're doing doesn't repeat it.
+  const radarOverloaded = useMemo(() => weeksAhead(input).some((w) => w.status === 'red'), [input]);
 
   // The first day this student could have checked in on this device (a new plan is never nagged).
   const firstSeen = useMemo(() => readLocal<ISODate>(scope, 'today:firstSeen', today), [scope, today]);
@@ -117,12 +120,12 @@ function TodayView({ state }: { state: UserState }) {
         ) : null}
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
-        <WeeksStrip input={input} />
+        <WeeksStrip input={input} schedule={schedule} />
         <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
         <HomeDay input={input} items={items} date={today} now={now} tz={tz} courses={input.courses} />
 
         <DueSoon input={input} today={today} tz={tz} />
-        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
+        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
 
 
         {schedule === null ? (

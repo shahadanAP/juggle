@@ -47,10 +47,23 @@ function PrepBar({ p, tz }: { p: Projection; tz: string }) {
  * done and one bar for the next test. Everything else is behind "Details". Built from the student's own
  * check-ins; with none yet, nothing is said about pace.
  */
-export function InsightsCard({ input, schedule, now, tz }: { input: PlannerInput; schedule: ScheduleResult | null; now: string; tz: string }) {
+export function InsightsCard({
+  input,
+  schedule,
+  now,
+  tz,
+  offerFixes = true,
+}: {
+  input: PlannerInput;
+  schedule: ScheduleResult | null;
+  now: string;
+  tz: string;
+  /** False when the Crunch Radar below already offers "See fixes", so there is only one. */
+  offerFixes?: boolean;
+}) {
   const { follow, slip, projection, applications } = insights(input, schedule, now, tz);
   if (!follow && !projection && !applications) return null;
-  const fixes = projection && projection.missingHours > 0 && !projection.lastDay;
+  const fixes = offerFixes && projection && projection.missingHours > 0 && !projection.lastDay;
   const hasDetails = Boolean(projection || slip || applications);
   return (
     <section aria-labelledby="insights-title" className="mb-6 rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-5">
