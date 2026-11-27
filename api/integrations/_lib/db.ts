@@ -117,9 +117,38 @@ export async function saveUserState(userId: string, state: UserState): Promise<v
   );
 }
 
-export async function listUserStates(): Promise<Pick<UserStateRow, 'user_id' | 'state'>[]> {
-  const data = check(await getDb().from('user_state').select('user_id, state'));
-  return (data ?? []) as Pick<UserStateRow, 'user_id' | 'state'>[];
+export async function listUserStates(): Promise<UserStateRow[]> {
+  const data = check(await getDb().from('user_state').select('user_id, state, updated_at'));
+  return (data ?? []) as UserStateRow[];
+}
+
+export async function getUserStateRow(userId: string): Promise<UserStateRow | null> {
+  return check(
+    await getDb().from('user_state').select('user_id, state, updated_at').eq('user_id', userId).maybeSingle(),
+  ) as UserStateRow | null;
+}
+
+/**
+ * Saves the state only if nobody saved since `prevUpdatedAt` (optimistic concurrency), so a server
+ * job never overwrites a change the student just made. Returns true when the row was updated.
+ */
+export async function updateUserStateIfUnchanged(userId: string, state: unknown, prevUpdatedAt: string): Promise<boolean> {
+  const data = check(
+    await getDb()
+      .from('user_state')
+      .update({ state, updated_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('updated_at', prevUpdatedAt)
+      .select('user_id'),
+  ) as unknown[] | null;
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** The user's sign-in email, or null. Never log it. */
+export async function getUserEmail(userId: string): Promise<string | null> {
+  const { data, error } = await getDb().auth.admin.getUserById(userId);
+  if (error) throw new HttpError(500, 'Database error.');
+  return data?.user?.email ?? null;
 }
 
 export async function getSentKeys(userId: string): Promise<string[]> {
