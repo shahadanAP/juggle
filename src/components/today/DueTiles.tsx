@@ -24,7 +24,11 @@ function PrepMeter({ prep }: { prep: DuePrep }) {
 }
 
 /** One deadline as a compact tile: when (big), which course, what, the countdown and how ready it is. */
-function DueTile({ detail, prep, now, tz, onOpen }: { detail: DueDetail; prep: DuePrep; now: string; tz: string; onOpen: () => void }) {
+function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; prep: DuePrep; now: string; tz: string; row: boolean; onOpen: () => void }) {
+  // A lone deadline (and every tile in the desktop side column) reads across in one row.
+  const v = row
+    ? { box: 'min-h-[92px] p-3.5', across: 'inline', stacked: 'hidden' }
+    : { box: 'min-h-[124px] p-3 lg:min-h-[92px] lg:p-3.5', across: 'hidden lg:inline', stacked: 'lg:hidden' };
   const look = CATEGORY[GROUP_COLOR[detail.group]];
   const passed = Date.parse(detail.due.due) < Date.parse(now);
   const left = passed ? 'Passed' : timeLeft(detail.due.due, now);
@@ -34,21 +38,21 @@ function DueTile({ detail, prep, now, tz, onOpen }: { detail: DueDetail; prep: D
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`${detail.course ? `${detail.course.code} ` : ''}${detail.title}, due ${formatTime(detail.due.due, tz)}, ${left}`}
-      className="group flex h-full min-h-[124px] w-full flex-col rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-float motion-reduce:transition-none motion-reduce:hover:translate-y-0 lg:min-h-[92px] lg:p-3.5"
+      className={`group flex h-full w-full flex-col rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-float motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${v.box}`}
     >
       <span className="flex w-full items-center gap-1.5">
         <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full text-white ${look.solid}`}>
           <Icon name={detail.icon} size={11} />
         </span>
         <span className="truncate text-[11px] font-bold text-ink-soft">{detail.course?.code ?? 'Application'}</span>
-        <span className={`nums ml-auto hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold lg:inline ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
+        <span className={`nums ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${v.across} ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
       </span>
       <span className="mt-1.5 flex w-full items-baseline gap-2">
         <span className="nums font-display text-xl leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink">{formatTime(detail.due.due, tz)}</span>
-        <span className="hidden min-w-0 truncate text-sm font-semibold text-ink lg:inline">{detail.title}</span>
+        <span className={`min-w-0 truncate text-sm font-semibold text-ink ${v.across}`}>{detail.title}</span>
       </span>
-      <span className="mt-1 block w-full truncate text-[13px] font-semibold text-ink lg:hidden">{detail.title}</span>
-      <span className={`nums mt-1.5 w-fit rounded-full px-2 py-0.5 text-[11px] font-bold lg:hidden ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
+      <span className={`mt-1 w-full truncate text-[13px] font-semibold text-ink ${row ? 'hidden' : 'block lg:hidden'}`}>{detail.title}</span>
+      <span className={`nums mt-1.5 w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${v.stacked} ${passed ? 'bg-paper-sunk text-ink-soft' : 'bg-due-now text-due-now-ink'}`}>{left}</span>
       <span className="w-full">
         <PrepMeter prep={prep} />
       </span>
@@ -68,7 +72,7 @@ export function DueTiles({ details, preps, now, tz, onOpen }: { details: DueDeta
       <ul aria-label="Due today" className={`grid gap-2.5 ${cols} lg:grid-cols-1`}>
         {shown.map((d) => (
           <li key={d.due.key}>
-            <DueTile detail={d} prep={preps[details.indexOf(d)]} now={now} tz={tz} onOpen={() => onOpen(d.due.key)} />
+            <DueTile detail={d} prep={preps[details.indexOf(d)]} now={now} tz={tz} row={details.length === 1} onOpen={() => onOpen(d.due.key)} />
           </li>
         ))}
         {cut ? (
