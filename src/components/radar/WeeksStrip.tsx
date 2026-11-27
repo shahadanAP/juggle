@@ -48,11 +48,11 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
     >
       <div className={`px-4 py-4 sm:px-6 sm:py-5 ${head.alarm ? 'bg-over-bg' : 'bg-brand-50'}`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 id="weeks-strip-title" className="meta text-ink-soft">Your weeks ahead</h3>
-          <a href="#crunch-radar" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-brand-800">
+          <h2 id="weeks-strip-title" className="meta text-ink-soft">Your weeks ahead</h2>
+          <Link to="/radar" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-brand-800">
             All weeks
-            <Icon name="chevron-down" size={16} />
-          </a>
+            <Icon name="chevron-right" size={16} />
+          </Link>
         </div>
         <div className="mt-1 flex items-start gap-3">
           <span className={`grid size-11 shrink-0 place-items-center rounded-full text-white ${head.alarm ? 'bg-over' : 'bg-brand-700'}`}>
@@ -109,10 +109,10 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
         {head.fix ? (
           <>
             {head.fix.kind === 'overload' ? (
-              <a href="#crunch-radar" className={PRIMARY}>
+              <Link to={`/radar?week=${head.fix.weekStart}`} className={PRIMARY}>
                 <Icon name="bolt" size={18} />
                 See fixes
-              </a>
+              </Link>
             ) : (
               <Link to={`/message?week=${head.fix.weekStart}`} className={PRIMARY}>
                 <Icon name="message" size={18} />

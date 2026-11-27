@@ -46,7 +46,8 @@ describe('WeeksStrip', () => {
     expect(weeks[2]).toHaveAccessibleName(/^Week of Nov 2, overloaded/);
     // The headline counts overloaded weeks to the end of term, and mentions hours not placed yet.
     expect(screen.getByText('Week of Nov 2 looks overloaded')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See fixes' })).toHaveAttribute('href', '#crunch-radar');
+    expect(screen.getByRole('link', { name: 'See fixes' })).toHaveAttribute('href', '/radar?week=2026-11-02');
+    expect(screen.getByRole('link', { name: 'All weeks' })).toHaveAttribute('href', '/radar');
     expect(screen.getByText('1 week overloaded')).toBeInTheDocument();
     expect(screen.getByText(/6 h not placed yet/)).toBeInTheDocument();
   });

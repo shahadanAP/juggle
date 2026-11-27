@@ -231,14 +231,14 @@ describe('Today card', () => {
 });
 
 describe('Home', () => {
-  it('a Today failure leaves the radar working', async () => {
+  it('a Today failure still offers the radar', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(weekModel, 'itemsForWeek').mockImplementation(() => {
       throw new Error('broken');
     });
     renderWithPlan(<Home />, testInput(), plan());
     expect(await screen.findByText("Today didn't load")).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the Crunch Radar' })).toHaveAttribute('href', '/radar');
   });
 
   it('does not scroll Today out of view, and links to the weekly review only on Sundays', async () => {
