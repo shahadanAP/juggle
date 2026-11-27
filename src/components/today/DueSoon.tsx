@@ -13,28 +13,14 @@ const WIDE_COLUMNS = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 
  * The next few deadline days as tiles. Only the closest one can ask for attention (a full-width tile in a
  * warning colour, when it is within two days); several things due the same day share one tile.
  */
-export function DueSoon({
-  input,
-  today,
-  tz,
-  from = 0,
-  title = 'Due soon',
-}: {
-  input: PlannerInput;
-  today: ISODate;
-  tz: string;
-  /** Skip anything due in fewer than this many days (1 leaves today's out). */
-  from?: number;
-  title?: string;
-}) {
-  const due = dueWithin(input, today, DAYS_AHEAD).filter((d) => d.daysLeft >= from);
-  const days = groupByDay(due).slice(0, DAYS_SHOWN);
+export function DueSoon({ input, today, tz }: { input: PlannerInput; today: ISODate; tz: string }) {
+  const days = groupByDay(dueWithin(input, today, DAYS_AHEAD)).slice(0, DAYS_SHOWN);
   if (days.length === 0) return null;
   const alert = isClose(days[0].daysLeft);
   const calm = days.length - (alert ? 1 : 0);
   return (
     <section aria-labelledby="due-soon-title" className="mb-6">
-      <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">{title}</h3>
+      <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">Due soon</h3>
       <ul className={`grid grid-cols-2 gap-2.5 ${WIDE_COLUMNS[calm]}`}>
         {days.map((day, i) =>
           i === 0 && alert ? (
