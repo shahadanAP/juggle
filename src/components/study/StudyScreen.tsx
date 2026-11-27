@@ -1,0 +1,78 @@
+import { useMemo, useState } from 'react';
+import { useApp } from '../../lib/appState';
+import { nowIso } from '../../lib/format';
+import { getStudyMethod, setStudyMethod } from '../../lib/studyPrefs';
+import { STUDY_RULES, type StudyMethodId } from '../../logic';
+import type { ScheduleResult, UserState } from '../../types';
+import { PlanChangeNotice } from '../pipeline/PlanGate';
+import { rebuildPlan } from '../pipeline/planRebuild';
+import { Banner, Button, ButtonLink, Card } from '../ui';
+import { BrandHeader } from '../ui/BrandHeader';
+import { tzOf } from '../week/weekModel';
+import { MethodPicker } from './MethodPicker';
+import { MethodPreview } from './MethodPreview';
+import { methodInfo } from './methods';
+import { weekShape } from './shape';
+
+/** Choose a study method, see what it does to the week, and use it. Always undoable. */
+export function StudyScreen({ state }: { state: UserState }) {
+  const { mode, user, canUndo, setSchedule } = useApp();
+  const { input, schedule } = state;
+  const tz = tzOf(input);
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  const [current, setCurrent] = useState<StudyMethodId>(getStudyMethod);
+  const [chosen, setChosen] = useState<StudyMethodId>(current);
+  const [undo, setUndo] = useState<{ method: StudyMethodId; schedule: ScheduleResult } | null>(null);
+  const [now] = useState(nowIso);
+
+  // The plan as the chosen method would lay it out: everything not pinned, done or started is replanned.
+  const preview = useMemo(
+    () => (schedule && chosen !== current ? rebuildPlan(input, schedule, now, { release: (b) => !b.pinned, method: STUDY_RULES[chosen] }) : null),
+    [input, schedule, now, chosen, current],
+  );
+  const shown = preview?.schedule ?? schedule;
+
+  function apply() {
+    if (!schedule || !preview?.schedule) return;
+    setUndo({ method: current, schedule });
+    setStudyMethod(chosen, scope);
+    setSchedule(preview.schedule);
+    setCurrent(chosen);
+  }
+
+  function revert() {
+    if (!undo) return;
+    setStudyMethod(undo.method, scope);
+    setSchedule(undo.schedule);
+    setCurrent(undo.method);
+    setChosen(undo.method);
+    setUndo(null);
+  }
+
+  return (
+    <div className="space-y-6">
+      <BrandHeader kicker="Study style" title="Study your way" lead="Pick a method and Juggle shapes your sessions around it. Your deadlines, classes and shifts stay put." />
+      <PlanChangeNotice />
+      {undo ? (
+        <Banner tone="success" title={`Your plan now uses ${methodInfo(current).name}`} action={<Button size="sm" variant="secondary" onClick={revert}>Undo</Button>}>
+          Pinned, started and finished sessions didn&apos;t move.
+        </Banner>
+      ) : null}
+      <MethodPicker chosen={chosen} current={current} onChoose={setChosen} />
+      {schedule && shown ? (
+        <Card title={chosen === current ? 'Your next 7 days' : `Your next 7 days with ${methodInfo(chosen).name}`}>
+          <MethodPreview next={weekShape(shown, now, tz)} now={weekShape(schedule, now, tz)} tz={tz} />
+          {preview?.stale ? <p className="mt-3 text-sm text-ink-soft">Planning isn&apos;t available right now, so nothing would change.</p> : null}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {chosen !== current ? (
+              <Button onClick={apply} disabled={canUndo || !preview?.schedule || preview.stale}>Use {methodInfo(chosen).name}</Button>
+            ) : null}
+            <ButtonLink to="/week" variant="secondary">See your week</ButtonLink>
+          </div>
+        </Card>
+      ) : (
+        <Banner tone="info" title="No study plan yet">Open your week once so Juggle can plan it, then come back.</Banner>
+      )}
+    </div>
+  );
+}
