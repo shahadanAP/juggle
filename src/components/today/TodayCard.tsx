@@ -8,7 +8,6 @@ import { courseColor } from '../../lib/courseColor';
 import { DOT } from './courseDot';
 import { DayLoad } from './DayLoad';
 import { DueSoon } from './DueSoon';
-import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
 import { blockCourse, classCourse } from '../week/itemStyle';
 import { changeFor, rememberChange } from '../week/rebalanceChanges';
@@ -135,16 +134,14 @@ function TodayView({ state }: { state: UserState }) {
 
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* What's on now or next, read in one glance on a blue banner, with the one action that matters. */}
-      <div className="on-brand relative overflow-hidden bg-hero px-5 pt-5 pb-6 text-hero-ink sm:px-7 sm:pt-6 sm:pb-7">
-        {/* Soft circles for depth; decoration only. */}
-        <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-white/10" />
-        <span aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-20 size-40 rounded-full bg-brand-500/35" />
-        <div className="relative flex items-center justify-between gap-4">
-          <h2 id="today-title" className="meta text-hero-ink/85">
+      {/* What's on now or next, read in one glance, on the same ruled indigo band as Settings. */}
+      <div className="on-brand planner-rule-blue relative overflow-hidden bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
+        <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-highlight sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
+        <span aria-hidden="true" className="absolute right-28 bottom-8 hidden h-10 w-10 rounded-full border-[5px] border-white/30 sm:block" />
+        <div className="relative">
+          <h2 id="today-title" className="meta text-brand-100">
             Today, {formatDate(today, tz)}
           </h2>
-          <LogoMark size={32} tone="onBrand" animated={justSaved} className="hidden shrink-0 sm:block" />
         </div>
         <div className="relative">
           <NextUp item={next} now={now} tz={tz} courses={input.courses} />
@@ -154,7 +151,7 @@ function TodayView({ state }: { state: UserState }) {
             <button
               type="button"
               onClick={() => openForm()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-white px-5 font-semibold text-hero shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-brand-50 active:scale-[0.97]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-highlight px-5 font-semibold text-ink shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-highlight-soft active:scale-[0.97]"
             >
               <Icon name="check-circle" size={18} />
               {checkedIn ? 'Check in the rest' : 'Check in'}
@@ -162,7 +159,7 @@ function TodayView({ state }: { state: UserState }) {
           ) : null}
           <a
             href="#crunch-radar"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-hero-ink underline decoration-white/40 underline-offset-4 hover:decoration-white"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
           >
             Your weeks ahead
             <Icon name="arrow-right" size={16} className="rotate-90" />
