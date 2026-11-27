@@ -95,7 +95,6 @@ function TodayView({ state }: { state: UserState }) {
       {/* What's on now or next, read in one glance, on the same ruled indigo band as Settings. */}
       <div className="on-brand planner-rule-blue relative overflow-hidden bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
         <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-highlight sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
-        <span aria-hidden="true" className="absolute right-28 bottom-8 hidden h-10 w-10 rounded-full border-[5px] border-white/30 sm:block" />
         <div className="relative">
           <h2 id="today-title" className="meta text-brand-100">
             Today, {formatDate(today, tz)}
