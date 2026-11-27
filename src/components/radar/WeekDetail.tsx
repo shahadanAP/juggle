@@ -66,14 +66,6 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFi
         </p>
       ) : null}
 
-      {week.due.length > 0 ? (
-        <ul aria-label={`Due in week ${week.weekNumber}`} tabIndex={0} className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:overflow-visible">
-          {week.due.map((d) => <DueCard key={d.id} entry={d} sameDay={sameDay(d.date)} />)}
-        </ul>
-      ) : (
-        <p className="mt-4 text-center text-sm text-ink-muted">Nothing due this week.</p>
-      )}
-
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
         {onToggleFixes ? (
           <Button size="sm" variant={fixesOpen ? 'secondary' : 'primary'} onClick={onToggleFixes} aria-expanded={fixesOpen} aria-controls={panelId} icon={<Icon name="bolt" size={16} />}>
@@ -93,6 +85,14 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFi
         ) : null}
       </div>
       {onToggleFixes ? <div id={panelId}>{fixesOpen ? fixPanel : null}</div> : null}
+      {week.due.length > 0 ? (
+        <ul aria-label={`Due in week ${week.weekNumber}`} tabIndex={0} className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:overflow-visible">
+          {week.due.map((d) => <DueCard key={d.id} entry={d} sameDay={sameDay(d.date)} />)}
+        </ul>
+      ) : (
+        <p className="mt-4 text-center text-sm text-ink-muted">Nothing due this week.</p>
+      )}
+
     </section>
   );
 }
