@@ -95,6 +95,7 @@ export function DueToday({ state }: { state: UserState }) {
           selected={selected}
           onSelect={pick}
           onOpenPins={setOpenKeys}
+          answers={answers}
         />
       </section>
 

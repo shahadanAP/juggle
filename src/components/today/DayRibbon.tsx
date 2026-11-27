@@ -6,6 +6,7 @@ import { Icon } from '../ui';
 import { CATEGORY } from '../week/category';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
+import type { CheckInAnswer } from './todayModel';
 import { useWidth } from './useWidth';
 
 export interface RibbonPin {
@@ -64,6 +65,7 @@ export function DayRibbon({
   selected,
   onSelect,
   onOpenPins,
+  answers = {},
 }: {
   runs: Run[];
   range: { from: number; to: number };
@@ -74,6 +76,8 @@ export function DayRibbon({
   selected: number | null;
   onSelect: (index: number) => void;
   onOpenPins: (keys: string[]) => void;
+  /** Today's check-in answers: a block checked in as done gets a tick. */
+  answers?: Record<string, CheckInAnswer>;
 }) {
   const [measure, width] = useWidth(358);
   const track = useRef<HTMLDivElement>(null);
@@ -186,6 +190,9 @@ export function DayRibbon({
           const text = runText(run, courses, tz);
           const on = selected === i;
           const h = 100 / count;
+          const blocks = run.items.flatMap((it) => (it.kind === 'block' ? [it.block] : []));
+          const ticked = blocks.length > 0 && blocks.every((b) => b.done || answers[b.id] === 'done');
+          const name = `${runName(text)}${ticked ? ', done' : ''}`;
           return (
             <div
               key={run.key}
@@ -194,13 +201,14 @@ export function DayRibbon({
               }}
               role="option"
               aria-selected={on}
-              aria-label={runName(text)}
-              title={runName(text)}
+              aria-label={name}
+              title={name}
               tabIndex={on || (selected === null && i === 0) ? 0 : -1}
               onClick={() => onSelect(i)}
               style={{ left: `calc(${pct(start)} + 1px)`, width: `max(3px, calc(${pct(end - start)} - 2px))`, top: `calc(${h * lane[i]}% + 4px)`, height: `calc(${h}% - 8px)` }}
               className={`absolute flex items-center overflow-hidden rounded-[6px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${CATEGORY[run.category].solid} ${ON_SOLID[run.category]} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
             >
+              {ticked && px >= 16 ? <Icon name="check-circle" size={13} className="mr-1 shrink-0" /> : null}
               {px >= MIN_LABEL_PX ? (
                 <span aria-hidden="true" className="truncate text-[11px] leading-tight font-bold">
                   {run.category === 'class' ? (text.code ?? text.title) : text.title}
