@@ -23,12 +23,24 @@ describe('week grid model', () => {
     ]);
   });
 
-  it('cascades overlapping items: each later one is inset once per earlier item still going', () => {
-    const placed = placeDay([event('a', '15:00', '19:00'), event('b', '16:00', '18:00'), event('c', '17:00', '18:30'), event('d', '18:30', '19:00')], date, tz, 8, 20);
-    expect(placed.map((p) => [p.item.id, p.depth])).toEqual([['a', 0], ['b', 1], ['c', 2], ['d', 1]]);
+  it('puts near-simultaneous or mostly-overlapping items side by side, and cascades the rest', () => {
+    // Tue: a class 9:30 – 10:45, a fair 10 – 2 (starts 30 min in: side by side), a class 1 – 2:15
+    // (mostly inside the fair: side by side, reusing the free column), a late event 1:50 – 4 (cascaded).
+    const placed = placeDay(
+      [event('acct', '15:30', '16:45'), event('fair', '16:00', '20:00'), event('sgma', '19:00', '20:15'), event('late', '19:50', '22:00')],
+      date, tz, 8, 20,
+    );
+    const at = (id: string) => placed.find((p) => p.item.id === id)!;
+    expect([at('acct').col, at('fair').col, at('acct').cols]).toEqual([0, 1, 2]);
+    expect([at('sgma').col, at('sgma').depth]).toEqual([0, 0]);
+    expect(at('late').depth).toBe(1); // starts well into the others, overlapping only a little of it
     expect(cascadeBox(0)).toEqual({ left: 0, width: 100 });
     expect(cascadeBox(1)).toEqual({ left: 18, width: 82 });
     expect(cascadeBox(5)).toEqual({ left: 45, width: 55 });
+    expect(cascadeBox(0, 1, 2)).toEqual({ left: 50, width: 50 });
+    const third = cascadeBox(0, 2, 3); // three columns would be 33%: kept at 40% and overlapping
+    expect(third.width).toBe(40);
+    expect(third.left).toBeCloseTo(60);
   });
 
   it('merges back-to-back blocks of the same task into one run, and nothing else', () => {

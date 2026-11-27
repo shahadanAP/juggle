@@ -20,9 +20,17 @@ export interface Placed {
   height: number; // hours
   lane: number;
   lanes: number; // side-by-side lanes this stretch needs (for small previews)
-  /** Cascade depth: 0 sits flush left, each later overlapping run is inset one step further. */
+  /** Cascade depth: 0 sits flush left; a run that starts well after another is inset a step. */
   depth: number;
+  /** Side-by-side column within its group of near-simultaneous runs, and how many columns the group has. */
+  col: number;
+  cols: number;
 }
+
+/** Runs starting this close together sit side by side, not cascaded (hours). */
+const SIDE_BY_SIDE_START = 0.75;
+/** …as do runs that overlap more than this share of the shorter one. */
+const SIDE_BY_SIDE_OVERLAP = 0.5;
 
 /** Hours after local midnight of `date` (more than 24 for something ending the next day). */
 export function hourOn(date: ISODate, value: string, tz: string): number {
@@ -102,12 +110,16 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
       return { run, start, end };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end);
+  type Group = { cols: number; members: Placed[] };
   const placed: Placed[] = [];
-  let cluster: { p: Placed; end: number }[] = [];
+  let cluster: { p: Placed; start: number; end: number; group: Group }[] = [];
   let clusterEnd = -1;
   const close = () => {
     const lanes = Math.max(1, ...cluster.map((c) => c.p.lane + 1));
-    for (const c of cluster) c.p.lanes = lanes;
+    for (const c of cluster) {
+      c.p.lanes = lanes;
+      c.p.cols = c.group.cols;
+    }
     cluster = [];
   };
   for (const s of spans) {
@@ -115,21 +127,46 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
     const active = cluster.filter((c) => c.end > s.start);
     let lane = 0;
     while (active.some((c) => c.p.lane === lane)) lane++;
-    // Inset by how many earlier runs are still going (Google Calendar style).
-    const depth = active.length;
-    const p: Placed = { run: s.run, item: s.run.items[0], top: s.start - first, height: s.end - s.start, lane, lanes: 1, depth };
+    // Google Calendar's rule: near-simultaneous or mostly-overlapping runs share the width side by
+    // side; a run that starts well into another is cascaded on top of it instead.
+    const together = active.find((c) => {
+      const overlap = Math.min(c.end, s.end) - s.start;
+      return s.start - c.start <= SIDE_BY_SIDE_START || overlap > SIDE_BY_SIDE_OVERLAP * Math.min(c.end - c.start, s.end - s.start);
+    });
+    const p: Placed = { run: s.run, item: s.run.items[0], top: s.start - first, height: s.end - s.start, lane, lanes: 1, depth: 0, col: 0, cols: 1 };
+    let group: Group;
+    if (together) {
+      group = together.group;
+      p.depth = together.p.depth;
+      const taken = new Set(active.filter((c) => c.group === group).map((c) => c.p.col));
+      while (taken.has(p.col)) p.col++;
+      group.cols = Math.max(group.cols, p.col + 1);
+    } else {
+      group = { cols: 1, members: [] };
+      p.depth = active.length ? Math.max(...active.map((c) => c.p.depth)) + 1 : 0;
+    }
+    group.members.push(p);
     placed.push(p);
-    cluster.push({ p, end: s.end });
+    cluster.push({ p, start: s.start, end: s.end, group });
     clusterEnd = Math.max(clusterEnd, s.end);
   }
   close();
   return placed;
 }
 
-/** Left offset and width (in %) of a cascaded box: inset 18% per step, never narrower than 55%. */
-export function cascadeBox(depth: number): { left: number; width: number } {
-  const left = Math.min(depth * 18, 45);
-  return { left, width: 100 - left };
+/** Narrowest a side-by-side column may get (% of the day's width). */
+const MIN_COL = 40;
+
+/**
+ * Left offset and width (in %) of a box: inset 18% per cascade step (at most 45%), then the rest
+ * shared by its side-by-side columns, never narrower than 40% (columns overlap a little instead).
+ */
+export function cascadeBox(depth: number, col = 0, cols = 1): { left: number; width: number } {
+  const inset = Math.min(depth * 18, 45);
+  const room = 100 - inset;
+  const width = Math.max(room / cols, Math.min(MIN_COL, room));
+  const step = cols > 1 ? (room - width) / (cols - 1) : 0;
+  return { left: inset + col * step, width };
 }
 
 const hours = (item: WeekItem) => (ms(item.end) - ms(item.start)) / 3_600_000;
