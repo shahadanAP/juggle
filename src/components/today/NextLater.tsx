@@ -32,7 +32,7 @@ export function NextLater({
   return (
     <div className="grid grid-cols-2 gap-3">
       <button type="button" className={TILE} onClick={() => onPick(runs.indexOf(next))} aria-label={`Next: ${runName(t)}`}>
-        <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${CATEGORY[next.category].solid}`} />
+        <span aria-hidden="true" className={`absolute top-3.5 bottom-3.5 left-0 w-1 rounded-r-full ${CATEGORY[next.category].solid}`} />
         <span className="meta text-ink-muted">Next</span>
         <span className="nums mt-1 font-display text-lg leading-none font-extrabold text-ink">{formatTime(next.start, tz)}</span>
         <span className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold text-ink">{t.title}</span>

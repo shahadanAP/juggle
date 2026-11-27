@@ -35,7 +35,7 @@ export function NowCard({ run, now, tz, courses, answers }: { run: Run; now: str
 
   return (
     <article aria-live="polite" className="relative overflow-hidden rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-5">
-      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${look.solid}`} />
+      <span aria-hidden="true" className={`absolute top-4 bottom-4 left-0 w-1.5 rounded-r-full ${look.solid}`} />
       {/* Re-keyed by the parent on every pick, so it crossfades in. */}
       <div className="animate-[page-in_180ms_var(--ease-out)_backwards] pl-1.5 motion-reduce:animate-none">
         <p className={`meta flex items-center gap-1.5 ${onNow ? 'text-brand-800' : 'text-ink-muted'}`}>
@@ -44,7 +44,7 @@ export function NowCard({ run, now, tz, courses, answers }: { run: Run; now: str
         </p>
         <h2 className="mt-1.5 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl">{text.title}</h2>
         <p className="nums mt-1 text-sm text-ink-soft">
-          {[text.code && text.code !== text.title ? text.code : null, text.kind, text.time, text.length].filter(Boolean).join(' · ')}
+          {[text.code && text.code !== text.title ? text.code : null, text.title.toLowerCase().startsWith(text.kind.toLowerCase()) ? null : text.kind, text.time, text.length].filter(Boolean).join(' · ')}
           {sittings > 1 ? <span className="text-ink-muted"> · {sittings} sittings</span> : null}
         </p>
 
