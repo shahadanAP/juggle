@@ -24,7 +24,9 @@ const ON_SOLID: Record<Run['category'], string> = {
   personal: 'text-ink',
 };
 
-const MIN_LABEL_PX = 72;
+const MIN_LABEL_PX = 44;
+/** Time already gone: paper wash plus faint hatching, so it reads as past without colour alone. */
+const PAST_HATCH = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-ink) 9%, transparent) 0 1.5px, transparent 1.5px 6px)';
 const PIN_MERGE_PX = 26;
 
 /** "9 am", "noon", "3 pm". */
@@ -84,7 +86,8 @@ export function DayRibbon({
   const step = (width / (range.to - range.from)) * 3_600_000 >= 48 ? 1 : 3;
   const ticks: number[] = [];
   const firstTick = DateTime.fromMillis(range.from, { zone: tz });
-  for (let t = firstTick.plus({ hours: (step - (firstTick.hour % step)) % step }); t.toMillis() < range.to; t = t.plus({ hours: step })) ticks.push(t.toMillis());
+  // Every hour (wide) or every three hours from the start of the range (phone).
+  for (let t = firstTick; t.toMillis() < range.to; t = t.plus({ hours: step })) ticks.push(t.toMillis());
 
   function pickAt(clientX: number) {
     const box = track.current?.getBoundingClientRect();
@@ -123,7 +126,12 @@ export function DayRibbon({
   return (
     <div ref={measure} className="select-none">
       {/* Deadlines */}
-      <div className={`relative ${pins.length > 0 ? 'h-10' : 'h-3'}`} aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
+      <div className={`relative ${pins.length > 0 || nowPos !== null ? 'h-10' : 'h-3'}`} aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
+        {nowPos !== null ? (
+          <span aria-hidden="true" className="nums absolute bottom-1 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-paper" style={{ left: `clamp(18px, ${pct(nowPos)}, calc(100% - 18px))` }}>
+            Now
+          </span>
+        ) : null}
         {clusterPins(pins, range, width).map((c) => {
           const passed = c.pins.every((p) => Date.parse(p.due) < at);
           const name = c.pins.map((p) => p.name).join('; ');
@@ -136,7 +144,7 @@ export function DayRibbon({
               title={name}
               onClick={() => onOpenPins(c.pins.map((p) => p.key))}
               style={{ left: `clamp(24px, ${pct(c.at)}, calc(100% - 24px))` }}
-              className="group absolute bottom-0 flex h-11 min-w-11 -translate-x-1/2 flex-col items-center justify-end"
+              className="group absolute bottom-0 z-10 flex h-11 min-w-11 -translate-x-1/2 flex-col items-center justify-end"
             >
               <span className={`nums mb-0.5 text-[10px] leading-none font-bold whitespace-nowrap ${passed ? 'text-ink-muted' : 'text-due-now'}`}>
                 {formatTime(c.pins[0].due, tz)}
@@ -196,7 +204,7 @@ export function DayRibbon({
           );
         })}
         {nowPos !== null && nowPos > 0 ? (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-l-control bg-paper/55" style={{ width: pct(nowPos) }} />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-l-control bg-paper/50" style={{ width: pct(nowPos), backgroundImage: PAST_HATCH }} />
         ) : null}
         {nowPos !== null ? (
           <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1 z-30 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: pct(nowPos) }} />
@@ -208,18 +216,12 @@ export function DayRibbon({
       <div aria-hidden="true" className="relative mt-1 h-5">
         {ticks.map((t) => {
           const p = position(t, range);
-          if (nowPos !== null && Math.abs(p - nowPos) * width < 34) return null;
           return (
             <span key={t} className="nums absolute top-0.5 -translate-x-1/2 text-[10px] font-semibold whitespace-nowrap text-ink-muted" style={{ left: `clamp(12px, ${pct(p)}, calc(100% - 12px))` }}>
               {tickLabel(t, tz)}
             </span>
           );
         })}
-        {nowPos !== null ? (
-          <span className="nums absolute top-0 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-paper" style={{ left: `clamp(22px, ${pct(nowPos)}, calc(100% - 22px))` }}>
-            Now
-          </span>
-        ) : null}
       </div>
     </div>
   );
