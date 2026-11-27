@@ -80,9 +80,11 @@ export function DayRibbon({
   const { lane, count } = lanesOf(runs);
   const pct = (p: number) => `${(p * 100).toFixed(3)}%`;
 
+  // A label every hour when there is room for one, else every three hours.
+  const step = (width / (range.to - range.from)) * 3_600_000 >= 48 ? 1 : 3;
   const ticks: number[] = [];
   const firstTick = DateTime.fromMillis(range.from, { zone: tz });
-  for (let t = firstTick.plus({ hours: (3 - (firstTick.hour % 3)) % 3 }); t.toMillis() < range.to; t = t.plus({ hours: 3 })) ticks.push(t.toMillis());
+  for (let t = firstTick.plus({ hours: (step - (firstTick.hour % step)) % step }); t.toMillis() < range.to; t = t.plus({ hours: step })) ticks.push(t.toMillis());
 
   function pickAt(clientX: number) {
     const box = track.current?.getBoundingClientRect();
@@ -121,7 +123,7 @@ export function DayRibbon({
   return (
     <div ref={measure} className="select-none">
       {/* Deadlines */}
-      <div className="relative h-10" aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
+      <div className={`relative ${pins.length > 0 ? 'h-10' : 'h-3'}`} aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
         {clusterPins(pins, range, width).map((c) => {
           const passed = c.pins.every((p) => Date.parse(p.due) < at);
           const name = c.pins.map((p) => p.name).join('; ');
