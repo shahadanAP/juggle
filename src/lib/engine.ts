@@ -10,8 +10,9 @@
  * Call `await engineReady()` before the first call (AppProvider already does this).
  */
 import * as logic from '../logic';
+import { studyRules } from './studyPrefs';
 import * as playbooks from '../playbooks';
-import type { ISODateTime, PlanBlock, PlannerInput, ScheduleResult } from '../types';
+import type { ISODateTime, PlanBlock, PlannerInput, ScheduleResult, ChangeEvent } from '../types';
 
 export type { GoalTemplate, Issue } from '../playbooks/types';
 
@@ -111,7 +112,10 @@ export const weeklyCapacity = wrap('weeklyCapacity', logic.weeklyCapacity, none)
 export const computeWeeklyLoad = wrap('computeWeeklyLoad', logic.computeWeeklyLoad, () => mocks?.computeWeeklyLoad);
 export const buildScheduleSimple = wrap('buildScheduleSimple', logic.buildScheduleSimple, () => mocks?.buildScheduleSimple);
 export const buildSchedule = wrap('buildSchedule', logic.buildSchedule, () => mocks?.buildSchedule);
-export const rebalance = wrap('rebalance', logic.rebalance, () => mocks?.rebalance);
+const rebalanceWith = wrap('rebalance', logic.rebalance, () => mocks?.rebalance as typeof logic.rebalance | undefined);
+/** Replans after a change, in the student's study method. */
+export const rebalance = (...[input, current, change, now]: [PlannerInput, ScheduleResult, ChangeEvent, ISODateTime]) =>
+  rebalanceWith(input, current, change, now, studyRules());
 export const suggestFixes = wrap('suggestFixes', logic.suggestFixes, () => mocks?.suggestFixes);
 export const updatePace = wrap('updatePace', logic.updatePace, () => mocks?.updatePace);
 export const whatIf = wrap('whatIf', logic.whatIf, () => mocks?.whatIf);
@@ -125,7 +129,7 @@ export function buildPlanSchedule(
   opts: { from: ISODateTime; locked?: PlanBlock[] },
 ): ScheduleResult {
   try {
-    return logic.buildSchedule(input, opts);
+    return logic.buildSchedule(input, { method: studyRules(), ...opts });
   } catch (err) {
     if (!isNotImplemented(err)) throw err;
   }

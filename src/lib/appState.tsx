@@ -21,6 +21,7 @@ import {
 import { loadDemoInput } from './demo';
 import { buildPlanSchedule, engineReady, rebalance, reportPreviewUse } from './engine';
 import { nowIso } from './format';
+import { loadStudyMethod } from './studyPrefs';
 import { clearLocal, exportLocal } from './localData';
 import { deleteMyData, exportMyData, loadState, saveState, setTrackingEnabled, track } from './store';
 import { supabase } from './supabase';
@@ -198,9 +199,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // A Google Calendar sync belongs to one account: stop it when that account signs out or changes.
   const sessionUserId = store.session?.user.id ?? null;
   useEffect(() => cancelGoogleSync, [sessionUserId]);
+  // Each account keeps its own study method.
+  useEffect(() => loadStudyMethod(sessionUserId), [sessionUserId]);
 
   const startDemo = useCallback(async (): Promise<boolean> => {
     dispatch({ type: 'DEMO_LOADING' });
+    loadStudyMethod(null);
     try {
       const loaded = await loadDemoInput();
       if (!loaded) {
