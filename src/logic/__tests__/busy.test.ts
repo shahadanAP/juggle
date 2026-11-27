@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PlannerInput } from '../../types';
-import { busyTimes, overlaps } from '../busy';
-import { instantAt } from '../time';
-import { shift, student, ZONE } from './fixtures';
+import type { PlannerInput } from '../../types/index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { instantAt } from '../time.js';
+import { shift, student, ZONE } from './fixtures.js';
 
 /** True when any busy time covers part of the local hour starting at `time` on `date`. */
 function isBusy(input: PlannerInput, date: string, time: string): boolean {

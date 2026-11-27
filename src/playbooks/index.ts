@@ -14,19 +14,19 @@ import type {
   RecruitingPack,
   Retrospective,
   ScheduleResult,
-} from '../types';
+} from '../types/index.js';
 
-export type { GoalTemplate, Issue } from './types';
+export type { GoalTemplate, Issue } from './types.js';
 
 // ---------- Phase 1 ----------
 
-export { goalTemplates, defaultProfile, emptyPlannerInput, applyPlaybooks } from './setup';
-export { validateInput, workCapMessages } from './validate';
+export { goalTemplates, defaultProfile, emptyPlannerInput, applyPlaybooks } from './setup.js';
+export { validateInput, workCapMessages } from './validate.js';
 
 // ---------- Phase 2 ----------
 
-export { toICS } from './ics';
-export { planNotifications } from './notifications';
+export { toICS } from './ics.js';
+export { planNotifications } from './notifications.js';
 
 // ---------- Phase 3 (placeholders until Thu – Sat Nov 28) ----------
 

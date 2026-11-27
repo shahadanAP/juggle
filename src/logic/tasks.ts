@@ -1,5 +1,5 @@
 // Work items as the schedulers see them: a window, a deadline and a place in the queue.
-import type { GoalType, ISODate, PlanBlock, PlannerInput } from '../types';
+import type { GoalType, ISODate, PlanBlock, PlannerInput } from '../types/index.js';
 import { buildWorkItems, type WorkItem, type WorkKind } from './demand.js';
 import { addDays, instantAt, instantMs, zoneOf } from './time.js';
 

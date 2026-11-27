@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyRoutine, gymBlocks, readRoutine, type Routine } from '../habits';
-import { student } from './fixtures';
+import { applyRoutine, gymBlocks, readRoutine, type Routine } from '../habits.js';
+import { student } from './fixtures.js';
 
 const routine: Routine = { gymPerWeek: 3, gymTime: 'morning', studyTime: 'evening', applicationsPerWeek: 2 };
 

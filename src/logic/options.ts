@@ -1,5 +1,5 @@
 // Ranked ways to make room when work doesn't fit (PRD Appendix B step 6). Each says what it frees.
-import type { Course, GoalType, PlanBlock, PlannerInput, UnplacedItem, UnplacedOption } from '../types';
+import type { Course, GoalType, PlanBlock, PlannerInput, UnplacedItem, UnplacedOption } from '../types/index.js';
 import { shiftsInWeek } from './capacity.js';
 import type { SchedulerTask } from './tasks.js';
 import { addDays, deadlineText, elapsedHours, instantAt, instantMs, localDateOf, mondayOf, toIso, zoneOf } from './time.js';

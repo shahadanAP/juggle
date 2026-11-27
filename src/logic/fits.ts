@@ -1,5 +1,5 @@
 // Whether blocks already on the plan still work after a change.
-import type { PlanBlock, PlannerInput } from '../types';
+import type { PlanBlock, PlannerInput } from '../types/index.js';
 import { busyTimes, overlaps } from './busy.js';
 import { instantMs, localDateOf, zoneOf } from './time.js';
 

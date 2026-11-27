@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planNotifications } from '..';
-import type { PlannerInput } from '../../types';
-import { baseInput, course, deliverable, edm, week } from './fixture';
+import type { PlannerInput } from '../../types/index.js';
+import { baseInput, course, deliverable, edm, week } from './fixture.js';
 
 const quietInput = (over: Partial<PlannerInput> = {}) => baseInput(over);
 const run = (over: Partial<Parameters<typeof planNotifications>[0]>) =>

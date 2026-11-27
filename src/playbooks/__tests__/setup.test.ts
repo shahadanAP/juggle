@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyPlaybooks, defaultProfile, emptyPlannerInput, goalTemplates } from '..';
-import type { ApplicationTask, Goal } from '../../types';
-import { baseInput, edm } from './fixture';
+import type { ApplicationTask, Goal } from '../../types/index.js';
+import { baseInput, edm } from './fixture.js';
 
 const careerGoal: Goal = {
   id: 'g1',

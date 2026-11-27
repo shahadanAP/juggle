@@ -1,6 +1,6 @@
 // Learned pace (FR-10): each weekly review nudges the time estimate for each kind of work towards
 // what the student actually needed. P ← P × (0.7 + 0.3 × actual ÷ planned), kept between 0.6 and 1.8.
-import type { PaceKey, PlanBlock, PlannerInput, ScheduleResult, WeeklyReview } from '../types';
+import type { PaceKey, PlanBlock, PlannerInput, ScheduleResult, WeeklyReview } from '../types/index.js';
 import { elapsedHours, instantMs, localDateOf, mondayOf, roundH, zoneOf } from './time.js';
 
 const MIN_PACE = 0.6;

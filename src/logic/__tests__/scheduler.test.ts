@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Deliverable, PlanBlock, PlannerInput } from '../../types';
-import { busyTimes, overlaps } from '../busy';
-import { buildScheduleSimple } from '../index';
-import { instantMs, localDateOf } from '../time';
-import { course, deliverable, student, ZONE } from './fixtures';
+import type { Deliverable, PlanBlock, PlannerInput } from '../../types/index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { buildScheduleSimple } from '../index.js';
+import { instantMs, localDateOf } from '../time.js';
+import { course, deliverable, student, ZONE } from './fixtures.js';
 
 const FROM = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00
 

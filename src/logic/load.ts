@@ -1,5 +1,5 @@
 // Crunch Radar: how full each week of the term is.
-import type { ISODate, LoadStatus, PlannerInput, WeekLoad } from '../types';
+import type { ISODate, LoadStatus, PlannerInput, WeekLoad } from '../types/index.js';
 import { shiftsInWeek, weeklyCapacity, type WorkedShift } from './capacity.js';
 import { buildWorkItems, type WorkItem } from './demand.js';
 import { isBreakWeek, localDateOf, mondayOf, roundH, termWeeks, weekNumberOf, zoneOf } from './time.js';
