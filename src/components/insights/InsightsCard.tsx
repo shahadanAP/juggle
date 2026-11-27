@@ -87,11 +87,18 @@ export function InsightsCard({
           </summary>
           {projection ? (
             <div className="rounded-control bg-brand-50 p-3.5">
-              <PaceBars atPace={projection.atPaceHours} full={projection.doneHours + projection.plannedHours} needed={projection.doneHours + projection.plannedHours + projection.missingHours} />
-              <p className="mt-2.5 text-[13px] text-ink-soft">
+              {/* With nothing planned or done, bars of 0 h only repeat the sentence below. */}
+              {projection.doneHours + projection.plannedHours > 0 ? (
+                <PaceBars atPace={projection.atPaceHours} full={projection.doneHours + projection.plannedHours} needed={projection.doneHours + projection.plannedHours + projection.missingHours} />
+              ) : null}
+              <p className="mt-2.5 text-[13px] text-ink-soft first:mt-0">
                 {projection.missingHours > 0
                   ? projection.lastDay
-                    ? `${formatHours(projection.missingHours)} of prep didn't fit. With under a day to go, use the time that's planned.`
+                    ? projection.plannedHours > 0
+                      ? `${formatHours(projection.missingHours)} of prep didn't fit. With under a day to go, use the time that's planned.`
+                      : `${formatHours(projection.missingHours)} of prep didn't fit, and there's no free study time left before it. Go in with what you've done.`
+                    : projection.plannedHours === 0
+                      ? `Nothing is planned for it yet: ${formatHours(projection.missingHours)} of prep doesn't fit. See fixes on your week to make room.`
                     : `${formatHours(projection.missingHours)} of prep doesn't fit before it yet. See fixes on your week to make room.`
                   : follow && follow.rate < 0.95 && projection.atPaceHours !== null
                     ? `Doing every planned session gets you ${formatHours(projection.plannedHours - projection.atPaceHours)} more prep before it.`

@@ -31,6 +31,16 @@ describe('InsightsCard', () => {
     expect(screen.queryByRole('link', { name: /See fixes/ })).not.toBeInTheDocument();
   });
 
+  it('never advises using planned time when nothing is planned', () => {
+    const input = testInput();
+    input.courses[0].deliverables = [{ id: 'mid', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-22T18:00:00Z', weightPct: 30, status: 'scheduled' }];
+    const schedule = { blocks: [], unplaced: [{ taskId: 'prep:mid', title: 'Midterm prep', hours: 12.5, reason: '' }], options: [] };
+    render(<MemoryRouter><InsightsCard input={input} schedule={schedule} now="2026-10-21T20:00:00Z" tz="America/Edmonton" /></MemoryRouter>);
+    expect(screen.getByText(/no free study time left before it/)).toBeInTheDocument();
+    expect(screen.queryByText(/use the time that's planned/)).not.toBeInTheDocument();
+    expect(screen.queryByText('If you do every planned session')).not.toBeInTheDocument();
+  });
+
   it('shows nothing without check-ins, tests or an application goal', () => {
     const input = testInput();
     input.checkins = [];
