@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useApp } from '../../lib/appState';
 import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import type { Course } from '../../types';
+import { mergeIntoCourses, removeAdded } from '../imports/d2lModel';
 import { Banner, Button, Card, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CourseEditor } from './CourseEditor';
+import { D2lSetup } from './D2lSetup';
 import { courseIssuesForEditor, issuesAt, issuesWithin, sortBySeverity } from './issues';
-import { blankCourse, courseFromDraft, dayLabel, draftFromCourse, draftFromExtraction, formatHHMM, termHint } from './model';
+import { blankCourse, closeEditing, courseFromDraft, dayLabel, draftFromCourse, formatHHMM, termHint } from './model';
+import { OutlineList } from './OutlineList';
+import { useOutlines } from './outlineQueue';
 import { SyllabusImport } from './SyllabusImport';
 import type { StepProps } from './types';
 
@@ -16,20 +21,37 @@ function meetingSummary(course: Course): string {
     .join(', ');
 }
 
-/** Step 2: add courses from a syllabus (PDF or text) or by hand; each is checked in the confirm table first. */
+const focusEditor = () => setTimeout(() => document.getElementById('course-editor')?.querySelector<HTMLElement>('input')?.focus(), 0);
+
+/**
+ * Step 2: add courses from their syllabi (several PDFs at once, pasted text, or by hand), each
+ * checked in the confirm table first; then, optionally, pull every due date from the D2L calendar.
+ */
 export function CoursesStep({ draft, update, issues }: StepProps) {
+  const { mode, user } = useApp();
+  const outlines = useOutlines();
   const [removed, setRemoved] = useState<{ course: Course; index: number } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const tz = draft.profile.timezone;
   const editing = draft.editing;
+  const pending = draft.pending ?? [];
   const editingIndex = editing?.editingId ? draft.courses.findIndex((c) => c.id === editing.editingId) : -1;
+
+  // A syllabus that finished reading opened the table on its own: give it focus if nothing has it.
+  const lastKey = useRef(editing?.key ?? null);
+  useEffect(() => {
+    const key = editing?.key ?? null;
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    if (key && editing?.source === 'ai' && (document.activeElement === document.body || document.activeElement === null)) focusEditor();
+  }, [editing?.key, editing?.source]);
 
   const setEditing = (next: typeof editing) => update((d) => ({ ...d, editing: next }));
 
   function startManual() {
     setSaved(null);
     setEditing(blankCourse());
-    setTimeout(() => document.getElementById('course-editor')?.querySelector<HTMLElement>('input')?.focus(), 0);
+    focusEditor();
   }
 
   function save() {
@@ -39,10 +61,20 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
     update((d) => {
       const idx = editing.editingId ? d.courses.findIndex((c) => c.id === editing.editingId) : -1;
       const courses = idx >= 0 ? d.courses.map((c, i) => (i === idx ? course : c)) : [...d.courses, course];
-      return { ...d, courses, editing: null };
+      return closeEditing({ ...d, courses });
     });
-    setSaved(`${course.code} is saved with ${course.deliverables.length} graded ${course.deliverables.length === 1 ? 'item' : 'items'}.`);
+    outlines.settle(editing.key, `Saved as ${course.code}`);
+    const items = `${course.deliverables.length} graded ${course.deliverables.length === 1 ? 'item' : 'items'}`;
+    setSaved(`${course.code} is saved with ${items}.${pending.length > 0 ? ' The next syllabus is open below.' : ''}`);
     setRemoved(null);
+    if (pending.length > 0) focusEditor();
+  }
+
+  function discard() {
+    if (!editing) return;
+    update(closeEditing);
+    outlines.settle(editing.key, 'Discarded');
+    if (pending.length > 0) focusEditor();
   }
 
   function remove(index: number) {
@@ -66,6 +98,11 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
     editing && editingIndex >= 0 && editing.rows.length === draft.courses[editingIndex].deliverables.length
       ? courseIssuesForEditor(issues, editingIndex)
       : [];
+
+  const fromJob = editing ? outlines.jobs.find((j) => j.draftKey === editing.key) : undefined;
+  const context = [fromJob ? `From ${fromJob.name}` : null, pending.length > 0 ? `${pending.length} more to check after this one` : null]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="space-y-6">
@@ -104,6 +141,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
             {draft.courses.map((c, i) => {
               const courseIssues = sortBySeverity(issuesWithin(issues, `courses[${i}]`));
               const total = Math.round(c.deliverables.reduce((acc, d) => acc + d.weightPct, 0) * 10) / 10;
+              const noWeight = c.deliverables.filter((d) => d.weightPct === 0).length;
               const isEditing = editing?.editingId === c.id;
               const color = COURSE_CLASSES[courseColor(c.id, draft.courses)];
               return (
@@ -124,6 +162,14 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
                         {total}% · aiming for {c.targetBand}
                       </p>
                       <p className="text-sm text-ink-muted">{meetingSummary(c)}</p>
+                      {noWeight > 0 && !isEditing ? (
+                        <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-soft">
+                          <Icon name="info" size={16} className="mt-0.5 shrink-0 text-info" />
+                          <span>
+                            {noWeight === 1 ? '1 item has' : `${noWeight} items have`} no weight yet. Tap Edit to fill in weights from the outline.
+                          </span>
+                        </p>
+                      ) : null}
                     </div>
                     {isEditing ? (
                       <p className="text-sm font-medium text-ink-soft">Editing below</p>
@@ -155,33 +201,46 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
         )}
       </section>
 
+      {outlines.jobs.length > 1 ? <OutlineList queue={outlines} editingKey={editing?.key ?? null} waitingKeys={pending.map((p) => p.key)} /> : null}
+
       <section id="course-editor" aria-label={editing ? 'Course details' : 'Add a course'}>
         {editing ? (
           <CourseEditor
             key={editing.key}
             course={editing}
             issues={editorIssues}
+            context={context || undefined}
             onChange={(next) => setEditing(next)}
             onSave={save}
-            onDiscard={() => setEditing(null)}
+            onDiscard={discard}
           />
         ) : (
           <Card
             title={draft.courses.length ? 'Add another course' : 'Add a course'}
             headingLevel={3}
-            description="Upload the syllabus or paste it, and Juggle fills in the table for you to check. Or type it in yourself."
+            description="Upload your syllabi, several at once if you like, or paste one. Juggle fills in the table for you to check."
           >
-            <SyllabusImport
-              termHint={termHint(draft.term, tz)}
-              onExtracted={(x) => {
-                setSaved(null);
-                setEditing(draftFromExtraction(x, tz));
-              }}
-              onManual={startManual}
-            />
+            <SyllabusImport termHint={termHint(draft.term, tz)} queue={outlines} onManual={startManual} />
           </Card>
         )}
       </section>
+
+      {draft.courses.length > 0 ? (
+        <D2lSetup
+          courses={draft.courses}
+          tz={tz}
+          signedIn={mode === 'signedIn' && !!user}
+          locked={!!editing}
+          onAdd={(rows) => {
+            const merged = mergeIntoCourses(draft.courses, rows, tz);
+            update((d) => ({ ...d, courses: merged.courses }));
+            setSaved(null);
+            setRemoved(null);
+            return merged.added;
+          }}
+          onUndo={(added) => update((d) => ({ ...d, courses: removeAdded(d.courses, added) }))}
+        />
+      ) : null}
     </div>
   );
 }

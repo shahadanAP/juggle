@@ -11,7 +11,21 @@ import { CoursesStep } from './CoursesStep';
 import { GoalsStep } from './GoalsStep';
 import { placeIssues, sortBySeverity, type Issue } from './issues';
 import { LifeStep } from './LifeStep';
-import { STEP_COUNT, STEP_NAMES, clearDraft, createDraft, draftToInput, loadDraft, localIssues, saveDraft, type Draft } from './model';
+import {
+  STEP_COUNT,
+  STEP_NAMES,
+  clearDraft,
+  createDraft,
+  draftFromExtraction,
+  draftToInput,
+  loadDraft,
+  localIssues,
+  newKey,
+  queueCourseDraft,
+  saveDraft,
+  type Draft,
+} from './model';
+import { OutlineQueueContext, useOutlineQueue } from './outlineQueue';
 import { RecruitingStep } from './RecruitingStep';
 import { stepLook } from './stepLook';
 import { StepTrack } from './StepTrack';
@@ -23,7 +37,11 @@ warmUpPlaybooks();
 
 const STEPS: { component: ComponentType<StepProps>; title: string; lead: string }[] = [
   { component: GoalsStep, title: 'Your term and goals', lead: 'Start with your term dates, then pick what matters most this term.' },
-  { component: CoursesStep, title: 'Your courses', lead: "Add each course from its syllabus. You check every row before it's saved." },
+  {
+    component: CoursesStep,
+    title: 'Your courses and due dates',
+    lead: "Add your course outlines (you can pick several at once) and, if you use D2L, pull every due date from its calendar. You check everything before it's saved.",
+  },
   { component: WorkStep, title: 'Your work', lead: 'Your usual week of shifts. You can confirm real rosters week by week later.' },
   { component: LifeStep, title: 'Life outside class', lead: "Sleep, study hours and time that's off-limits to planning." },
   { component: RecruitingStep, title: 'Your applications', lead: 'Optional. Add internship applications you already know about.' },
@@ -120,6 +138,14 @@ export function OnboardingWizard() {
     if (build.status === 'error') setBuild({ status: 'idle' });
   };
 
+  // Syllabi are read one at a time here, so reading carries on if the student opens another step.
+  // Each result opens in the Courses step's confirm table (or waits behind the one open there).
+  const outlines = useOutlineQueue((x) => {
+    const key = newKey('course');
+    update((d) => queueCourseDraft(d, { ...draftFromExtraction(x, d.profile.timezone), key }));
+    return key;
+  });
+
   function goTo(target: number) {
     if (target < 0 || target >= STEP_COUNT) return;
     setBlockedNotice(false);
@@ -187,6 +213,7 @@ export function OnboardingWizard() {
   }
 
   function startOver() {
+    outlines.reset();
     clearDraft();
     const fresh = createDraft();
     lastStep.current = fresh.step;
@@ -314,7 +341,9 @@ export function OnboardingWizard() {
         </div>
         <p className="mt-2 mb-6 text-ink-soft">{STEPS[step].lead}</p>
         <div ref={stepBody}>
-          <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} />
+          <OutlineQueueContext.Provider value={outlines}>
+            <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} />
+          </OutlineQueueContext.Provider>
         </div>
       </section>
 
