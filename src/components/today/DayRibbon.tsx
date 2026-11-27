@@ -189,8 +189,7 @@ export function DayRibbon({
             >
               {px >= MIN_LABEL_PX ? (
                 <span aria-hidden="true" className="truncate text-[11px] leading-tight font-bold">
-                  {text.code && run.category !== 'class' ? `${text.code} · ` : ''}
-                  {run.category === 'class' ? text.code ?? text.title : text.title}
+                  {run.category === 'class' ? (text.code ?? text.title) : text.title}
                 </span>
               ) : null}
             </div>
