@@ -14,17 +14,17 @@ function words(hour: HourLoad, spans: DaySpan[]): string {
 /** One column per hour, filled by the minutes booked in it. Hover, focus or tap a column to read it. */
 export function DayBars({ hours, spans, tz, label }: { hours: HourLoad[]; spans: DaySpan[]; tz: string; label: string }) {
   return (
-    <ol aria-label={label} className="flex h-28 gap-[3px]">
+    <ol aria-label={label} className="flex h-28">
       {hours.map((h, i) => {
         const text = `${formatTimeRange(h.start, h.end, tz)} · ${words(h, spans)}`;
         const edge = i < 4 ? 'left-0' : i > hours.length - 5 ? 'right-0' : 'left-1/2 -translate-x-1/2';
         const kinds = (Object.keys(h.minutes) as (keyof HourLoad['minutes'])[]).filter((k) => h.minutes[k] > 0);
         return (
-          <li key={h.start} tabIndex={0} aria-label={text} className="group relative flex flex-1 justify-center outline-none">
-            {/* Capped, so columns stay slim on a wide screen. */}
-            <span className="flex h-full w-full max-w-7 flex-col-reverse gap-0.5 rounded-[5px] bg-paper-sunk group-focus-visible:ring-2 group-focus-visible:ring-brand-700">
+          <li key={h.start} tabIndex={0} aria-label={text} className="group relative flex-1 outline-none first:[&>span:first-child]:rounded-l-lg last:[&>span:first-child]:rounded-r-lg">
+            {/* Columns touch, so a longer activity reads as one solid block. */}
+            <span className="flex h-full flex-col-reverse overflow-hidden bg-paper-sunk group-focus-visible:ring-2 group-focus-visible:ring-brand-700 group-focus-visible:ring-inset">
               {kinds.map((k) => (
-                <span key={k} className={`shrink rounded-[5px] ${KIND_BG[k]}`} style={{ height: `${(h.minutes[k] / 60) * 100}%` }} />
+                <span key={k} className={`shrink ${KIND_BG[k]}`} style={{ height: `${(h.minutes[k] / 60) * 100}%` }} />
               ))}
             </span>
             <span aria-hidden="true" className={`pointer-events-none absolute bottom-full z-10 mb-1.5 hidden rounded-lg bg-ink px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block group-focus-visible:block ${edge}`}>
