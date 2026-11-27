@@ -22,13 +22,31 @@ function answeredText(run: Run, answers: Record<string, CheckInAnswer>): string 
 }
 
 /** The one thing in focus: what it is, when, how far along, and the one thing to do about it. */
-export function NowCard({ run, now, tz, courses, answers }: { run: Run; now: string; tz: string; courses: Course[]; answers: Record<string, CheckInAnswer> }) {
+export function NowCard({
+  run,
+  now,
+  tz,
+  courses,
+  answers,
+  isNext,
+  onBack,
+}: {
+  run: Run;
+  now: string;
+  tz: string;
+  courses: Course[];
+  answers: Record<string, CheckInAnswer>;
+  /** It's the first thing still ahead today (otherwise it is "later"). */
+  isNext: boolean;
+  /** Shown when something other than now was picked: back to what's on now. */
+  onBack?: () => void;
+}) {
   const at = Date.parse(now);
   const [start, end] = [Date.parse(run.start), Date.parse(run.end)];
   const text = runText(run, courses, tz);
   const look = CATEGORY[run.category];
   const onNow = start <= at && at < end;
-  const kicker = onNow ? 'On now' : start > at ? `Next · in ${spanText(start - at)}` : `Earlier · ended ${formatTime(run.end, tz)}`;
+  const kicker = onNow ? 'On now' : start > at ? `${isNext ? 'Next' : 'Later'} · in ${spanText(start - at)}` : `Earlier · ended ${formatTime(run.end, tz)}`;
   const open = unanswered(run, answers, now);
   const went = answeredText(run, answers);
   const sittings = run.items.length;
@@ -38,10 +56,18 @@ export function NowCard({ run, now, tz, courses, answers }: { run: Run; now: str
       <span aria-hidden="true" className={`absolute top-4 bottom-4 left-0 w-1.5 rounded-r-full ${look.solid}`} />
       {/* Re-keyed by the parent on every pick, so it crossfades in. */}
       <div className="animate-[page-in_180ms_var(--ease-out)_backwards] pl-1.5 motion-reduce:animate-none">
-        <p className={`meta flex items-center gap-1.5 ${onNow ? 'text-brand-800' : 'text-ink-muted'}`}>
-          {onNow ? <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-brand-700 motion-reduce:animate-none" /> : null}
-          {kicker}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className={`meta flex items-center gap-1.5 ${onNow ? 'text-brand-800' : 'text-ink-muted'}`}>
+            {onNow ? <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-brand-700 motion-reduce:animate-none" /> : null}
+            {kicker}
+          </p>
+          {onBack ? (
+            <button type="button" onClick={onBack} className="-my-3 -mr-2 inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm font-semibold text-brand-800 hover:bg-brand-50">
+              <Icon name="arrow-left" size={14} />
+              Back to now
+            </button>
+          ) : null}
+        </div>
         <h2 className="mt-1.5 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl">{text.title}</h2>
         <p className="nums mt-1 text-sm text-ink-soft">
           {[text.code && text.code !== text.title ? text.code : null, text.title.toLowerCase().startsWith(text.kind.toLowerCase()) ? null : text.kind, text.time, text.length].filter(Boolean).join(' · ')}

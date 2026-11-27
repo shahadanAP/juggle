@@ -71,7 +71,16 @@ export function DueToday({ input, schedule }: { input: PlannerInput; schedule: S
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
         <div className="space-y-3">
           {selected !== null ? (
-            <NowCard key={runs[selected].key} run={runs[selected]} now={now} tz={tz} courses={input.courses} answers={answers} />
+            <NowCard
+              key={runs[selected].key}
+              run={runs[selected]}
+              now={now}
+              tz={tz}
+              courses={input.courses}
+              answers={answers}
+              isNext={selected === runs.findIndex((r) => Date.parse(r.start) > Date.parse(now))}
+              onBack={anchor !== null && selected !== anchor ? () => setPicked(null) : undefined}
+            />
           ) : (
             <DayDone planned={runs.length > 0} allDone={progress.total > 0 && progress.fraction >= 1} toCheckIn={toCheckIn} />
           )}
