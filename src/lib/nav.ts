@@ -17,6 +17,8 @@ export interface Destination {
   keywords: string[];
   /** Shown in the phone's bottom tab bar. */
   tab?: boolean;
+  /** A shorter name for the tab bar, where there is little room. */
+  tabLabel?: string;
 }
 
 export const GROUP_LABEL: Record<NavGroup, string> = {
@@ -32,10 +34,10 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/',
     label: 'Home',
-    hint: 'Your day at a glance, the check-in and the Crunch Radar',
+    hint: 'Your day at a glance, the check-in and the weeks ahead',
     icon: 'home',
     group: 'plan',
-    keywords: ['overview', 'radar', 'crunch', 'forecast', 'check in', 'dashboard'],
+    keywords: ['overview', 'check in', 'dashboard'],
     tab: true,
   },
   {
@@ -55,6 +57,17 @@ export const DESTINATIONS: Destination[] = [
     group: 'plan',
     keywords: ['schedule', 'calendar', 'days', 'something came up', 'replan', 'rebalance'],
     tab: true,
+    tabLabel: 'Week',
+  },
+  {
+    to: '/radar',
+    label: 'Crunch Radar',
+    hint: 'Every week of the term, and which ones are overloaded',
+    icon: 'radar',
+    group: 'plan',
+    keywords: ['overloaded', 'forecast', 'weeks', 'fixes', 'semester'],
+    tab: true,
+    tabLabel: 'Radar',
   },
   {
     to: '/study',
@@ -96,6 +109,7 @@ export const DESTINATIONS: Destination[] = [
     group: 'recruiting',
     keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting'],
     tab: true,
+    tabLabel: 'Jobs',
   },
   {
     to: '/interview',
@@ -173,14 +187,6 @@ export const QUICK_ACTIONS: QuickAction[] = [
     icon: 'refresh',
     to: '/week?add=1',
     keywords: ['interview', 'extra shift', 'sick', 'replan', 'rebalance', 'event'],
-  },
-  {
-    id: 'radar',
-    label: 'Jump to the Crunch Radar',
-    hint: 'Every week of the term, and which ones are overloaded',
-    icon: 'chart',
-    to: '/#crunch-radar',
-    keywords: ['overloaded', 'forecast', 'weeks', 'fixes'],
   },
   {
     id: 'roster',

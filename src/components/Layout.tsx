@@ -211,7 +211,7 @@ function TopBar({ withPlan }: { withPlan: boolean }) {
   );
 }
 
-/** Phones: four main screens and "Menu", which opens every other screen. */
+/** Phones: five main screens and "Menu", which opens every other screen. */
 function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { pathname } = useLocation();
   const inTabs = TAB_DESTINATIONS.some((d) => isActivePath(d.to, pathname));
@@ -220,7 +220,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper-raised/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-5">
+      <ul className="mx-auto grid max-w-lg grid-cols-6">
         {TAB_DESTINATIONS.map((d) => (
           <li key={d.to}>
             <NavLink
@@ -243,7 +243,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
                     />
                   ) : null}
                   <Icon name={d.icon} size={22} />
-                  {d.label === 'This week' ? 'Week' : d.label}
+                  {d.tabLabel ?? d.label}
                 </>
               )}
             </NavLink>
