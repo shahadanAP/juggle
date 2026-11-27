@@ -66,8 +66,6 @@
   /* The deep-blue card and the warm "due soon" urgency colour */
   --color-hero: #1e3a8a;
   --color-hero-ink: #ffffff;
-  --color-urgent: #ff9600;
-  --color-urgent-ink: #3a1f00;
   /* How close a deadline is, strongest first. Each is always shown with its word (Today, Tomorrow…). */
   --color-due-now: #c0392b;
   --color-due-now-ink: #ffffff;
