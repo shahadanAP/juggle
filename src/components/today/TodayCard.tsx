@@ -13,7 +13,6 @@ import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
-import { TodayProgress } from './TodayProgress';
 import {
   answerCounts,
   itemsOn,
@@ -121,8 +120,7 @@ function TodayView({ state }: { state: UserState }) {
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
         <WeeksStrip input={input} schedule={schedule} />
-        <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
-        <HomeDay input={input} items={items} date={today} now={now} tz={tz} courses={input.courses} />
+        <HomeDay input={input} schedule={schedule} items={items} blocks={blocks} answers={answers} date={today} now={now} tz={tz} courses={input.courses} />
 
         <DueSoon input={input} today={today} tz={tz} />
         <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />

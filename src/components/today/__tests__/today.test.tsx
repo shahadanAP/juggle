@@ -91,6 +91,20 @@ describe('Today card', () => {
     expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
   });
 
+  it("heads Home's day with study done, ticks checked-in blocks and opens a deadline pin in place", async () => {
+    const input = testInput();
+    input.checkins = [{ date: '2026-10-20', results: { 'prep:a#1': 'done' } }];
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<TodayCard />, input, plan());
+    expect(await screen.findByText('1 of 3 h study done')).toBeInTheDocument();
+    const day = screen.getByRole('listbox', { name: 'Your day' });
+    expect(within(day).getByRole('option', { name: /^ACCT quiz prep.*, done$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Due 7 pm: FNCE 341 Quiz' }));
+    expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
+  });
+
   it('says there is nothing to check in on a day without blocks', async () => {
     renderWithPlan(<TodayCard />, testInput(), { blocks: [], unplaced: [], options: [] });
     await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
