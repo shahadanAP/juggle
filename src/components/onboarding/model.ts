@@ -121,6 +121,11 @@ export interface Draft {
   goals: Goal[];
   courses: Course[];
   editing: CourseDraft | null;
+  /**
+   * Syllabi read while another course was open in the confirm table. They open there one at a
+   * time; none is saved until the student confirms it. Older drafts don't have this field.
+   */
+  pending?: CourseDraft[];
   noWork: boolean;
   shifts: ShiftRow[];
   profile: Profile;
@@ -224,6 +229,7 @@ export function createDraft(): Draft {
     goals: [],
     courses: [],
     editing: null,
+    pending: [],
     noWork: false,
     shifts: [],
     profile: startingProfile(),
@@ -342,6 +348,18 @@ export function draftFromCourse(course: Course, timezone: string): CourseDraft {
     }),
     warnings: [],
   };
+}
+
+/** A freshly read syllabus: opens in the confirm table, or waits behind the course already open there. */
+export function queueCourseDraft(draft: Draft, cd: CourseDraft): Draft {
+  if (!draft.editing) return { ...draft, editing: cd };
+  return { ...draft, pending: [...(draft.pending ?? []), cd] };
+}
+
+/** Closes the confirm table (after Confirm & save or Discard) and opens the next waiting syllabus. */
+export function closeEditing(draft: Draft): Draft {
+  const [next, ...rest] = draft.pending ?? [];
+  return { ...draft, editing: next ?? null, pending: rest };
 }
 
 /** Rows the syllabus reader was less than 80% sure about: the student must check them. */
@@ -518,7 +536,15 @@ export function localIssues(draft: Draft): Issue[] {
     if (!isValidDate(g.endDate)) err(`goals[${i}].endDate`, 'Pick a date for this goal.');
   });
 
-  if (draft.editing) err('courses.editing', 'Tap Confirm & save for the course you are checking, or discard it.');
+  const waiting = draft.pending?.length ?? 0;
+  if (draft.editing || waiting > 0) {
+    err(
+      'courses.editing',
+      waiting > 0
+        ? `Check the ${waiting + (draft.editing ? 1 : 0)} courses Juggle read: tap Confirm & save or Discard for each one.`
+        : 'Tap Confirm & save for the course you are checking, or discard it.',
+    );
+  }
 
   if (!draft.noWork) {
     draft.shifts.forEach((s, i) => {
@@ -585,7 +611,10 @@ export function loadDraft(): Draft | null {
     const parsed: unknown = JSON.parse(raw);
     if (!isDraft(parsed)) return null;
     const step = Math.min(Math.max(Math.trunc(parsed.step), 0), STEP_COUNT - 1);
-    return { ...parsed, step, visited: Math.min(Math.max(parsed.visited, step), STEP_COUNT - 1) };
+    const pending = Array.isArray(parsed.pending) ? parsed.pending : [];
+    const draft: Draft = { ...parsed, pending, step, visited: Math.min(Math.max(parsed.visited, step), STEP_COUNT - 1) };
+    // A waiting syllabus is always behind an open one; never leave one stranded.
+    return draft.editing || pending.length === 0 ? draft : closeEditing(draft);
   } catch {
     return null;
   }

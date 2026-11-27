@@ -7,13 +7,28 @@ vi.mock('../../../lib/engine', async () => {
   return {
     buildPlanSchedule: engine.buildPlanSchedule,
     deliverablesFromCalendar: later.deliverablesFromCalendar,
+    parseICS: later.parseICS,
     isNotImplemented: (err: unknown) => err instanceof Error && err.message.startsWith('not implemented'),
   };
 });
 
 import { testInput } from '../../week/__tests__/weekFixture';
 import { arrowStep, clampRect, defaultRect, edgePercent, encodeUnder, isWholePhoto, moveRect, resizeRect, withEdgePercent } from '../crop';
-import { blankD2lRow, d2lErrors, eventsFromResponse, findExisting, mergeRows, needsWeight, normTitle, readCalendar, stripCode, weightTotals } from '../d2lModel';
+import {
+  blankD2lRow,
+  d2lErrors,
+  eventsFromIcsText,
+  eventsFromResponse,
+  findExisting,
+  mergeIntoCourses,
+  mergeRows,
+  needsWeight,
+  normTitle,
+  readCalendar,
+  removeAdded,
+  stripCode,
+  weightTotals,
+} from '../d2lModel';
 import { normaliseFeedUrl, normaliseWebUrl, safeHttpUrl } from '../links';
 import { diffSchedules, planChange, replan, taskHours } from '../planChange';
 import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors } from '../postingModel';
@@ -219,6 +234,29 @@ describe('D2L rows', () => {
     expect(normTitle('FNCE-341 Case Report - Due', 'FNCE 341')).toBe('case report');
     const d = { ...input.courses[0].deliverables[0], id: 'x', title: 'Something else', type: 'quiz' as const };
     expect(findExisting(d, input.courses[0], TZ)).toBeNull();
+  });
+
+  it('works on draft courses too (setup), with its own wording for items already there', () => {
+    const read = readCalendar(events, { courses: input.courses }, TZ, '2026-09-10', { existingLabel: 'Already in this course as' });
+    expect(read.rows.find((r) => r.title === 'Midterm - Due')?.note).toBe('Already in this course as "Midterm".');
+    // Nothing has passed yet in early September.
+    expect(read.rows.find((r) => r.title === 'Quiz 1')).toMatchObject({ include: true, note: null });
+
+    const merged = mergeIntoCourses(input.courses, [...read.rows, { ...blankD2lRow('gone'), title: 'Other course', dueDate: '2026-11-02', include: true }], TZ);
+    expect(merged.added.map((d) => [d.title, d.weightPct])).toEqual([
+      ['Quiz 1', 0],
+      ['Quiz 2', 0],
+    ]);
+    expect(merged.courses[0].deliverables).toHaveLength(3);
+    expect(merged.courses[0].deliverables[0]).toBe(input.courses[0].deliverables[0]);
+    // Undo takes exactly those back out.
+    expect(removeAdded(merged.courses, merged.added)[0].deliverables).toEqual(input.courses[0].deliverables);
+  });
+
+  it('reads a downloaded calendar file and rejects anything else', () => {
+    const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:9\r\nSUMMARY:FNCE 341 Midterm\r\nDTSTART:20261110T010000Z\r\nDTEND:20261110T030000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
+    expect(eventsFromIcsText(ics)).toMatchObject([{ uid: '9', title: 'FNCE 341 Midterm' }]);
+    expect(() => eventsFromIcsText('%PDF-1.4')).toThrow();
   });
 
   it('reads a list or a wrapped list of events', () => {
