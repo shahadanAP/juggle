@@ -137,9 +137,9 @@ function TodayView({ state }: { state: UserState }) {
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
       {/* The pen-blue band: what's on now or next, read in one glance, with the one action that matters. */}
-      <div className="on-brand relative bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
+      <div className="on-brand relative bg-ink px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="today-title" className="meta text-brand-200">
+          <h2 id="today-title" className="meta text-white/60">
             Today, {formatDate(today, tz)}
           </h2>
           <LogoMark size={32} tone="onBrand" animated={justSaved} className="hidden shrink-0 sm:block" />
