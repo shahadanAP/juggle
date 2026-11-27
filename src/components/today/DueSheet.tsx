@@ -21,7 +21,13 @@ export function DueSheet({ detail, input, now, tz, onClose }: { detail: DueDetai
   const { application: app, course } = detail;
   // Worked out after the first paint: the grade engine may report back to the app while it runs.
   const [grade, setGrade] = useState<ReturnType<typeof gradeNote>>();
-  useEffect(() => setGrade(course ? gradeNote(course, input) : undefined), [course, input]);
+  useEffect(() => {
+    let live = true;
+    void Promise.resolve().then(() => live && setGrade(course ? gradeNote(course, input) : undefined));
+    return () => {
+      live = false;
+    };
+  }, [course, input]);
   // "Midterm" as a title already says the type.
   const showType = !detail.title.toLowerCase().startsWith(detail.typeLabel.toLowerCase());
   return (
