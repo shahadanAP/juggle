@@ -1,6 +1,8 @@
 import { useId } from 'react';
-import { formatHours, formatWeekRange } from '../../lib/format';
+import { formatDate, formatHours, formatWeekRange } from '../../lib/format';
+import type { ISODate } from '../../types';
 import { Icon, StatusBadge } from '../ui';
+import { DueCard } from './DueCard';
 import { EstBadge } from './EstBadge';
 import type { SemesterWeek } from './semesterModel';
 
@@ -14,15 +16,23 @@ function StepButton({ label, icon, onClick }: { label: string; icon: 'arrow-left
 
 export interface WeekDetailProps {
   week: SemesterWeek;
+  tz: string;
+  dueByDate: Map<ISODate, string[]>;
   onPrevious?: () => void;
   onNext?: () => void;
 }
 
-/** The week picked on the chart: whether it fits. */
-export function WeekDetail({ week, onPrevious, onNext }: WeekDetailProps) {
+/** The week picked on the chart: whether it fits and what's due. */
+export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext }: WeekDetailProps) {
   const headingId = useId();
   const current = week.timing === 'current';
   const when = current ? 'This week' : week.timing === 'past' ? 'Past week' : week.isBreak ? 'Break week' : null;
+  /** What to say about a day with deadlines stacked on it, for the bolt on its cards. */
+  const sameDay = (date: ISODate) => {
+    if (!week.sameDayFlags.includes(date)) return undefined;
+    const n = dueByDate.get(date)?.length ?? 0;
+    return `${n >= 2 ? `${n} things` : '2 or more things'} due ${formatDate(date, tz)}`;
+  };
 
   return (
     <section aria-labelledby={headingId} data-week={week.weekStart} data-timing={week.timing} className="scroll-mt-20 rounded-panel border border-line bg-paper-raised p-3 shadow-card sm:p-5">
@@ -48,6 +58,14 @@ export function WeekDetail({ week, onPrevious, onNext }: WeekDetailProps) {
           {formatHours(week.offCampusH)} of off-campus work (limit 24 h)
         </p>
       ) : null}
+
+      {week.due.length > 0 ? (
+        <ul aria-label={`Due in week ${week.weekNumber}`} tabIndex={0} className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:overflow-visible">
+          {week.due.map((d) => <DueCard key={d.id} entry={d} sameDay={sameDay(d.date)} />)}
+        </ul>
+      ) : (
+        <p className="mt-4 text-center text-sm text-ink-muted">Nothing due this week.</p>
+      )}
 
     </section>
   );
