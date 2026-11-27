@@ -1,6 +1,10 @@
 import { formatHours, formatTime, formatTimeRange, hoursBetween } from '../../lib/format';
-import type { PlanBlock } from '../../types';
+import type { Course, PlanBlock } from '../../types';
+import { courseIdForTask } from '../../lib/courseColor';
 import type { CheckInAnswer } from './todayModel';
+
+/** Hatching for blocks answered "not done": grey, never red (no guilt), and readable without colour. */
+const MISSED = 'repeating-linear-gradient(135deg, var(--color-line-strong) 0 2px, transparent 2px 6px)';
 
 type Status = 'done' | 'partly' | 'not_done' | 'now' | 'ahead' | 'unanswered';
 const WORD: Record<Status, string> = {
@@ -26,19 +30,22 @@ function statusOf(block: PlanBlock, answer: CheckInAnswer | undefined, now: numb
 const SHARE: Record<Status, number> = { done: 1, partly: 0.5, not_done: 0, now: 0, ahead: 0, unanswered: 0 };
 
 /**
- * Today's study in one view: the share of planned study time done, and a time axis from the first block's
- * start to the last one's end with each block at its real time. Blocks fill as work is done.
+ * Today's study in one view: a big percentage of planned study time done, and a time axis from the first
+ * block's start to the last one's end with each block at its real time. Blocks fill as work is done; the
+ * block on now is outlined.
  */
 export function TodayProgress({
   blocks,
   answers,
   now,
   tz,
+  courses,
 }: {
   blocks: PlanBlock[];
   answers: Record<string, CheckInAnswer>;
   now: string;
   tz: string;
+  courses: Course[];
 }) {
   if (blocks.length === 0) return null;
   const nowMs = Date.parse(now);
@@ -47,7 +54,8 @@ export function TodayProgress({
     .map((block) => {
       const status = statusOf(block, answers[block.id], nowMs);
       const hours = hoursBetween(block.start, block.end);
-      return { block, status, hours, doneHours: hours * SHARE[status] };
+      const code = courses.find((c) => c.id === courseIdForTask(block.taskId, courses))?.code;
+      return { block, status, hours, doneHours: hours * SHARE[status], code };
     });
   const planned = segments.reduce((sum, s) => sum + s.hours, 0);
   const done = segments.reduce((sum, s) => sum + s.doneHours, 0);
@@ -68,16 +76,22 @@ export function TodayProgress({
         </span>
       </p>
       <ol aria-label={summary} className="relative mt-3 h-3 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-line">
-        {segments.map(({ block, status, hours, doneHours }) => {
-          const label = `${block.title} · ${formatTimeRange(block.start, block.end, tz)} · ${WORD[status]}`;
+        {segments.map(({ block, status, hours, doneHours, code }) => {
+          const label = `${code ? `${code} · ` : ''}${block.title} · ${formatTimeRange(block.start, block.end, tz)} · ${WORD[status]}`;
           return (
             <li
               key={block.id}
               tabIndex={0}
               title={label}
               aria-label={label}
-              style={{ left: `${pos(block.start)}%`, width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))` }}
-              className="absolute inset-y-0 overflow-hidden rounded-[4px] bg-line outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+              style={{
+                left: `${pos(block.start)}%`,
+                width: `max(8px, calc(${pos(block.end) - pos(block.start)}% - 2px))`,
+                backgroundImage: status === 'not_done' ? MISSED : undefined,
+              }}
+              className={`absolute inset-y-0 overflow-hidden rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-brand-700 ${status === 'not_done' ? 'bg-paper-sunk' : 'bg-line'} ${
+                status === 'now' ? 'ring-2 ring-brand-700 ring-offset-1 ring-offset-paper-raised' : ''
+              }`}
             >
               <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${(doneHours / hours) * 100}%` }} />
             </li>
