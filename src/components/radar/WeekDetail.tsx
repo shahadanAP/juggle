@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { formatDate, formatHours, formatWeekRange } from '../../lib/format';
 import type { ISODate } from '../../types';
-import { Icon, StatusBadge } from '../ui';
+import { Button, ButtonLink, Icon, StatusBadge } from '../ui';
 import { DueCard } from './DueCard';
 import { EstBadge } from './EstBadge';
 import type { SemesterWeek } from './semesterModel';
@@ -20,11 +21,17 @@ export interface WeekDetailProps {
   dueByDate: Map<ISODate, string[]>;
   onPrevious?: () => void;
   onNext?: () => void;
+  /** Present for upcoming overloaded weeks. */
+  onToggleFixes?: () => void;
+  fixesOpen: boolean;
+  fixPanel?: ReactNode;
+  showMessageLink: boolean;
 }
 
-/** The week picked on the chart: whether it fits and what's due. */
-export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext }: WeekDetailProps) {
+/** The week picked on the chart: whether it fits, what's due, and what to do about it. */
+export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFixes, fixesOpen, fixPanel, showMessageLink }: WeekDetailProps) {
   const headingId = useId();
+  const panelId = useId();
   const current = week.timing === 'current';
   const when = current ? 'This week' : week.timing === 'past' ? 'Past week' : week.isBreak ? 'Break week' : null;
   /** What to say about a day with deadlines stacked on it, for the bolt on its cards. */
@@ -67,6 +74,25 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext }: WeekDeta
         <p className="mt-4 text-center text-sm text-ink-muted">Nothing due this week.</p>
       )}
 
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {onToggleFixes ? (
+          <Button size="sm" variant={fixesOpen ? 'secondary' : 'primary'} onClick={onToggleFixes} aria-expanded={fixesOpen} aria-controls={panelId} icon={<Icon name="bolt" size={16} />}>
+            {fixesOpen ? 'Hide fixes' : 'See fixes'}
+          </Button>
+        ) : null}
+        {week.timing !== 'past' ? (
+          <ButtonLink to={current ? '/week' : `/week?week=${week.weekStart}`} variant="ghost" size="sm" icon={<Icon name="calendar" size={16} />}>
+            Open this week
+          </ButtonLink>
+        ) : null}
+        {showMessageLink ? (
+          <Link to={`/message?week=${week.weekStart}`} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-brand-800 hover:bg-brand-50">
+            <Icon name="message" size={16} />
+            Message your manager
+          </Link>
+        ) : null}
+      </div>
+      {onToggleFixes ? <div id={panelId}>{fixesOpen ? fixPanel : null}</div> : null}
     </section>
   );
 }
