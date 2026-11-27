@@ -109,3 +109,11 @@ export function ringOffset(fraction: number, c: number): number {
 export function unanswered(run: Run, answers: Record<string, CheckInAnswer>, now: string): number {
   return run.items.filter((i) => i.kind === 'block' && !i.block.done && !answers[i.block.id] && Date.parse(i.start) <= Date.parse(now)).length;
 }
+
+const READY_MS = 10 * 60_000;
+
+/** Blocks in a run ready to check in: not answered, and over or ending within 10 minutes. */
+export function readyToCheckIn(run: Run, answers: Record<string, CheckInAnswer>, now: string): number {
+  const at = Date.parse(now) + READY_MS;
+  return run.items.filter((i) => i.kind === 'block' && !i.block.done && !answers[i.block.id] && Date.parse(i.end) <= at).length;
+}

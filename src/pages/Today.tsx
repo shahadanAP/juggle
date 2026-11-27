@@ -9,7 +9,7 @@ export function Today() {
   if (!ready || stateLoading) return <TodaySkeleton />;
   return (
     <PlanGate title="Today" icon="bell" noPlanText="Build a plan to see what's due today." loadingLabel="Loading today…">
-      {(state) => <DueToday input={state.input} schedule={state.schedule} />}
+      {(state) => <DueToday state={state} />}
     </PlanGate>
   );
 }

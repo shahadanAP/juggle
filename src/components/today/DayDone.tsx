@@ -1,7 +1,7 @@
-import { ButtonLink, Icon } from '../ui';
+import { Button, ButtonLink, Icon } from '../ui';
 
 /** The focus card once nothing is left today (or nothing was planned): calm, with at most one action. */
-export function DayDone({ planned, allDone, toCheckIn }: { planned: boolean; allDone: boolean; toCheckIn: number }) {
+export function DayDone({ planned, allDone, toCheckIn, onCheckIn }: { planned: boolean; allDone: boolean; toCheckIn: number; onCheckIn?: () => void }) {
   const title = !planned ? 'Nothing planned today' : allDone ? 'All done for today' : "That's today's plan";
   const line = !planned
     ? 'A free day. Add something if you want to use it.'
@@ -19,10 +19,10 @@ export function DayDone({ planned, allDone, toCheckIn }: { planned: boolean; all
         <ButtonLink to="/import" size="sm" variant="secondary" className="mt-4" icon={<Icon name="plus" size={16} />}>
           Add something
         </ButtonLink>
-      ) : toCheckIn > 0 ? (
-        <ButtonLink to="/" size="sm" className="mt-4" icon={<Icon name="check-circle" size={16} />}>
-          Check in on Home
-        </ButtonLink>
+      ) : toCheckIn > 0 && onCheckIn ? (
+        <Button size="sm" className="mt-4" onClick={onCheckIn} aria-haspopup="dialog" icon={<Icon name="check-circle" size={16} />}>
+          Check in
+        </Button>
       ) : null}
     </article>
   );
