@@ -106,13 +106,6 @@ function TodayView({ state }: { state: UserState }) {
               {checkedIn ? 'Check in the rest' : 'Check in'}
             </button>
           ) : null}
-          <a
-            href="#crunch-radar"
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
-          >
-            Your weeks ahead
-            <Icon name="arrow-right" size={16} className="rotate-90" />
-          </a>
         </div>
       </div>
 
