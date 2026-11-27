@@ -1,6 +1,7 @@
+import { useRef } from 'react';
 import { formatPercent } from '../../lib/format';
 import type { ISODate } from '../../types';
-import { shortDay } from './chartText';
+import { shortDay, weekName } from './chartText';
 import type { Semester, SemesterWeek } from './semesterModel';
 
 /** Width of the left column, where the rows are named. */
@@ -18,15 +19,14 @@ function barColour(w: SemesterWeek, picked: boolean): string {
 
 /**
  * The whole term on one chart. A bar per week shows how full it is (work against free time), one
- * line marks full, and a count under a week says how many exams it has. Every column is a button (tap, drag along it,
- * or use the arrow keys) that picks the week shown underneath.
+ * line marks full, and a count under a week says how many exams it has. Every column is a button that picks the week shown underneath.
  */
-export function SemesterChart({ semester, selected }: { semester: Semester; selected: ISODate }) {
+export function SemesterChart({ semester, selected, onSelect }: { semester: Semester; selected: ISODate; onSelect: (weekStart: ISODate) => void }) {
   const { weeks } = semester;
+  const options = useRef<(HTMLButtonElement | null)[]>([]);
   const cols = { gridTemplateColumns: `${LABEL} repeat(${weeks.length}, minmax(0, 1fr))` };
   // The scale always leaves room above "full"; a week with almost no free time is cut off at the top.
   const max = Math.min(1.6, Math.max(1.25, ...weeks.map((w) => w.load * 1.12)));
-
 
   return (
     <div className="relative select-none">
@@ -76,6 +76,31 @@ export function SemesterChart({ semester, selected }: { semester: Semester; sele
             </span>
           ))}
         </div>
+      </div>
+
+      <div
+        role="listbox"
+        aria-label="Weeks of the term"
+        aria-orientation="horizontal"
+        className="absolute inset-y-0 right-0 grid cursor-pointer touch-pan-y"
+        style={{ left: LABEL, gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
+      >
+        {weeks.map((w, i) => (
+          <button
+            key={w.weekStart}
+            ref={(el) => {
+              options.current[i] = el;
+            }}
+            type="button"
+            role="option"
+            aria-selected={w.weekStart === selected}
+            aria-label={weekName(w)}
+            title={`Week ${w.weekNumber}: ${formatPercent(w.load)} full`}
+            tabIndex={w.weekStart === selected ? 0 : -1}
+            onClick={() => onSelect(w.weekStart)}
+            className={`rounded-[8px] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none ${w.weekStart === selected ? 'bg-brand-700/6' : 'hover:bg-ink/5'}`}
+          />
+        ))}
       </div>
     </div>
   );
