@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContextValue } from '../../lib/appState';
 import type { FixSuggestion, PlanBlock, PlannerInput, ScheduleResult, UserState, WeekLoad } from '../../types';
@@ -173,7 +173,10 @@ function Harness({ input, schedule = SCHEDULE, overrides = {} }: { input: Planne
 function renderRadar(input = makeInput(), opts: { schedule?: ScheduleResult | null; overrides?: Partial<AppContextValue>; path?: string } = {}) {
   return render(
     <MemoryRouter initialEntries={[opts.path ?? '/radar']}>
-      <Harness input={input} schedule={opts.schedule === undefined ? SCHEDULE : opts.schedule} overrides={opts.overrides} />
+      <Routes>
+        <Route path="/radar" element={<Harness input={input} schedule={opts.schedule === undefined ? SCHEDULE : opts.schedule} overrides={opts.overrides} />} />
+        <Route path="/week" element={<p>This week screen</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -233,9 +236,27 @@ describe('Crunch Radar', () => {
     expect(within(panel).getByText('45 h of work, 40 h free')).toBeInTheDocument();
     const due = within(panel).getByRole('list', { name: 'Due in week 6' });
     expect(due).toHaveTextContent('Exam: Fri 16FNCE 341Midterm');
-    // The weeks with an exam are flagged under the chart.
-    expect(container.querySelectorAll('[data-exams]')).toHaveLength(1);
-    expect(container.querySelector('[data-exams]')).toHaveAttribute('data-exams', '2026-10-12');
+  });
+
+  it('counts exams and assignments under their week, in rows named in words', () => {
+    const { container } = renderRadar();
+    const row = (kind: string) => container.querySelector<HTMLElement>(`[data-row="${kind}"]`)!;
+    expect(row('exam')).toHaveTextContent('Exams');
+    expect(row('exam').querySelector('[data-week-count]')).toHaveAttribute('data-week-count', '2026-10-12');
+    expect(row('graded')).toHaveTextContent('Assignments');
+    expect(row('graded').querySelector('[data-week-count="2026-10-05"]')).toHaveTextContent('2');
+    expect(row('application')).toBeNull();
+  });
+
+  it('opens any week, past ones too, from the panel or with Enter on the chart', () => {
+    renderRadar();
+    expect(screen.getByRole('link', { name: 'Open week 6' })).toHaveAttribute('href', '/week?week=2026-10-12');
+    fireEvent.click(column(3));
+    expect(screen.getByRole('link', { name: 'Open week 3' })).toHaveAttribute('href', '/week?week=2026-09-21');
+    fireEvent.click(column(4));
+    expect(screen.getByRole('link', { name: 'Open week 4' })).toHaveAttribute('href', '/week');
+    fireEvent.keyDown(column(4), { key: 'Enter' });
+    expect(screen.queryByRole('listbox', { name: 'Weeks of the term' })).not.toBeInTheDocument();
   });
 
   it('picks a week by tap, arrow keys or the step buttons', () => {
