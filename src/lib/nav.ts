@@ -174,6 +174,14 @@ export const QUICK_ACTIONS: QuickAction[] = [
     to: '/import/d2l',
     keywords: ['d2l', 'brightspace', 'deadlines', 'calendar'],
   },
+  {
+    id: 'email',
+    label: 'Add from an email',
+    hint: 'Paste an email from your manager or a professor',
+    icon: 'mail',
+    to: '/import/email',
+    keywords: ['email', 'gmail', 'outlook', 'shift change', 'professor', 'manager', 'quiz moved', 'eml'],
+  },
 ];
 
 export const TAB_DESTINATIONS = DESTINATIONS.filter((d) => d.tab);
