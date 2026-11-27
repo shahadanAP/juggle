@@ -27,6 +27,7 @@ const TARGET = 0.85;
 
 const pct = (n: number, d: number) => (d === 0 ? '—' : `${((100 * n) / d).toFixed(0)}%`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 async function main() {
   if (!process.env.GEMINI_API_KEY) {
@@ -40,12 +41,14 @@ async function main() {
     photo: { ok: 0, all: 0 },
   };
   console.log(`Model: ${process.env.GEMINI_MODEL || '(default)'}\n`);
-  console.log('file'.padEnd(30), 'kind'.padEnd(11), 'shifts'.padEnd(8), 'extra', ' notes');
+  const times: number[] = [];
+  console.log('file'.padEnd(30), 'kind'.padEnd(11), 'shifts'.padEnd(8), 'time'.padEnd(8), 'extra', ' notes');
 
   for (const [i, label] of labels.entries()) {
     if (i > 0) await sleep(PAUSE_MS);
     totals[label.kind].all += label.shifts.length;
     let result: ExtractedRoster;
+    const started = performance.now();
     try {
       const imageBase64 = (await readFile(new URL(label.file, SEED_DIR))).toString('base64');
       const mimeType = label.file.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
@@ -57,6 +60,8 @@ async function main() {
       console.log(label.file.padEnd(30), label.kind.padEnd(11), `FAILED (${err instanceof Error ? `${err.name}: ${err.message}` : 'error'})`);
       continue;
     }
+    const took = performance.now() - started;
+    times.push(took);
     const { ok, missed, extra } = scoreRoster(label.shifts, result);
     totals[label.kind].ok += ok;
     const notes = [
@@ -68,6 +73,7 @@ async function main() {
       label.file.padEnd(30),
       label.kind.padEnd(11),
       `${ok}/${label.shifts.length}`.padEnd(8),
+      secs(took).padEnd(8),
       String(extra.length).padEnd(5),
       notes.join('; '),
     );
@@ -79,7 +85,14 @@ async function main() {
   }
   const passed = totals.printed.ok + totals.screenshot.ok;
   const all = totals.printed.all + totals.screenshot.all;
-  console.log(`\nPrinted + screenshot: ${passed}/${all} = ${pct(passed, all)} (target ≥ ${TARGET * 100}%) ${all > 0 && passed / all >= TARGET ? 'PASS' : 'BELOW TARGET'}`);
+  const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0;
+  console.log(`\nTime per roster: average ${secs(avg)}, slowest ${secs(times.length ? Math.max(...times) : 0)} (the screen waits up to 60 s)`);
+  console.log(`Printed + screenshot: ${passed}/${all} = ${pct(passed, all)} (target ≥ ${TARGET * 100}%) ${all > 0 && passed / all >= TARGET ? 'PASS' : 'BELOW TARGET'}`);
+  const photos = totals.photo;
+  console.log(
+    `\nSummary for Bryan: roster reading on ${labels.length} made-up rosters, model ${process.env.GEMINI_MODEL || 'default'}, ${new Date().toISOString().slice(0, 10)}: ` +
+      `printed + screenshot ${pct(passed, all)} (${passed}/${all}, target ≥ ${TARGET * 100}%), photos ${pct(photos.ok, photos.all)}, average ${secs(avg)} per roster.`,
+  );
 }
 
 void main();

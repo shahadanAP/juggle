@@ -18,6 +18,7 @@ export const MESSAGES = {
 
   signInAgain: 'Please sign in again.',
   syllabusLimit: "You've used this term's 5 free syllabus reads.",
+  demoLimit: 'The demo has used its AI reads for this hour. Sign in to keep going, or try again later.',
 
   // Images (roster photos). The import screens append their own manual-path sentence.
   imageTooLarge: 'That image is over 3 MB. Try a tighter crop.',
