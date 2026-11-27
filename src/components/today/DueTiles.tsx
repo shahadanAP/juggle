@@ -9,16 +9,21 @@ import { BADGE_TONE, dueBadge } from './dueText';
 
 const SHOW = 3;
 
+/** The prep as words for the tile's name. */
+const prepSpoken = (prep: DuePrep) => (prep.total > 0 ? `${hoursNumber(prep.done)} of ${hoursNumber(prep.total)} h prep done` : 'no prep planned');
+
 function PrepMeter({ prep }: { prep: DuePrep }) {
   const pct = (h: number) => `${prep.total > 0 ? (h / prep.total) * 100 : 0}%`;
-  const label = prep.total > 0 ? `${hoursNumber(prep.done)} of ${hoursNumber(prep.total)} h prep done` : 'No prep planned';
+  const label = prep.total > 0 ? `${hoursNumber(prep.done)} / ${hoursNumber(prep.total)} h prep` : 'No prep';
   return (
     <span className="mt-auto block pt-2.5">
       <span aria-hidden="true" className="flex h-1 overflow-hidden rounded-full bg-paper-sunk">
         <span className="h-full bg-brand-700" style={{ width: pct(prep.done) }} />
         <span className="h-full bg-brand-200" style={{ width: pct(prep.ahead) }} />
       </span>
-      <span className="nums mt-1 block truncate text-[11px] font-semibold text-ink-muted">{label}</span>
+      <span className="nums mt-1 block text-[11px] leading-tight font-semibold text-ink-muted">
+        {label}
+      </span>
     </span>
   );
 }
@@ -37,7 +42,7 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      aria-label={`${detail.course ? `${detail.course.code} ` : ''}${detail.title}, due ${formatTime(detail.due.due, tz)}, ${left}`}
+      aria-label={`${detail.course ? `${detail.course.code} ` : ''}${detail.title}, due ${formatTime(detail.due.due, tz)}, ${left}, ${prepSpoken(prep)}`}
       className={`group flex h-full w-full flex-col rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-float motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${v.box}`}
     >
       <span className="flex w-full items-center gap-1.5">
