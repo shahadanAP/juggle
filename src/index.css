@@ -49,22 +49,28 @@
   /* White and near-black: neutral and quiet, so the yellow action and the status colours stand out */
   --color-paper: #ffffff;
   --color-paper-raised: #ffffff;
-  --color-paper-sunk: #f6f6f7;
-  --color-line: #e8e8ec;
-  --color-line-strong: #cfcfd6;
-  --color-ink: #111113;
-  --color-ink-soft: #3b3b42;
-  --color-ink-muted: #6b6b74;
+  --color-paper-sunk: #f3f6f4;
+  --color-line: #e6ebe7;
+  --color-line-strong: #cbd3ce;
+  --color-ink: #2b2b2b;
+  --color-ink-soft: #454a46;
+  --color-ink-muted: #5f6661;
+
+  /* The deep-blue card and the warm "due soon" urgency colour */
+  --color-hero: #1e3a8a;
+  --color-hero-ink: #ffffff;
+  --color-urgent: #ff9600;
+  --color-urgent-ink: #3a1f00;
 
   /* Status: OK / Tight / Overloaded (always with icon + word) */
-  --color-ok: #17633a;
-  --color-ok-bg: #e7f4ea;
+  --color-ok: #2f7d55;
+  --color-ok-bg: #f0f8f3;
   --color-ok-line: #a9d5b5;
   --color-tight: #8a4b06;
   --color-tight-bg: #fdf1dc;
   --color-tight-line: #ebc27e;
-  --color-over: #a52222;
-  --color-over-bg: #fbe9e7;
+  --color-over: #c0392b;
+  --color-over-bg: #fdecea;
   --color-over-line: #e7aaa3;
 
   /* Info is neutral, so blue only ever means "you can act on this" */
@@ -73,9 +79,9 @@
   --color-info-line: #d3d9e3;
 
   /* Radius by size: controls, cards, panels. Inner radius = outer minus padding, never below 4. */
-  --radius-control: 10px;
-  --radius-card: 16px;
-  --radius-panel: 20px;
+  --radius-control: 14px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
 
   /* Depth: neutral, soft and small, like a sheet of paper lifted off a desk */
   --shadow-card: 0 1px 2px rgb(15 16 19 / 0.05), 0 2px 8px -4px rgb(15 16 19 / 0.08);
