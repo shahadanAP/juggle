@@ -7,7 +7,7 @@ const items: WeekItem[] = [
   { kind: 'class', id: 'c', title: 'FNCE 341', detail: '', start: '2026-11-27T16:00:00Z', end: '2026-11-27T17:30:00Z' },
   { kind: 'shift', id: 's', title: 'Cafe', projected: true, offCampus: true, start: '2026-11-28T00:00:00Z', end: '2026-11-28T04:00:00Z' },
 ];
-const view = (list: WeekItem[]) => render(<DayLoad items={list} date="2026-11-27" now="2026-11-27T22:00:00Z" tz="America/Edmonton" />);
+const view = (list: WeekItem[]) => render(<DayLoad items={list} date="2026-11-27" now="2026-11-27T22:00:00Z" tz="America/Edmonton" courses={[]} />);
 
 afterEach(cleanup);
 
@@ -18,11 +18,18 @@ describe('DayLoad', () => {
     expect(screen.getByRole('list', { name: /Your day: 5.5 h booked. Class 1.5 h, Work 4 h./ })).toBeInTheDocument();
   });
 
-  it('labels each activity with its name, kind and times', () => {
+  it('tags each stretch with its name, kind and length', () => {
     view(items);
-    const rows = within(screen.getByRole('list', { name: /Your day/ })).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('FNCE 341 · Class9 – 10:30 am');
-    expect(rows[1]).toHaveTextContent('Cafe · Work5 – 9 pm');
+    expect(screen.getByTitle('FNCE 341')).toHaveTextContent('FNCE 341Class · 1.5 h');
+    expect(screen.getByTitle('Cafe')).toHaveTextContent('CafeWork · 4 h');
+  });
+
+  it('describes every hour in words, free hours included', () => {
+    view(items);
+    const columns = within(screen.getByRole('list', { name: /Your day/ })).getAllByRole('listitem');
+    expect(columns).toHaveLength(16);
+    expect(columns[0]).toHaveAccessibleName(/7 – 8 am · Free/);
+    expect(columns[10]).toHaveAccessibleName(/5 – 6 pm · Cafe \(Work\) 60 min/);
   });
 
   it('renders nothing on an empty day', () => {

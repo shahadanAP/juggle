@@ -179,7 +179,7 @@ function TodayView({ state }: { state: UserState }) {
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
         <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
-        <DayLoad items={items} date={today} now={now} tz={tz} />
+        <DayLoad items={items} date={today} now={now} tz={tz} courses={input.courses} />
 
         <DueSoon input={input} today={today} tz={tz} />
 
