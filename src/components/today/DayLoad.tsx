@@ -42,7 +42,7 @@ export function DayLoad({ items, date, now, tz, courses }: { items: WeekItem[]; 
         <DayBars hours={hours} spans={spans} tz={tz} label={summary} />
         <DayFree gaps={freeGaps(items, from, to)} from={from} to={to} />
         {nowAt >= 0 && nowAt <= 1 ? (
-          <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -bottom-2 z-10 border-l-2 border-dashed border-hero" style={{ left: `${nowAt * 100}%` }} />
+          <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -bottom-2 z-10 border-l-2 border-dashed border-brand-700" style={{ left: `${nowAt * 100}%` }} />
         ) : null}
       </div>
       <DayTicks hours={hours} now={now} nowAt={nowAt} tz={tz} width={width} />

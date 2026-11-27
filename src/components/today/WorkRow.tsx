@@ -26,7 +26,7 @@ export function WorkRow({ item, tz, courses, status, onNow = false }: { item: We
         <span className="block text-[13px] text-ink-muted">{detail.filter((part, i) => part && part !== detail[i - 1]).join(' · ')}</span>
       </span>
       {onNow || status ? (
-        <span className={`self-center rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${onNow ? 'bg-hero text-hero-ink' : 'bg-paper-sunk text-ink-soft'}`}>
+        <span className={`self-center rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${onNow ? 'bg-brand-700 text-white' : 'bg-paper-sunk text-ink-soft'}`}>
           {onNow ? 'On now' : status}
         </span>
       ) : null}
