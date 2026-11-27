@@ -24,7 +24,7 @@ Every screen must answer its one question at a glance, and offer one obvious nex
    right, then down the left edge (F-pattern), and jump between headings. Put the key fact
    top-left; keep labels left-aligned; group related things tightly and separate groups with space,
    not with more boxes.
-7. **Colour is earned, and never the only signal.** Paper and ink stay quiet. Navy, indigo and
+7. **Colour is earned, and never the only signal.** Paper and ink stay quiet. Indigo and
    Juggle yellow are the theme; use them before adding any other colour. Status colours (OK / Tight /
    Overloaded) always come with an icon and a word.
 8. **Show the next thing, hide the rest.** Today shows what's on now and next; the whole day is one
@@ -47,8 +47,8 @@ Use the tokens in `src/index.css`. Never hard-code a colour or a shadow.
 | Text: main / secondary / hints | `ink` / `ink-soft` / `ink-muted` |
 | Actions, current selection, load bars | `brand-*` (pen blue, `brand-700` for primary) |
 | The one thing that matters on a screen | `highlight` / `highlight-soft` |
-| Banners | `hero` / `hero-ink` (navy) |
-| Day chart: class, study, work, personal | `load-*` (navy, indigo, yellow, grey) |
+| Banners | `BrandHeader` look: `brand-700`, `.planner-rule-blue`, a `highlight` circle, yellow actions |
+| Day chart: class, study, work, personal | `load-*` (deep indigo, indigo, yellow, grey) |
 | How close a deadline is | `due-now` (red), `due-next` (yellow), `due-soon` (pale yellow), each with its word |
 | Courses (labels only, never status) | `course-*` via `lib/courseColor` (theme tints) |
 | Status, always with an icon and a word | `ok-*`, `tight-*`, `over-*` via `StatusBadge` |
