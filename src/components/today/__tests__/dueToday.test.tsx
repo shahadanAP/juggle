@@ -75,7 +75,7 @@ describe('DueToday', () => {
     renderWithPlan(<DueToday input={input} schedule={schedule} />, input, schedule);
     expect(await screen.findByRole('heading', { name: "That's today's plan" })).toBeInTheDocument();
     expect(screen.getByText(/One block has no check-in yet/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Study checked in as done: 0 of 1 hours' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Study and recruiting checked in as done: 0 of 1 hours' })).toBeInTheDocument();
   });
 
   it('says so calmly when nothing is due today', async () => {
@@ -89,7 +89,7 @@ describe('DueToday', () => {
   it('opens the details of a deadline from its tile', async () => {
     const input = inputDue('2026-10-20T21:00:00Z');
     renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
-    fireEvent.click(await screen.findByRole('button', { name: /^Quiz 0/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^FNCE 341 Quiz 0, due/ }));
     const dialog = screen.getByRole('dialog', { name: 'Quiz 0' });
     expect(dialog).toHaveTextContent('Nothing more is planned before it is due.');
     expect(within(dialog).getByRole('link', { name: 'Open grades' })).toHaveAttribute('href', '/grades');

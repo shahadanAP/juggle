@@ -1,9 +1,9 @@
 // Words for one run on the Today screen: its course, a short title and what kind of time it is.
-import { formatHours, formatTimeRange, hoursBetween } from '../../lib/format';
+import { formatTimeRange } from '../../lib/format';
 import type { Course } from '../../types';
 import { blockCourse, classCourse } from '../week/itemStyle';
 import { itemKindLabel } from '../week/weekText';
-import type { Run } from './dayPlan';
+import { spanText, type Run } from './dayPlan';
 import { shortTitle } from './nextUpText';
 
 export interface RunText {
@@ -13,7 +13,7 @@ export interface RunText {
   kind: string;
   /** "12 – 5 pm". */
   time: string;
-  /** "4.5 h". */
+  /** "4 h 30 min". */
   length: string;
 }
 
@@ -21,8 +21,10 @@ export function runText(run: Run, courses: Course[], tz: string): RunText {
   const first = run.items[0];
   const course = first.kind === 'block' ? blockCourse(first.block, courses) : classCourse(first, courses);
   const code = course?.course.code;
+  // Application and buffer time are both time spent recruiting, with one word everywhere.
+  const kind = run.category === 'apply' ? 'Recruiting' : itemKindLabel(first);
   const title = first.kind === 'class' ? (course?.course.name ?? first.title) : shortTitle(first, code);
-  return { code, title, kind: itemKindLabel(first), time: formatTimeRange(run.start, run.end, tz), length: formatHours(hoursBetween(run.start, run.end)) };
+  return { code, title, kind, time: formatTimeRange(run.start, run.end, tz), length: spanText(Date.parse(run.end) - Date.parse(run.start)) };
 }
 
 /** What a screen reader hears for a run: "ACCT 323 Midterm prep, Study, 12 to 5 pm". */

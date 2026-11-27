@@ -33,7 +33,7 @@ function DueTile({ detail, prep, now, tz, onOpen }: { detail: DueDetail; prep: D
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      aria-label={`${detail.title}, ${detail.course?.code ?? detail.typeLabel}, due ${formatTime(detail.due.due, tz)}, ${left}`}
+      aria-label={`${detail.course ? `${detail.course.code} ` : ''}${detail.title}, due ${formatTime(detail.due.due, tz)}, ${left}`}
       className="group flex h-full min-h-[124px] w-full flex-col rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-float motion-reduce:transition-none motion-reduce:hover:translate-y-0 lg:min-h-[92px] lg:p-3.5"
     >
       <span className="flex w-full items-center gap-1.5">
