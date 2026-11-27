@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
 import { HomeDay } from './HomeDay';
+import { WeeksStrip } from '../radar/WeeksStrip';
 import { DueSoon } from './DueSoon';
 import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, ButtonLink, Card, Icon } from '../ui';
@@ -123,6 +124,7 @@ function TodayView({ state }: { state: UserState }) {
         ) : null}
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
+        <WeeksStrip input={input} />
         <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
         <HomeDay input={input} items={items} date={today} now={now} tz={tz} courses={input.courses} />
 
