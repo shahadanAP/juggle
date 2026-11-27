@@ -8,6 +8,7 @@ import { courseColor } from '../../lib/courseColor';
 import { DOT } from './courseDot';
 import { DayLoad } from './DayLoad';
 import { DueSoon } from './DueSoon';
+import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
 import { blockCourse, classCourse } from '../week/itemStyle';
 import { changeFor, rememberChange } from '../week/rebalanceChanges';
@@ -179,6 +180,7 @@ function TodayView({ state }: { state: UserState }) {
         <DayLoad items={items} date={today} now={now} tz={tz} courses={input.courses} />
 
         <DueSoon input={input} today={today} tz={tz} />
+        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
 
         <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
 
