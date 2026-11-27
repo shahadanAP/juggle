@@ -10,6 +10,7 @@ import { DueSoon } from './DueSoon';
 import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, ButtonLink, Card, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
+import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
@@ -45,7 +46,8 @@ function TodayView({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const now = useNow();
   const flow = useCheckIn(state, now);
-  const { today, tz, answers, blocks, open, checkedIn, pending, pendingCheckin, form, showForm, canCheckIn, error, note, accepted, openForm } = flow;
+  const { today, tz, answers, blocks, open, checkedIn, pending, pendingCheckin, form, showForm, canCheckIn,
+    ready, error, note, accepted, openForm } = flow;
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
   const [, refresh] = useState(0);
 
@@ -86,33 +88,18 @@ function TodayView({ state }: { state: UserState }) {
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
 
   return (
-    <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* What's on now or next, read in one glance, on the same ruled indigo band as Settings. */}
-      <div className="on-brand planner-rule-blue relative overflow-hidden bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
-        <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-white/10 sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
-        <div className="relative">
-          <h2 id="today-title" className="meta text-brand-100">
-            Today, {formatDate(today, tz)}
-          </h2>
-        </div>
-        <div className="relative">
-          <NextUp item={next} now={now} tz={tz} courses={input.courses} />
-        </div>
-        <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {canCheckIn ? (
-            <button
-              type="button"
-              onClick={() => openForm()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-highlight px-5 font-semibold text-ink shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-highlight-soft active:scale-[0.97]"
-            >
-              <Icon name="check-circle" size={18} />
-              {checkedIn ? 'Check in the rest' : 'Check in'}
-            </button>
-          ) : null}
-        </div>
-      </div>
+    <section aria-labelledby="today-title" className="mb-8 space-y-5">
+      <header className="px-1">
+        <h2 id="today-title" className="meta text-ink-muted">
+          Today, {formatDate(today, tz)}
+        </h2>
+        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
+      </header>
 
-      <div className="calm p-4 sm:p-6">
+      {/* The one focal point: is a heavy week coming? Everything below is quiet. */}
+      <WeeksStrip input={input} schedule={schedule} />
+
+      <div className="calm rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
         {showReminder ? (
           <Banner tone="info" className="mb-3" onDismiss={dismissReminder}>
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
@@ -120,21 +107,9 @@ function TodayView({ state }: { state: UserState }) {
         ) : null}
 
         {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
-        <WeeksStrip input={input} schedule={schedule} />
         <HomeDay input={input} schedule={schedule} items={items} blocks={blocks} answers={answers} date={today} now={now} tz={tz} courses={input.courses} />
 
-        <DueSoon input={input} schedule={schedule} today={today} now={now} tz={tz} />
-        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
-
-
-        {schedule === null ? (
-          <p className="mt-2 text-sm text-ink-soft">
-            Study blocks aren&apos;t planned yet.{' '}
-            <ButtonLink to="/week" variant="ghost" size="sm">
-              Plan them on This week
-            </ButtonLink>
-          </p>
-        ) : null}
+        {canCheckIn ? <CheckInPrompt titles={ready.map((b) => b.title)} again={checkedIn} onStart={() => openForm()} /> : null}
 
         {pendingCheckin && pending ? (
           <CheckInResult
@@ -173,7 +148,20 @@ function TodayView({ state }: { state: UserState }) {
           </p>
         ) : null}
 
-        {/* Only the result of a check-in shows here; the prompt itself is the button in the blue band. */}
+        <DueSoon input={input} schedule={schedule} today={today} now={now} tz={tz} />
+        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
+
+
+        {schedule === null ? (
+          <p className="mt-2 text-sm text-ink-soft">
+            Study blocks aren&apos;t planned yet.{' '}
+            <ButtonLink to="/week" variant="ghost" size="sm">
+              Plan them on This week
+            </ButtonLink>
+          </p>
+        ) : null}
+
+        {/* After saving: what was checked in today. */}
         {!pendingCheckin && !showForm && checkedIn ? (
           <div className="mt-5 rounded-card bg-ok-bg/70 px-4 py-3">
             {checkedIn ? (
