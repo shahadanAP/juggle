@@ -195,3 +195,24 @@ export async function deleteGoogleToken(userId: string): Promise<void> {
 export async function logEvent(userId: string, name: string, props?: Record<string, unknown>): Promise<void> {
   check(await getDb().from('events').insert({ user_id: userId, name, props: props ?? null }));
 }
+
+export async function getSubscriptionByCustomer(customerId: string): Promise<SubscriptionRow | null> {
+  const data = check(
+    await getDb().from('subscriptions').select('*').eq('stripe_customer_id', customerId).limit(1),
+  ) as SubscriptionRow[] | null;
+  return data?.[0] ?? null;
+}
+
+/**
+ * Applies `change` to the saved UserState with optimistic concurrency, retrying if the student saved
+ * at the same moment. `change` returns null when nothing needs saving. No saved state → no-op.
+ */
+export async function patchUserState(userId: string, change: (state: UserState) => UserState | null): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await getUserStateRow(userId);
+    if (!row?.state) return;
+    const next = change(row.state);
+    if (!next) return;
+    if (await updateUserStateIfUnchanged(userId, next, row.updated_at)) return;
+  }
+}
