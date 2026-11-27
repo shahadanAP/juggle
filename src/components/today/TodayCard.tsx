@@ -1,4 +1,3 @@
-import { DateTime } from 'luxon';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { formatDate, formatTime, formatTimeRange, toLocalDate } from '../../lib/format';
@@ -14,6 +13,7 @@ import { tzOf, type WeekItem } from '../week/weekModel';
 import { describeChange, itemKindLabel, rebalanceErrorMessage } from '../week/weekText';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
+import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
 import {
   addDays,
@@ -23,7 +23,6 @@ import {
   checkedInOn,
   checkinNow,
   dueOn,
-  isEvening,
   itemsOn,
   missedCheckins,
   type CheckInAnswer,
@@ -51,18 +50,6 @@ function TodayCardInner() {
   return state ? <TodayView state={state} /> : null;
 }
 
-function greeting(now: string, tz: string): string {
-  const hour = DateTime.fromISO(now, { zone: tz }).hour;
-  if (hour < 5) return 'Up late';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 function TodayView({ state }: { state: UserState }) {
   const { mode, user, canUndo, applyRebalance, acceptRebalance, undoRebalance } = useApp();
   const { input, schedule } = state;
@@ -85,7 +72,6 @@ function TodayView({ state }: { state: UserState }) {
   const blocks = useMemo(() => blocksOn(schedule, today, tz), [schedule, today, tz]);
   const open = blocks.filter((b) => !b.done && !answers[b.id]);
   const checkedIn = checkedInOn(input, today);
-  const evening = isEvening(now, tz);
 
   // The first day this student could have checked in on this device (a new plan is never nagged).
   const firstSeen = useMemo(() => readLocal<ISODate>(scope, 'today:firstSeen', today), [scope, today]);
@@ -145,33 +131,38 @@ function TodayView({ state }: { state: UserState }) {
   const showForm = form !== null && open.length > 0;
   const canCheckIn = open.length > 0 && !pendingCheckin && !showForm;
 
-  const dayParts = [
-    blocks.length > 0 ? plural(blocks.length, 'study block') : null,
-    dueToday.length > 0 ? `${dueToday.length} due today` : null,
-  ].filter(Boolean);
-  const dayLine = dayParts.length > 0 ? `${dayParts.join(' and ')}.` : 'No study blocks or deadlines today.';
+  const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
 
   return (
     <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* The pen-blue band: the one region on Home that belongs to today. */}
-      <div className="on-brand relative bg-brand-700 px-5 pt-5 pb-5 text-white sm:px-7 sm:pt-7 sm:pb-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="meta text-brand-200">{greeting(now, tz)}. Here&apos;s your day.</p>
-            <h2 id="today-title" className="mt-2 font-display text-[32px] leading-[1.02] font-extrabold tracking-[-0.03em] sm:text-[44px]">
-              Today, {formatDate(today, tz)}
-            </h2>
-            <p className="nums mt-1 text-sm text-brand-100">{dayLine}</p>
-          </div>
-          <LogoMark size={40} tone="onBrand" animated={justSaved} className="mt-1 hidden shrink-0 sm:block" />
+      {/* The pen-blue band: what's on now or next, read in one glance, with the one action that matters. */}
+      <div className="on-brand relative bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="today-title" className="meta text-brand-200">
+            Today, {formatDate(today, tz)}
+          </h2>
+          <LogoMark size={32} tone="onBrand" animated={justSaved} className="hidden shrink-0 sm:block" />
         </div>
-        <a
-          href="#crunch-radar"
-          className="mt-2 -mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white"
-        >
-          To the radar
-          <Icon name="arrow-right" size={16} className="rotate-90" />
-        </a>
+        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {canCheckIn ? (
+            <button
+              type="button"
+              onClick={() => openForm()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-highlight px-5 font-semibold text-ink shadow-card transition-transform duration-150 ease-out active:scale-[0.97]"
+            >
+              <Icon name="check-circle" size={18} />
+              {checkedIn ? 'Check in the rest' : 'Check in'}
+            </button>
+          ) : null}
+          <a
+            href="#crunch-radar"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+          >
+            Your weeks ahead
+            <Icon name="arrow-right" size={16} className="rotate-90" />
+          </a>
+        </div>
       </div>
 
       <div className="p-4 sm:p-6">
@@ -252,12 +243,9 @@ function TodayView({ state }: { state: UserState }) {
           </p>
         ) : null}
 
-        {!pendingCheckin && !showForm ? (
-          <div
-            className={`mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-card px-4 py-3 ${
-              checkedIn ? 'bg-ok-bg/70' : canCheckIn ? 'bg-highlight-soft/70' : 'bg-paper-sunk/70'
-            }`}
-          >
+        {/* Only the result of a check-in shows here; the prompt itself is the button in the blue band. */}
+        {!pendingCheckin && !showForm && checkedIn ? (
+          <div className="mt-5 rounded-card bg-ok-bg/70 px-4 py-3">
             {checkedIn ? (
               <p className="min-w-0 text-sm text-ink">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ok">
@@ -267,26 +255,6 @@ function TodayView({ state }: { state: UserState }) {
                 <span className="text-ink-soft"> {answerCounts(answers)}</span>
                 {accepted?.date === today ? <span className="block text-ink-soft">{accepted.line}</span> : null}
               </p>
-            ) : (
-              <p className="min-w-0 text-sm font-medium text-ink">
-                {blocks.length === 0
-                  ? 'No study blocks today, so there is nothing to check in.'
-                  : open.length === 0
-                    ? "Today's blocks are all done."
-                    : evening
-                      ? 'How did today go? It takes about 30 seconds.'
-                      : 'Check in any time today. It takes about 30 seconds.'}
-              </p>
-            )}
-            {canCheckIn ? (
-              <Button
-                size="sm"
-                variant={evening && !checkedIn ? 'primary' : 'secondary'}
-                onClick={() => openForm()}
-                icon={<Icon name="check-circle" size={16} />}
-              >
-                {checkedIn ? 'Check in the rest' : 'Check in'}
-              </Button>
             ) : null}
           </div>
         ) : null}

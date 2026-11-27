@@ -81,13 +81,12 @@ describe('Today card', () => {
     expect(list).toHaveTextContent('Shift · est.');
     expect(screen.getByRole('heading', { name: 'Due tomorrow' })).toBeInTheDocument();
     expect(screen.getByText(/FNCE 341 Midterm/)).toBeInTheDocument();
-    expect(screen.getByText('Check in any time today. It takes about 30 seconds.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
   });
 
   it('says there is nothing to check in on a day without blocks', async () => {
     renderWithPlan(<TodayCard />, testInput(), { blocks: [], unplaced: [], options: [] });
-    expect(await screen.findByText('No study blocks today, so there is nothing to check in.')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
 
