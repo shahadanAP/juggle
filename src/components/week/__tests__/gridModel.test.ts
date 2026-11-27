@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busyHours, cascadeBox, categoryHours, hourRange, mergeRuns, placeDay, runHours } from '../gridModel';
+import { busyHours, cascadeBox, durationText, categoryHours, hourRange, mergeRuns, placeDay, runHours } from '../gridModel';
 import type { WeekItem } from '../weekModel';
 
 const tz = 'America/Edmonton';
@@ -52,6 +52,10 @@ describe('week grid model', () => {
     // On the grid the run is one box from 12 to 5 pm local.
     const box = placeDay(prep.items, date, tz, 8, 20)[0];
     expect([box.run.items.length, box.top, box.height]).toEqual([3, 4, 5]);
+  });
+
+  it('writes lengths without decimals', () => {
+    expect([durationText(0.75), durationText(2), durationText(2.75), durationText(4.5)]).toEqual(['45 min', '2 h', '2 h 45 min', '4 h 30 min']);
   });
 
   it('adds up hours by kind, leaving personal time out of the busy total', () => {

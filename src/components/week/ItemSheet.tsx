@@ -1,4 +1,5 @@
-import { formatDate, formatHours, formatTimeRange, hoursBetween } from '../../lib/format';
+import { formatDate, formatTimeRange, hoursBetween } from '../../lib/format';
+import { durationText } from './gridModel';
 import type { Course } from '../../types';
 import { Button } from '../ui';
 import { CATEGORY, categoryOf } from './category';
@@ -36,7 +37,7 @@ export function ItemSheet({
   const facts = [
     ['Day', formatDate(item.start, tz)],
     ['Time', formatTimeRange(item.start, item.end, tz)],
-    ['Length', formatHours(hoursBetween(item.start, item.end))],
+    ['Length', durationText(hoursBetween(item.start, item.end))],
     ...(course ? [['Course', `${course.code} · ${course.name}`]] : []),
   ];
   const text = note(item);
