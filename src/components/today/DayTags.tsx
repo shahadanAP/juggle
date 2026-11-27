@@ -1,4 +1,4 @@
-import { KIND_BG, KIND_TAG } from './dayLoadStyle';
+import { KIND_LINE, KIND_TAG } from './dayLoadStyle';
 import type { Tag } from './dayTagLayout';
 
 const ROW = 44; // px from one tag row to the next
@@ -13,8 +13,8 @@ export function DayTags({ tags }: { tags: Tag[] }) {
     <div className="relative" style={{ height: rows * ROW + 4 }} aria-hidden="true">
       {/* Lines first, so they pass behind any tag in a lower row. */}
       {tags.map((t) => (
-        <span key={t.span.key} className={`absolute bottom-1 w-0.5 -translate-x-1/2 ${KIND_BG[t.span.kind]}`} style={{ left: `${t.at * 100}%`, top: topOf(t) + HEIGHT }}>
-          <span className={`absolute -bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full ${KIND_BG[t.span.kind]}`} />
+        <span key={t.span.key} className={`absolute bottom-1 w-0.5 -translate-x-1/2 ${KIND_LINE[t.span.kind]}`} style={{ left: `${t.at * 100}%`, top: topOf(t) + HEIGHT }}>
+          <span className={`absolute -bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full ${KIND_LINE[t.span.kind]}`} />
         </span>
       ))}
       {tags.map((t) => (
