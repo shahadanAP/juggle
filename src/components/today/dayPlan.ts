@@ -1,0 +1,87 @@
+// Pure helpers for the Today screen: back-to-back sittings joined into runs, the hours the day
+// ribbon covers, what to focus on, and how much of today's study is checked in as done.
+import { DateTime } from 'luxon';
+import type { ISODate, PlanBlock } from '../../types';
+import { categoryOf, type Category } from '../week/category';
+import type { WeekItem } from '../week/weekModel';
+import type { CheckInAnswer } from './todayModel';
+
+/** One stretch of the day spent on one thing: back-to-back sittings of the same task, joined. */
+export interface Run {
+  key: string;
+  items: WeekItem[];
+  category: Category;
+  title: string;
+  start: string;
+  end: string;
+}
+
+const JOIN_GAP_MS = 30 * 60_000;
+
+/** Items as runs, earliest first. Sittings of one thing at most 30 minutes apart become one run. */
+export function mergeRuns(items: WeekItem[]): Run[] {
+  const runs: Run[] = [];
+  for (const item of [...items].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const category = categoryOf(item);
+    const last = runs.at(-1);
+    if (last && last.category === category && last.title === item.title && Date.parse(item.start) - Date.parse(last.end) <= JOIN_GAP_MS) {
+      last.items.push(item);
+      if (Date.parse(item.end) > Date.parse(last.end)) last.end = item.end;
+    } else {
+      runs.push({ key: item.id, items: [item], category, title: item.title, start: item.start, end: item.end });
+    }
+  }
+  return runs;
+}
+
+/** The hours the ribbon shows, as epoch ms: 7 am to 10 pm, wider if something (or now) falls outside. */
+export function dayRange(runs: Run[], date: ISODate, tz: string, now: string): { from: number; to: number } {
+  const day = DateTime.fromISO(date, { zone: tz }).startOf('day');
+  const hourOf = (ms: number) => (ms - day.toMillis()) / 3_600_000;
+  const at = Date.parse(now);
+  const nowHour = at >= day.toMillis() && at < day.plus({ days: 1 }).toMillis() ? [hourOf(at)] : [];
+  const first = Math.min(7, ...nowHour.map(Math.floor), ...runs.map((r) => Math.floor(hourOf(Date.parse(r.start)))));
+  const last = Math.max(22, ...nowHour.map((h) => Math.ceil(h + 0.01)), ...runs.map((r) => Math.ceil(hourOf(Date.parse(r.end)))));
+  return { from: day.plus({ hours: Math.max(0, first) }).toMillis(), to: day.plus({ hours: Math.min(24, last) }).toMillis() };
+}
+
+/** The run to focus on: the one on now, else the next one; null once the day's plan is over. */
+export function focusIndex(runs: Run[], now: string): number | null {
+  const at = Date.parse(now);
+  const i = runs.findIndex((r) => Date.parse(r.end) > at);
+  return i === -1 ? null : i;
+}
+
+/** Overlapping runs get their own lane (greedy), so nothing on the ribbon hides another. */
+export function lanesOf(runs: Run[]): { lane: number[]; count: number } {
+  const ends: number[] = [];
+  const lane = runs.map((r) => {
+    const free = ends.findIndex((end) => end <= Date.parse(r.start));
+    const i = free === -1 ? ends.length : free;
+    ends[i] = Date.parse(r.end);
+    return i;
+  });
+  return { lane, count: Math.max(1, ends.length) };
+}
+
+/**
+ * Today's study and application time, and how much of it is checked in as done. A block counts only
+ * when it is marked done or answered "done" ("partly" counts half). A block that is over but not
+ * answered is never counted as done.
+ */
+export function studyProgress(blocks: PlanBlock[], answers: Record<string, CheckInAnswer>): { done: number; total: number; fraction: number } {
+  let done = 0;
+  let total = 0;
+  for (const b of blocks) {
+    const hours = (Date.parse(b.end) - Date.parse(b.start)) / 3_600_000;
+    total += hours;
+    if (b.done || answers[b.id] === 'done') done += hours;
+    else if (answers[b.id] === 'partly') done += hours / 2;
+  }
+  return { done, total, fraction: total > 0 ? Math.min(1, done / total) : 0 };
+}
+
+/** Where an instant falls on the ribbon, 0..1 (clamped). */
+export function position(ms: number, range: { from: number; to: number }): number {
+  return Math.min(1, Math.max(0, (ms - range.from) / (range.to - range.from)));
+}
