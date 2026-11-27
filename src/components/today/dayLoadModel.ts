@@ -74,3 +74,25 @@ export function activityRows(items: WeekItem[]): ActivityRow[] {
   }
   return [...rows.values()];
 }
+
+/** One stretch of the day spent on one thing: what a bar graph tag names. */
+export interface DaySpan {
+  key: string;
+  kind: LoadKind;
+  name: string; // short, for the tag
+  title: string; // in full, for the tooltip
+  start: string;
+  end: string;
+}
+
+/** Today's items as named stretches, earliest first. Back-to-back sittings of one thing are joined. */
+export function daySpans(items: WeekItem[], nameOf: (item: WeekItem) => string): DaySpan[] {
+  const spans: DaySpan[] = [];
+  for (const item of [...items].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const kind = loadKind(item);
+    const before = spans.find((s) => s.kind === kind && s.title === item.title && Date.parse(s.end) >= Date.parse(item.start));
+    if (before) before.end = Date.parse(item.end) > Date.parse(before.end) ? item.end : before.end;
+    else spans.push({ key: item.id, kind, name: nameOf(item), title: item.title, start: item.start, end: item.end });
+  }
+  return spans;
+}
