@@ -330,7 +330,7 @@ function DayList({
 }
 
 /**
- * One line per thing: time, a course-colour stripe, and the task. The course code sits in a small chip
+ * One line per thing: time, a course-colour dot, and the task. The course code sits in a small chip
  * and is never repeated in the title; non-study items say what they are (shift, class) in one word.
  */
 function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string; now: string; status: string | null; courses: Course[] }) {
@@ -338,16 +338,17 @@ function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string
   const live = !past && Date.parse(item.start) <= Date.parse(now);
   const course = item.kind === 'block' ? blockCourse(item.block, courses) : classCourse(item, courses);
   const isBlock = item.kind === 'block';
-  const stripe = isBlock ? (course ? course.cls.stripe : 'border-l-brand-700') : 'border-l-line-strong';
+  const dot = isBlock ? (course ? DOT[courseColor(course.course.id, courses)] : 'bg-brand-700') : null;
   const icon = isBlock ? null : ITEM_ICON[item.kind];
 
   return (
     <li
       data-kind={item.kind}
-      className={`flex items-center gap-3 rounded-control border-l-4 bg-paper px-3 py-2 ${stripe} ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
+      className={`flex items-center gap-3 rounded-control bg-paper-sunk px-3 py-2.5 ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
       style={item.kind === 'protected' ? { backgroundImage: PROTECTED_STRIPES } : undefined}
     >
       <span className="nums w-[6.25rem] shrink-0 text-[13px] whitespace-nowrap text-ink-muted sm:w-28 sm:text-sm">{formatTimeRange(item.start, item.end, tz)}</span>
+      {dot ? <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} /> : null}
       {icon ? <Icon name={icon} size={16} className="shrink-0 text-ink-muted" /> : null}
       <span className={`min-w-0 flex-1 truncate font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
         {shortTitle(item, course?.course.code)}
