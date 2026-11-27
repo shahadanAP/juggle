@@ -89,11 +89,15 @@ function TodayView({ state }: { state: UserState }) {
 
   return (
     <section aria-labelledby="today-title" className="mb-8 space-y-5">
-      <header className="px-1">
-        <h2 id="today-title" className="meta text-ink-muted">
-          Today, {formatDate(today, tz)}
-        </h2>
-        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
+      {/* A slim band: the date and what's on, in the theme's indigo without taking over the page. */}
+      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:px-6">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-24 rounded-full bg-highlight sm:-top-14 sm:-right-6 sm:size-32" />
+        <div className="relative pr-14 sm:pr-24">
+          <h2 id="today-title" className="meta text-brand-100">
+            Today, {formatDate(today, tz)}
+          </h2>
+          <NextUp item={next} now={now} tz={tz} courses={input.courses} />
+        </div>
       </header>
 
       {/* The one focal point: is a heavy week coming? Everything below is quiet. */}
