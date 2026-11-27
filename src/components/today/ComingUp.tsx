@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { DateTime } from 'luxon';
+import { formatTime } from '../../lib/format';
 import type { DueDetail } from './dueDetails';
 import { dayWord } from './dueGroups';
 
@@ -8,11 +10,26 @@ export interface ComingDue {
 }
 
 /** The next few deadlines after today, as compact rows: a date chip, what it is and how far off. */
-export function ComingUp({ items, tz, onOpen }: { items: ComingDue[]; tz: string; onOpen: (key: string) => void }) {
+export function ComingUp({
+  items,
+  tz,
+  onOpen,
+  title = 'Coming up',
+  id = 'coming-up-title',
+  more,
+}: {
+  items: ComingDue[];
+  tz: string;
+  onOpen: (key: string) => void;
+  title?: string;
+  id?: string;
+  /** A last row, e.g. a link to everything else. */
+  more?: ReactNode;
+}) {
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="coming-up-title">
-      <h2 id="coming-up-title" className="meta mb-2 text-ink-muted">Coming up this week</h2>
+    <section aria-labelledby={id}>
+      <h2 id={id} className="meta mb-2 text-ink-muted">{title}</h2>
       <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
         {items.map(({ detail, daysLeft }) => {
           const date = DateTime.fromISO(detail.due.due, { zone: tz });
@@ -34,11 +51,15 @@ export function ComingUp({ items, tz, onOpen }: { items: ComingDue[]; tz: string
                   <span className="block truncate text-sm font-semibold text-ink">{detail.title}</span>
                   <span className="block truncate text-xs text-ink-muted">{detail.course?.code ?? detail.typeLabel}</span>
                 </span>
-                <span className="nums shrink-0 text-xs font-semibold text-ink-soft">{dayWord(daysLeft)}</span>
+                <span className={`nums shrink-0 text-right text-xs ${daysLeft <= 1 ? 'font-bold text-ink' : 'font-semibold text-ink-soft'}`}>
+                  {dayWord(daysLeft)}
+                  {daysLeft <= 1 ? <span className="block font-semibold text-ink-muted">{formatTime(detail.due.due, tz)}</span> : null}
+                </span>
               </button>
             </li>
           );
         })}
+        {more ? <li>{more}</li> : null}
       </ul>
     </section>
   );

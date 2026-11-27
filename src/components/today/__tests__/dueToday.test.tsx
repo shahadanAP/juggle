@@ -43,7 +43,7 @@ describe('DueToday', () => {
     const tiles = screen.getByRole('list', { name: 'Due today' });
     for (const part of ['Quiz 0', 'FNCE 341', '3 pm', 'in 7 h', '0 of 1 h prep done']) expect(tiles).toHaveTextContent(part);
     expect(tiles).not.toHaveTextContent('Quiz 1');
-    expect(screen.getByRole('region', { name: 'Coming up this week' })).toHaveTextContent('Quiz 1');
+    expect(screen.getByRole('region', { name: 'Coming up' })).toHaveTextContent('Quiz 1');
   });
 
   it('lays the day out as a ribbon and focuses what comes next', async () => {

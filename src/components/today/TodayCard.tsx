@@ -122,7 +122,7 @@ function TodayView({ state }: { state: UserState }) {
         <WeeksStrip input={input} schedule={schedule} />
         <HomeDay input={input} schedule={schedule} items={items} blocks={blocks} answers={answers} date={today} now={now} tz={tz} courses={input.courses} />
 
-        <DueSoon input={input} today={today} tz={tz} />
+        <DueSoon input={input} schedule={schedule} today={today} now={now} tz={tz} />
         <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
 
 

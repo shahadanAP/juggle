@@ -1,35 +1,44 @@
-import type { ISODate, PlannerInput } from '../../types';
-import { DueAlertTile } from './DueAlertTile';
-import { groupByDay, isClose } from './dueGroups';
-import { DueTile } from './DueTile';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
+import { Icon } from '../ui';
+import { ComingUp } from './ComingUp';
+import { dueDetail } from './dueDetails';
+import { DueSheet } from './DueSheet';
 import { dueWithin } from './todayModel';
 
 const DAYS_AHEAD = 14;
-const DAYS_SHOWN = 4;
-/** On wider screens the calm tiles share the row equally, so they line up with the tile above them. */
-const WIDE_COLUMNS = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4'];
+const SHOWN = 4;
 
 /**
- * The next few deadline days as tiles. Only the closest one can ask for attention (a full-width tile in a
- * warning colour, when it is within two days); several things due the same day share one tile.
+ * Home's next deadlines: the same rows as "Coming up" on the Today screen (date chip, what, when), so
+ * both screens read the same. A row opens the deadline's details here.
  */
-export function DueSoon({ input, today, tz }: { input: PlannerInput; today: ISODate; tz: string }) {
-  const days = groupByDay(dueWithin(input, today, DAYS_AHEAD)).slice(0, DAYS_SHOWN);
-  if (days.length === 0) return null;
-  const alert = isClose(days[0].daysLeft);
+export function DueSoon({ input, schedule, today, now, tz }: { input: PlannerInput; schedule: ScheduleResult | null; today: ISODate; now: string; tz: string }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const all = dueWithin(input, today, DAYS_AHEAD).filter((d) => Date.parse(d.due) > Date.parse(now));
+  if (all.length === 0) return null;
+  const items = all.slice(0, SHOWN).map((d) => ({ detail: dueDetail(d, input, schedule, now), daysLeft: d.daysLeft }));
+  const open = items.find((i) => i.detail.due.key === openKey)?.detail;
+  const hidden = all.length - SHOWN;
   return (
-    <section aria-labelledby="due-soon-title" className="mb-6">
-      <h3 id="due-soon-title" className="meta mb-2 text-ink-muted">Due soon</h3>
-      <ul className={`grid grid-cols-2 gap-2.5 ${WIDE_COLUMNS[days.length]}`}>
-        {days.map((day, i) =>
-          i === 0 && alert ? (
-            <DueAlertTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} wide={days.length % 2 === 1 && i === days.length - 1} />
-          ) : (
-            // An odd one out takes the whole row on a phone, so no tile sits beside a gap.
-            <DueTile key={day.daysLeft} day={day} courses={input.courses} tz={tz} wide={days.length % 2 === 1 && i === days.length - 1} />
-          ),
-        )}
-      </ul>
-    </section>
+    <div className="mb-6">
+      <ComingUp
+        title="Due soon"
+        id="due-soon-title"
+        items={items}
+        tz={tz}
+        onOpen={setOpenKey}
+        more={
+          hidden > 0 ? (
+            <Link to="/week" className="flex min-h-11 items-center justify-between px-3 text-sm font-semibold text-brand-800 hover:bg-paper-sunk">
+              {hidden} more in the next two weeks
+              <Icon name="arrow-right" size={16} />
+            </Link>
+          ) : null
+        }
+      />
+      {open ? <DueSheet detail={open} input={input} now={now} tz={tz} onClose={() => setOpenKey(null)} /> : null}
+    </div>
   );
 }
