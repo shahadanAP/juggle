@@ -106,6 +106,7 @@ describe('DueToday', () => {
 
   it('words the time left', () => {
     expect(timeLeft('2026-10-20T14:40:00Z', '2026-10-20T14:00:00Z')).toBe('in 40 min');
+    expect(timeLeft('2026-10-20T22:59:00Z', '2026-10-20T14:00:00Z')).toBe('in 8 h 59 min');
     expect(timeLeft('2026-10-20T13:00:00Z', '2026-10-20T14:00:00Z')).toBe('Time has passed');
   });
 
