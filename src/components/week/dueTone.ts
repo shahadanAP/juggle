@@ -34,3 +34,12 @@ export function nearestTone(dues: ISODateTime[], today: ISODate, tz: string): Du
   const tones = dues.map((d) => dueTone(d, today, tz));
   return ORDER.find((t) => tones.includes(t)) ?? null;
 }
+
+/** Above this many deadlines, a day shows two chips and a "+n more" until opened. */
+export const DUE_FOLD = 3;
+
+/** Rows of chips above a day: all of up to three; otherwise two plus "+n more" (or all plus "Show fewer"). */
+export function dueRows(count: number, all: boolean): number {
+  if (count <= DUE_FOLD) return count;
+  return all ? count + 1 : DUE_FOLD;
+}

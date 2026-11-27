@@ -3,7 +3,7 @@ import { formatDate, formatHours, formatTime } from '../../lib/format';
 import type { ISODate } from '../../types';
 import type { DueDetail } from '../today/dueDetails';
 import { Icon } from '../ui';
-import { DUE_CHIP, dueTone } from './dueTone';
+import { DUE_CHIP, DUE_FOLD, dueTone } from './dueTone';
 import { GridBlock, type GridBlockProps } from './GridBlock';
 import { busyHours, hourOn, placeDay } from './gridModel';
 import type { WeekItem } from './weekModel';
@@ -24,7 +24,11 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'wide'
   isDimmed: (item: WeekItem) => boolean;
   onOpenItem: (item: WeekItem) => void;
   onOpenDue: (due: DueDetail) => void;
+  /** Show every deadline chip, not just the first two of a long list. */
+  allDue: boolean;
+  onAllDue: (all: boolean) => void;
 }
+
 
 const dueLabel = (d: DueDetail) => [d.course?.code, d.title].filter(Boolean).join(' ');
 
@@ -59,7 +63,7 @@ export function GridDay(props: GridDayProps) {
         </h3>
         {isToday ? <span className="sr-only">Today</span> : null}
         <ul aria-label="Due" className={`flex h-[var(--due-day)] flex-col gap-1 px-1 lg:h-[var(--due-week)] ${isToday ? 'lg:bg-brand-50/50' : ''}`}>
-          {due.map((d) => {
+          {(props.allDue || due.length <= DUE_FOLD ? due : due.slice(0, DUE_FOLD - 1)).map((d) => {
             const tone = dueTone(d.due.due, today, tz);
             return (
               <li key={d.due.key}>
@@ -77,6 +81,18 @@ export function GridDay(props: GridDayProps) {
               </li>
             );
           })}
+          {due.length > DUE_FOLD ? (
+            <li>
+              <button
+                type="button"
+                aria-expanded={props.allDue}
+                onClick={() => props.onAllDue(!props.allDue)}
+                className="flex h-6 w-full items-center justify-center rounded-[8px] text-[11px] font-semibold text-brand-700 hover:bg-paper-sunk"
+              >
+                {props.allDue ? 'Show fewer' : `+${due.length - (DUE_FOLD - 1)} more due`}
+              </button>
+            </li>
+          ) : null}
         </ul>
       </div>
       <div className="relative border-t border-line lg:border-t-0" style={{ height }}>
@@ -113,8 +129,10 @@ export function GridDay(props: GridDayProps) {
           </ul>
         )}
         {due.map((d) => {
-          const at = Math.min(Math.max(hourOn(date, d.due.due, tz), first), last);
+          // Only deadlines inside the hours shown get a marker; the chip above covers the rest.
+          const at = hourOn(date, d.due.due, tz);
           const tone = dueTone(d.due.due, today, tz);
+          if (at < first || at > last || tone === 'past') return null;
           return (
             <button
               key={d.due.key}

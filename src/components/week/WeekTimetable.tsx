@@ -8,6 +8,7 @@ import { dueOn } from '../today/todayModel';
 import { useNow } from '../today/useNow';
 import { categoryOf, type Category } from './category';
 import { DayPicker } from './DayPicker';
+import { dueRows } from './dueTone';
 import { GridDay } from './GridDay';
 import { busyHours, hourOn, hourRange } from './gridModel';
 import { ItemSheet } from './ItemSheet';
@@ -41,6 +42,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const [picked, setPicked] = useState<ISODate | null>(null);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [openDue, setOpenDue] = useState<DueDetail | null>(null);
+  const [allDue, setAllDue] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const slide = useRef(0);
@@ -52,8 +54,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   // The "due" strip is as tall as the busiest day shown (all week on wide screens, one day on a
   // phone), so the hours line up across days.
   const stripHeight = (rows: number) => (rows ? rows * 28 + 4 : 0);
-  const weekStrip = stripHeight(Math.max(0, ...[...due.values()].map((list) => list.length)));
-  const dayStrip = stripHeight(due.get(chosen)?.length ?? 0);
+  const weekStrip = stripHeight(Math.max(0, ...[...due.values()].map((list) => dueRows(list.length, allDue))));
+  const dayStrip = stripHeight(dueRows(due.get(chosen)?.length ?? 0, allDue));
   const items = days.flatMap((d) => d.items);
   const open = items.find((i) => i.id === openItem);
   const maxBusy = Math.max(0, ...days.map((d) => busyHours(d.items)));
@@ -159,6 +161,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             onTogglePin={onTogglePin}
             onOpenItem={(item) => setOpenItem(item.id)}
             onOpenDue={setOpenDue}
+            allDue={allDue}
+            onAllDue={setAllDue}
           />
         ))}
       </div>
