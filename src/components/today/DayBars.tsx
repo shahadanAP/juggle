@@ -61,7 +61,7 @@ export function DayTicks({ hours, now, nowAt, tz, width }: { hours: HourLoad[]; 
         ) : null;
       })}
       {shown ? (
-        <span className="absolute top-0 rounded-full bg-ink px-2.5 py-1 font-bold whitespace-nowrap text-white" style={slide(nowAt)}>
+        <span className="absolute top-0 rounded-full bg-hero px-2.5 py-1 font-bold whitespace-nowrap text-hero-ink" style={slide(nowAt)}>
           Now {formatTime(now, tz)}
         </span>
       ) : null}
