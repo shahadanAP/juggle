@@ -177,6 +177,9 @@ describe('DueToday', () => {
     expect(dueBadge('2026-10-20T21:00:00Z', now, 'America/Denver')).toEqual({ text: 'in 7 h', tone: 'today' });
     expect(dueBadge('2026-10-21T05:59:00Z', now, 'America/Denver')).toEqual({ text: 'Tonight', tone: 'today' });
     expect(dueBadge('2026-10-20T13:00:00Z', now, 'America/Denver').tone).toBe('passed');
+    // An exam's due time is when the sitting starts: "Writing now" for its two hours, then a calm "Done".
+    expect(dueBadge('2026-10-20T13:00:00Z', now, 'America/Denver', true)).toEqual({ text: 'Writing now', tone: 'writing' });
+    expect(dueBadge('2026-10-20T11:00:00Z', now, 'America/Denver', true)).toEqual({ text: 'Done', tone: 'passed' });
   });
 
   it('fills the progress ring in proportion, never past full or below empty', () => {

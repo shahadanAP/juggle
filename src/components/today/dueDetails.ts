@@ -35,6 +35,8 @@ export interface DueDetail {
   application?: ApplicationTask;
   blocks: PlanBlock[]; // study or application time still on the plan for it
   plannedHours: number;
+  /** A midterm or final: the due time is when the student sits down to write it. */
+  exam: boolean;
 }
 
 /** What the marks so far mean for the course target, if grade advice is available in this build. */
@@ -53,7 +55,7 @@ export function dueDetail(due: DueItem, input: PlannerInput, schedule: ScheduleR
   const taskId = kind === 'a' ? `app:${id}` : `prep:${id}`;
   const blocks = (schedule?.blocks ?? []).filter((b) => bare(b.taskId) === taskId && !b.done && Date.parse(b.end) > Date.parse(now));
   const plannedHours = blocks.reduce((sum, b) => sum + hoursBetween(b.start, b.end), 0);
-  const base = { due, blocks, plannedHours };
+  const base = { due, blocks, plannedHours, exam: false };
   if (kind === 'a') {
     const application = input.applications.find((a) => a.id === id);
     return { ...base, title: application?.company ?? due.title, typeLabel: 'Application', group: 'applications', icon: 'briefcase', application };
@@ -62,5 +64,5 @@ export function dueDetail(due: DueItem, input: PlannerInput, schedule: ScheduleR
   const item = course?.deliverables.find((d) => d.id === id);
   const type = TYPE[item?.type ?? 'assignment'];
   const title = course && due.title.startsWith(`${course.code} `) ? capFirst(due.title.slice(course.code.length + 1)) : due.title;
-  return { ...base, title, typeLabel: type.label, group: type.group, icon: type.icon, course, weightPct: item?.weightPct, sharePct: item?.userSharePct };
+  return { ...base, exam: item?.type === 'midterm' || item?.type === 'final', title, typeLabel: type.label, group: type.group, icon: type.icon, course, weightPct: item?.weightPct, sharePct: item?.userSharePct };
 }

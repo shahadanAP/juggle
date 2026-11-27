@@ -35,7 +35,7 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
     ? { box: 'min-h-[92px] p-3.5', across: 'inline', stacked: 'hidden' }
     : { box: 'min-h-[132px] p-3 lg:min-h-[92px] lg:p-3.5', across: 'hidden lg:inline', stacked: 'lg:hidden' };
   const look = CATEGORY[GROUP_COLOR[detail.group]];
-  const badge = dueBadge(detail.due.due, now, tz);
+  const badge = dueBadge(detail.due.due, now, tz, detail.exam);
   const left = badge.text;
   return (
     <button
