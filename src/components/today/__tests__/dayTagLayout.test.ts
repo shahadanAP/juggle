@@ -19,6 +19,11 @@ describe('layoutTags', () => {
     expect(lay([span('a', 8), span('b', 9), span('c', 15)]).map((t) => t.lane)).toEqual([0, 1, 0]);
   });
 
+  it('keeps tags in one row when the chart is wide enough', () => {
+    const wide = layoutTags([span('a', 6), span('b', 8), span('c', 10)], from, 16, () => 'Study · 1 h', 900);
+    expect(wide.map((t) => t.lane)).toEqual([0, 0, 0]);
+  });
+
   it('leaves out a tag that fits in no row', () => {
     expect(lay([span('a', 6), span('b', 7), span('c', 8), span('d', 9)]).map((t) => t.span.key)).toEqual(['a', 'b', 'c']);
   });
