@@ -8,7 +8,7 @@ import { CheckInResult } from './CheckInResult';
 import { ComingUp } from './ComingUp';
 import { DayDone } from './DayDone';
 import { DayRibbon } from './DayRibbon';
-import { dayRange, focusIndex, mergeRuns, readyToCheckIn, studyProgress, unanswered } from './dayPlan';
+import { dayRange, focusIndex, mergeRuns, readyToCheckIn, studyProgress, unanswered, withSittings } from './dayPlan';
 import { dueDetail } from './dueDetails';
 import { duePrep } from './duePrep';
 import { DuePicker } from './DuePicker';
@@ -38,7 +38,7 @@ export function DueToday({ state }: { state: UserState }) {
   const { today, tz, answers, blocks } = flow;
   const items = dueOn(input, today);
   // Classes, shifts, study and events. Protected time is yours, so it isn't planned work.
-  const runs = mergeRuns(itemsOn(input, schedule, today).filter((i) => i.kind !== 'protected'));
+  const runs = mergeRuns(withSittings(itemsOn(input, schedule, today), input, today).filter((i) => i.kind !== 'protected'));
   const range = dayRange(runs, today, tz, now);
   const progress = studyProgress(blocks, answers);
   const anyEnded = blocks.some((b) => Date.parse(b.end) <= Date.parse(now));

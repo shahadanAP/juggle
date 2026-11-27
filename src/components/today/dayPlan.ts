@@ -2,7 +2,8 @@
 // ribbon covers, what to focus on, and how much of today's study is checked in as done.
 import { DateTime } from 'luxon';
 import { formatHours, formatTime } from '../../lib/format';
-import type { ISODate, PlanBlock } from '../../types';
+import type { ISODate, PlanBlock, PlannerInput } from '../../types';
+import { examSittingsOn, sittingItem } from '../week/exams';
 import { categoryOf, type Category } from '../week/category';
 import type { WeekItem } from '../week/weekModel';
 import type { CheckInAnswer } from './todayModel';
@@ -125,4 +126,9 @@ export function studyLine(blocks: PlanBlock[], answers: Record<string, CheckInAn
   const { done, total } = studyProgress(blocks, answers);
   if (!blocks.some((b) => Date.parse(b.end) <= Date.parse(now))) return `${formatHours(total)} planned · first at ${formatTime(blocks[0].start, tz)}`;
   return `${hoursNumber(done)} of ${hoursNumber(total)} h study done`;
+}
+
+/** A day's items plus its exam sittings (midterms and finals, drawn as the time spent writing them), by start. */
+export function withSittings(items: WeekItem[], input: PlannerInput, date: ISODate): WeekItem[] {
+  return [...items, ...examSittingsOn(input, date).map(sittingItem)].sort((a, b) => a.start.localeCompare(b.start));
 }

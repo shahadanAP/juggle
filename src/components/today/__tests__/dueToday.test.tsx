@@ -118,6 +118,27 @@ describe('DueToday', () => {
     expect(screen.getByRole('img', { name: 'Study planned today: 1 hour' })).toBeInTheDocument();
   });
 
+  it('draws an exam as a block on the ribbon, with its pin on top', async () => {
+    const input = inputDue('2026-10-20T21:00:00Z');
+    input.courses[0].deliverables[0] = { ...input.courses[0].deliverables[0], type: 'midterm', title: 'Midterm' };
+    renderWithPlan(<Screen />, input, null);
+    const day = await screen.findByRole('listbox', { name: 'Your day' });
+    expect(within(day).getByRole('option', { name: 'FNCE 341 Midterm, Exam, 3 to 5 pm' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Due 3 pm: FNCE 341 Midterm' })).toBeInTheDocument();
+  });
+
+  it('keeps ended blocks on the ribbon in the shared past style, ready to check in', async () => {
+    vi.setSystemTime(new Date('2026-10-23T02:00:00Z')); // Thu 8 pm
+    const input = inputDue();
+    const schedule = testSchedule();
+    renderWithPlan(<Screen />, input, schedule);
+    const day = await screen.findByRole('listbox', { name: 'Your day' });
+    const prep = within(day).getByRole('option', { name: /midterm prep, Study, 2 to 3 pm/i });
+    expect(prep).toHaveClass('opacity-60');
+    expect(prep).not.toHaveAccessibleName(/done$/);
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+  });
+
   it('says so calmly when nothing is due today', async () => {
     const input = inputDue();
     renderWithPlan(<Screen />, input, null);

@@ -18,6 +18,7 @@ import {
   itemsOn,
   missedCheckins,
 } from './todayModel';
+import { withSittings } from './dayPlan';
 import { useCheckIn } from './useCheckIn';
 import { useNow } from './useNow';
 
@@ -48,7 +49,7 @@ function TodayView({ state }: { state: UserState }) {
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
   const [, refresh] = useState(0);
 
-  const items = useMemo(() => itemsOn(input, schedule, today), [input, schedule, today]);
+  const items = useMemo(() => withSittings(itemsOn(input, schedule, today), input, today), [input, schedule, today]);
   // The Radar below offers "See fixes" for overloaded weeks; then How you're doing doesn't repeat it.
   const radarOverloaded = useMemo(() => weeksAhead(input).some((w) => w.status === 'red'), [input]);
 
