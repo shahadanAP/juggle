@@ -1,16 +1,27 @@
-// Where things go on the week timetable: the hours shown, each item's position, and side-by-side
-// lanes for items that overlap.
+// Where things go on the week timetable: the hours shown, runs of back-to-back blocks, each run's
+// position, and the cascade for runs that overlap.
 import { DateTime } from 'luxon';
-import type { ISODate } from '../../types';
+import type { ISODate, ISODateTime } from '../../types';
 import { CATEGORIES, categoryOf, type Category } from './category';
 import type { WeekItem } from './weekModel';
 
+/** One box on a timetable: a single item, or back-to-back blocks of one task merged together. */
+export interface Run {
+  key: string;
+  items: WeekItem[];
+  start: ISODateTime;
+  end: ISODateTime;
+}
+
 export interface Placed {
-  item: WeekItem;
+  run: Run;
+  item: WeekItem; // the run's first item
   top: number; // hours after the first hour shown
   height: number; // hours
   lane: number;
-  lanes: number; // how many share this stretch
+  lanes: number; // side-by-side lanes this stretch needs (for small previews)
+  /** Cascade depth: 0 sits flush left, each later overlapping run is inset one step further. */
+  depth: number;
 }
 
 /** Hours after local midnight of `date` (more than 24 for something ending the next day). */
@@ -34,13 +45,53 @@ export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: stri
   return [Math.max(0, first), last];
 }
 
-/** Positions one day's items. Items that overlap share the width in lanes. */
+const MINUTE = 60_000;
+const ms = (value: string) => Date.parse(value);
+
+/**
+ * Merges back-to-back plan blocks of the same task (at most `maxGapMin` apart, with nothing else
+ * in between) into one run, so three "Midterm prep" blocks read as one stretch of work. Every other
+ * item is a run of its own. Display only: each block keeps its own id, tap target and pin.
+ * Shared by the week grid, Today and Home.
+ */
+export function mergeRuns(items: WeekItem[], maxGapMin = 30): Run[] {
+  const sorted = [...items].sort((a, b) => a.start.localeCompare(b.start));
+  const runs: Run[] = [];
+  const sameTask = (a: WeekItem, b: WeekItem) =>
+    a.kind === 'block' && b.kind === 'block' && a.block.taskId === b.block.taskId && a.block.kind === b.block.kind;
+  for (const item of sorted) {
+    const at = ms(item.start);
+    const run = runs.find((r) => {
+      const end = ms(r.end);
+      if (!sameTask(r.items[r.items.length - 1], item) || at < end || at - end > maxGapMin * MINUTE) return false;
+      // Anything else in the gap, or across the join, keeps them apart.
+      return !sorted.some((o) => o !== item && !r.items.includes(o) && ms(o.start) < Math.max(at, end + 1) && ms(o.end) > end);
+    });
+    if (run) {
+      run.items.push(item);
+      if (item.end > run.end) run.end = item.end;
+    } else {
+      runs.push({ key: item.id, items: [item], start: item.start, end: item.end });
+    }
+  }
+  return runs;
+}
+
+/** Hours of work in a run (its items only, not the gaps between them). */
+export function runHours(run: Run): number {
+  return run.items.reduce((sum, i) => sum + hours(i), 0);
+}
+
+/**
+ * Positions one day's items, merged into runs. Overlaps cascade like a desktop calendar: a later
+ * overlapping run takes the first free depth and is inset from the left (see `cascadeBox`).
+ */
 export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number): Placed[] {
-  const spans = items
-    .map((item) => {
-      const start = Math.max(first, hourOn(date, item.start, tz));
-      const end = Math.min(last, Math.max(start + 0.25, hourOn(date, item.end, tz)));
-      return { item, start, end };
+  const spans = mergeRuns(items)
+    .map((run) => {
+      const start = Math.max(first, hourOn(date, run.start, tz));
+      const end = Math.min(last, Math.max(start + 0.25, hourOn(date, run.end, tz)));
+      return { run, start, end };
     })
     .sort((a, b) => a.start - b.start || b.end - a.end);
   const placed: Placed[] = [];
@@ -53,9 +104,12 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
   };
   for (const s of spans) {
     if (s.start >= clusterEnd) close();
+    const active = cluster.filter((c) => c.end > s.start);
     let lane = 0;
-    while (cluster.some((c) => c.p.lane === lane && c.end > s.start)) lane++;
-    const p: Placed = { item: s.item, top: s.start - first, height: s.end - s.start, lane, lanes: 1 };
+    while (active.some((c) => c.p.lane === lane)) lane++;
+    let depth = 0;
+    while (active.some((c) => c.p.depth === depth)) depth++;
+    const p: Placed = { run: s.run, item: s.run.items[0], top: s.start - first, height: s.end - s.start, lane, lanes: 1, depth };
     placed.push(p);
     cluster.push({ p, end: s.end });
     clusterEnd = Math.max(clusterEnd, s.end);
@@ -64,7 +118,13 @@ export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: nu
   return placed;
 }
 
-const hours = (item: WeekItem) => (Date.parse(item.end) - Date.parse(item.start)) / 3_600_000;
+/** Left offset and width (in %) of a cascaded box: inset 28% per step, at most two steps. */
+export function cascadeBox(depth: number): { left: number; width: number } {
+  const left = Math.min(depth, 2) * 28;
+  return { left, width: 100 - left };
+}
+
+const hours = (item: WeekItem) => (ms(item.end) - ms(item.start)) / 3_600_000;
 
 /** Hours per category, for one day or a whole week. */
 export function categoryHours(items: WeekItem[]): Record<Category, number> {
