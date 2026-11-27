@@ -64,8 +64,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
   // The "due" strip is as tall as the busiest day shown (all week on wide screens, one day on a
   // phone), so the hours line up across days.
-  // Chips are 36 px (two lines) on wide screens and 24 px on a phone.
-  const stripHeight = (rows: number) => (rows ? rows * (wide ? 40 : 28) + 4 : 0);
+  // Chips are 36 px (two lines) on wide screens and 32 px on a phone.
+  const stripHeight = (rows: number) => (rows ? rows * (wide ? 40 : 36) + 4 : 0);
   const weekStrip = stripHeight(Math.max(0, ...[...due.values()].map((list) => dueRows(list.length, allDue))));
   const dayStrip = stripHeight(dueRows(due.get(chosen)?.length ?? 0, allDue));
   const items = days.flatMap((d) => d.items);

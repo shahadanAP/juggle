@@ -75,14 +75,14 @@ export function GridDay(props: GridDayProps) {
                   type="button"
                   onClick={() => props.onOpenDue(d)}
                   aria-haspopup="dialog"
+                  aria-label={`${dueLabel(d)}, due ${DateTime.fromISO(d.due.due, { zone: tz }).toFormat('ccc', { locale: 'en-US' })} ${formatTime(d.due.due, tz)}`}
                   title={`${dueLabel(d)}, due ${formatTime(d.due.due, tz)}`}
-                  className={`inline-flex h-6 max-w-full items-center gap-1 rounded-[8px] px-2 text-left text-[11px] leading-none font-semibold transition-transform hover:-translate-y-px lg:flex lg:h-9 lg:w-full lg:items-start lg:px-1.5 lg:py-1 lg:leading-tight ${DUE_CHIP[tone]} ${tone === 'past' ? 'opacity-70' : ''}`}
+                  className={`inline-flex h-8 max-w-full items-center gap-1 rounded-[8px] px-2 text-left text-[11px] leading-none font-semibold transition-transform hover:-translate-y-px lg:flex lg:h-9 lg:w-full lg:items-start lg:px-1.5 lg:py-1 lg:leading-tight ${DUE_CHIP[tone]} ${tone === 'past' ? 'opacity-70' : ''}`}
                 >
                   <span className="min-w-0 truncate lg:line-clamp-2 lg:whitespace-normal lg:break-normal">
                     {when ? <span className="nums">{when} </span> : null}
                     {dueLabel(d)}
                   </span>
-                  <span className="sr-only">, due {formatTime(d.due.due, tz)}</span>
                 </button>
               </li>
             );
@@ -93,7 +93,7 @@ export function GridDay(props: GridDayProps) {
                 type="button"
                 aria-expanded={props.allDue}
                 onClick={() => props.onAllDue(!props.allDue)}
-                className="flex h-6 w-full items-center justify-center rounded-[8px] px-2 text-[11px] font-semibold text-brand-700 hover:bg-paper-sunk lg:h-9"
+                className="flex h-8 w-full items-center justify-center rounded-[8px] px-2 text-[11px] font-semibold text-brand-700 hover:bg-paper-sunk lg:h-9"
               >
                 {props.allDue ? 'Show fewer' : `+${due.length - (DUE_FOLD - 1)} more due`}
               </button>

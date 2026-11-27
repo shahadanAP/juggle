@@ -220,9 +220,9 @@ function Segment({
             type="button"
             onClick={() => onTogglePin(block.id)}
             disabled={pinDisabled}
-            aria-label={`${block.pinned ? 'Unpin' : 'Pin'} ${block.title}`}
+            aria-label={`${block.pinned ? 'Unpin' : 'Pin'} ${block.title}, ${time}`}
             title={pinDisabled ? 'Accept or undo the change first' : block.pinned ? "Pinned: Juggle won't move this" : 'Pin it so Juggle never moves it'}
-            className={`absolute top-0.5 right-0.5 z-10 grid size-6 place-items-center rounded-full transition-opacity disabled:cursor-not-allowed ${
+            className={`absolute top-0.5 right-0.5 z-10 grid size-6 place-items-center rounded-full transition-opacity before:absolute before:-inset-2 before:content-[''] disabled:cursor-not-allowed ${
               block.pinned ? 'bg-brand-700 text-white' : 'bg-white/90 text-brand-800 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 disabled:hidden'
             }`}
           >

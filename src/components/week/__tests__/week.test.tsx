@@ -108,11 +108,11 @@ describe('This week', () => {
 
   it('pins and unpins a plan block', async () => {
     renderWeek();
-    fireEvent.click(await screen.findByRole('button', { name: 'Pin FNCE 341 midterm prep' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Pin FNCE 341 midterm prep,/ }));
     expect(screen.getByText("Pinned — Juggle won't move this")).toBeInTheDocument();
     expect(app.current?.state?.schedule?.blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unpin FNCE 341 midterm prep' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Unpin FNCE 341 midterm prep,/ }));
     expect(screen.queryByText("Pinned — Juggle won't move this")).not.toBeInTheDocument();
     expect(app.current?.state?.schedule?.blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(false);
   });
@@ -129,7 +129,7 @@ describe('This week', () => {
     expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
     expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
     expect(within(thu).getByRole('button', { name: 'FNCE 341 midterm prep, 2 – 3 pm: details' })).toBeInTheDocument();
-    const pins = within(thu).getAllByRole('button', { name: 'Pin FNCE 341 midterm prep' });
+    const pins = within(thu).getAllByRole('button', { name: /^Pin FNCE 341 midterm prep,/ });
     expect(pins).toHaveLength(2);
     fireEvent.click(pins[1]);
     const blocks = app.current?.state?.schedule?.blocks ?? [];
