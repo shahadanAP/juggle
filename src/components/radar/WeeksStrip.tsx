@@ -1,23 +1,39 @@
 import { useMemo } from 'react';
 import { DateTime } from 'luxon';
+import { formatHours } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
-import type { LoadStatus, PlannerInput, WeekLoad } from '../../types';
-import { weeksAhead } from './weeksAhead';
-import { Icon } from '../ui';
+import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
+import { Icon, type IconName } from '../ui';
 import { BAR_MAX } from './LoadBar';
+import { plural } from './radarUtils';
+import { STRIP } from './RadarParts';
+import { unplacedHours, weeksAhead } from './weeksAhead';
 
-/** The fill by status: calm pen blue, highlighter yellow when tight, red only when overloaded. Always with its word. */
-const FILL: Record<LoadStatus, string> = { green: 'bg-brand-300', amber: 'bg-highlight shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]', red: 'bg-over' };
-const WORD_TONE: Record<LoadStatus, string> = { green: 'text-ink-muted', amber: 'text-ink', red: 'text-over' };
+const SHOWN = 4;
+/** The Radar's own words, icons and colours, so Home and the Radar read the same. */
+const LOOK: Record<LoadStatus, { icon: IconName; tone: string }> = {
+  green: { icon: 'check-circle', tone: 'text-ok' },
+  amber: { icon: 'tight', tone: 'text-tight' },
+  red: { icon: 'alert', tone: 'text-over' },
+};
+
+/** A week over the 24 h off-campus limit is at least tight, and says why. */
+function shown(w: WeekLoad): { status: LoadStatus; word: string } {
+  if (w.overWorkCap && w.status !== 'red') return { status: 'amber', word: 'Work 24 h+' };
+  return { status: w.status, word: STATUS_WORD[w.status] };
+}
 
 /**
- * Home's glance at the Crunch Radar: four columns, one per week, each a load bar on the same scale
- * with its status word. A week over the 24 h off-campus limit says so right here. Tapping jumps to
- * the full radar further down.
+ * Home's glance at the Crunch Radar, drawn like the Radar's own strip: one bar per week (height = how
+ * full the week is, the dashed line = all free time) with its status in words. The headline counts
+ * overloaded weeks to the end of term and any hours the plan couldn't place yet.
  */
-export function WeeksStrip({ input }: { input: PlannerInput }) {
-  const weeks = useMemo(() => weeksAhead(input), [input]);
-  if (weeks.length === 0) return null;
+export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule: ScheduleResult | null }) {
+  const all = useMemo(() => weeksAhead(input), [input]);
+  if (all.length === 0) return null;
+  const weeks = all.slice(0, SHOWN);
+  const red = all.filter((w) => w.status === 'red').length;
+  const unplaced = unplacedHours(schedule);
   const overCap = weeks.filter((w) => w.overWorkCap);
   const label = (w: WeekLoad, i: number) => (i === 0 ? 'This week' : DateTime.fromISO(w.weekStart).toFormat('LLL d', { locale: 'en-US' }));
   return (
@@ -29,37 +45,34 @@ export function WeeksStrip({ input }: { input: PlannerInput }) {
           <Icon name="chevron-down" size={16} />
         </a>
       </div>
-      <ol className="grid grid-cols-4 gap-2">
+      <p className="-mt-1 mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-ink">
+        <span className={`inline-flex items-center gap-1.5 ${red > 0 ? 'text-over' : 'text-ok'}`}>
+          <Icon name={red > 0 ? 'alert' : 'check-circle'} size={18} />
+          {red > 0 ? `${plural(red, 'week')} overloaded` : 'Nothing overloaded'}
+        </span>
+        {unplaced > 0 ? <span className="nums inline-flex items-center gap-1.5 text-tight">· {formatHours(unplaced)} not placed yet</span> : null}
+      </p>
+      <ol className="grid grid-cols-4 gap-2 sm:gap-3">
         {weeks.map((w, i) => {
+          const s = shown(w);
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
           return (
-            <li key={w.weekStart} className="min-w-0" aria-label={`${label(w, i)}: ${STATUS_WORD[w.status]}, ${Math.round(w.load * 100)}% of free time${w.overWorkCap ? ', off-campus work over 24 h' : ''}`}>
-              <span aria-hidden="true" className="relative block h-12 overflow-hidden rounded-control bg-paper-sunk">
-                <span className={`absolute inset-x-0 bottom-0 ${FILL[w.status]}`} style={{ height: `${pct}%` }} />
-                {/* All free time used: the line every week is measured against. */}
-                <span className="absolute inset-x-0 border-t border-dashed border-ink-muted/50" style={{ bottom: `${100 / BAR_MAX}%` }} />
+            <li key={w.weekStart} className="min-w-0" aria-label={`${label(w, i)}: ${s.word}, ${Math.round(w.load * 100)}% of free time`}>
+              <span aria-hidden="true" className="relative mx-auto block h-14 w-full max-w-24 rounded-[6px] bg-paper-sunk">
+                <span className={`absolute inset-x-0 bottom-0 rounded-[6px] ${STRIP[s.status]}`} style={{ height: `${Math.max(pct, 4)}%` }} />
+                <span className="absolute inset-x-0 border-t border-dashed border-ink-muted/60" style={{ bottom: `${100 / BAR_MAX}%` }} />
               </span>
-              <span aria-hidden="true" className="mt-1 block truncate text-xs font-semibold text-ink">{label(w, i)}</span>
-              <span aria-hidden="true" className={`flex items-center gap-1 truncate text-[11px] font-bold ${WORD_TONE[w.status]}`}>
-                {w.status === 'red' ? <Icon name="alert" size={12} /> : null}
-                {STATUS_WORD[w.status]}
+              <span aria-hidden="true" className="mt-1.5 block truncate text-center text-xs font-semibold text-ink">{label(w, i)}</span>
+              <span aria-hidden="true" className={`flex items-center justify-center gap-1 text-center text-[11px] leading-tight font-bold ${LOOK[s.status].tone}`}>
+                <Icon name={LOOK[s.status].icon} size={12} className="shrink-0" />
+                <span className="truncate">{s.word}</span>
               </span>
-              {w.overWorkCap ? (
-                <span aria-hidden="true" className="nums block truncate text-[11px] font-bold text-tight">
-                  Work 24 h+
-                </span>
-              ) : null}
             </li>
           );
         })}
       </ol>
       {overCap.length > 0 ? (
-        <p className="mt-2 flex items-start gap-2 rounded-control border border-tight-line bg-tight-bg px-3 py-2 text-[13px] text-tight">
-          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-          <span>
-            Off-campus work is over 24 h in {overCap.map((w) => label(w, weeks.indexOf(w)).replace('This week', 'this week')).join(' and ')}. Study-permit rules cap it at 24 h during classes.
-          </span>
-        </p>
+        <p className="mt-2.5 text-[13px] text-ink-soft">Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</p>
       ) : null}
     </section>
   );

@@ -33,16 +33,21 @@ describe('WeeksStrip', () => {
   it('shows four weeks from this one, each with its status in words', () => {
     const input = testInput();
     input.courses[0].deliverables = [{ id: 'm', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-30T18:00:00Z', weightPct: 30, status: 'scheduled' }];
-    render(<WeeksStrip input={input} />);
+    const schedule = { blocks: [], unplaced: [{ taskId: 'prep:m', title: 'Midterm prep', hours: 6, reason: '' }], options: [] };
+    render(<WeeksStrip input={input} schedule={schedule} />);
     const weeks = screen.getAllByRole('listitem');
     expect(weeks).toHaveLength(4);
     expect(weeks[0]).toHaveAccessibleName(/^This week: On track/);
-    expect(weeks[3]).toHaveAccessibleName(/^Nov 9/);
-    expect(screen.getByText(/Off-campus work is over 24 h in Oct 26/)).toBeInTheDocument();
+    // Over the 24 h work limit reads as tight, with the reason, never as "On track".
+    expect(weeks[1]).toHaveAccessibleName(/^Oct 26: Work 24 h\+/);
+    expect(weeks[2]).toHaveAccessibleName(/^Nov 2: Overloaded/);
+    // The headline counts overloaded weeks to the end of term, and mentions hours not placed yet.
+    expect(screen.getByText('1 week overloaded')).toBeInTheDocument();
+    expect(screen.getByText(/6 h not placed yet/)).toBeInTheDocument();
   });
 
   it('stays out of the way before there is anything to forecast', () => {
-    const { container } = render(<WeeksStrip input={testInput()} />);
+    const { container } = render(<WeeksStrip input={testInput()} schedule={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

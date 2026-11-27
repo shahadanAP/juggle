@@ -8,7 +8,7 @@ import { EstBadge } from './WeekRow';
 import { plural, splitLinks, type RadarSummaryData } from './radarUtils';
 
 /** Status → the strip colour in the summary (decorative; every week is listed with icon + word below). */
-const STRIP: Record<WeekLoad['status'], string> = {
+export const STRIP: Record<WeekLoad['status'], string> = {
   green: 'bg-ok/70',
   amber: 'bg-tight-line',
   red: 'bg-over',
