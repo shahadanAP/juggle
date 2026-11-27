@@ -36,12 +36,14 @@ describe('WeeksStrip', () => {
     input.courses[0].deliverables = [{ id: 'm', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-30T18:00:00Z', weightPct: 30, status: 'scheduled' }];
     const schedule = { blocks: [], unplaced: [{ taskId: 'prep:m', title: 'Midterm prep', hours: 6, reason: '' }], options: [] };
     render(<MemoryRouter><WeeksStrip input={input} schedule={schedule} /></MemoryRouter>);
-    const weeks = screen.getAllByRole('link').filter((l) => l.getAttribute('href') === '/week');
+    const weeks = screen.getAllByRole('link').filter((l) => l.getAttribute('href')?.startsWith('/week'));
     expect(weeks).toHaveLength(4);
-    expect(weeks[0]).toHaveAccessibleName(/^This week: On track/);
+    expect(weeks[0]).toHaveAccessibleName(/^This week, on track, \d+% of free time, open$/);
+    expect(weeks[0]).toHaveAttribute('href', '/week');
+    expect(weeks[2]).toHaveAttribute('href', '/week?week=2026-11-02');
     // Over the 24 h work limit reads as tight, with the reason, never as "On track".
-    expect(weeks[1]).toHaveAccessibleName(/^Oct 26: Work 24 h\+/);
-    expect(weeks[2]).toHaveAccessibleName(/^Nov 2: Overloaded/);
+    expect(weeks[1]).toHaveAccessibleName(/^Week of Oct 26, work 24 h\+/);
+    expect(weeks[2]).toHaveAccessibleName(/^Week of Nov 2, overloaded/);
     // The headline counts overloaded weeks to the end of term, and mentions hours not placed yet.
     expect(screen.getByText('1 week overloaded')).toBeInTheDocument();
     expect(screen.getByText(/6 h not placed yet/)).toBeInTheDocument();

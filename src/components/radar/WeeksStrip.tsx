@@ -60,10 +60,9 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
           return (
             <li key={w.weekStart} className="min-w-0">
-              {/* Opens This week. (Jumping straight to a later week needs a ?week= parameter on /week.) */}
-              <Link
-                to="/week"
-                aria-label={`${label(w, i)}: ${s.word}, ${Math.round(w.load * 100)}% of free time`}
+<Link
+                to={i === 0 ? '/week' : `/week?week=${w.weekStart}`}
+                aria-label={`${i === 0 ? 'This week' : `Week of ${label(w, i)}`}, ${s.word.toLowerCase()}, ${Math.round(w.load * 100)}% of free time, open`}
                 className="block rounded-control p-0.5 hover:bg-paper-sunk focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
               >
                 <span aria-hidden="true" className="relative mx-auto block h-14 w-full max-w-24 rounded-[6px] bg-paper-sunk">
