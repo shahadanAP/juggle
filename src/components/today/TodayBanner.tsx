@@ -33,14 +33,14 @@ export function TodayBanner({
             {anyEnded ? (
               <ProgressRing fraction={progress.fraction} label={`Study checked in as done: ${hoursNumber(progress.done)} of ${total} ${unit}`}>
                 <span className="nums block font-display text-base font-extrabold sm:text-lg">{hoursNumber(progress.done)}</span>
-                <span className="nums mt-0.5 block text-[10px] font-semibold text-brand-100">/ {total} h</span>
+                <span className="nums mt-0.5 block text-[11px] font-semibold text-brand-100">/ {total} h</span>
               </ProgressRing>
             ) : (
               <ProgressRing fraction={0} label={`Study planned today: ${total} ${unit}`}>
                 <span className="nums block font-display text-base font-extrabold sm:text-lg">{total} h</span>
               </ProgressRing>
             )}
-            <span aria-hidden="true" className="text-[10px] font-semibold whitespace-nowrap text-white/80">
+            <span aria-hidden="true" className="text-[11px] font-semibold whitespace-nowrap text-white/80">
               {anyEnded ? 'study done' : 'study planned'}
             </span>
           </div>

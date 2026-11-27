@@ -18,7 +18,7 @@ function PrepMeter({ prep }: { prep: DuePrep }) {
         <span className="h-full bg-brand-700" style={{ width: pct(prep.done) }} />
         <span className="h-full bg-brand-200" style={{ width: pct(prep.ahead) }} />
       </span>
-      <span className="nums mt-1 block truncate text-[10px] font-semibold text-ink-muted lg:text-[11px]">{label}</span>
+      <span className="nums mt-1 block truncate text-[11px] font-semibold text-ink-muted">{label}</span>
     </span>
   );
 }

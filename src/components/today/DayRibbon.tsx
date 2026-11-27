@@ -25,6 +25,8 @@ const ON_SOLID: Record<Run['category'], string> = {
 };
 
 const MIN_LABEL_PX = 44;
+/** Wide enough to add the course code after the title. */
+const WITH_CODE_PX = 150;
 /** Time already gone: paper wash plus faint hatching, so it reads as past without colour alone. */
 const PAST_HATCH = 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-ink) 9%, transparent) 0 1.5px, transparent 1.5px 6px)';
 const PIN_MERGE_PX = 26;
@@ -113,7 +115,11 @@ export function DayRibbon({
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     dragging.current = true;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // A pointer that is already gone can't be captured; picking still works without it.
+    }
     pickAt(e.clientX);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -128,7 +134,7 @@ export function DayRibbon({
       {/* Deadlines */}
       <div className={`relative ${pins.length > 0 || nowPos !== null ? 'h-10' : 'h-3'}`} aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
         {nowPos !== null ? (
-          <span aria-hidden="true" className="nums absolute bottom-1 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-paper" style={{ left: `clamp(18px, ${pct(nowPos)}, calc(100% - 18px))` }}>
+          <span aria-hidden="true" className="nums absolute bottom-1 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[11px] font-bold whitespace-nowrap text-paper" style={{ left: `clamp(18px, ${pct(nowPos)}, calc(100% - 18px))` }}>
             Now
           </span>
         ) : null}
@@ -146,13 +152,13 @@ export function DayRibbon({
               style={{ left: `clamp(24px, ${pct(c.at)}, calc(100% - 24px))` }}
               className="group absolute bottom-0 z-10 flex h-11 min-w-11 -translate-x-1/2 flex-col items-center justify-end"
             >
-              <span className={`nums mb-0.5 text-[10px] leading-none font-bold whitespace-nowrap ${passed ? 'text-ink-muted' : 'text-due-now'}`}>
+              <span className={`nums mb-0.5 text-[11px] leading-none font-bold whitespace-nowrap ${passed ? 'text-ink-muted' : 'text-due-now'}`}>
                 {formatTime(c.pins[0].due, tz)}
               </span>
               <span
                 className={`relative grid size-5 place-items-center rounded-full ring-2 ring-paper transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${passed ? 'bg-line-strong text-ink' : 'bg-due-now text-due-now-ink'}`}
               >
-                {c.pins.length > 1 ? <span className="nums text-[10px] font-extrabold">{c.pins.length}</span> : <Icon name="flag" size={11} />}
+                {c.pins.length > 1 ? <span className="nums text-[11px] font-extrabold">{c.pins.length}</span> : <Icon name="flag" size={11} />}
               </span>
               <span aria-hidden="true" className={`h-1.5 w-0.5 ${passed ? 'bg-line-strong' : 'bg-due-now'}`} />
             </button>
@@ -198,6 +204,7 @@ export function DayRibbon({
               {px >= MIN_LABEL_PX ? (
                 <span aria-hidden="true" className="truncate text-[11px] leading-tight font-bold">
                   {run.category === 'class' ? (text.code ?? text.title) : text.title}
+                  {run.category !== 'class' && text.code && px >= WITH_CODE_PX ? <span className="font-semibold opacity-80"> · {text.code}</span> : null}
                 </span>
               ) : null}
             </div>
@@ -217,7 +224,7 @@ export function DayRibbon({
         {ticks.map((t) => {
           const p = position(t, range);
           return (
-            <span key={t} className="nums absolute top-0.5 -translate-x-1/2 text-[10px] font-semibold whitespace-nowrap text-ink-muted" style={{ left: `clamp(12px, ${pct(p)}, calc(100% - 12px))` }}>
+            <span key={t} className="nums absolute top-0.5 -translate-x-1/2 text-[11px] font-semibold whitespace-nowrap text-ink-muted" style={{ left: `clamp(12px, ${pct(p)}, calc(100% - 12px))` }}>
               {tickLabel(t, tz)}
             </span>
           );
