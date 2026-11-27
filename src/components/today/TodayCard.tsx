@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../lib/appState';
-import { formatDate, formatTimeRange, toLocalDate } from '../../lib/format';
+import { formatDate, formatHours, formatTime, hoursBetween, toLocalDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import { track } from '../../lib/store';
 import type { Course, ISODate, UserState } from '../../types';
@@ -9,7 +9,7 @@ import { DOT } from './courseDot';
 import { DueSoon } from './DueSoon';
 import { LogoMark } from '../brand/Logo';
 import { Banner, Button, ButtonLink, Card, Icon } from '../ui';
-import { ITEM_ICON, PROTECTED_STRIPES, blockCourse, classCourse } from '../week/itemStyle';
+import { blockCourse, classCourse } from '../week/itemStyle';
 import { changeFor, rememberChange } from '../week/rebalanceChanges';
 import { tzOf, type WeekItem } from '../week/weekModel';
 import { describeChange, itemKindLabel, rebalanceErrorMessage } from '../week/weekText';
@@ -298,7 +298,8 @@ function DayList({
       {visible.length > 0 ? (
         <>
           <h3 className="meta mb-2 text-ink-muted">{showAll ? 'All of today' : 'Later today'}</h3>
-          <ul aria-label="Today's plan" className="space-y-1.5">
+          {/* A timeline: times on the left, one dot per item on a single line. */}
+          <ul aria-label="Today's plan" className="relative before:absolute before:top-4 before:bottom-4 before:left-[91px] before:w-0.5 before:rounded-full before:bg-line">
             {visible.map((item) => (
               <DayRow key={item.id} item={item} tz={tz} now={now} status={statusWord(item, answers)} courses={courses} />
             ))}
@@ -315,35 +316,33 @@ function DayList({
 }
 
 /**
- * One line per thing: time, a course-colour dot, and the task. The course code sits in a small chip
- * and is never repeated in the title; non-study items say what they are (shift, class) in one word.
+ * One stop on the timeline: start time, a course-colour dot on the line, then the task with its course
+ * and length underneath. The item on now is marked; finished items fade.
  */
 function DayRow({ item, tz, now, status, courses }: { item: WeekItem; tz: string; now: string; status: string | null; courses: Course[] }) {
   const past = Date.parse(item.end) <= Date.parse(now);
   const live = !past && Date.parse(item.start) <= Date.parse(now);
   const course = item.kind === 'block' ? blockCourse(item.block, courses) : classCourse(item, courses);
   const isBlock = item.kind === 'block';
-  const dot = isBlock ? (course ? DOT[courseColor(course.course.id, courses)] : 'bg-brand-700') : null;
-  const icon = isBlock ? null : ITEM_ICON[item.kind];
+  const dot = course ? DOT[courseColor(course.course.id, courses)] : isBlock ? 'bg-brand-700' : 'bg-line-strong';
+  const detail = [course?.course.code, isBlock ? null : itemKindLabel(item), formatHours(hoursBetween(item.start, item.end))]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <li
-      data-kind={item.kind}
-      className={`flex items-center gap-3 rounded-control bg-paper-sunk px-3 py-2.5 ${live ? 'ring-2 ring-brand-700 ring-offset-1' : ''}`}
-      style={item.kind === 'protected' ? { backgroundImage: PROTECTED_STRIPES } : undefined}
-    >
-      <span className="nums w-[6.25rem] shrink-0 text-[13px] whitespace-nowrap text-ink-muted sm:w-28 sm:text-sm">{formatTimeRange(item.start, item.end, tz)}</span>
-      {dot ? <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} /> : null}
-      {icon ? <Icon name={icon} size={16} className="shrink-0 text-ink-muted" /> : null}
-      <span className={`min-w-0 flex-1 truncate font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
-        {shortTitle(item, course?.course.code)}
-        {isBlock ? null : <span className="font-normal text-ink-muted"> · {itemKindLabel(item)}{item.kind === 'shift' && item.projected ? ' · est.' : ''}</span>}
-      </span>
-      {course ? (
-        <span className={`hidden shrink-0 rounded-full px-2 py-px text-xs font-bold min-[400px]:inline ${course.cls.fill} ${course.cls.text}`}>
-          {course.course.code}
+    <li data-kind={item.kind} className="relative flex items-start gap-3 py-2">
+      <span className="nums w-[74px] shrink-0 pt-0.5 text-right text-[13px] whitespace-nowrap text-ink-muted">{formatTime(item.start, tz)}</span>
+      <span aria-hidden="true" className={`relative z-10 mt-1.5 h-3 w-3 shrink-0 rounded-full ring-4 ring-paper-raised ${dot}`} />
+      <span className="min-w-0 flex-1">
+        <span className={`flex flex-wrap items-center gap-x-2 font-semibold ${past ? 'text-ink-muted' : 'text-ink'}`}>
+          {shortTitle(item, course?.course.code)}
+          {live ? <span className="rounded-full bg-brand-700 px-2 py-px text-xs font-bold text-white">Now</span> : null}
         </span>
-      ) : null}
+        <span className="block text-[13px] text-ink-muted">
+          {detail}
+          {item.kind === 'shift' && item.projected ? ' · est.' : ''}
+        </span>
+      </span>
       {status ? (
         <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${status === 'Done' ? 'bg-ok-bg text-ok' : 'bg-paper-sunk text-ink-soft'}`}>
           {status === 'Done' ? <Icon name="check" size={12} /> : null}
