@@ -22,7 +22,7 @@ export function NavLinks({
 }) {
   const { pathname } = useLocation();
   return (
-    <div className={variant === 'sidebar' ? 'space-y-5' : 'space-y-8'}>
+    <div className={variant === 'sidebar' ? 'space-y-3 xl:space-y-5' : 'space-y-8'}>
       {groups.map((g) => {
         const items = DESTINATIONS.filter((d) => d.group === g);
         const headingId = `${indicatorId}-${g}`;
@@ -32,7 +32,7 @@ export function NavLinks({
           <section key={g} aria-labelledby={headingId}>
             <Label
               id={headingId}
-              className={variant === 'sidebar' ? 'mb-1 px-3 text-xs font-semibold text-ink-muted' : 'mb-2 font-display text-lg font-bold text-ink'}
+              className={variant === 'sidebar' ? 'mb-1 px-3 text-xs font-semibold text-ink-muted max-xl:sr-only' : 'mb-2 font-display text-lg font-bold text-ink'}
             >
               {GROUP_LABEL[g]}
             </Label>
@@ -89,7 +89,8 @@ function NavRow({
       to={d.to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex h-9 items-center gap-2.5 rounded-control px-3 text-[14.5px] transition-colors duration-150 ${
+      title={d.label}
+      className={`relative flex h-10 items-center gap-2.5 rounded-control px-3 text-[14.5px] transition-colors duration-150 max-xl:justify-center xl:h-9 ${
         active ? 'font-semibold text-ink' : 'text-ink-soft hover:bg-paper-sunk/70 hover:text-ink'
       }`}
     >
@@ -104,7 +105,8 @@ function NavRow({
         </motion.span>
       ) : null}
       <Icon name={d.icon} size={18} className={`relative shrink-0 ${active ? 'text-brand-700' : 'text-ink-muted'}`} />
-      <span className="relative truncate">{d.label}</span>
+      {/* Below 1280 px the sidebar is an icon rail: the label stays for screen readers and the tooltip. */}
+      <span className="relative truncate max-xl:sr-only">{d.label}</span>
     </Link>
   );
 }
