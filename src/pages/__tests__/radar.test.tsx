@@ -241,7 +241,9 @@ describe('Crunch Radar', () => {
     expect(row(container, '2026-09-21')).toHaveAttribute('data-timing', 'past');
 
     expect(screen.getByRole('heading', { name: '1 week looks overloaded in the next 4 weeks' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/week');
+    // With a heavy week ahead, the one primary action is "See fixes"; it opens that week's fixes.
+    fireEvent.click(screen.getByRole('button', { name: 'See fixes' }));
+    expect(screen.getByRole('button', { name: /Hide fixes/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week?add=1');
   });
 

@@ -85,7 +85,7 @@ const items = (c: number): Deliverable[] => [
   deliverable({ id: `c${c}-case`, type: 'case_report', weightPct: 15, due: due(`2026-10-0${c}`) }),
   deliverable({ id: `c${c}-mid`, type: 'midterm', weightPct: 30, due: due(`2026-10-${20 + c}`) }),
   deliverable({ id: `c${c}-proj`, type: 'project', weightPct: 20, due: due(`2026-11-${15 + c}`) }),
-  deliverable({ id: `c${c}-fin`, type: 'final', weightPct: 25, due: due(`2026-12-${8 + c}`) }),
+  deliverable({ id: `c${c}-fin`, type: 'final', weightPct: 25, due: due(`2026-12-${String(8 + c).padStart(2, '0')}`) }),
 ];
 /** A full 16-week term: six courses with five graded items each, usual shifts and a career goal. */
 const courses: Course[] = [1, 2, 3, 4, 5, 6].map((c) =>

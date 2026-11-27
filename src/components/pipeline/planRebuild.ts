@@ -7,6 +7,7 @@
  * and `buildPlanSchedule` places whatever is still needed in the free time.
  */
 import { isCarry, keepCarried } from '../../lib/carry';
+import type { StudyRules } from '../../logic';
 import { buildPlanSchedule } from '../../lib/engine';
 import { hoursBetween } from '../../lib/format';
 import type { ApplicationTask, ISODateTime, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
@@ -63,7 +64,7 @@ export function rebuildPlan(
   next: PlannerInput,
   schedule: ScheduleResult | null,
   now: ISODateTime,
-  opts: { release: (b: PlanBlock) => boolean; drop?: (b: Pick<PlanBlock, 'taskId'>) => boolean },
+  opts: { release: (b: PlanBlock) => boolean; drop?: (b: Pick<PlanBlock, 'taskId'>) => boolean; method?: StudyRules },
 ): RebuildResult {
   if (!schedule) return { schedule: null, stale: false, hoursBefore: 0, hoursAfter: 0 };
   const gone = (x: Pick<PlanBlock, 'taskId'>) => opts.drop?.(x) ?? false;
@@ -75,7 +76,7 @@ export function rebuildPlan(
   const hoursBefore = total(released);
   const hoursIn = (blocks: PlanBlock[]) => total(blocks.filter((b) => releasedTasks.has(b.taskId) && !lockedIds.has(b.id)));
   try {
-    const built = keepCarried(schedule, buildPlanSchedule(next, { from: now, locked }), locked, gone);
+    const built = keepCarried(schedule, buildPlanSchedule(next, { from: now, locked, ...(opts.method ? { method: opts.method } : {}) }), locked, gone);
     return { schedule: built, stale: false, hoursBefore, hoursAfter: hoursIn(built.blocks) };
   } catch {
     const blocks = opts.drop ? schedule.blocks.filter((b) => !(isFuture(b, now) && opts.drop?.(b))) : schedule.blocks;

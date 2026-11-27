@@ -103,3 +103,11 @@ describe('diff and drafts', () => {
     expect(text).toContain('about 7 h back');
   });
 });
+
+describe('calm times', () => {
+  it('rewrites planner times in the app style', async () => {
+    const { calmTimes } = await import('../weekText');
+    expect(calmTimes('No free study time before Oct 29, 7:00 PM')).toBe('No free study time before Oct 29, 7 pm');
+    expect(calmTimes('Before 9:30 AM or 12 PM')).toBe('Before 9:30 am or 12 pm');
+  });
+});

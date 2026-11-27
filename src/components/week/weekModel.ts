@@ -210,3 +210,17 @@ export function jobOffCampus(input: PlannerInput, jobLabel: string): boolean {
   const p = input.shiftPatterns.find((x) => x.jobLabel === jobLabel) ?? input.shifts.find((x) => x.jobLabel === jobLabel);
   return p ? p.offCampus : true;
 }
+
+/**
+ * The week a `?week=YYYY-MM-DD` link asks for: the Monday of that date, clamped to the semester.
+ * Missing or unreadable values give `fallback` (this week).
+ */
+export function weekFromParam(value: string | null, weeks: ISODate[], fallback: ISODate): ISODate {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fallback;
+  const date = DateTime.fromISO(value);
+  if (!date.isValid || weeks.length === 0) return fallback;
+  const monday = date.startOf('week').toISODate() ?? fallback;
+  if (monday < weeks[0]) return weeks[0];
+  if (monday > weeks[weeks.length - 1]) return weeks[weeks.length - 1];
+  return monday;
+}

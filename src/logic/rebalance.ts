@@ -1,4 +1,5 @@
 // Auto-Rebalance: apply a change, keep what must not move, replan the rest, report the difference.
+import type { StudyRules } from './methods.js';
 import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
 import { carriedWork, isCarried } from './carried.js';
 import { carryTasks } from './carryover.js';
@@ -38,6 +39,7 @@ export function rebalance(
   current: ScheduleResult,
   change: ChangeEvent,
   now: ISODateTime,
+  method?: StudyRules,
 ): { input: PlannerInput; result: RebalanceResult } {
   const next = applyChange(input, change);
   const nowMs = instantMs(now);
@@ -49,7 +51,7 @@ export function rebalance(
   const carried = carriedWork(next, { ...current, blocks: blocks.filter(isOld), unplaced: current.unplaced.filter(isOld) }, nowMs);
   const own = blocks.filter((b) => !isOld(b));
   const locked = [...keptBlocks(next, own, nowMs), ...carried.blocks];
-  const planned = buildSchedule(next, { from: now, locked });
+  const planned = buildSchedule(next, { from: now, locked, method });
   const schedule = { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };
   return { input: next, result: { schedule, diff: diffBlocks(current.blocks, schedule.blocks) } };
 }

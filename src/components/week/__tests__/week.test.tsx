@@ -14,7 +14,8 @@ vi.mock('../../../lib/api', () => ({ explainStream: vi.fn() }));
 import { explainStream } from '../../../lib/api';
 import { buildPlanSchedule, rebalance } from '../../../lib/engine';
 import type { ChangeEvent, ExplainResponse, PlannerInput, ScheduleResult } from '../../../types';
-import { BLOCK_THU, app, movedResult, renderWeek, testInput, testSchedule } from './weekFixture';
+import { BLOCK_THU, app, movedResult, renderWeek, renderWithPlan, testInput, testSchedule } from './weekFixture';
+import { Week } from '../../../pages/Week';
 
 const mockRebalance = vi.mocked(rebalance);
 const mockExplain = vi.mocked(explainStream);
@@ -61,7 +62,7 @@ afterEach(() => {
 describe('This week', () => {
   it('shows blocks, classes, estimated shifts, protected time and events for the week', async () => {
     renderWeek();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
 
     const day = (name: RegExp) => screen.getByRole('region', { name });
     expect(within(day(/^Mon/)).getByText('FNCE 341')).toBeInTheDocument();
@@ -76,45 +77,91 @@ describe('This week', () => {
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
     expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
-    expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(thu).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();
     expect(within(thu).getByText('Dentist')).toBeInTheDocument();
     expect(within(day(/^Fri/)).getByText('Application')).toBeInTheDocument();
     expect(within(day(/^Tue/)).getByText('Today')).toBeInTheDocument();
-    expect(screen.getByText('Shifts this week are estimates')).toBeInTheDocument();
+    expect(screen.getByText('Shifts are estimates')).toBeInTheDocument();
   });
 
   it('navigates weeks: confirmed shifts are solid, biweekly classes skip even weeks, empty days say so', async () => {
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' });
+    await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' });
     fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Week 8 · Oct 26 – Nov 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
     const tue = screen.getByRole('region', { name: /^Tue/ });
     expect(within(tue).getByText('Cafe')).toBeInTheDocument();
     expect(within(tue).queryByText('est.')).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free day. Nothing planned.')).toBeInTheDocument();
-    expect(screen.queryByText('Shifts this week are estimates')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free')).toBeInTheDocument();
+    expect(screen.queryByText('Shifts are estimates')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'This week' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+  });
+
+  it('opens the week a link asks for, clamped to the semester, and keeps navigation in the URL', async () => {
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2026-10-28'); // a Wednesday: its week
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+    cleanup();
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=nonsense');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument(); // this week
+    cleanup();
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2030-01-07');
+    expect(await screen.findByRole('heading', { level: 1, name: /Dec/ })).toBeInTheDocument(); // the last week of term
   });
 
   it('stops at the semester bounds', async () => {
     vi.setSystemTime(new Date('2026-09-08T16:00:00Z'));
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Week 1 · Sep 7 – 13' });
+    await screen.findByRole('heading', { level: 1, name: 'Sep 7 – 13' });
     expect(screen.getByRole('button', { name: /Previous week/ })).toBeDisabled();
   });
 
   it('pins and unpins a plan block', async () => {
     renderWeek();
-    fireEvent.click(await screen.findByRole('button', { name: 'Pin FNCE 341 midterm prep' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Pin FNCE 341 midterm prep,/ }));
     expect(screen.getByText("Pinned — Juggle won't move this")).toBeInTheDocument();
     expect(app.current?.state?.schedule?.blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unpin FNCE 341 midterm prep' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Unpin FNCE 341 midterm prep,/ }));
     expect(screen.queryByText("Pinned — Juggle won't move this")).not.toBeInTheDocument();
     expect(app.current?.state?.schedule?.blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(false);
+  });
+
+  it('shows back-to-back blocks of one task as one run, each block still opens and pins', async () => {
+    const schedule = testSchedule();
+    // Thu 12:30 – 1:45 pm, 15 min before the 2 pm block (the Dentist at 3 pm stays its own box).
+    const second = { ...BLOCK_THU, id: 'prep:fnce#2', start: '2026-10-22T18:30:00Z', end: '2026-10-22T19:45:00Z' };
+    schedule.blocks.push(second);
+    renderWeek(testInput(), schedule);
+    const thu = await screen.findByRole('region', { name: /^Thu/ });
+    expect(within(thu).getByText('Midterm prep')).toBeInTheDocument(); // the title once, for the run
+    expect(within(thu).getByText('12:30 – 3 pm')).toBeInTheDocument(); // the run's whole span
+    expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
+    expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
+    expect(within(thu).getByRole('button', { name: 'FNCE 341 midterm prep, 2 – 3 pm: details' })).toBeInTheDocument();
+    const pins = within(thu).getAllByRole('button', { name: /^Pin FNCE 341 midterm prep,/ });
+    expect(pins).toHaveLength(2);
+    fireEvent.click(pins[1]);
+    const blocks = app.current?.state?.schedule?.blocks ?? [];
+    expect(blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(true);
+    expect(blocks.find((b) => b.id === 'prep:fnce#2')?.pinned).toBe(false);
+  });
+
+  it('draws a midterm as its sitting on the grid; tapping it opens the deadline', async () => {
+    const input = testInput();
+    const c = input.courses[0];
+    c.deliverables = [{ id: 'mid', courseId: c.id, title: 'Midterm', type: 'midterm', due: '2026-10-23T18:00:00Z', weightPct: 30, status: 'scheduled' }];
+    renderWeek(input, testSchedule());
+    const fri = await screen.findByRole('region', { name: /^Fri/ });
+    const sitting = within(fri).getByRole('button', { name: `${c.code} Midterm, 12 – 2 pm: details` });
+    expect(within(fri).getByText('Exam')).toBeInTheDocument();
+    expect(within(fri).queryByRole('button', { name: /^Pin .*Midterm/ })).not.toBeInTheDocument();
+    fireEvent.click(sitting);
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Midterm' })).toBeInTheDocument();
   });
 
   it('shows unplaced hours with ranked options and a manager message draft', async () => {
@@ -148,7 +195,7 @@ describe('This week', () => {
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {
     mockBuild.mockReturnValueOnce(testSchedule());
     renderWeek(testInput(), null);
-    expect(await screen.findByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(await screen.findByText('Midterm prep')).toBeInTheDocument();
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ semesterStart: '2026-09-07' }), { from: expect.any(String) });
     cleanup();
 
@@ -306,7 +353,7 @@ describe('Rebalance card', () => {
     expect(card.querySelector('h2')).toHaveFocus();
     // The week view shows the new schedule with the moved block marked in text.
     const sat = screen.getByRole('region', { name: /^Sat/ });
-    expect(within(sat).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(sat).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(sat).getByText('Moved')).toBeInTheDocument();
     expect(within(sat).getByText('Was Thu 2 pm')).toBeInTheDocument();
     expect(mockExplain).toHaveBeenCalledWith(
@@ -372,7 +419,7 @@ describe('Rebalance card', () => {
     expect(signal.aborted).toBe(true);
     expect(screen.getByText('Back to your previous plan.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your plan changed' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /^Thu/ })).getByText('FNCE 341 midterm prep')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: /^Thu/ })).getByText('Midterm prep')).toBeInTheDocument();
   });
 
   it('Accept keeps the new plan and closes the card', async () => {

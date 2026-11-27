@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { formatHours } from '../../lib/format';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
 import { Button, ButtonLink, Card, Icon } from '../ui';
-import { managerDraft } from './weekText';
+import { calmTimes, managerDraft } from './weekText';
 
 export interface UnplacedCardProps {
   input: PlannerInput;
@@ -28,9 +28,9 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
             <Icon name="alert" size={18} className="mt-0.5 shrink-0 text-tight" />
             <div className="min-w-0">
               <p className="font-medium text-ink">
-                {u.title} <span className="nums font-normal text-ink-soft">· {formatHours(u.hours)}</span>
+                {u.title} <span className="nums font-normal whitespace-nowrap text-ink-soft">· {formatHours(u.hours)}</span>
               </p>
-              <p className="text-sm text-ink-soft">{u.reason}</p>
+              <p className="text-sm text-ink-soft">{calmTimes(u.reason)}</p>
             </div>
           </li>
         ))}
@@ -131,3 +131,4 @@ export function ManagerDraftPanel({ initial, weekStart, onClose }: { initial: st
     </section>
   );
 }
+

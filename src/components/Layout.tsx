@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/appState';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
 import { TAB_DESTINATIONS, isActivePath } from '../lib/nav';
-import { Logo } from './brand/Logo';
+import { Logo, LogoMark } from './brand/Logo';
 import { SmoothScroll, useReducedMotionSafe } from './motion';
 import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette';
 import { NavLinks } from './nav/NavLinks';
@@ -38,8 +38,8 @@ function SearchButton({ className = '' }: { className?: string }) {
       className={`flex h-10 w-full items-center gap-2.5 rounded-control border border-line bg-paper-raised px-3 text-left text-[14.5px] text-ink-muted shadow-card transition-colors duration-150 hover:border-line-strong hover:text-ink-soft ${className}`}
     >
       <Icon name="search" size={17} className="shrink-0" />
-      <span className="flex-1">Search</span>
-      <span className="kbd" aria-hidden="true">
+      <span className="flex-1 max-xl:in-[aside]:sr-only">Search</span>
+      <span className="kbd max-xl:in-[aside]:hidden" aria-hidden="true">
         {shortcutLabel()}
       </span>
       <span className="sr-only">(shortcut {shortcutLabel()})</span>
@@ -93,18 +93,34 @@ function SessionCard({ onAction }: { onAction?: () => void }) {
   return null;
 }
 
-/** Desktop: every screen in a sidebar, grouped, with search and the main action on top. */
+/**
+ * Desktop: every screen in a sidebar, grouped, with search and the main action on top. From 1024 to
+ * 1279 px it folds to a 72 px icon rail (labels stay for screen readers and as tooltips), so the
+ * week grid keeps its room.
+ */
 function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-paper lg:flex">
-      <div className="flex h-16 items-center justify-between px-5">
-        <Link to="/" className="-ml-1 inline-flex items-center rounded-lg px-1 py-1" aria-label="Juggle, today">
-          <Logo size={28} />
+    <aside className="sticky top-0 hidden h-dvh w-[72px] shrink-0 flex-col border-r border-line bg-paper lg:flex xl:w-64">
+      <div className="flex h-16 items-center justify-center px-3 xl:justify-between xl:px-5">
+        <Link to="/" className="inline-flex items-center rounded-lg px-1 py-1 xl:-ml-1" aria-label="Juggle home">
+          <span className="xl:hidden">
+            <LogoMark size={30} />
+          </span>
+          <span className="hidden xl:block">
+            <Logo size={28} />
+          </span>
         </Link>
       </div>
-      <div className="space-y-2 px-4">
-        <SearchButton />
-        <ButtonLink to="/week?add=1" fullWidth size="sm" icon={<Icon name="plus" size={17} />} className="h-10 min-h-10">
+      <div className="space-y-2 px-3 xl:px-4">
+        <SearchButton className="max-xl:justify-center max-xl:px-0" />
+        <ButtonLink
+          to="/week?add=1"
+          fullWidth
+          size="sm"
+          icon={<Icon name="plus" size={17} />}
+          title="Something came up"
+          className="h-10 min-h-10 max-xl:px-0 max-xl:[&>span]:sr-only"
+        >
           Something came up
         </ButtonLink>
       </div>
@@ -112,9 +128,30 @@ function Sidebar() {
         <NavLinks variant="sidebar" indicatorId="sidebar-indicator" />
       </nav>
       <div className="border-t border-line p-3">
-        <SessionCard />
+        <div className="hidden xl:block">
+          <SessionCard />
+        </div>
+        <SessionRail />
       </div>
     </aside>
+  );
+}
+
+/** The icon rail's account button: Exit demo or Sign out. */
+function SessionRail() {
+  const { mode, exitDemo, signOut } = useApp();
+  if (mode !== 'demo' && mode !== 'signedIn') return null;
+  const label = mode === 'demo' ? 'Exit demo' : 'Sign out';
+  return (
+    <button
+      type="button"
+      onClick={() => (mode === 'demo' ? exitDemo() : void signOut())}
+      title={label}
+      aria-label={label}
+      className="grid h-10 w-full place-items-center rounded-control text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink xl:hidden"
+    >
+      <Icon name="logout" size={18} />
+    </button>
   );
 }
 

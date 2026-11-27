@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe('Today card', () => {
-  it("shows today's blocks, shifts and what's due, and a check-in button even in the morning", async () => {
+  it("shows today's blocks, shifts and what's due, and no check-in before a block is ending", async () => {
     vi.setSystemTime(new Date('2026-10-20T14:00:00Z')); // 8 am
     const input = testInput();
     input.courses[0].deliverables = [
@@ -76,18 +76,39 @@ describe('Today card', () => {
     ];
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
-    const list = screen.getByRole('list', { name: "Today's plan" });
-    expect(list).toHaveTextContent('ACCT quiz prep');
-    expect(list).toHaveTextContent('Shift · est.');
-    expect(screen.getByRole('heading', { name: 'Due tomorrow' })).toBeInTheDocument();
-    expect(screen.getByText(/FNCE 341 Midterm/)).toBeInTheDocument();
-    expect(screen.getByText('Check in any time today. It takes about 30 seconds.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
+    // The next block is shown large at the top; the whole day is the same ribbon as on Today.
+    expect(screen.getAllByText('ACCT quiz prep', { selector: 'p' })[0]).toHaveClass('font-display');
+    const day = screen.getByRole('listbox', { name: 'Your day' });
+    const names = within(day).getAllByRole('option').map((o) => o.getAttribute('aria-label'));
+    expect(names.some((n) => n?.startsWith('FNCE midterm prep'))).toBe(true);
+    expect(names.some((n) => n?.startsWith('Cafe, Shift'))).toBe(true);
+    expect(screen.getByRole('link', { name: /Whole day/ })).toHaveAttribute('href', '/today');
+    // Deadlines show as countdown tiles; tomorrow's gets the "Tomorrow" pill.
+    const due = screen.getByRole('region', { name: 'Due soon' });
+    expect(due).toHaveTextContent('Tomorrow');
+    expect(due).toHaveTextContent('Midterm');
+    expect(due).toHaveTextContent('FNCE 341');
+    // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
+    expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
+  });
+
+  it("heads Home's day with study done, ticks checked-in blocks and opens a deadline pin in place", async () => {
+    const input = testInput();
+    input.checkins = [{ date: '2026-10-20', results: { 'prep:a#1': 'done' } }];
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<TodayCard />, input, plan());
+    expect(await screen.findByText('1 of 3 h study done')).toBeInTheDocument();
+    const day = screen.getByRole('listbox', { name: 'Your day' });
+    expect(within(day).getByRole('option', { name: /^ACCT quiz prep.*, done$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Due 7 pm: FNCE 341 Quiz' }));
+    expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
   });
 
   it('says there is nothing to check in on a day without blocks', async () => {
     renderWithPlan(<TodayCard />, testInput(), { blocks: [], unplaced: [], options: [] });
-    expect(await screen.findByText('No study blocks today, so there is nothing to check in.')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
 
@@ -144,6 +165,12 @@ describe('Today card', () => {
     answer(/ACCT quiz prep/, 'Done');
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    // The 1–3 pm block can't be checked in yet; at 2:55 pm it can.
+    expect(screen.queryByRole('button', { name: 'Check in the rest' })).not.toBeInTheDocument();
+    act(() => {
+      vi.setSystemTime(new Date('2026-10-20T20:55:00Z'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Check in the rest' }));
     expect(screen.queryByRole('group', { name: /ACCT quiz prep/ })).not.toBeInTheDocument();
     answer(/FNCE midterm prep/, 'Not done');

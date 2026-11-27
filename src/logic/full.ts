@@ -5,6 +5,7 @@ import type { Interval } from './busy.js';
 import { carryTasks } from './carryover.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
 import { finishBy } from './collisions.js';
+import { crowdsGroup, nameSessions, type StudyRules } from './methods.js';
 import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
 import { rankedOptions } from './options.js';
 import { handledHours } from './progress.js';
@@ -20,7 +21,9 @@ export interface Rules {
   earliestMs: number;
   dueMs: number;
   maxDayHours: number;
-  spread: boolean; // at most two blocks of one task per day
+  spread: boolean; // at most a few blocks of one task per day
+  perDay?: number; // how many "a few" is (default 2)
+  avoid?: (span: Interval) => boolean; // places to pass over while there is room elsewhere
 }
 
 /** The earliest place for a block that keeps every rule, or null. */
@@ -31,9 +34,9 @@ export function findSpot(grid: Grid, chunk: Chunk, rules: Rules): { date: ISODat
     const { date, startMs } = grid.cells[i];
     if (startMs + chunk.minutes * 60_000 > rules.dueMs) break;
     if (grid.taken[i] || (grid.dayHours.get(date) ?? 0) + hours > rules.maxDayHours + EPS) continue;
-    if (rules.spread && blocksOfTaskOn(grid, chunk.task.id, date) >= MAX_PER_TASK_PER_DAY) continue;
+    if (rules.spread && blocksOfTaskOn(grid, chunk.task.id, date) >= (rules.perDay ?? MAX_PER_TASK_PER_DAY)) continue;
     const span = freeRun(grid, i, cells);
-    if (span && span.endMs <= rules.dueMs && !needsBreak(grid.spans, span)) return { date, span };
+    if (span && span.endMs <= rules.dueMs && !needsBreak(grid.spans, span) && !rules.avoid?.(span)) return { date, span };
   }
   return null;
 }
@@ -65,6 +68,7 @@ export function chunksToPlace(
   tasks: SchedulerTask[],
   from: ISODateTime,
   carried: ReadonlySet<string>,
+  chunkMin?: number,
 ): Chunk[] {
   const free = draft.grid.cells.filter((_, i) => !draft.grid.taken[i]);
   const ends = finishBy(input, tasks);
@@ -73,7 +77,7 @@ export function chunksToPlace(
     .flatMap((task) => {
       const handled = handledHours(input, kept, task.id, instantMs(from), carried);
       const minutes = gridMinutes(gridMinutes(task.hours) / 60 - handled);
-      return chunksFor(free, task, chunkSizes(minutes, task.chunkMin), ends.get(task.id) ?? task.dueMs);
+      return chunksFor(free, task, chunkSizes(minutes, chunkMin ?? task.chunkMin), ends.get(task.id) ?? task.dueMs);
     })
     .sort(bySlack);
 }
@@ -120,30 +124,41 @@ function unplacedFrom(left: Chunk[], tasks: SchedulerTask[], zone: string): Unpl
 const byStart = (a: PlanBlock, b: PlanBlock) =>
   instantMs(a.start) - instantMs(b.start) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export function buildSchedule(input: PlannerInput, opts: { from: ISODateTime; locked?: PlanBlock[] }): ScheduleResult {
+export function buildSchedule(
+  input: PlannerInput,
+  opts: { from: ISODateTime; locked?: PlanBlock[]; method?: StudyRules },
+): ScheduleResult {
+  const method = opts.method ?? {};
   const fromMs = instantMs(opts.from);
   const locked = opts.locked ?? [];
   const carry = carryTasks(input, locked, fromMs);
   const tasks = [...tasksFrom(input, fromMs), ...carry.tasks.filter((t) => t.dueMs > fromMs)].sort(byDeadline);
   const untilMs = Math.max(fromMs, ...tasks.map((t) => t.dueMs));
   const draft = startDraft(input, fromMs, untilMs, locked);
+  const kept = new Set(draft.ids);
   const maxDayHours = input.profile.maxFlexHoursPerDay;
   const ends = finishBy(input, tasks);
-  const rules = (spread: boolean, start: (t: SchedulerTask) => number, early = true) => (t: SchedulerTask) => ({
+  const rules = (spread: boolean, start: (t: SchedulerTask) => number, early = true, mix = false) => (t: SchedulerTask) => ({
     earliestMs: Math.max(fromMs, start(t)),
     dueMs: early ? (ends.get(t.id) ?? t.dueMs) : t.dueMs,
     maxDayHours,
     spread,
+    perDay: method.perTaskPerDay,
+    avoid: mix ? (span: Interval) => crowdsGroup(input, draft.blocks, t.id, span) : undefined,
   });
+  const window = (t: SchedulerTask) => (method.startEarly ? t.extendedStartMs : t.windowStartMs);
   // No room in the window: pull forward up to two lead windows, then allow more than two blocks of a
-  // task a day, then use a crowded due day itself rather than leave hours unplaced.
-  const left = placeAll(draft, chunksToPlace(input, draft, tasks, opts.from, carry.carried), [
-    rules(true, (t) => t.windowStartMs),
+  // task a day, then use a crowded due day itself rather than leave hours unplaced. A method's own
+  // preference (mixing courses) is tried first and given up before any hour is left out.
+  const left = placeAll(draft, chunksToPlace(input, draft, tasks, opts.from, carry.carried, method.chunkMin), [
+    ...(method.interleave ? [rules(true, window, true, true)] : []),
+    rules(true, window),
     rules(true, (t) => t.extendedStartMs),
     rules(false, (t) => t.extendedStartMs),
     rules(false, (t) => t.extendedStartMs, false),
   ]);
   const unplaced = unplacedFrom(left, tasks, zoneOf(input));
-  const blocks = draft.blocks.sort(byStart);
+  const fresh = new Set(draft.blocks.filter((b) => !kept.has(b.id)).map((b) => b.id));
+  const blocks = nameSessions(draft.blocks.sort(byStart), fresh, tasks, method);
   return { blocks, unplaced, options: rankedOptions(input, unplaced, tasks, blocks) };
 }

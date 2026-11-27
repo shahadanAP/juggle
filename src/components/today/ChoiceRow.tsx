@@ -20,7 +20,7 @@ const CHOSEN: Record<ChoiceTone, string> = {
 };
 
 /**
- * One question with a few big side-by-side answer chips (radio buttons underneath, so arrow keys
+ * One question with a compact segmented row of answers (radio buttons underneath, so arrow keys
  * and screen readers work as usual). The chosen chip fills in and gets a tick badge, so the choice
  * shows by shape as well as colour.
  */
@@ -30,16 +30,16 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
   return (
     <fieldset className="min-w-0" aria-describedby={error ? errorId : undefined}>
       <legend className="mb-2 w-full text-sm text-ink">{legend}</legend>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-paper-sunk p-1">
         {options.map((o) => {
           const on = value === o.value;
           return (
             <label
               key={o.value}
-              className={`pressable relative flex min-h-[3.75rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-card border-2 px-1.5 py-2 text-center text-sm leading-tight font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${
+              className={`pressable relative flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-2 px-1.5 py-1.5 text-center text-sm leading-tight font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${
                 on
-                  ? CHOSEN[o.tone ?? 'neutral']
-                  : `bg-paper-raised text-ink-soft hover:border-brand-600 hover:text-ink ${error ? 'border-over-line' : 'border-line'}`
+                  ? `${CHOSEN[o.tone ?? 'neutral']} shadow-card`
+                  : `border-transparent text-ink-soft hover:bg-paper-raised hover:text-ink ${error ? 'ring-1 ring-over-line' : ''}`
               }`}
             >
               <input
@@ -51,7 +51,7 @@ export function ChoiceRow<T extends string>({ legend, options, value, onChange, 
                 onChange={() => onChange(o.value)}
                 className="sr-only"
               />
-              {o.icon ? <Icon name={o.icon} size={22} className="shrink-0" /> : null}
+              {o.icon ? <Icon name={o.icon} size={17} className="shrink-0" /> : null}
               <span>{o.label}</span>
               {on ? (
                 <span
