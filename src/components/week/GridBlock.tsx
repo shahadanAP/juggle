@@ -84,7 +84,8 @@ export function GridBlock({ placed, hourPx, tz, now, wide, compact, dimmed, move
       >
         {multi ? (
           <p className={`pointer-events-none px-1.5 pt-1 leading-tight font-bold break-normal hyphens-auto ${compact ? 'text-[11px] tracking-[-0.01em]' : 'text-xs'} ${wide ? 'line-clamp-2' : 'line-clamp-1'}`}>
-            <CodeTitle label={itemLabel(first, courses)} />
+
+            <CodeTitle label={itemLabel(first, courses)} stacked={wide} />
             <span className="nums font-semibold opacity-80"> · {durationText(runHours(run))}</span>
             <span className="sr-only"> {formatTimeRange(run.start, run.end, tz)}</span>
           </p>
@@ -121,10 +122,10 @@ export function GridBlock({ placed, hourPx, tz, now, wide, compact, dimmed, move
 }
 
 /** A small course code before the short title (inline). */
-function CodeTitle({ label }: { label: ItemLabel }) {
+function CodeTitle({ label, stacked = false }: { label: ItemLabel; stacked?: boolean }) {
   return (
     <>
-      {label.code ? <span className="mr-1 text-[11px] font-semibold opacity-80">{label.code}</span> : null}
+      {label.code ? <span className={`mr-1 text-[11px] font-semibold whitespace-nowrap opacity-80 ${stacked ? 'block' : ''}`}>{label.code}</span> : null}
       <span>{label.title}</span>
     </>
   );
@@ -212,7 +213,7 @@ function Segment({
           </p>
         ) : tight ? (
           <p className="line-clamp-1 min-w-0 text-[11px] leading-tight break-normal hyphens-auto">
-            {label.code ? <span className="mr-1 font-semibold opacity-80">{label.code}</span> : null}
+            {label.code ? <span className="mr-1 font-semibold whitespace-nowrap opacity-80">{label.code}</span> : null}
             <b className="font-bold">{titleText}</b>
             <span className="nums"> · {DateTime.fromISO(item.start, { zone: tz }).toFormat('h:mm')}</span>
             {tags.length ? <span className="ml-1 inline-flex gap-1 text-[10px] font-semibold">{tags}</span> : null}
@@ -242,11 +243,14 @@ function Segment({
             disabled={pinDisabled}
             aria-label={`${block.pinned ? 'Unpin' : 'Pin'} ${block.title}, ${time}`}
             title={pinDisabled ? 'Accept or undo the change first' : block.pinned ? "Pinned: Juggle won't move this" : 'Pin it so Juggle never moves it'}
-            className={`absolute top-0.5 right-0.5 z-10 grid size-6 place-items-center rounded-full transition-opacity before:absolute before:-inset-2 before:content-[''] disabled:cursor-not-allowed ${
-              block.pinned ? 'bg-brand-700 text-white' : 'bg-white/90 text-brand-800 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 disabled:hidden'
+            className={`absolute top-0 right-0 z-10 flex size-10 items-start justify-end p-0.5 transition-opacity disabled:cursor-not-allowed ${
+              block.pinned ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 disabled:hidden'
             }`}
           >
-            <Icon name="lock" size={12} />
+            {/* A 24 px badge inside a 40 px tap target. */}
+            <span className={`grid size-6 place-items-center rounded-full ${block.pinned ? 'bg-brand-700 text-white' : 'bg-white/90 text-brand-800 shadow-card'}`}>
+              <Icon name="lock" size={12} />
+            </span>
           </button>
         </>
       ) : null}
