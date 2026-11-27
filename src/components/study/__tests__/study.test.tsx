@@ -32,6 +32,7 @@ describe('Study style', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use Practice testing' }));
     expect(getStudyMethod()).toBe('retrieval');
     expect(app.current?.state?.schedule?.blocks.some((b) => b.title.endsWith('practice test') || b.title.endsWith('self-quiz'))).toBe(true);
+    await vi.waitFor(() => expect(screen.getByRole('status').parentElement).toHaveFocus()); // the confirmation, with its Undo
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(getStudyMethod()).toBe('balanced');
@@ -51,7 +52,8 @@ describe('Study style', () => {
     expect(spaced).toHaveAttribute('aria-checked', 'true');
     expect(spaced).toHaveFocus();
     expect(spaced).toHaveAccessibleDescription(/Strong evidence\. Little and often/);
-    expect(screen.getAllByText(/^(Now: |Same as now)/)).toHaveLength(4);
+    expect(screen.queryAllByText('Same as now').length + screen.queryAllByText('→').length).toBe(4); // every number compared
+    expect(screen.getByText('Whole term')).toBeInTheDocument();
   });
 });
 

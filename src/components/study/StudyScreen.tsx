@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { nowIso } from '../../lib/format';
 import { getStudyMethod, setStudyMethod } from '../../lib/studyPrefs';
@@ -25,6 +25,12 @@ export function StudyScreen({ state }: { state: UserState }) {
   const [chosen, setChosen] = useState<StudyMethodId>(current);
   const [undo, setUndo] = useState<{ method: StudyMethodId; schedule: ScheduleResult } | null>(null);
   const [now] = useState(nowIso);
+  const doneRef = useRef<HTMLDivElement>(null);
+  // "Use …" goes away once the method is in use: move focus to the confirmation (with its Undo).
+  const undoKey = undo ? undo.method : null;
+  useEffect(() => {
+    if (undoKey) doneRef.current?.focus();
+  }, [undoKey]);
 
   // The plan as the chosen method would lay it out: everything not pinned, done or started is replanned.
   const preview = useMemo(
@@ -58,9 +64,11 @@ export function StudyScreen({ state }: { state: UserState }) {
       <BrandHeader compact kicker="Study style" title="Study your way" lead="Pick a method. Deadlines, classes and shifts stay put." />
       <PlanChangeNotice />
       {undo ? (
-        <Banner tone="success" title={`Your plan now uses ${methodInfo(current).name}`} action={<Button size="sm" variant="secondary" onClick={revert}>Undo</Button>}>
-          Pinned, started and finished sessions didn&apos;t move.
-        </Banner>
+        <div ref={doneRef} tabIndex={-1} className="rounded-control focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+          <Banner tone="success" title={`Your plan now uses ${methodInfo(current).name}`} action={<Button size="sm" variant="secondary" onClick={revert}>Undo</Button>}>
+            Pinned, started and finished sessions didn&apos;t move.
+          </Banner>
+        </div>
       ) : null}
       <MethodPicker chosen={chosen} current={current} onChoose={setChosen} />
       {schedule && shown ? (
