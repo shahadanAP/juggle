@@ -171,17 +171,6 @@ describe('DueToday', () => {
     expect(timeLeft('2026-10-20T13:00:00Z', '2026-10-20T14:00:00Z')).toBe('Time has passed');
   });
 
-  it('keeps solid red for deadlines under 3 hours away, and says Tonight for the end of the day', () => {
-    const now = '2026-10-20T14:00:00Z'; // 8 am in Denver
-    expect(dueBadge('2026-10-20T16:00:00Z', now, 'America/Denver')).toEqual({ text: 'in 2 h', tone: 'soon' });
-    expect(dueBadge('2026-10-20T21:00:00Z', now, 'America/Denver')).toEqual({ text: 'in 7 h', tone: 'today' });
-    expect(dueBadge('2026-10-21T05:59:00Z', now, 'America/Denver')).toEqual({ text: 'Tonight', tone: 'today' });
-    expect(dueBadge('2026-10-20T13:00:00Z', now, 'America/Denver').tone).toBe('passed');
-    // An exam's due time is when the sitting starts: "Writing now" for its two hours, then a calm "Done".
-    expect(dueBadge('2026-10-20T13:00:00Z', now, 'America/Denver', true)).toEqual({ text: 'Writing now', tone: 'writing' });
-    expect(dueBadge('2026-10-20T11:00:00Z', now, 'America/Denver', true)).toEqual({ text: 'Done', tone: 'passed' });
-  });
-
   it('fills the progress ring in proportion, never past full or below empty', () => {
     expect(ringOffset(0.25, 100)).toBe(75);
     expect(ringOffset(0, 100)).toBe(100);
@@ -192,5 +181,22 @@ describe('DueToday', () => {
   it('holds the layout while the plan loads', () => {
     render(<TodaySkeleton />);
     expect(screen.getByRole('status', { name: 'Loading today…' })).toBeInTheDocument();
+  });
+});
+
+// Pure badge rules, kept apart from the screen tests: a fixed "now", UTC times and the UTC zone, so the
+// result never depends on the clock, fake timers or the machine's time-zone data.
+describe('dueBadge', () => {
+  const now = '2026-10-20T08:00:00Z';
+  it('keeps solid red for deadlines under 3 hours away, and says Tonight for the end of the day', () => {
+    expect(dueBadge('2026-10-20T10:00:00Z', now, 'UTC')).toEqual({ text: 'in 2 h', tone: 'soon' });
+    expect(dueBadge('2026-10-20T15:00:00Z', now, 'UTC')).toEqual({ text: 'in 7 h', tone: 'today' });
+    expect(dueBadge('2026-10-20T23:59:00Z', now, 'UTC')).toEqual({ text: 'Tonight', tone: 'today' });
+    expect(dueBadge('2026-10-20T07:00:00Z', now, 'UTC').tone).toBe('passed');
+  });
+
+  it('says Writing now during an exam sitting and a calm Done after it', () => {
+    expect(dueBadge('2026-10-20T07:00:00Z', now, 'UTC', true)).toEqual({ text: 'Writing now', tone: 'writing' });
+    expect(dueBadge('2026-10-20T05:00:00Z', now, 'UTC', true)).toEqual({ text: 'Done', tone: 'passed' });
   });
 });
