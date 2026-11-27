@@ -30,7 +30,16 @@ export interface Projection {
   lastDay: boolean;
 }
 
+export interface DayAnswers {
+  date: ISODate;
+  results: (keyof typeof SHARE)[];
+}
+
 export interface Insights {
+  /** The last 14 days, oldest first, with the check-in answers of each. */
+  days: DayAnswers[];
+  /** Follow-through by course, weakest first. */
+  courses: CourseSlip[];
   follow: FollowThrough | null; // null: no check-ins in the window yet
   slip: CourseSlip | null; // the course whose sessions slip most, if notably lower
   projection: Projection | null; // the next test, at the current pace
@@ -47,7 +56,13 @@ export function insights(input: PlannerInput, schedule: ScheduleResult | null, n
 
   const follow = answers.length ? { answered: answers.length, rate: answers.reduce((s, [, a]) => s + SHARE[a], 0) / answers.length } : null;
 
+  const days: DayAnswers[] = Array.from({ length: WINDOW_DAYS }, (_, i) => {
+    const date = addDays(since, i + 1);
+    return { date, results: input.checkins.filter((c) => c.date === date).flatMap((c) => Object.values(c.results)) };
+  });
+
   let slip: CourseSlip | null = null;
+  const courses: CourseSlip[] = [];
   if (follow) {
     const byCourse = new Map<string, number[]>();
     for (const [id, a] of answers) {
@@ -57,8 +72,10 @@ export function insights(input: PlannerInput, schedule: ScheduleResult | null, n
     for (const [id, shares] of byCourse) {
       const rate = shares.reduce((s, x) => s + x, 0) / shares.length;
       const course = input.courses.find((c) => c.id === id);
+      if (course) courses.push({ course, answered: shares.length, rate });
       if (course && shares.length >= 1 && rate < follow.rate - 0.2 && (!slip || rate < slip.rate)) slip = { course, answered: shares.length, rate };
     }
+    courses.sort((a, b) => a.rate - b.rate || a.course.code.localeCompare(b.course.code));
   }
 
   // The next midterm or final within three weeks.
@@ -89,5 +106,5 @@ export function insights(input: PlannerInput, schedule: ScheduleResult | null, n
     ? { perWeek: Number(goal.target.split(' ')[0]), sentThisWeek: input.applications.filter((a) => a.submittedAt && Date.parse(a.submittedAt) > weekAgo).length }
     : null;
 
-  return { follow, slip, projection, applications };
+  return { days, courses, follow, slip, projection, applications };
 }
