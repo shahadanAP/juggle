@@ -11,7 +11,7 @@ export function DueTile({ day, courses, tz, wide = false }: { day: DueDay; cours
   const hidden = day.items.length - SHOWN;
   return (
     <li className={`flex min-w-0 flex-col rounded-card border border-line bg-paper-raised p-3.5 ${wide ? 'col-span-full sm:col-span-1' : ''}`}>
-      <p className="flex items-baseline justify-between gap-2">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         {day.daysLeft <= 1 ? (
           <span className="font-display text-lg font-extrabold text-ink">{dayWord(day.daysLeft)}</span>
         ) : (
@@ -20,7 +20,7 @@ export function DueTile({ day, courses, tz, wide = false }: { day: DueDay; cours
             <span className="text-sm font-semibold text-ink-muted">days</span>
           </span>
         )}
-        {day.items.length > 1 ? <span className="nums rounded-full bg-paper-sunk px-2 py-0.5 text-xs font-bold text-ink">{thingCount(day.items.length)}</span> : null}
+        {day.items.length > 1 ? <span className="nums rounded-full bg-paper-sunk px-2 py-0.5 text-xs font-bold whitespace-nowrap text-ink">{thingCount(day.items.length)}</span> : null}
       </p>
       <ul className="mt-2.5 space-y-2">
         {day.items.slice(0, SHOWN).map((d) => {
