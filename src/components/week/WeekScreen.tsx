@@ -87,6 +87,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [params, setParams] = useSearchParams();
 
   // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
@@ -125,13 +126,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-lg:pb-20">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="meta text-brand-700">
             {weekStart === current ? 'This week · ' : ''}Week {weekNumber}
           </p>
-          <h1 className="nums mt-1 font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
         </div>
         <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
           <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
@@ -140,7 +141,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           {weekStart === current ? (
             <span aria-hidden="true" className="w-px bg-line" />
           ) : (
-            <button type="button" onClick={() => setWeekStart(current)} className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
+            <button type="button" onClick={() => {
+                setWeekStart(current);
+                // The button goes away on the current week: keep focus on the page, not <body>.
+                titleRef.current?.focus();
+              }}
+              className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
               Today
             </button>
           )}
