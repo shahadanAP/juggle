@@ -1,7 +1,7 @@
 /** D2L calendar import: calendar events → editable rows → deliverables merged into courses. Pure. */
 import { DateTime } from 'luxon';
 import type { ImportedIcsEvent } from '../../lib/api';
-import { deliverablesFromCalendar } from '../../lib/engine';
+import { deliverablesFromCalendar, parseICS } from '../../lib/engine';
 import { formatDate, localToUtcIso, toLocalDate } from '../../lib/format';
 import type { Course, Deliverable, DeliverableType, ISODate, PlannerInput } from '../../types';
 import { isValidDate, isValidTime, newKey } from '../onboarding/model';
@@ -26,6 +26,20 @@ export interface D2lRead {
   /** Titles of events that didn't match any course, in date order. */
   unmatched: string[];
   total: number;
+}
+
+/** D2L exports for one term are small; anything bigger is the wrong file. */
+export const MAX_ICS_BYTES = 2 * 1024 * 1024;
+
+/** The events in a downloaded `.ics` file, read on this device. Throws when the text isn't a calendar. */
+export function eventsFromIcsText(text: string): ImportedIcsEvent[] {
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
+  return parseICS(text);
+}
+
+export interface ReadCalendarOptions {
+  /** How the note on an item the course already has starts. Default: 'Already in your plan as'. */
+  existingLabel?: string;
 }
 
 /** The endpoint's events, whether it returns the list itself or wraps it. Null when it's neither. */
@@ -78,20 +92,30 @@ export function findExisting(d: Deliverable, course: Course, tz: string): Delive
   );
 }
 
-function noteFor(d: Deliverable, course: Course, tz: string, today: ISODate): string | null {
+function noteFor(d: Deliverable, course: Course, tz: string, today: ISODate, label: string): string | null {
   const existing = findExisting(d, course, tz);
   if (existing) {
     const sameDay = !!existing.due && !!d.due && toLocalDate(existing.due, tz) === toLocalDate(d.due, tz);
     const when = existing.due ? formatDate(existing.due, tz) : 'no date yet';
-    return sameDay ? `Already in your plan as "${existing.title}".` : `Already in your plan as "${existing.title}" (${when}).`;
+    return sameDay ? `${label} "${existing.title}".` : `${label} "${existing.title}" (${when}).`;
   }
   if (d.due && toLocalDate(d.due, tz) < today) return 'This date has passed.';
   return null;
 }
 
-/** Turns calendar events into rows. Items already in the plan, past or listed twice start unticked. */
-export function readCalendar(events: ImportedIcsEvent[], input: PlannerInput, tz: string, today: ISODate): D2lRead {
+/**
+ * Turns calendar events into rows. Items the course already has, past or listed twice start unticked.
+ * Only `courses` is used, so onboarding can pass its draft courses.
+ */
+export function readCalendar(
+  events: ImportedIcsEvent[],
+  input: Pick<PlannerInput, 'courses'>,
+  tz: string,
+  today: ISODate,
+  opts: ReadCalendarOptions = {},
+): D2lRead {
   const { courses } = input;
+  const label = opts.existingLabel ?? 'Already in your plan as';
   const deliverables = deliverablesFromCalendar(events, courses);
   const unmatched = [...events]
     .sort((a, b) => a.start.localeCompare(b.start))
@@ -107,7 +131,7 @@ export function readCalendar(events: ImportedIcsEvent[], input: PlannerInput, tz
       const valid = !!due && due.isValid;
       const dueDate = valid ? (due.toISODate() ?? '') : '';
       const twin = `${course.id}|${normTitle(d.title, course.code)}|${dueDate}`;
-      const note = noteFor(d, course, tz, today) ?? (seen.has(twin) ? 'Listed twice in the calendar.' : null);
+      const note = noteFor(d, course, tz, today, label) ?? (seen.has(twin) ? 'Listed twice in the calendar.' : null);
       seen.add(twin);
       return [
         {
@@ -161,11 +185,14 @@ export function weightTotals(rows: D2lRow[], courses: Course[]): { course: Cours
   });
 }
 
-/** Merges the ticked rows into their courses. Existing items are never changed. Call only without errors. */
-export function mergeRows(input: PlannerInput, rows: D2lRow[], tz: string): { input: PlannerInput; added: Deliverable[] } {
-  const used = new Set(input.courses.flatMap((c) => c.deliverables.map((d) => d.id)));
+/**
+ * Adds the ticked rows to their courses. Existing items are never changed, and rows for a course
+ * that isn't in the list are skipped. Call only without errors.
+ */
+export function mergeIntoCourses(courses: Course[], rows: D2lRow[], tz: string): { courses: Course[]; added: Deliverable[] } {
+  const used = new Set(courses.flatMap((c) => c.deliverables.map((d) => d.id)));
   const added: Deliverable[] = rows
-    .filter((r) => r.include)
+    .filter((r) => r.include && courses.some((c) => c.id === r.courseId))
     .map((r) => {
       const base = r.id || `${r.courseId}:d2l-${r.key}`;
       let id = base;
@@ -181,9 +208,23 @@ export function mergeRows(input: PlannerInput, rows: D2lRow[], tz: string): { in
         status: 'scheduled',
       };
     });
-  const courses = input.courses.map((c) => {
+  const next = courses.map((c) => {
     const mine = added.filter((d) => d.courseId === c.id);
     return mine.length > 0 ? { ...c, deliverables: [...c.deliverables, ...mine] } : c;
   });
-  return { input: { ...input, courses }, added };
+  return { courses: next, added };
+}
+
+/** `mergeIntoCourses` for a whole plan. */
+export function mergeRows(input: PlannerInput, rows: D2lRow[], tz: string): { input: PlannerInput; added: Deliverable[] } {
+  const merged = mergeIntoCourses(input.courses, rows, tz);
+  return { input: { ...input, courses: merged.courses }, added: merged.added };
+}
+
+/** Takes the items `mergeIntoCourses` added back out again (Undo). Everything else is kept. */
+export function removeAdded(courses: Course[], added: Pick<Deliverable, 'id' | 'courseId'>[]): Course[] {
+  return courses.map((c) => {
+    const ids = new Set(added.filter((d) => d.courseId === c.id).map((d) => d.id));
+    return ids.size > 0 ? { ...c, deliverables: c.deliverables.filter((d) => !ids.has(d.id)) } : c;
+  });
 }
