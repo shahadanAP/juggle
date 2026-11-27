@@ -1,0 +1,225 @@
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { DateTime } from 'luxon';
+import { formatTime } from '../../lib/format';
+import type { Course } from '../../types';
+import { Icon } from '../ui';
+import { CATEGORY } from '../week/category';
+import { lanesOf, position, type Run } from './dayPlan';
+import { runName, runText } from './runText';
+import { useWidth } from './useWidth';
+
+export interface RibbonPin {
+  key: string;
+  due: string;
+  name: string;
+}
+
+/** Text that reads on each solid fill (yellow and grey take ink). */
+const ON_SOLID: Record<Run['category'], string> = {
+  class: 'text-white',
+  study: 'text-white',
+  work: 'text-ink',
+  apply: 'text-white',
+  event: 'text-white',
+  personal: 'text-ink',
+};
+
+const MIN_LABEL_PX = 72;
+const PIN_MERGE_PX = 26;
+
+/** "9 am", "noon", "3 pm". */
+function tickLabel(ms: number, tz: string): string {
+  const dt = DateTime.fromMillis(ms, { zone: tz });
+  return dt.hour === 12 ? 'noon' : dt.toFormat('h a', { locale: 'en-US' }).toLowerCase();
+}
+
+/** Deadlines close together on the ribbon share one pin. */
+function clusterPins(pins: RibbonPin[], range: { from: number; to: number }, width: number): { at: number; pins: RibbonPin[] }[] {
+  const out: { at: number; pins: RibbonPin[] }[] = [];
+  for (const pin of [...pins].sort((a, b) => a.due.localeCompare(b.due))) {
+    const at = position(Date.parse(pin.due), range);
+    const last = out.at(-1);
+    if (last && (at - last.at) * width < PIN_MERGE_PX) last.pins.push(pin);
+    else out.push({ at, pins: [pin] });
+  }
+  return out;
+}
+
+/**
+ * The whole day on one line: each run as a coloured block (colour plus its words for screen readers
+ * and on hover), deadlines as pins above it, a needle at now. Tap or drag along it to pick what the
+ * card below shows; arrow keys do the same.
+ */
+export function DayRibbon({
+  runs,
+  range,
+  now,
+  tz,
+  courses,
+  pins,
+  selected,
+  onSelect,
+  onOpenPins,
+}: {
+  runs: Run[];
+  range: { from: number; to: number };
+  now: string;
+  tz: string;
+  courses: Course[];
+  pins: RibbonPin[];
+  selected: number | null;
+  onSelect: (index: number) => void;
+  onOpenPins: (keys: string[]) => void;
+}) {
+  const [measure, width] = useWidth(358);
+  const track = useRef<HTMLDivElement>(null);
+  const options = useRef<(HTMLDivElement | null)[]>([]);
+  const dragging = useRef(false);
+  const at = Date.parse(now);
+  const nowPos = at >= range.from && at <= range.to ? position(at, range) : null;
+  const { lane, count } = lanesOf(runs);
+  const pct = (p: number) => `${(p * 100).toFixed(3)}%`;
+
+  const ticks: number[] = [];
+  const firstTick = DateTime.fromMillis(range.from, { zone: tz });
+  for (let t = firstTick.plus({ hours: (3 - (firstTick.hour % 3)) % 3 }); t.toMillis() < range.to; t = t.plus({ hours: 3 })) ticks.push(t.toMillis());
+
+  function pickAt(clientX: number) {
+    const box = track.current?.getBoundingClientRect();
+    if (!box || runs.length === 0) return;
+    const t = range.from + ((clientX - box.left) / box.width) * (range.to - range.from);
+    const distance = (r: Run) => Math.max(0, Date.parse(r.start) - t, t - Date.parse(r.end));
+    let best = 0;
+    runs.forEach((r, i) => {
+      if (distance(r) < distance(runs[best])) best = i;
+    });
+    if (best !== selected) onSelect(best);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    const from = selected ?? -1;
+    const next = { ArrowRight: from + 1, ArrowDown: from + 1, ArrowLeft: from - 1, ArrowUp: from - 1, Home: 0, End: runs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const i = Math.min(runs.length - 1, Math.max(0, next));
+    onSelect(i);
+    options.current[i]?.focus();
+  }
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    dragging.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pickAt(e.clientX);
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragging.current) pickAt(e.clientX);
+  };
+  const up = () => {
+    dragging.current = false;
+  };
+
+  return (
+    <div ref={measure} className="select-none">
+      {/* Deadlines */}
+      <div className="relative h-10" aria-label="Deadlines today" role={pins.length > 0 ? 'group' : undefined}>
+        {clusterPins(pins, range, width).map((c) => {
+          const passed = c.pins.every((p) => Date.parse(p.due) < at);
+          const name = c.pins.map((p) => p.name).join('; ');
+          return (
+            <button
+              key={c.pins[0].key}
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`Due ${formatTime(c.pins[0].due, tz)}: ${name}`}
+              title={name}
+              onClick={() => onOpenPins(c.pins.map((p) => p.key))}
+              style={{ left: `clamp(24px, ${pct(c.at)}, calc(100% - 24px))` }}
+              className="group absolute bottom-0 flex h-11 min-w-11 -translate-x-1/2 flex-col items-center justify-end"
+            >
+              <span className={`nums mb-0.5 text-[10px] leading-none font-bold whitespace-nowrap ${passed ? 'text-ink-muted' : 'text-due-now'}`}>
+                {formatTime(c.pins[0].due, tz)}
+              </span>
+              <span
+                className={`relative grid size-5 place-items-center rounded-full ring-2 ring-paper transition-transform duration-150 group-hover:scale-110 group-active:scale-95 ${passed ? 'bg-line-strong text-ink' : 'bg-due-now text-due-now-ink'}`}
+              >
+                {c.pins.length > 1 ? <span className="nums text-[10px] font-extrabold">{c.pins.length}</span> : <Icon name="flag" size={11} />}
+              </span>
+              <span aria-hidden="true" className={`h-1.5 w-0.5 ${passed ? 'bg-line-strong' : 'bg-due-now'}`} />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* The day */}
+      <div
+        ref={track}
+        role="listbox"
+        aria-label="Your day"
+        aria-orientation="horizontal"
+        onKeyDown={onKeyDown}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        className="relative h-14 cursor-pointer touch-pan-y rounded-control bg-paper-sunk sm:h-16"
+      >
+        {runs.map((run, i) => {
+          const start = position(Date.parse(run.start), range);
+          const end = position(Date.parse(run.end), range);
+          const px = (end - start) * width;
+          const text = runText(run, courses, tz);
+          const on = selected === i;
+          const h = 100 / count;
+          return (
+            <div
+              key={run.key}
+              ref={(el) => {
+                options.current[i] = el;
+              }}
+              role="option"
+              aria-selected={on}
+              aria-label={runName(text)}
+              title={runName(text)}
+              tabIndex={on || (selected === null && i === 0) ? 0 : -1}
+              onClick={() => onSelect(i)}
+              style={{ left: `calc(${pct(start)} + 1px)`, width: `max(3px, calc(${pct(end - start)} - 2px))`, top: `calc(${h * lane[i]}% + 4px)`, height: `calc(${h}% - 8px)` }}
+              className={`absolute flex items-center overflow-hidden rounded-[6px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${CATEGORY[run.category].solid} ${ON_SOLID[run.category]} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
+            >
+              {px >= MIN_LABEL_PX ? (
+                <span aria-hidden="true" className="truncate text-[11px] leading-tight font-bold">
+                  {text.code && run.category !== 'class' ? `${text.code} · ` : ''}
+                  {run.category === 'class' ? text.code ?? text.title : text.title}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+        {nowPos !== null && nowPos > 0 ? (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-l-control bg-paper/55" style={{ width: pct(nowPos) }} />
+        ) : null}
+        {nowPos !== null ? (
+          <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1 z-30 w-0.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: pct(nowPos) }} />
+        ) : null}
+        {runs.length === 0 ? <span className="absolute inset-0 grid place-items-center text-sm text-ink-muted">Nothing planned</span> : null}
+      </div>
+
+      {/* Hours */}
+      <div aria-hidden="true" className="relative mt-1 h-5">
+        {ticks.map((t) => {
+          const p = position(t, range);
+          if (nowPos !== null && Math.abs(p - nowPos) * width < 34) return null;
+          return (
+            <span key={t} className="nums absolute top-0.5 -translate-x-1/2 text-[10px] font-semibold whitespace-nowrap text-ink-muted" style={{ left: `clamp(12px, ${pct(p)}, calc(100% - 12px))` }}>
+              {tickLabel(t, tz)}
+            </span>
+          );
+        })}
+        {nowPos !== null ? (
+          <span className="nums absolute top-0 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-paper" style={{ left: `clamp(22px, ${pct(nowPos)}, calc(100% - 22px))` }}>
+            Now
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
