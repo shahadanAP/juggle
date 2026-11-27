@@ -1,0 +1,203 @@
+import { useId, useState, type ReactNode } from 'react';
+import { importIcs } from '../../lib/api';
+import { todayIso } from '../../lib/format';
+import { track } from '../../lib/store';
+import type { Course } from '../../types';
+import { Banner, Button, Icon, TextInput } from '../ui';
+import { MAX_ICS_BYTES, eventsFromIcsText, eventsFromResponse, readCalendar, type D2lRead, type ReadCalendarOptions } from './d2lModel';
+import { readFailure, type Failure } from './failure';
+import { FailureBanner, FileField } from './ImportParts';
+import { normaliseFeedUrl } from './links';
+import { useRead } from './useRead';
+
+export type D2lSourceKind = 'feed' | 'file';
+
+export interface D2lSourceProps {
+  courses: Course[];
+  tz: string;
+  /** Offer the calendar link. Juggle's server reads it, and that needs an account. */
+  linkAvailable: boolean;
+  signedIn: boolean;
+  /** Where to find the link or the file in D2L. */
+  howTo: ReactNode;
+  /** Shown in place of the link field when it isn't offered. */
+  linkOffNote?: ReactNode;
+  /** The sentence in a failure that points to the way that always works. */
+  manual: string;
+  /** A "type the items in" path, when the screen has one: a button by Read calendar and on failures. */
+  typeIn?: { label: string; failureLabel: string; onClick: () => void };
+  fileLabel: string;
+  fileHint: string;
+  readOptions?: ReadCalendarOptions;
+  /** Extra analytics props, e.g. where the import ran. */
+  trackProps?: Record<string, unknown>;
+  /** 'secondary' when the screen already has its main button. Default 'primary'. */
+  readVariant?: 'primary' | 'secondary';
+  onRead: (source: D2lSourceKind, read: D2lRead) => void;
+}
+
+/**
+ * Where D2L due dates come from: the calendar link (read by the server, signed in only) or a
+ * downloaded `.ics` file (read on this device). Calls `onRead` with the matched rows; nothing is saved.
+ */
+export function D2lSource({
+  courses,
+  tz,
+  linkAvailable,
+  signedIn,
+  howTo,
+  linkOffNote,
+  manual,
+  typeIn,
+  fileLabel,
+  fileHint,
+  readOptions,
+  trackProps,
+  readVariant = 'primary',
+  onRead,
+}: D2lSourceProps) {
+  const ids = useId();
+  const read = useRead();
+  const [url, setUrl] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+
+  /** Hands over what was read, or explains why not. */
+  function showEvents(source: D2lSourceKind, body: unknown) {
+    const events = eventsFromResponse(body);
+    if (!events) {
+      setFailure({ title: "Juggle couldn't read that calendar", message: `The calendar came back in a form Juggle doesn't know. ${manual}` });
+      return;
+    }
+    if (events.length === 0) {
+      setFailure({ title: 'That calendar is empty', message: `Juggle found no events in it. Check that you copied the feed for all your courses. ${manual}` });
+      return;
+    }
+    try {
+      const next = readCalendar(events, { courses }, tz, todayIso(tz), readOptions);
+      void track('d2l_imported', { source, events: events.length, matched: next.rows.length, ...trackProps });
+      onRead(source, next);
+    } catch {
+      setFailure({
+        title: "Matching events to courses isn't available yet",
+        message: typeIn ? 'You can type the items in instead.' : 'You can add the dates to each course by hand instead.',
+      });
+    }
+  }
+
+  async function readFeed() {
+    setFailure(null);
+    setFileError(null);
+    const link = normaliseFeedUrl(url);
+    setInputError(link ? null : 'Paste the calendar link from D2L. It starts with https:// or webcal://');
+    if (!link) {
+      document.getElementById(`${ids}-url`)?.focus();
+      return;
+    }
+    const result = await read.run((signal) => importIcs(link, { signal }));
+    if (!result) return;
+    if (result.ok) {
+      showEvents('feed', result.value);
+      return;
+    }
+    setFailure(
+      readFailure(result.error, {
+        title: "Juggle couldn't open that calendar",
+        offTitle: "Reading D2L links isn't switched on yet",
+        manual,
+        signedIn,
+      }),
+    );
+  }
+
+  async function readFile(file: File) {
+    setFailure(null);
+    setInputError(null);
+    if (file.size > MAX_ICS_BYTES) {
+      setFileError('That file is over 2 MB. Export only your course calendar and try again.');
+      return;
+    }
+    setFileError(null);
+    const result = await read.run(async () => eventsFromIcsText(await file.text()));
+    if (!result) return;
+    if (result.ok) showEvents('file', result.value);
+    else setFileError(`This doesn't open as a calendar file (.ics). Try downloading it from D2L again${typeIn ? ', or type the items in' : ''}.`);
+  }
+
+  const failureBanner = typeIn ? (
+    <FailureBanner failure={failure} actionLabel={typeIn.failureLabel} onManual={typeIn.onClick} />
+  ) : failure ? (
+    <Banner tone="warning" title={failure.title}>
+      {failure.message}
+    </Banner>
+  ) : null;
+  const status = read.loading ? (
+    <p className="text-sm text-ink-soft" role="status">
+      {linkAvailable ? 'This usually takes a few seconds. Nothing is saved yet.' : 'Reading the calendar file… Nothing is saved yet.'}
+    </p>
+  ) : null;
+  const fileField = (
+    <FileField
+      id={`${ids}-file`}
+      label={fileLabel}
+      hint={fileHint}
+      accept=".ics,text/calendar"
+      disabled={read.loading}
+      error={fileError}
+      onPick={(f) => void readFile(f)}
+    />
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">{howTo}</div>
+      {linkAvailable ? (
+        <>
+          <TextInput
+            id={`${ids}-url`}
+            label="D2L calendar link"
+            hint="It's private to you. Juggle reads it once and doesn't keep it in your plan."
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://"
+            value={url}
+            disabled={read.loading}
+            error={inputError ?? undefined}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant={readVariant} onClick={() => void readFeed()} loading={read.loading} loadingText="Reading calendar…" icon={<Icon name="download" size={18} />}>
+              Read calendar
+            </Button>
+            {read.loading ? (
+              <Button variant="ghost" onClick={read.cancel}>
+                Cancel
+              </Button>
+            ) : typeIn ? (
+              <Button variant="secondary" onClick={typeIn.onClick}>
+                {typeIn.label}
+              </Button>
+            ) : null}
+          </div>
+          {status}
+          {failureBanner}
+          {fileField}
+        </>
+      ) : (
+        <>
+          {linkOffNote ? (
+            <p className="flex items-start gap-1.5 text-sm text-ink-soft">
+              <Icon name="lock" size={16} className="mt-0.5 shrink-0 text-ink-muted" />
+              <span>{linkOffNote}</span>
+            </p>
+          ) : null}
+          {fileField}
+          {status}
+          {failureBanner}
+        </>
+      )}
+    </div>
+  );
+}

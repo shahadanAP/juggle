@@ -6,10 +6,12 @@ vi.mock('../../../lib/engine', async () => {
   return { defaultProfile: m.defaultProfile, emptyPlannerInput: m.emptyPlannerInput, goalTemplates: m.goalTemplates };
 });
 
+import { ApiError } from '../../../lib/api';
 import { courseIssuesForEditor, issueStep, placeIssues } from '../issues';
 import {
   DRAFT_KEY,
   blankCourse,
+  closeEditing,
   courseDraftErrors,
   courseFromDraft,
   createDraft,
@@ -19,9 +21,11 @@ import {
   draftToInput,
   loadDraft,
   localIssues,
+  queueCourseDraft,
   termHint,
   weightsTotal,
 } from '../model';
+import { outlineProgress, pdfProblem, syllabusFailure, worthRetrying, type OutlineJob } from '../outlineQueue';
 import type { ExtractedSyllabus } from '../../../types';
 
 const TZ = 'America/Edmonton';
@@ -154,5 +158,69 @@ describe('draft', () => {
     expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term)).toBe('2026-11-30');
     expect(defaultGoalEndDate('3.7+ GPA this term', createDraft().term)).toBe('2026-12-18');
     expect(termHint(createDraft().term, TZ)).toMatch(/^Fall 2026, starts 2026-09-07/);
+  });
+});
+
+describe('several syllabi', () => {
+  it('opens a read course in the table, or lines it up behind the open one', () => {
+    const a = draftFromExtraction(EXTRACTED, TZ);
+    const b = draftFromExtraction({ ...EXTRACTED, course_code: 'ACCT 217' }, TZ);
+    let d = queueCourseDraft(createDraft(), a);
+    expect(d.editing).toBe(a);
+    expect(d.pending).toEqual([]);
+    d = queueCourseDraft(d, b);
+    expect(d.editing).toBe(a);
+    expect(d.pending).toEqual([b]);
+    // Leaving the step is blocked until both are confirmed or discarded.
+    expect(localIssues(d).find((i) => i.field === 'courses.editing')).toMatchObject({ severity: 'error', message: expect.stringMatching(/^Check the 2 courses/) });
+    d = closeEditing(d);
+    expect(d.editing).toBe(b);
+    expect(d.pending).toEqual([]);
+    expect(closeEditing(d).editing).toBeNull();
+  });
+
+  it('never strands a read course when a saved draft loads, and reads drafts from before the queue', () => {
+    const a = draftFromExtraction(EXTRACTED, TZ);
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...createDraft(), editing: null, pending: [a] }));
+    expect(loadDraft()).toMatchObject({ editing: { key: a.key, code: 'FNCE 341' }, pending: [] });
+    const old: Record<string, unknown> = { ...createDraft() };
+    delete old.pending;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(old));
+    expect(loadDraft()?.pending).toEqual([]);
+  });
+
+  it('checks each file before sending it, with the usual wording', () => {
+    expect(pdfProblem({ name: 'notes.docx', type: 'application/msword', size: 10 })).toMatchObject({ title: 'Not a PDF' });
+    expect(pdfProblem({ name: 'Outline.PDF', type: '', size: 10 })).toBeNull();
+    expect(pdfProblem({ name: 'big.pdf', type: 'application/pdf', size: 3.5 * 1024 * 1024 })?.message).toBe(
+      'That PDF is 3.5 MB. Juggle can read files up to 3 MB. Paste the text instead, or add the course by hand.',
+    );
+    expect(syllabusFailure(new ApiError('x', { code: 'not_found', endpoint: '/api/ai/syllabus' })).title).toBe("Reading syllabi isn't switched on yet");
+    const limit = new ApiError("You've reached the limit for now. Try again later.", { code: 'rate_limited', endpoint: '/api/ai/syllabus' });
+    expect(syllabusFailure(limit).message).toBe("You've reached the limit for now. Try again later. You can also add the course by hand.");
+    expect(worthRetrying(limit)).toBe(true);
+    expect(worthRetrying(new ApiError('x', { code: 'too_large', endpoint: '/api/ai/syllabus' }))).toBe(false);
+    expect(worthRetrying(new Error('offline'))).toBe(true);
+  });
+
+  it('words the progress: which file is being read, then a summary', () => {
+    const job = (name: string, status: OutlineJob['status'], sent = true): OutlineJob => ({
+      id: name,
+      name,
+      source: sent ? { kind: 'text', text: name } : null,
+      termHint: '',
+      status,
+      failure: null,
+      canRetry: false,
+      draftKey: null,
+      outcome: null,
+    });
+    expect(outlineProgress([])).toBeNull();
+    // The file that was never sent doesn't count towards "of 3".
+    const jobs = [job('ACCT 217.pdf', 'read'), job('Huge.pdf', 'failed', false), job('FNCE 341.pdf', 'reading'), job('MGST 391.pdf', 'waiting')];
+    expect(outlineProgress(jobs)).toBe('Reading 2 of 3: FNCE 341.pdf');
+    expect(outlineProgress([job('a.pdf', 'reading')])).toBe('Reading a.pdf');
+    expect(outlineProgress([job('a.pdf', 'read'), job('b.pdf', 'waiting')])).toBe('1 syllabus waiting to be read');
+    expect(outlineProgress([job('a.pdf', 'read'), job('b.pdf', 'failed'), job('c.pdf', 'stopped')])).toBe("1 of 3 syllabi read. 1 couldn't be read. 1 not read (stopped).");
   });
 });
