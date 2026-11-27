@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
 import { DueToday } from '../DueToday';
@@ -26,7 +26,8 @@ describe('DueToday', () => {
     const input = inputDue('2026-10-20T21:00:00Z', '2026-10-23T21:00:00Z');
     renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
     expect(await screen.findByRole('heading', { name: '1 thing due today' })).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Due today' })).toHaveTextContent('Quiz 0FNCE 341 · 3 pmin 7 h');
+    const cards = screen.getByRole('list', { name: 'Due today' });
+    for (const part of ['Quiz 0', 'FNCE 341 · Worth 5%', '3 pm', 'in 7 h']) expect(cards).toHaveTextContent(part);
     expect(screen.queryByText('Quiz 1')).not.toBeInTheDocument();
   });
 
@@ -45,6 +46,26 @@ describe('DueToday', () => {
     renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
     expect(await screen.findByRole('heading', { name: 'Nothing due today' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Due today' })).not.toBeInTheDocument();
+  });
+
+  it('opens the details of a deadline from its card', async () => {
+    const input = inputDue('2026-10-20T21:00:00Z');
+    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    fireEvent.click(await screen.findByRole('button', { name: /Quiz 0/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Quiz 0' });
+    expect(dialog).toHaveTextContent('5% of the course');
+    expect(dialog).toHaveTextContent('Nothing more is planned before it is due.');
+    expect(within(dialog).getByRole('link', { name: 'Open grades' })).toHaveAttribute('href', '/grades');
+  });
+
+  it('filters cards by kind of work', async () => {
+    const input = inputDue('2026-10-20T21:00:00Z', '2026-10-20T22:00:00Z');
+    input.courses[0].deliverables[1] = { ...input.courses[0].deliverables[1], type: 'assignment', title: 'Essay' };
+    renderWithPlan(<DueToday input={input} schedule={null} />, input, null);
+    fireEvent.click(await screen.findByRole('button', { name: 'Coursework 1' }));
+    const cards = screen.getByRole('list', { name: 'Due today' });
+    expect(cards).toHaveTextContent('Essay');
+    expect(cards).not.toHaveTextContent('Quiz 0');
   });
 
   it('words the time left', () => {
