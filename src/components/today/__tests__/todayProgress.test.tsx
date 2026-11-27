@@ -37,4 +37,13 @@ describe('TodayProgress', () => {
     expect(screen.getByText(/Check in to count/)).toBeInTheDocument();
   });
 
+  it('ignores an answer for a block that has not started', () => {
+    view({ c: 'done' }, '2026-11-27T20:00:00Z');
+    expect(screen.getByRole('listitem', { name: /Study c · .* · Coming up/ })).toBeInTheDocument();
+  });
+
+  it('renders nothing on a day without study blocks', () => {
+    const { container } = render(<TodayProgress blocks={[]} answers={{}} now="2026-11-27T20:00:00Z" tz="America/Edmonton" courses={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
 });
