@@ -20,8 +20,9 @@ export function DayBars({ hours, spans, tz, label }: { hours: HourLoad[]; spans:
         const edge = i < 4 ? 'left-0' : i > hours.length - 5 ? 'right-0' : 'left-1/2 -translate-x-1/2';
         const kinds = (Object.keys(h.minutes) as (keyof HourLoad['minutes'])[]).filter((k) => h.minutes[k] > 0);
         return (
-          <li key={h.start} tabIndex={0} aria-label={text} className="group relative flex-1 rounded-[5px] bg-paper-sunk outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
-            <span className="flex h-full flex-col-reverse gap-0.5">
+          <li key={h.start} tabIndex={0} aria-label={text} className="group relative flex flex-1 justify-center outline-none">
+            {/* Capped, so columns stay slim on a wide screen. */}
+            <span className="flex h-full w-full max-w-7 flex-col-reverse gap-0.5 rounded-[5px] bg-paper-sunk group-focus-visible:ring-2 group-focus-visible:ring-brand-700">
               {kinds.map((k) => (
                 <span key={k} className={`shrink rounded-[5px] ${KIND_BG[k]}`} style={{ height: `${(h.minutes[k] / 60) * 100}%` }} />
               ))}
