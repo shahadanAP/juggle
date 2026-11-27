@@ -85,3 +85,17 @@ export function studyProgress(blocks: PlanBlock[], answers: Record<string, Check
 export function position(ms: number, range: { from: number; to: number }): number {
   return Math.min(1, Math.max(0, (ms - range.from) / (range.to - range.from)));
 }
+
+/** Hours as a short number: 1.5, 6, 0.8. */
+export function hoursNumber(hours: number): string {
+  return String(Math.round(hours * 10) / 10);
+}
+
+/** "40 min", "1 h 10 min", "3 h" (rounded to the minute, at least 1 min). */
+export function spanText(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
