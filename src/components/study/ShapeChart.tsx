@@ -3,9 +3,21 @@ import type { WeekShape } from './shape';
 
 const dayTotal = (sessions: number[]) => sessions.reduce((s, h) => s + h, 0);
 
+/** One day's sessions stacked, each as tall as it is long. */
+function Bar({ sessions, max, tone }: { sessions: number[]; max: number; tone: string }) {
+  const total = dayTotal(sessions);
+  return (
+    <span className="flex w-full max-w-9 flex-col-reverse gap-0.5" style={{ height: `${(total / max) * 100}%` }}>
+      {sessions.map((h, k) => (
+        <span key={k} className={`animate-rise rounded-[4px] ${tone}`} style={{ flexGrow: h, animationDelay: `${k * 60}ms` }} />
+      ))}
+    </span>
+  );
+}
+
 /**
- * Seven columns, one per day; each session is a segment as tall as it is long. With `before`, a
- * dashed outline shows how tall each day is in the plan as it is now, so the change is visible.
+ * Seven columns, one per day; each session is a segment as tall as it is long. With `before`, each
+ * day shows the plan as it is now (grey) beside the plan with the chosen method, so the change shows.
  */
 export function ShapeChart({ shape, tz, max, before }: { shape: WeekShape; tz: string; max: number; before?: WeekShape }) {
   return (
@@ -22,15 +34,9 @@ export function ShapeChart({ shape, tz, max, before }: { shape: WeekShape; tz: s
             className="flex h-full flex-1 flex-col items-center justify-end gap-1"
           >
             <span className="nums text-[11px] font-semibold text-ink-soft" aria-hidden="true">{total > 0 ? formatHours(total) : ''}</span>
-            <span aria-hidden="true" className="relative flex h-full w-full max-w-9 flex-col justify-end">
-              {changed && was ? (
-                <span className="absolute inset-x-0 bottom-0 rounded-[6px] border-2 border-dashed border-ink-muted/60" style={{ height: `${(was / max) * 100}%` }} />
-              ) : null}
-              <span className="flex w-full flex-col-reverse gap-0.5" style={{ height: `${(total / max) * 100}%` }}>
-                {d.sessions.map((h, k) => (
-                  <span key={k} className="animate-rise rounded-[5px] bg-load-study" style={{ flexGrow: h, animationDelay: `${k * 60}ms` }} />
-                ))}
-              </span>
+            <span aria-hidden="true" className="flex h-full w-full max-w-12 items-end justify-center gap-1">
+              {before ? <Bar sessions={before.days[i]?.sessions ?? []} max={max} tone="bg-line-strong" /> : null}
+              <Bar sessions={d.sessions} max={max} tone="bg-load-study" />
             </span>
             <span aria-hidden="true" className="text-[11px] font-bold text-ink-muted">{day.slice(0, 2)}</span>
           </li>
