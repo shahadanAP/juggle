@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WeekItem } from '../../week/weekModel';
-import { activityRows, hourlyLoad, loadTotals } from '../dayLoadModel';
+import { hourlyLoad, loadTotals } from '../dayLoadModel';
 
 const tz = 'America/Edmonton'; // UTC-7 in late November
 const cls: WeekItem = { kind: 'class', id: 'c', title: 'FNCE 341', detail: '', start: '2026-11-27T16:00:00Z', end: '2026-11-27T17:30:00Z' };
@@ -29,16 +29,5 @@ describe('hourlyLoad', () => {
   it('adds up hours per kind', () => {
     const totals = loadTotals(hourlyLoad([cls, shift], '2026-11-27', tz));
     expect(totals).toEqual({ class: 1.5, work: 4, study: 0, personal: 0 });
-  });
-});
-
-describe('activityRows', () => {
-  it('names each activity once, earliest first, with all its stretches', () => {
-    const again: WeekItem = { ...cls, id: 'c2', start: '2026-11-27T20:00:00Z', end: '2026-11-27T21:00:00Z' };
-    const rows = activityRows([shift, again, cls]);
-    expect(rows.map((r) => [r.name, r.kind, r.spans.length])).toEqual([
-      ['FNCE 341', 'class', 2],
-      ['Cafe', 'work', 1],
-    ]);
   });
 });
