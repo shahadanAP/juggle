@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatPercent } from '../../lib/format';
 import type { ISODate } from '../../types';
 import { shortDay, weekName } from './chartText';
@@ -19,14 +19,48 @@ function barColour(w: SemesterWeek, picked: boolean): string {
 
 /**
  * The whole term on one chart. A bar per week shows how full it is (work against free time), one
- * line marks full, and a count under a week says how many exams it has. Every column is a button that picks the week shown underneath.
+ * line marks full, and a count under a week says how many exams it has. Every column is a button (tap, drag along it,
+ * or use the arrow keys) that picks the week shown underneath.
  */
 export function SemesterChart({ semester, selected, onSelect }: { semester: Semester; selected: ISODate; onSelect: (weekStart: ISODate) => void }) {
   const { weeks } = semester;
+  const track = useRef<HTMLDivElement>(null);
   const options = useRef<(HTMLButtonElement | null)[]>([]);
+  const dragging = useRef(false);
   const cols = { gridTemplateColumns: `${LABEL} repeat(${weeks.length}, minmax(0, 1fr))` };
+  const at = weeks.findIndex((w) => w.weekStart === selected);
   // The scale always leaves room above "full"; a week with almost no free time is cut off at the top.
   const max = Math.min(1.6, Math.max(1.25, ...weeks.map((w) => w.load * 1.12)));
+
+  function pick(clientX: number) {
+    const box = track.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return;
+    const i = Math.min(weeks.length - 1, Math.max(0, Math.floor(((clientX - box.left) / box.width) * weeks.length)));
+    if (weeks[i].weekStart !== selected) onSelect(weeks[i].weekStart);
+  }
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    dragging.current = true;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // A pointer that is already gone can't be captured; picking still works without it.
+    }
+    pick(e.clientX);
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragging.current) pick(e.clientX);
+  };
+  const stop = () => {
+    dragging.current = false;
+  };
+  function onKeyDown(e: KeyboardEvent) {
+    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: weeks.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const i = Math.min(weeks.length - 1, Math.max(0, next));
+    onSelect(weeks[i].weekStart);
+    options.current[i]?.focus();
+  }
 
   return (
     <div className="relative select-none">
@@ -79,9 +113,15 @@ export function SemesterChart({ semester, selected, onSelect }: { semester: Seme
       </div>
 
       <div
+        ref={track}
         role="listbox"
         aria-label="Weeks of the term"
         aria-orientation="horizontal"
+        onKeyDown={onKeyDown}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={stop}
+        onPointerCancel={stop}
         className="absolute inset-y-0 right-0 grid cursor-pointer touch-pan-y"
         style={{ left: LABEL, gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
       >
