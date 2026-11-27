@@ -2,10 +2,10 @@
 // GET is the link in the email; POST is one-click unsubscribe from the mail app (RFC 8058).
 // Safe to repeat. A bad token is a 404; a valid token always gets the same calm confirmation.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import type { UserState } from '../../src/types/index.js';
-import { getUserStateRow, updateUserStateIfUnchanged } from './_lib/db.js';
-import { allowMethods, handleError, sendError } from './_lib/http.js';
-import { verifyUnsubscribeToken } from './_lib/unsubscribe.js';
+import type { UserState } from '../../../src/types/index.js';
+import { getUserStateRow, updateUserStateIfUnchanged } from '../_lib/db.js';
+import { allowMethods, handleError, sendError } from '../_lib/http.js';
+import { verifyUnsubscribeToken } from '../_lib/unsubscribe.js';
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

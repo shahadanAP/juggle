@@ -2,9 +2,9 @@
 // One active buddy link per student: making a new one turns the old one off.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { requireUser } from '../_lib/auth.js';
-import { allowMethods, handleError, parseBody, requireEnv, sendJson } from '../_lib/http.js';
-import { rotateToken } from '../_lib/tokens.js';
+import { requireUser } from '../../_lib/auth.js';
+import { allowMethods, handleError, parseBody, requireEnv, sendJson } from '../../_lib/http.js';
+import { rotateToken } from '../../_lib/tokens.js';
 
 // Printable text only (no control characters); the buddy page shows it as plain text.
 const Body = z.object({

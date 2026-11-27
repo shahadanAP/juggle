@@ -3,12 +3,12 @@
 // DELETE /api/integrations/buddy/:token → 204. The owner (signed in) turns the link off.
 // Unknown, revoked or malformed tokens → 404.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import type { BuddyView } from '../../../src/types/index.js';
-import { requireUser } from '../_lib/auth.js';
-import { getUserState } from '../_lib/db.js';
-import { allowMethods, handleError, HttpError, sendJson } from '../_lib/http.js';
-import { buddyWeek } from '../_lib/progress.js';
-import { lookupToken, revokeOwnToken } from '../_lib/tokens.js';
+import type { BuddyView } from '../../../../src/types/index.js';
+import { requireUser } from '../../_lib/auth.js';
+import { getUserState } from '../../_lib/db.js';
+import { allowMethods, handleError, HttpError, sendJson } from '../../_lib/http.js';
+import { buddyWeek } from '../../_lib/progress.js';
+import { lookupToken, revokeOwnToken } from '../../_lib/tokens.js';
 
 const NOT_FOUND = 'This buddy link is not active.';
 

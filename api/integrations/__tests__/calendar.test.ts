@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlannerInput, PlanBlock, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { newToken } from '../_lib/tokens.js';
-import feed from '../calendar/[token].js';
-import createToken from '../calendar/token.js';
+import feed from '../_routes/calendar/[token].js';
+import createToken from '../_routes/calendar/token.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 let db: ReturnType<typeof fakeSupabase>;

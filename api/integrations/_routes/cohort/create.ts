@@ -3,10 +3,10 @@
 import { randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { requireUser } from '../_lib/auth.js';
-import { newJoinCode } from '../_lib/cohorts.js';
-import { insertCohort } from '../_lib/db.js';
-import { allowMethods, handleError, HttpError, parseBody, sendJson } from '../_lib/http.js';
+import { requireUser } from '../../_lib/auth.js';
+import { newJoinCode } from '../../_lib/cohorts.js';
+import { insertCohort } from '../../_lib/db.js';
+import { allowMethods, handleError, HttpError, parseBody, sendJson } from '../../_lib/http.js';
 
 const Body = z.object({ name: z.string().trim().min(1).max(80) });
 

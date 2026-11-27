@@ -1,7 +1,7 @@
 // GET /api/integrations/health: are the integration functions up and can they reach the database?
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { pingDb } from './_lib/db.js';
-import { allowMethods, sendJson } from './_lib/http.js';
+import { pingDb } from '../_lib/db.js';
+import { allowMethods, sendJson } from '../_lib/http.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowMethods(req, res, ['GET'])) return;

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBlock, PlannerInput, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { buddyWeek } from '../_lib/progress.js';
-import view from '../buddy/[token].js';
-import share from '../buddy/share.js';
+import view from '../_routes/buddy/[token].js';
+import share from '../_routes/buddy/share.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 let db: ReturnType<typeof fakeSupabase>;

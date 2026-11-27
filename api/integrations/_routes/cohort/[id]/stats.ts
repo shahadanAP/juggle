@@ -3,13 +3,13 @@
 // deadline) and their red weeks, aggregated by Prajnya's cohortStats(). Only the group numbers leave
 // this endpoint (and none at all for groups under 10): no names, ids or per-student values.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cohortStats } from '../../../../src/playbooks/index.js';
-import type { CohortStats } from '../../../../src/types/index.js';
-import { requireUser } from '../../_lib/auth.js';
-import { isUuid } from '../../_lib/cohorts.js';
-import { getCohort, getUserStates, listOptedInMembers } from '../../_lib/db.js';
-import { allowMethods, handleError, HttpError, sendJson } from '../../_lib/http.js';
-import { memberSummary } from '../../_lib/progress.js';
+import { cohortStats } from '../../../../../src/playbooks/index.js';
+import type { CohortStats } from '../../../../../src/types/index.js';
+import { requireUser } from '../../../_lib/auth.js';
+import { isUuid } from '../../../_lib/cohorts.js';
+import { getCohort, getUserStates, listOptedInMembers } from '../../../_lib/db.js';
+import { allowMethods, handleError, HttpError, sendJson } from '../../../_lib/http.js';
+import { memberSummary } from '../../../_lib/progress.js';
 
 /** PRD: career-centre numbers only for groups of 10 or more. */
 const MIN_GROUP = 10;

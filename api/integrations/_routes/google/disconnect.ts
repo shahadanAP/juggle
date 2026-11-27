@@ -2,10 +2,10 @@
 // and deletes the stored refresh token. The "Juggle" calendar stays in the student's Google account
 // (they can delete it there); Juggle can no longer read or change it.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth.js';
-import { deleteGoogleToken, getGoogleToken } from '../_lib/db.js';
-import { revokeAtGoogle } from '../_lib/google.js';
-import { allowMethods, handleError, sendJson } from '../_lib/http.js';
+import { requireUser } from '../../_lib/auth.js';
+import { deleteGoogleToken, getGoogleToken } from '../../_lib/db.js';
+import { revokeAtGoogle } from '../../_lib/google.js';
+import { allowMethods, handleError, sendJson } from '../../_lib/http.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowMethods(req, res, ['POST'])) return;

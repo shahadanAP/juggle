@@ -2,9 +2,9 @@
 // AI-assistant connector. Making a new one turns the old one off.
 // POST with { "revoke": true } → 204: turns the connector off (no token is left active).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth.js';
-import { allowMethods, handleError, requireEnv, sendJson } from '../_lib/http.js';
-import { revokeTokens, rotateToken } from '../_lib/tokens.js';
+import { requireUser } from '../../_lib/auth.js';
+import { allowMethods, handleError, requireEnv, sendJson } from '../../_lib/http.js';
+import { revokeTokens, rotateToken } from '../../_lib/tokens.js';
 
 function wantsRevoke(body: unknown): boolean {
   let value = body;

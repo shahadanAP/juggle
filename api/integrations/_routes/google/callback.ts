@@ -2,7 +2,7 @@
 // the consent screen. Stores the refresh token in google_tokens, creates (or reuses) the "Juggle"
 // calendar, then redirects to /settings?google=connected (or =denied / =error).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getGoogleToken, getUserState, upsertGoogleToken } from '../_lib/db.js';
+import { getGoogleToken, getUserState, upsertGoogleToken } from '../../_lib/db.js';
 import {
   calendarExists,
   clearStateCookie,
@@ -14,8 +14,8 @@ import {
   settingsUrl,
   STATE_COOKIE,
   verifyState,
-} from '../_lib/google.js';
-import { allowMethods } from '../_lib/http.js';
+} from '../../_lib/google.js';
+import { allowMethods } from '../../_lib/http.js';
 
 const DEFAULT_TZ = 'America/Edmonton';
 

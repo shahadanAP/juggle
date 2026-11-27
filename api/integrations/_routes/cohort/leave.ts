@@ -2,10 +2,10 @@
 // Deletes the membership, so the student stops counting from the next dashboard load.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { requireUser } from '../_lib/auth.js';
-import { isUuid } from '../_lib/cohorts.js';
-import { deleteCohortMember } from '../_lib/db.js';
-import { allowMethods, handleError, parseBody, sendJson } from '../_lib/http.js';
+import { requireUser } from '../../_lib/auth.js';
+import { isUuid } from '../../_lib/cohorts.js';
+import { deleteCohortMember } from '../../_lib/db.js';
+import { allowMethods, handleError, parseBody, sendJson } from '../../_lib/http.js';
 
 const Body = z.object({ cohortId: z.string().refine(isUuid) });
 

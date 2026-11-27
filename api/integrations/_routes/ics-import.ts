@@ -4,10 +4,10 @@
 // shows the events and the student picks what to keep.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { parseICS } from '../../src/playbooks/index.js';
-import { requireUser } from './_lib/auth.js';
-import { allowMethods, handleError, HttpError, parseBody, sendJson } from './_lib/http.js';
-import { checkFeedUrl, downloadFeed } from './_lib/icsFetch.js';
+import { parseICS } from '../../../src/playbooks/index.js';
+import { requireUser } from '../_lib/auth.js';
+import { allowMethods, handleError, HttpError, parseBody, sendJson } from '../_lib/http.js';
+import { checkFeedUrl, downloadFeed } from '../_lib/icsFetch.js';
 
 const Body = z.object({ url: z.string().min(1).max(2048) });
 const BAD_BODY = 'Paste the https link of your calendar feed (from D2L: Calendar → Subscribe).';

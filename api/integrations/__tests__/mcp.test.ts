@@ -10,8 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { PlannerInput, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { deadlines, thisWeek } from '../_lib/mcpData.js';
-import mcp from '../mcp/index.js';
-import tokenEndpoint from '../mcp/token.js';
+import mcp from '../_routes/mcp/index.js';
+import tokenEndpoint from '../_routes/mcp/token.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 const logic = vi.hoisted(() => ({ computeWeeklyLoad: vi.fn() }));

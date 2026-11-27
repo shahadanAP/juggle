@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBlock, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { createState, eventFor, eventIdFor, STATE_COOKIE, verifyState } from '../_lib/google.js';
-import callback from '../google/callback.js';
-import disconnect from '../google/disconnect.js';
-import start from '../google/start.js';
-import sync from '../google/sync.js';
+import callback from '../_routes/google/callback.js';
+import disconnect from '../_routes/google/disconnect.js';
+import start from '../_routes/google/start.js';
+import sync from '../_routes/google/sync.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 let db: ReturnType<typeof fakeSupabase>;

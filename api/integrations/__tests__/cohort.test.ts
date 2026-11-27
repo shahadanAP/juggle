@@ -4,10 +4,10 @@ import type { PlanBlock, PlannerInput, UserState } from '../../../src/types/inde
 import { normalizeJoinCode, newJoinCode } from '../_lib/cohorts.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { memberSummary } from '../_lib/progress.js';
-import stats from '../cohort/[id]/stats.js';
-import create from '../cohort/create.js';
-import join from '../cohort/join.js';
-import leave from '../cohort/leave.js';
+import stats from '../_routes/cohort/[id]/stats.js';
+import create from '../_routes/cohort/create.js';
+import join from '../_routes/cohort/join.js';
+import leave from '../_routes/cohort/leave.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 const playbooks = vi.hoisted(() => ({ cohortStats: vi.fn() }));

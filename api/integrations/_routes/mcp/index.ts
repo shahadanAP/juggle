@@ -6,12 +6,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import type { UserState } from '../../../src/types/index.js';
-import { bearer } from '../_lib/auth.js';
-import { getUserState } from '../_lib/db.js';
-import { allowMethods, handleError, HttpError } from '../_lib/http.js';
-import { crunchRadar, deadlines, thisWeek } from '../_lib/mcpData.js';
-import { verifyToken } from '../_lib/tokens.js';
+import type { UserState } from '../../../../src/types/index.js';
+import { bearer } from '../../_lib/auth.js';
+import { getUserState } from '../../_lib/db.js';
+import { allowMethods, handleError, HttpError } from '../../_lib/http.js';
+import { crunchRadar, deadlines, thisWeek } from '../../_lib/mcpData.js';
+import { verifyToken } from '../../_lib/tokens.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 

@@ -3,10 +3,10 @@
 // TEST MODE ONLY: a live key is refused before anything is read or written. Safe to retry (upserts).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type Stripe from 'stripe';
-import type { PlanTier } from '../../../src/types/index.js';
-import { getSubscription, getSubscriptionByCustomer, logEvent, patchUserState, upsertSubscription } from '../_lib/db.js';
-import { allowMethods, handleError, requireEnv, sendError, sendJson } from '../_lib/http.js';
-import { getStripe, readRawBody } from '../_lib/stripe.js';
+import type { PlanTier } from '../../../../src/types/index.js';
+import { getSubscription, getSubscriptionByCustomer, logEvent, patchUserState, upsertSubscription } from '../../_lib/db.js';
+import { allowMethods, handleError, requireEnv, sendError, sendJson } from '../../_lib/http.js';
+import { getStripe, readRawBody } from '../../_lib/stripe.js';
 
 // Vercel: keep the body unparsed so the signature can be verified.
 export const config = { api: { bodyParser: false } };

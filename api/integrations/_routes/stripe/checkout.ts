@@ -2,10 +2,10 @@
 // Creates a Stripe Checkout session in TEST MODE ONLY (CA$39/yr or CA$5.99/mo). The webhook sets the tier.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { requireUser } from '../_lib/auth.js';
-import { getSubscription, getUserEmail } from '../_lib/db.js';
-import { allowMethods, handleError, HttpError, requireEnv, sendJson } from '../_lib/http.js';
-import { getStripe, priceFor } from '../_lib/stripe.js';
+import { requireUser } from '../../_lib/auth.js';
+import { getSubscription, getUserEmail } from '../../_lib/db.js';
+import { allowMethods, handleError, HttpError, requireEnv, sendJson } from '../../_lib/http.js';
+import { getStripe, priceFor } from '../../_lib/stripe.js';
 
 const Body = z.object({ plan: z.enum(['yearly', 'monthly']) });
 

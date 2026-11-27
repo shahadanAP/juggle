@@ -2,10 +2,10 @@
 // Joining is the student's explicit opt-in to be counted in the group's anonymous numbers.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { requireUser } from '../_lib/auth.js';
-import { normalizeJoinCode } from '../_lib/cohorts.js';
-import { getCohortByCode, upsertCohortMember } from '../_lib/db.js';
-import { allowMethods, handleError, HttpError, parseBody, sendJson } from '../_lib/http.js';
+import { requireUser } from '../../_lib/auth.js';
+import { normalizeJoinCode } from '../../_lib/cohorts.js';
+import { getCohortByCode, upsertCohortMember } from '../../_lib/db.js';
+import { allowMethods, handleError, HttpError, parseBody, sendJson } from '../../_lib/http.js';
 
 const Body = z.object({ joinCode: z.string().max(40) });
 

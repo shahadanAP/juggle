@@ -18,7 +18,7 @@ vi.mock('node:dns', () => ({
   lookup: (_h: string, _o: unknown, cb: (e: Error | null, a: unknown) => void) => cb(null, dns.answer),
 }));
 
-const { default: handler } = await import('../ics-import.js');
+const { default: handler } = await import('../_routes/ics-import.js');
 
 const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Quiz 3\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 

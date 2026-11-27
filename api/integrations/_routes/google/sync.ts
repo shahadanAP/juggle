@@ -3,10 +3,10 @@
 // block id) and deletes events whose block is gone. Runs on demand, so changes show in seconds.
 // Not connected, or access revoked in Google → 403 (the front end then offers "Connect again").
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireUser } from '../_lib/auth.js';
-import { deleteGoogleToken, getGoogleToken, getUserState } from '../_lib/db.js';
-import { accessTokenFor, deleteEvent, eventFor, type EventBody, forEachLimit, GoogleAccessLost, listEvents, unchanged, upsertEvent } from '../_lib/google.js';
-import { allowMethods, handleError, HttpError, sendJson } from '../_lib/http.js';
+import { requireUser } from '../../_lib/auth.js';
+import { deleteGoogleToken, getGoogleToken, getUserState } from '../../_lib/db.js';
+import { accessTokenFor, deleteEvent, eventFor, type EventBody, forEachLimit, GoogleAccessLost, listEvents, unchanged, upsertEvent } from '../../_lib/google.js';
+import { allowMethods, handleError, HttpError, sendJson } from '../../_lib/http.js';
 
 const DEFAULT_TZ = 'America/Edmonton';
 const CONCURRENCY = 6;
