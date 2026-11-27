@@ -1,6 +1,7 @@
-// Time the scheduler may never use: sleep, classes, shifts, protected time and one-off events.
+// Time the scheduler may never use: sleep, classes, shifts, protected time, one-off events and exam sittings.
 import type { ISODate, PlannerInput, WeeklySlot } from '../types';
 import { shiftsInWeek } from './capacity.js';
+import { examSittings } from './exams.js';
 import {
   addDays,
   dayInWeek,
@@ -52,6 +53,8 @@ export function busyTimes(input: PlannerInput, fromDate: ISODate, toDate: ISODat
   for (const item of [...input.shifts, ...input.oneOffEvents]) {
     busy.push({ startMs: instantMs(item.start), endMs: instantMs(item.end) });
   }
+  // Midterms and finals are written in person: the sitting is busy (see EXAM_SITTING_MIN).
+  busy.push(...examSittings(input));
   return busy;
 }
 

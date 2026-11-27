@@ -21,7 +21,7 @@ export function Home() {
       <SundayReviewLink />
       {/* The page opens at the top (Today); "To the radar" lands here. */}
       <div id="crunch-radar" className="scroll-mt-24">
-        <Radar scrollToCurrent={false} />
+        <Radar scrollToCurrent={false} embedded />
       </div>
     </Fragment>
   );

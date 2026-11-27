@@ -4,7 +4,7 @@ import { RadarLegend, RadarSummary, WorkCapBanner } from '../components/radar/Ra
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
 import { dueItemsByDate, fixesByWeek, plural, summarize, weekTiming } from '../components/radar/radarUtils';
 import { WeekRow } from '../components/radar/WeekRow';
-import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
+import { Button, ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
 import { useApp } from '../lib/appState';
 import { keepCarried } from '../lib/carry';
 import {
@@ -16,10 +16,13 @@ import {
   suggestFixes,
   workCapMessages,
 } from '../lib/engine';
-import { DEFAULT_TIMEZONE, formatDate, formatWeekLabel, nowIso, todayIso, weekStartOf } from '../lib/format';
+import { DEFAULT_TIMEZONE, formatWeekLabel, nowIso, todayIso, weekStartOf } from '../lib/format';
 // Analytics only (never throws). Proposed: expose `track` from useApp() or a lib/analytics module.
 import { track } from '../lib/store';
 import type { FixSuggestion, ISODate, ScheduleResult, WeekLoad } from '../types';
+
+/** Weeks shown before "Show all": a month ahead is what a student plans around. */
+const AHEAD_FIRST = 4;
 
 interface UndoEntry {
   key: string;
@@ -47,11 +50,12 @@ function forecastErrorMessage(err: unknown): string {
  * `scrollToCurrent`: bring the current week into view on load. Home turns it off, because the Today card
  * sits above and would be scrolled away (earlier weeks are folded, so the current week is the first row).
  */
-export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean }) {
+export function Radar({ scrollToCurrent = true, embedded = false }: { scrollToCurrent?: boolean; /** On Home, under the Today card: a smaller heading, so it reads as a section of the page. */ embedded?: boolean }) {
   const { ready, stateLoading, loadError, reloadState, state, setSchedule } = useApp();
   const usingMocks = useSyncExternalStore(subscribeMockUsage, isUsingMocks, () => false);
   const [attempt, setAttempt] = useState(0);
   const [showPast, setShowPast] = useState(false);
+  const [showAllAhead, setShowAllAhead] = useState(false);
   const [openWeeks, setOpenWeeks] = useState<ReadonlySet<ISODate>>(() => new Set());
   const [statusByKey, setStatusByKey] = useState<Record<string, FixStatus | undefined>>({});
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
@@ -169,6 +173,12 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
     [undoStack, setSchedule],
   );
 
+  const seeFixes = useCallback((weekStart: ISODate) => {
+    setShowAllAhead(true);
+    setOpenWeeks((prev) => new Set(prev).add(weekStart));
+    requestAnimationFrame(() => document.querySelector(`[data-week="${weekStart}"]`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
+  }, []);
+
   // Only the most recent Apply can be undone (undoing an older one would also undo later ones).
   const topKey = undoStack[undoStack.length - 1]?.key;
   const statusForRender = useMemo(() => {
@@ -184,17 +194,13 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
 
-  const header = (
-    <PageHeader
-      kicker="Crunch Radar"
-      icon="chart"
-      title="Your semester, week by week"
-      lead={
-        input
-          ? `${formatDate(input.semesterStart, tz, { year: true })} to ${formatDate(input.semesterEnd, tz, { year: true })}. Overloaded weeks show up here weeks ahead, so there's time to start early.`
-          : undefined
-      }
-    />
+  const header = embedded ? (
+    <header className="mb-5">
+      <p className="meta mb-1.5 text-brand-700">Crunch Radar</p>
+      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] text-ink">Your semester, week by week</h1>
+    </header>
+  ) : (
+    <PageHeader kicker="Crunch Radar" icon="chart" title="Your semester, week by week" />
   );
 
   const previewHint =
@@ -289,15 +295,23 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
       {header}
       {previewHint}
       <div className="space-y-6">
-        <RadarSummary summary={summary} semesterOver={semesterOver} />
+        <RadarSummary summary={summary} semesterOver={semesterOver} onSeeFixes={seeFixes} />
         <WorkCapBanner messages={capMessages} />
 
         <section aria-labelledby="radar-weeks-title">
-          <div className="mb-4 space-y-2">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="radar-weeks-title" className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
               Week by week
             </h2>
-            <RadarLegend />
+            <details className="group text-sm">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-brand-800">
+                <Icon name="info" size={16} />
+                What the colours mean
+              </summary>
+              <div className="mt-2 rounded-card bg-paper-sunk/60 p-3">
+                <RadarLegend />
+              </div>
+            </details>
           </div>
 
           {pastWeeks.length > 0 && !semesterOver ? (
@@ -322,8 +336,13 @@ export function Radar({ scrollToCurrent = true }: { scrollToCurrent?: boolean })
 
           {aheadWeeks.length > 0 ? (
             <ol aria-label="This week and the weeks ahead" className="space-y-3">
-              {aheadWeeks.map(renderRow)}
+              {(showAllAhead ? aheadWeeks : aheadWeeks.slice(0, AHEAD_FIRST)).map(renderRow)}
             </ol>
+          ) : null}
+          {aheadWeeks.length > AHEAD_FIRST ? (
+            <Button variant="ghost" size="sm" className="mt-2 -ml-3.5" aria-expanded={showAllAhead} onClick={() => setShowAllAhead((v) => !v)}>
+              {showAllAhead ? 'Show fewer weeks' : `Show all ${aheadWeeks.length} weeks ahead`}
+            </Button>
           ) : null}
         </section>
 

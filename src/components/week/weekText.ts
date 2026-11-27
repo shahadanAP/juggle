@@ -7,7 +7,7 @@ import { formatDate, formatDateTime, formatDayTime, formatHours, formatTimeRange
 import type { ChangeEvent, ISODate, PlanBlock, PlannerInput, RebalanceResult, UnplacedOption } from '../../types';
 import { shiftsForWeek, tzOf, type ProjectedShift, type WeekItem } from './weekModel';
 
-const BLOCK_KIND: Record<PlanBlock['kind'], string> = { study: 'Study', application: 'Application', buffer: 'Buffer' };
+const BLOCK_KIND: Record<PlanBlock['kind'], string> = { study: 'Study', application: 'Application', buffer: 'Recruiting' };
 
 /** Text label for every item type (never colour alone). */
 export function itemKindLabel(item: WeekItem): string {
@@ -122,4 +122,11 @@ export function managerDraft(input: PlannerInput, weekStart: ISODate, option: Un
     '',
     "I'm happy to pick up a different shift later in the month if that helps. Thank you for considering it.",
   ].join('\n');
+}
+
+/** "Oct 29, 7:00 PM" → "Oct 29, 7 pm": the app's time style in reasons written by the planner. */
+export function calmTimes(text: string): string {
+  return text.replace(/\b(\d{1,2})(?::(\d{2}))?\s?(AM|PM)\b/g, (_, h: string, m: string | undefined, ap: string) =>
+    `${h}${m && m !== '00' ? `:${m}` : ''} ${ap.toLowerCase()}`,
+  );
 }

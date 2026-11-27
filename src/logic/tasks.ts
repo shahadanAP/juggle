@@ -33,6 +33,7 @@ export interface SchedulerTask {
   chunkMin: number; // preferred block length for the full scheduler
   dueDate: ISODate; // local date of the deadline
   isDeliverable: boolean; // a graded item with a real due time
+  exam?: boolean; // preparation for a midterm or final
 }
 
 /** The best (lowest) priority among the goals of the type this work serves. */
@@ -56,6 +57,7 @@ function toTask(input: PlannerInput, item: WorkItem): SchedulerTask {
     chunkMin: item.deliverableType === 'midterm' || item.deliverableType === 'final' ? EXAM_CHUNK_MIN : CHUNK_MIN,
     dueDate: item.dueDate,
     isDeliverable: item.kind === 'prep' && item.dueAt !== null,
+    exam: item.deliverableType === 'midterm' || item.deliverableType === 'final',
   };
 }
 

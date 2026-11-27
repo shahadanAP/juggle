@@ -1,25 +1,28 @@
 import type { ReactNode } from 'react';
-import { Banner, ButtonLink, Icon, StatusBadge } from '../ui';
+import { Banner, Button, ButtonLink, Icon, StatusBadge } from '../ui';
 import { formatWeekLabel } from '../../lib/format';
 import type { WeekLoad } from '../../types';
 import { CountUp, useInView } from '../motion';
 import { BAR_MAX } from './LoadBar';
 import { EstBadge } from './WeekRow';
-import { plural, splitLinks, type RadarSummaryData } from './radarUtils';
+import { plural, splitLinks, STRIP, type RadarSummaryData } from './radarUtils';
 
-/** Status → the strip colour in the summary (decorative; every week is listed with icon + word below). */
-const STRIP: Record<WeekLoad['status'], string> = {
-  green: 'bg-ok/70',
-  amber: 'bg-tight-line',
-  red: 'bg-over',
-};
 
 /**
  * The one-glance answer at the top, said with confidence: a big number (how many weeks ahead look
  * overloaded), a strip of the weeks ahead that grows in like a forecast, and what to do next.
  */
-export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryData; semesterOver: boolean }) {
-  const { ahead, red, amber, estimated } = summary;
+export function RadarSummary({
+  summary,
+  semesterOver,
+  onSeeFixes,
+}: {
+  summary: RadarSummaryData;
+  semesterOver: boolean;
+  /** Opens the fixes for a red week further down. */
+  onSeeFixes?: (weekStart: string) => void;
+}) {
+  const { ahead, red, amber } = summary;
   const alarm = red.length > 0 && !semesterOver;
   let title: ReactNode;
   let detail: string;
@@ -39,13 +42,13 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
         </span>
       </>
     );
-    detail = `The first is ${formatWeekLabel(first.weekNumber, first.weekStart)}. Open "See fixes" to start some prep earlier.`;
+    detail = `First: ${formatWeekLabel(first.weekNumber, first.weekStart)}`;
   } else if (amber.length > 0) {
     title = 'Nothing overloaded ahead';
-    detail = `${plural(amber.length, 'week')} ${amber.length === 1 ? 'looks' : 'look'} tight, starting with ${formatWeekLabel(amber[0].weekNumber, amber[0].weekStart)}.`;
+    detail = `${plural(amber.length, 'tight week')}, first ${formatWeekLabel(amber[0].weekNumber, amber[0].weekStart)}`;
   } else {
     title = 'Nothing overloaded ahead';
-    detail = `All ${plural(ahead.length, 'remaining week')} fit in your free time.`;
+    detail = `All ${plural(ahead.length, 'week')} ahead fit`;
   }
 
   return (
@@ -61,20 +64,22 @@ export function RadarSummary({ summary, semesterOver }: { summary: RadarSummaryD
               {title}
             </h2>
             <p className="mt-2 text-ink-soft">{detail}</p>
-            {estimated > 0 && !semesterOver ? (
-              <p className="mt-1 text-sm text-ink-muted">
-                {plural(estimated, 'week')} {estimated === 1 ? 'uses' : 'use'} your usual shifts until the real roster is in.
-              </p>
-            ) : null}
           </div>
         </div>
         {semesterOver ? null : <ForecastStrip weeks={ahead} />}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-line bg-paper-sunk/50 px-5 py-3 sm:px-6">
-        <ButtonLink to="/week" size="sm" icon={<Icon name="calendar" size={16} />}>
-          This week
-        </ButtonLink>
-        <ButtonLink to="/week?add=1" variant="secondary" size="sm" icon={<Icon name="plus" size={16} />}>
+        {/* One clear next step: fix the heavy week if there is one, otherwise open this week. */}
+        {alarm && onSeeFixes ? (
+          <Button size="sm" onClick={() => onSeeFixes(red[0].weekStart)} icon={<Icon name="bolt" size={16} />}>
+            See fixes
+          </Button>
+        ) : (
+          <ButtonLink to="/week" variant="secondary" size="sm" icon={<Icon name="calendar" size={16} />}>
+            This week
+          </ButtonLink>
+        )}
+        <ButtonLink to="/week?add=1" variant="ghost" size="sm" icon={<Icon name="plus" size={16} />}>
           Something came up
         </ButtonLink>
         {semesterOver ? null : (

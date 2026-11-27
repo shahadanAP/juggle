@@ -61,6 +61,17 @@ export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
 }
 
+export interface UpcomingDue extends DueItem {
+  daysLeft: number; // 0 = today
+}
+
+/** Everything due from today through `days` days ahead, soonest first. */
+export function dueWithin(input: PlannerInput, today: ISODate, days: number): UpcomingDue[] {
+  const out: UpcomingDue[] = [];
+  for (let n = 0; n <= days; n++) for (const d of dueOn(input, addDays(today, n))) out.push({ ...d, daysLeft: n });
+  return out;
+}
+
 // ---------- check-in ----------
 
 /** Every answer given for a day (a later check-in of the same day adds to it). */

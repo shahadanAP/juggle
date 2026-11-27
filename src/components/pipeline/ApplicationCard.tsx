@@ -123,44 +123,29 @@ export function ApplicationCard({
         </a>
       ) : null}
 
-      <Select
-        label={
-          <>
-            Move to <span className="sr-only">(stage for {name})</span>
-          </>
-        }
-        containerClassName="mt-2"
-        // Columns are narrow on desktop: a smaller face and tighter padding keep "Researching" whole.
-        className="pr-8! pl-3! text-sm"
-        value={app.stage}
-        disabled={paused}
-        options={STAGES.map((s) => ({ value: s.value, label: s.label }))}
-        onChange={(e) => {
-          const stage = e.target.value as PipelineStage;
-          if (stage !== app.stage) onMove(stage);
-        }}
-      />
-
-      <div className="mt-2 flex flex-wrap gap-2">
+      {/* One compact row: the stage, then the actions for it. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
+        <Select
+          label={<>Move to <span className="sr-only">(stage for {name})</span></>}
+          hideLabel
+          containerClassName="min-w-0 flex-1 basis-32"
+          // Columns are narrow on desktop: a smaller face and tighter padding keep "Researching" whole.
+          className="min-h-10! pr-8! pl-3! text-sm font-semibold"
+          value={app.stage}
+          disabled={paused}
+          options={STAGES.map((s) => ({ value: s.value, label: s.label }))}
+          onChange={(e) => {
+            const stage = e.target.value as PipelineStage;
+            if (stage !== app.stage) onMove(stage);
+          }}
+        />
         {app.stage === 'applied' ? (
-          <Button
-            size="sm"
-            variant={followUpDue ? 'secondary' : 'ghost'}
-            className="w-full px-3!"
-            aria-label={`Draft follow-up for ${name}`}
-            onClick={onFollowUp}
-          >
-            Draft follow-up
+          <Button size="sm" variant={followUpDue ? 'secondary' : 'ghost'} className="px-3!" aria-label={`Draft follow-up for ${name}`} onClick={onFollowUp}>
+            Follow up
           </Button>
         ) : null}
         {app.stage === 'interview' ? (
-          <ButtonLink
-            size="sm"
-            variant="secondary"
-            className="px-3!"
-            to={`/interview?${interviewQuery}`}
-            aria-label={`Practise interview for ${name}`}
-          >
+          <ButtonLink size="sm" variant="secondary" className="px-3!" to={`/interview?${interviewQuery}`} aria-label={`Practise interview for ${name}`}>
             Practise
           </ButtonLink>
         ) : null}
