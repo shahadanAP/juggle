@@ -31,20 +31,25 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* Day overview chart, from the theme: deep indigo, indigo, Juggle yellow and grey (checked for
-     colour-blind separation). Work is always outlined, as yellow alone is too faint on white. */
-  --color-load-class: var(--color-brand-900);
+  /* One colour per kind of time, the same on every screen: deep indigo class, indigo study, Juggle yellow
+     work, teal applications, rose exams, purple events, grey personal. Checked for colour-blind separation,
+     and every use also has a word or icon. Work is outlined, as yellow alone is too faint on white. */
+  --color-load-class: #312e81;
+  --color-load-class-soft: #e0e3ff;
+  --color-load-class-ink: #1e1b4b;
   --color-load-study: var(--color-brand-500);
   --color-load-work: var(--color-highlight);
   --color-load-work-edge: #a88400;
-  --color-load-personal: var(--color-line-strong);
-  /* Applications and events: teal and plum, chosen to stay apart for colour-blind readers. */
   --color-load-apply: #12a594;
   --color-load-apply-soft: #d7f3ef;
   --color-load-apply-ink: #0b5f55;
-  --color-load-event: #9d174d;
-  --color-load-event-soft: #fbe4ee;
-  --color-load-event-ink: #8a1546;
+  --color-load-exam: #e11d48;
+  --color-load-exam-soft: #ffe4e9;
+  --color-load-exam-ink: #9f1239;
+  --color-load-event: #a21caf;
+  --color-load-event-soft: #f7e3f9;
+  --color-load-event-ink: #7e1a85;
+  --color-load-personal: var(--color-line-strong);
 
   /* Highlighter: the signature swipe and the logo */
   --color-highlight: #fde047;
@@ -261,8 +266,8 @@ html.lenis body {
 }
 
 /* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */
-/* Home keeps one focal point: the "what's now" banner. Below it, colour is quiet (greys and indigo) and
-   red is the only alert, for a week or a deadline that needs action. Every state still has its word. */
+/* Home keeps one focal point. Below it, status and course colours are quiet and red is the only alert;
+   the schedule keeps its one colour per kind of time, so a day still reads at a glance. */
 .calm {
   --color-ok: var(--color-ink-muted);
   --color-ok-bg: var(--color-paper-sunk);
@@ -272,12 +277,6 @@ html.lenis body {
   --color-tight-line: var(--color-line-strong);
   --color-highlight: var(--color-brand-100);
   --color-highlight-soft: var(--color-brand-50);
-  --color-load-class: var(--color-brand-800);
-  --color-load-study: var(--color-brand-600);
-  --color-load-work: var(--color-line-strong);
-  --color-load-work-edge: var(--color-line-strong);
-  --color-load-apply: var(--color-brand-900);
-  --color-load-event: var(--color-brand-950);
   --color-due-now: var(--color-ink);
   --color-course-sky: var(--color-paper-sunk);
   --color-course-sky-fg: var(--color-ink-soft);
