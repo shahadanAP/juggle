@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { recordUpgradeIntent, startCheckout, type UpgradeIntentResponse } from '../../lib/api';
 import { useApp } from '../../lib/appState';
 import { nowIso } from '../../lib/format';
@@ -30,6 +31,36 @@ function validTime(v: unknown): string | null {
 }
 
 /** `/pricing`: Free, Pro and the career-centre licence. The pilot records interest; payments are test mode only. */
+const CHECKOUT_NOTICE: Record<string, { tone: 'success' | 'info'; text: string }> = {
+  success: { tone: 'success', text: 'Test payment done. No real money moved. Your plan turns Pro once Stripe confirms it.' },
+  cancelled: { tone: 'info', text: 'Checkout cancelled. Nothing was charged.' },
+};
+
+/** Stripe sends the student back to /pricing?checkout=success|cancelled. Shows it once, then tidies the link. */
+function CheckoutReturn() {
+  const [params, setParams] = useSearchParams();
+  const [notice] = useState(() => CHECKOUT_NOTICE[params.get('checkout') ?? ''] ?? null);
+  const [shown, setShown] = useState(notice !== null);
+  const returned = params.has('checkout');
+  useEffect(() => {
+    if (!returned) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('checkout');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [returned, setParams]);
+  if (!notice || !shown) return null;
+  return (
+    <Banner tone={notice.tone} onDismiss={() => setShown(false)}>
+      {notice.text}
+    </Banner>
+  );
+}
+
 export function PricingScreen() {
   const { mode, user } = useApp();
   return (
@@ -39,6 +70,7 @@ export function PricingScreen() {
         icon="star"
         lead="Juggle is free during the pilot. Tapping Upgrade tells us Pro is worth building."
       />
+      <CheckoutReturn />
       {/* The three plans arrive one after another; Pro, the one we're asking about, is in pen blue. */}
       <div className="grid items-start gap-4 md:grid-cols-3">
         <Reveal className="h-full">

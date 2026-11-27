@@ -257,6 +257,7 @@ export interface UserState {
   input: PlannerInput;
   schedule: ScheduleResult | null;
   lastRebalance: { before: ScheduleResult; result: RebalanceResult; explanation: ExplainResponse | null } | null;
+  prevWeeks?: WeekLoad[];       // written by the nightly email job (Tristan) to spot newly red weeks; the app keeps it as is
 }
 
 // ---------- AI endpoints (api/) ----------

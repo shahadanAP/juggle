@@ -110,7 +110,7 @@ async function syncOnce(signal: AbortSignal): Promise<{ outcome: GoogleOutcome; 
     const code = isApiError(err) ? err.code : null;
     return {
       outcome: { ok: false, message: failureMessage(code) },
-      // 401 = the Juggle session; 403 = Google access was revoked (TODO confirm with Tristan).
+      // 401 = the Juggle session; 403 = Google access was revoked .
       lostAccess: code === 'forbidden',
     };
   }

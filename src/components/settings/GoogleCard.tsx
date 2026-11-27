@@ -56,7 +56,7 @@ function GooglePanel({ uid }: { uid: string }) {
   const { busy, error, setError, run } = useAction();
   const tz = state?.input.profile.timezone;
 
-  // Back from Google's consent screen. TODO confirm the return link with Tristan: /settings?google=connected
+  // Back from Google's consent screen: /settings?google=connected (or denied / error).
   useEffect(() => {
     if (!returned) return;
     if (returned === 'connected') setGoogleConnected(uid, true);
