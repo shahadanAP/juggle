@@ -16,10 +16,10 @@ export interface RibbonPin {
   name: string;
 }
 
-/** Text that reads on each solid fill (yellow and grey take ink). */
+/** Text that reads on each solid fill (the light ones take ink). */
 const ON_SOLID: Record<Run['category'], string> = {
   class: 'text-white',
-  study: 'text-white',
+  study: 'text-ink',
   work: 'text-ink',
   apply: 'text-ink',
   exam: 'text-white',

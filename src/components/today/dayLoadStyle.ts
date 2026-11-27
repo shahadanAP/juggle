@@ -7,5 +7,5 @@ const pick = (key: 'label' | 'solid' | 'soft' | 'line') =>
 export const KIND_NAME = pick('label');
 export const KIND_BG = pick('solid');
 export const KIND_TAG = pick('soft');
-/** The line from a tag to its bars (yellow uses its darker edge, so it can be seen). */
+/** The line from a tag to its bars (sand uses its darker edge, so it can be seen). */
 export const KIND_LINE = pick('line');

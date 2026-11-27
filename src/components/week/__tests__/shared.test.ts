@@ -10,7 +10,7 @@ describe('shared week helpers', () => {
   it('styles past classes as light indigo and fades everything else', () => {
     expect(pastStyle('class')).toEqual({ block: 'bg-brand-200 text-brand-900 border-l-load-class', solid: 'bg-brand-200', fade: '' });
     expect(pastStyle('study').fade).toBe('opacity-60');
-    expect(pastStyle('work').block).toContain('bg-highlight-soft');
+    expect(pastStyle('work').block).toContain('bg-load-work-soft');
   });
 
   it('turns scheduled midterms and finals into sittings, and nothing else', () => {

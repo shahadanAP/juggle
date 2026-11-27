@@ -19,7 +19,7 @@ export interface CategoryStyle {
   soft: string;
   /** Left stripe on a soft card. */
   stripe: string;
-  /** Thin lines on white (yellow uses its darker edge). */
+  /** Thin lines on white (sand uses its darker edge). */
   line: string;
   /** A box on the week grid: fill, text and left stripe. Classes are filled, so they read apart from study. */
   block: string;
@@ -31,11 +31,11 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
   work: {
     label: 'Work',
     icon: 'briefcase',
-    solid: 'bg-load-work shadow-[inset_0_0_0_1.5px_var(--color-load-work-edge)]',
-    soft: 'bg-highlight-soft text-ink',
+    solid: 'bg-load-work',
+    soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
     line: 'bg-load-work-edge',
-    block: 'bg-highlight-soft/70 text-ink border-l-load-work-edge',
+    block: 'bg-load-work-soft text-load-work-ink border-l-load-work',
   },
   apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-load-apply-soft text-load-apply-ink border-l-load-apply' },
   exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-load-exam-soft text-load-exam-ink border-l-load-exam' },
