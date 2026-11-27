@@ -56,3 +56,21 @@ export function categoryOf(item: WeekItem): Category {
       return item.block.kind === 'study' ? 'study' : 'apply';
   }
 }
+
+export interface PastStyle {
+  /** Grid box: fill, text and left stripe. */
+  block: string;
+  /** Solid fill (ribbons, bars). */
+  solid: string;
+  /** Extra fade for the whole item ('' when the colours already say "past"). */
+  fade: string;
+}
+
+/**
+ * How time that has already ended looks, the same on every screen. Classes switch to a light indigo
+ * (their dark fill faded over white turns muddy); everything else keeps its colours at 60% opacity.
+ */
+export function pastStyle(category: Category): PastStyle {
+  if (category === 'class') return { block: 'bg-brand-200 text-brand-900 border-l-load-class', solid: 'bg-brand-200', fade: '' };
+  return { block: CATEGORY[category].block, solid: CATEGORY[category].solid, fade: 'opacity-60' };
+}
