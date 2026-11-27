@@ -61,7 +61,7 @@ afterEach(() => {
 describe('This week', () => {
   it('shows blocks, classes, estimated shifts, protected time and events for the week', async () => {
     renderWeek();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
 
     const day = (name: RegExp) => screen.getByRole('region', { name });
     expect(within(day(/^Mon/)).getByText('FNCE 341')).toBeInTheDocument();
@@ -86,23 +86,23 @@ describe('This week', () => {
 
   it('navigates weeks: confirmed shifts are solid, biweekly classes skip even weeks, empty days say so', async () => {
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' });
+    await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' });
     fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Week 8 · Oct 26 – Nov 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
     const tue = screen.getByRole('region', { name: /^Tue/ });
     expect(within(tue).getByText('Cafe')).toBeInTheDocument();
     expect(within(tue).queryByText('est.')).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free day. Nothing planned.')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: /^Wed/ })).getByText('Free day')).toBeInTheDocument();
     expect(screen.queryByText('Shifts this week are estimates')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'This week' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Week 7 · Oct 19 – 25' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
   });
 
   it('stops at the semester bounds', async () => {
     vi.setSystemTime(new Date('2026-09-08T16:00:00Z'));
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Week 1 · Sep 7 – 13' });
+    await screen.findByRole('heading', { level: 1, name: 'Sep 7 – 13' });
     expect(screen.getByRole('button', { name: /Previous week/ })).toBeDisabled();
   });
 
@@ -115,6 +115,26 @@ describe('This week', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unpin FNCE 341 midterm prep' }));
     expect(screen.queryByText("Pinned — Juggle won't move this")).not.toBeInTheDocument();
     expect(app.current?.state?.schedule?.blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(false);
+  });
+
+  it('shows back-to-back blocks of one task as one run, each block still opens and pins', async () => {
+    const schedule = testSchedule();
+    // Thu 12:30 – 1:45 pm, 15 min before the 2 pm block (the Dentist at 3 pm stays its own box).
+    const second = { ...BLOCK_THU, id: 'prep:fnce#2', start: '2026-10-22T18:30:00Z', end: '2026-10-22T19:45:00Z' };
+    schedule.blocks.push(second);
+    renderWeek(testInput(), schedule);
+    const thu = await screen.findByRole('region', { name: /^Thu/ });
+    expect(within(thu).getByText('FNCE 341 midterm prep')).toBeInTheDocument(); // the title once, for the run
+    expect(within(thu).getByText('12:30 – 3 pm')).toBeInTheDocument(); // the run's whole span
+    expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
+    expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
+    expect(within(thu).getByRole('button', { name: 'FNCE 341 midterm prep, 2 – 3 pm: details' })).toBeInTheDocument();
+    const pins = within(thu).getAllByRole('button', { name: 'Pin FNCE 341 midterm prep' });
+    expect(pins).toHaveLength(2);
+    fireEvent.click(pins[1]);
+    const blocks = app.current?.state?.schedule?.blocks ?? [];
+    expect(blocks.find((b) => b.id === BLOCK_THU.id)?.pinned).toBe(true);
+    expect(blocks.find((b) => b.id === 'prep:fnce#2')?.pinned).toBe(false);
   });
 
   it('shows unplaced hours with ranked options and a manager message draft', async () => {
