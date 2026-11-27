@@ -25,6 +25,24 @@ const schedule: ScheduleResult = {
 };
 
 describe('insights', () => {
+  it('counts prep already checked in as done, so it never looks like a shortfall', () => {
+    const done: ScheduleResult = {
+      ...schedule,
+      blocks: [
+        ...schedule.blocks,
+        { id: 'prep:mid#1', taskId: 'prep:mid', title: 'Midterm prep', kind: 'study', start: '2026-10-19T18:00:00Z', end: '2026-10-19T20:00:00Z', pinned: false, done: false },
+        { id: 'prep:mid#2', taskId: 'prep:mid', title: 'Midterm prep', kind: 'study', start: '2026-10-19T21:00:00Z', end: '2026-10-19T23:00:00Z', pinned: false, done: false },
+        { id: 'prep:mid#0', taskId: 'prep:mid', title: 'Midterm prep', kind: 'study', start: '2026-10-18T18:00:00Z', end: '2026-10-18T19:00:00Z', pinned: false, done: false },
+      ],
+    };
+    // #1 not done (0), #2 partly (1 of 2 h), #0 over but never answered (0).
+    expect(insights(student(), done, NOW, tz).projection).toMatchObject({ doneHours: 1, plannedHours: 4, lastDay: false });
+  });
+
+  it('marks the last day before a test, when there is no time left to move things', () => {
+    expect(insights(student(), schedule, '2026-10-30T06:00:00Z', tz).projection?.lastDay).toBe(true);
+  });
+
   it('measures follow-through from recent check-ins, partly counting half', () => {
     const { follow } = insights(student(), schedule, NOW, tz);
     expect(follow).toEqual({ answered: 5, rate: 3.5 / 5 });
@@ -46,6 +64,6 @@ describe('insights', () => {
     const input = student();
     input.checkins = [];
     expect(insights(input, schedule, NOW, tz).follow).toBeNull();
-    expect(insights(input, schedule, NOW, tz).projection?.atPaceHours).toBe(4);
+    expect(insights(input, schedule, NOW, tz).projection?.atPaceHours).toBeNull();
   });
 });

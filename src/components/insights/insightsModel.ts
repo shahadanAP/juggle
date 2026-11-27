@@ -22,9 +22,12 @@ export interface CourseSlip {
 export interface Projection {
   title: string; // e.g. 'FNCE 341 Midterm'
   due: ISODateTime;
+  doneHours: number; // prep already checked in as done ("partly" counts half); unanswered past sessions don't count
   plannedHours: number; // sessions still on the plan before it
   missingHours: number; // hours that don't fit yet
-  atPaceHours: number; // what the recent follow-through would get done
+  atPaceHours: number | null; // what the recent follow-through would get done; null before any check-in
+  /** Under a day to go: no time left to move things, so no "see fixes". */
+  lastDay: boolean;
 }
 
 export interface Insights {
@@ -68,9 +71,16 @@ export function insights(input: PlannerInput, schedule: ScheduleResult | null, n
   if (tests.length && schedule) {
     const { c, d } = tests[0];
     const task = `prep:${d.id}`;
-    const plannedHours = schedule.blocks.filter((b) => bare(b.taskId) === task && !b.done && Date.parse(b.end) > Date.parse(now)).reduce((s, b) => s + hours(b.start, b.end), 0);
+    const prep = schedule.blocks.filter((b) => bare(b.taskId) === task);
+    const plannedHours = prep.filter((b) => !b.done && Date.parse(b.end) > Date.parse(now)).reduce((s, b) => s + hours(b.start, b.end), 0);
+    // Prep already done counts toward what it needs, so finished work never looks like a shortfall.
+    const allAnswers = Object.assign({}, ...input.checkins.map((ci) => ci.results)) as Record<string, keyof typeof SHARE>;
+    const doneHours = prep
+      .filter((b) => b.done || (Date.parse(b.end) <= Date.parse(now) && allAnswers[b.id]))
+      .reduce((s, b) => s + hours(b.start, b.end) * (b.done ? 1 : SHARE[allAnswers[b.id]]), 0);
     const missingHours = schedule.unplaced.filter((u) => bare(u.taskId) === task).reduce((s, u) => s + u.hours, 0);
-    projection = { title: `${c.code} ${d.title}`, due: d.due!, plannedHours, missingHours, atPaceHours: plannedHours * (follow?.rate ?? 1) };
+    const lastDay = Date.parse(d.due!) - Date.parse(now) < 86_400_000;
+    projection = { title: `${c.code} ${d.title}`, due: d.due!, doneHours, plannedHours, missingHours, atPaceHours: follow ? plannedHours * follow.rate : null, lastDay };
   }
 
   const goal = input.goals.find((g) => g.type === 'career' && /^\d+ a week$/.test(g.target));
