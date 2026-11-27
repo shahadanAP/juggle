@@ -18,6 +18,7 @@ export function NextLater({
   tz,
   courses,
   onPick,
+  label = 'Next',
 }: {
   next: Run | null;
   later: Run[];
@@ -25,15 +26,16 @@ export function NextLater({
   tz: string;
   courses: Course[];
   onPick: (index: number) => void;
+  /** "Next", or "After that" when the card above already shows what's next. */
+  label?: string;
 }) {
   const [listOpen, setListOpen] = useState(false);
   if (!next) return null;
   const t = runText(next, courses, tz);
   return (
     <div className="grid grid-cols-2 gap-3">
-      <button type="button" className={TILE} onClick={() => onPick(runs.indexOf(next))} aria-label={`Next: ${runName(t)}`}>
-        <span aria-hidden="true" className={`absolute top-3.5 bottom-3.5 left-0 w-1 rounded-r-full ${CATEGORY[next.category].solid}`} />
-        <span className="meta text-ink-muted">Next</span>
+      <button type="button" className={`${TILE} border-l-[6px] ${CATEGORY[next.category].stripe}`} onClick={() => onPick(runs.indexOf(next))} aria-label={`${label}: ${runName(t)}`}>
+        <span className="meta text-ink-muted">{label}</span>
         <span className="nums mt-1 font-display text-lg leading-none font-extrabold text-ink">{formatTime(next.start, tz)}</span>
         <span className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold text-ink">{t.title}</span>
         <span className="nums mt-auto pt-1 text-xs text-ink-muted">
