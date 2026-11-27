@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY, pastStyle } from '../week/category';
+import { CATEGORIES, CATEGORY, pastStyle } from '../week/category';
 import { isSitting } from '../week/exams';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
@@ -21,7 +21,8 @@ const ON_SOLID: Record<Run['category'], string> = {
   class: 'text-white',
   study: 'text-white',
   work: 'text-ink',
-  apply: 'text-white',
+  apply: 'text-ink',
+  exam: 'text-white',
   event: 'text-white',
   personal: 'text-ink',
 };
@@ -246,6 +247,18 @@ export function DayRibbon({
           );
         })}
       </div>
+
+      {/* Which colour is which. The blocks' own names already say their kind. */}
+      {runs.length > 0 ? (
+        <ul aria-hidden="true" className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-soft">
+          {CATEGORIES.filter((c) => runs.some((run) => run.category === c)).map((c) => (
+            <li key={c} className="inline-flex items-center gap-1.5">
+              <span className={`size-3 rounded-[4px] ${CATEGORY[c].solid}`} />
+              {CATEGORY[c].label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
