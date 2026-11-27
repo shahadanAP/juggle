@@ -7,7 +7,7 @@ import { formatDate, formatDateTime, formatDayTime, formatHours, formatTimeRange
 import type { ChangeEvent, ISODate, PlanBlock, PlannerInput, RebalanceResult, UnplacedOption } from '../../types';
 import { shiftsForWeek, tzOf, type ProjectedShift, type WeekItem } from './weekModel';
 
-const BLOCK_KIND: Record<PlanBlock['kind'], string> = { study: 'Study', application: 'Application', buffer: 'Buffer' };
+const BLOCK_KIND: Record<PlanBlock['kind'], string> = { study: 'Study', application: 'Application', buffer: 'Recruiting' };
 
 /** Text label for every item type (never colour alone). */
 export function itemKindLabel(item: WeekItem): string {
