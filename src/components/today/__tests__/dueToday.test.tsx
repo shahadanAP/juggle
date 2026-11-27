@@ -68,6 +68,7 @@ describe('DueToday', () => {
     expect(screen.getByText('Later · in 9 h')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to now' }));
     expect(prep).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: /Quiz 0 prep/ })).toHaveFocus();
     fireEvent.click(cafe);
     fireEvent.keyDown(day, { key: 'ArrowLeft' });
     expect(prep).toHaveAttribute('aria-selected', 'true');

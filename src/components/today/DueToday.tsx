@@ -53,6 +53,11 @@ export function DueToday({ state }: { state: UserState }) {
   const preps = items.map((d) => duePrep(d, input, schedule, now));
 
   const [picked, setPicked] = useState<string | null>(null);
+  const [backToNow, setBackToNow] = useState(false);
+  const pick = (i: number) => {
+    setPicked(runs[i].key);
+    setBackToNow(false);
+  };
   const [openKeys, setOpenKeys] = useState<string[] | null>(null);
   const anchor = focusIndex(runs, now);
   const pickedIndex = picked === null ? -1 : runs.findIndex((r) => r.key === picked);
@@ -88,7 +93,7 @@ export function DueToday({ state }: { state: UserState }) {
             name: `${d.course ? `${d.course.code} ` : ''}${d.title}`,
           }))}
           selected={selected}
-          onSelect={(i) => setPicked(runs[i].key)}
+          onSelect={pick}
           onOpenPins={setOpenKeys}
         />
       </section>
@@ -122,7 +127,15 @@ export function DueToday({ state }: { state: UserState }) {
               courses={input.courses}
               answers={answers}
               isNext={selected === runs.findIndex((r) => Date.parse(r.start) > Date.parse(now))}
-              onBack={anchor !== null && selected !== anchor ? () => setPicked(null) : undefined}
+              onBack={
+                anchor !== null && selected !== anchor
+                  ? () => {
+                      setPicked(null);
+                      setBackToNow(true);
+                    }
+                  : undefined
+              }
+              takeFocus={backToNow && selected === anchor}
               onCheckIn={readyToCheckIn(runs[selected], answers, now) > 0 ? checkIn : undefined}
             />
           ) : (
@@ -135,7 +148,7 @@ export function DueToday({ state }: { state: UserState }) {
               runs={runs}
               tz={tz}
               courses={input.courses}
-              onPick={(i) => setPicked(runs[i].key)}
+              onPick={pick}
               label={Date.parse(runs[anchor].start) > Date.parse(now) ? 'After that' : 'Next'}
             />
           ) : null}

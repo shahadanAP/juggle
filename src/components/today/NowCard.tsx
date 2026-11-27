@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Link } from 'react-router-dom';
@@ -27,6 +28,7 @@ export function NowCard({
   isNext,
   onBack,
   onCheckIn,
+  takeFocus = false,
 }: {
   run: Run;
   now: string;
@@ -39,7 +41,13 @@ export function NowCard({
   onBack?: () => void;
   /** Given when this run has blocks ready to check in (ending within 10 minutes, or over). */
   onCheckIn?: () => void;
+  /** Move focus to the title on mount (after "Back to now" replaced the card the student was on). */
+  takeFocus?: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (takeFocus) heading.current?.focus();
+  }, [takeFocus]);
   const at = Date.parse(now);
   const [start, end] = [Date.parse(run.start), Date.parse(run.end)];
   const text = runText(run, courses, tz);
@@ -65,7 +73,7 @@ export function NowCard({
             <Icon name="chevron-right" size={14} />
           </Link>
         </div>
-        <h2 className="mt-1 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl">{text.title}</h2>
+        <h2 ref={heading} tabIndex={-1} className="mt-1 font-display outline-none focus-visible:ring-2 focus-visible:ring-brand-700 text-xl leading-tight font-extrabold tracking-[-0.02em] text-ink sm:text-2xl">{text.title}</h2>
         <p className="nums mt-1 text-sm text-ink-soft">{[code, kind, when].filter(Boolean).join(' · ')}</p>
 
         {onNow ? (

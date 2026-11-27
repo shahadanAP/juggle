@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
 import type { PlanBlock } from '../../../types';
 import type { WeekItem } from '../../week/weekModel';
+import { runText } from '../runText';
 import { dayRange, focusIndex, lanesOf, mergeRuns, position, studyProgress } from '../dayPlan';
 
 const TZ = 'America/Edmonton'; // UTC-6 on Oct 30, 2026
@@ -25,6 +26,11 @@ describe('mergeRuns', () => {
     expect(runs.map((r) => [r.items.length, r.category])).toEqual([[3, 'study'], [1, 'work'], [1, 'study']]);
     expect(runs[0].start).toBe(at('12:00'));
     expect(runs[0].end).toBe(at('17:00'));
+  });
+
+  it("gives a run's length as the time booked, not counting a gap inside it", () => {
+    const run = mergeRuns([item(block('a', '12:00', '13:30')), item(block('b', '13:30', '15:00')), item(block('c', '15:30', '17:00'))])[0];
+    expect(runText(run, [], TZ).length).toBe('4 h 30 min');
   });
 
   it('keeps sittings more than 30 minutes apart as separate runs', () => {
