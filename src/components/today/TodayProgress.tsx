@@ -61,6 +61,7 @@ export function TodayProgress({
   const done = segments.reduce((sum, s) => sum + s.doneHours, 0);
   const pct = planned > 0 ? Math.round((done / planned) * 100) : 0;
   const doneCount = segments.filter((s) => s.status === 'done').length;
+  const waiting = segments.some((s) => s.status === 'unanswered');
   const t0 = Date.parse(segments[0].block.start);
   const span = Math.max(...segments.map((s) => Date.parse(s.block.end))) - t0;
   const pos = (iso: string) => ((Date.parse(iso) - t0) / span) * 100;
@@ -102,6 +103,7 @@ export function TodayProgress({
         <span>{formatTime(segments[0].block.start, tz)}</span>
         <span>{formatTime(segments[segments.length - 1].block.end, tz)}</span>
       </p>
+      {waiting ? <p className="mt-1 text-[13px] text-ink-muted">Check in to count what you&apos;ve done.</p> : null}
     </section>
   );
 }

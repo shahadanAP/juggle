@@ -18,6 +18,7 @@ import { CheckInResult } from './CheckInResult';
 import { NextUp } from './NextUp';
 import { shortTitle } from './nextUpText';
 import { TodayBoundary } from './TodayBoundary';
+import { TodayProgress } from './TodayProgress';
 import {
   answerCounts,
   answersFor,
@@ -171,7 +172,9 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
-        {/* Deadlines first, as countdown tiles: they matter more than the rest of today's schedule. */}
+        {/* Today's study in one view, then deadlines as countdown tiles, then the rest of the day. */}
+        <TodayProgress blocks={blocks} answers={answers} now={now} tz={tz} courses={input.courses} />
+
         <DueSoon input={input} today={today} tz={tz} />
 
         <DayList items={items} skipId={next?.id} tz={tz} now={now} answers={answers} courses={input.courses} />
