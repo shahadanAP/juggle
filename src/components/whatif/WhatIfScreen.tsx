@@ -35,12 +35,12 @@ import {
 
 type Kind = 'work' | 'add_event' | 'remove_event' | 'due';
 
-/** Each kind of change wears its own sticky-note colour (the same ones as Something came up). */
-const KINDS: { kind: Kind; title: string; text: string; icon: IconName; tile: string; ink: string }[] = [
-  { kind: 'work', title: 'Extra work hours', text: 'See a week with more shifts in it.', icon: 'briefcase', tile: 'bg-course-teal', ink: 'text-course-teal-fg' },
-  { kind: 'add_event', title: 'Add an event', text: 'An interview, a trip, anything that takes time.', icon: 'plus', tile: 'bg-course-sky', ink: 'text-course-sky-fg' },
-  { kind: 'remove_event', title: 'Remove an event', text: 'See a week without something.', icon: 'trash', tile: 'bg-course-coral', ink: 'text-course-coral-fg' },
-  { kind: 'due', title: 'Move a due date', text: 'An extension, or an exam on another day.', icon: 'calendar', tile: 'bg-course-lilac', ink: 'text-course-lilac-fg' },
+/** The kinds of change, as plain list rows like the More page: the icon tells them apart, not a colour. */
+const KINDS: { kind: Kind; title: string; text: string; icon: IconName }[] = [
+  { kind: 'work', title: 'Extra work hours', text: 'See a week with more shifts in it.', icon: 'briefcase' },
+  { kind: 'add_event', title: 'Add an event', text: 'An interview, a trip, anything that takes time.', icon: 'plus' },
+  { kind: 'remove_event', title: 'Remove an event', text: 'See a week without something.', icon: 'trash' },
+  { kind: 'due', title: 'Move a due date', text: 'An extension, or an exam on another day.', icon: 'calendar' },
 ];
 
 type Form =
@@ -208,11 +208,7 @@ export function WhatIfScreen({ state, tabs }: { state: UserState; tabs?: ReactNo
             setNotice('Back to your previous plan.');
           }}
         />
-      ) : (
-        <Banner tone="info">
-          <span className="font-medium">Nothing here is saved.</span> Your plan changes only if you tap Apply, and you can undo that too.
-        </Banner>
-      )}
+      ) : null}
       {notice ? (
         <Banner tone="success" onDismiss={() => setNotice(null)}>
           {notice}
@@ -232,25 +228,22 @@ export function WhatIfScreen({ state, tabs }: { state: UserState; tabs?: ReactNo
                   type="button"
                   aria-pressed={on}
                   onClick={() => choose(k.kind)}
-                  className={`pressable flex min-h-20 w-full items-center gap-3 rounded-card border-2 px-4 py-3.5 text-left ${k.tile} ${
-                    on ? 'border-brand-700 shadow-card' : 'border-transparent hover:border-brand-700'
-                  }`}
+                  className={`flex w-full items-center gap-3 rounded-card border bg-paper-raised px-4 py-3 text-left hover:bg-paper-sunk ${on ? 'border-brand-700' : 'border-line'}`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper-raised shadow-card ${k.ink}`}
-                  >
-                    <Icon name={k.icon} size={20} />
+                  <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+                    <Icon name={k.icon} size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-display text-[17px] font-semibold text-ink">{k.title}</span>
+                    <span className="block font-semibold text-ink">{k.title}</span>
                     <span className="block text-sm text-ink-soft">{k.text}</span>
                   </span>
                   {on ? (
                     <span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
                       <Icon name="check" size={14} strokeWidth={3} />
                     </span>
-                  ) : null}
+                  ) : (
+                    <Icon name="chevron-right" size={18} className="shrink-0 text-ink-muted" />
+                  )}
                 </button>
               </li>
             );

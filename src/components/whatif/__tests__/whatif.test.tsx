@@ -66,7 +66,7 @@ async function compareWork(week = '2026-10-26') {
 describe('What if', () => {
   it('compares +8 h of work before and after without saving anything', async () => {
     renderWithPlan(<WhatIf />, testInput(), testSchedule());
-    expect(await screen.findByText('Nothing here is saved.')).toBeInTheDocument();
+    expect(await screen.findByText(/Your real plan stays as it is\./)).toBeInTheDocument();
     await compareWork();
 
     const change = mockWhatIf.mock.calls[0][2] as Extract<ChangeEvent, { type: 'add_shift' }>;
