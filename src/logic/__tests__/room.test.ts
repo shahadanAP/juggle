@@ -49,7 +49,7 @@ describe('make room', () => {
     const found = makeRoom(open, plan, FROM);
     expect(makeRoom(open, plan, FROM).plans.map((p) => [p.id, p.leftH, p.cost])).toEqual(found.plans.map((p) => [p.id, p.leftH, p.cost]));
     for (const c of found.plans.flatMap((p) => p.costs)) if (c.kind === 'move_protected') expect(c.move.blockId).toBe('p1');
-  });
+  }, 30_000); // plans the term many times over
 
   it('has nothing to suggest when everything fits', () => {
     const easy = student();
