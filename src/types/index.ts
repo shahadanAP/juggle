@@ -356,8 +356,10 @@ export interface ExtractedRoster {
 
 /** POST /api/ai/draft — application follow-up email (FR-12). */
 export interface DraftRequest {
-  kind: 'application_follow_up';
-  context: Record<string, string>; // { company, role, appliedOn }
+  kind: 'application_follow_up' | 'shift_reply';
+  // application_follow_up: { company, role, appliedOn }
+  // shift_reply: { answer: 'yes' | 'no' | 'other_time', shift, job, otherTimes? } (a text to a manager, no subject)
+  context: Record<string, string>;
 }
 export interface DraftResponse {
   subject?: string;

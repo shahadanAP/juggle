@@ -6,7 +6,7 @@ import { formatHours, formatWeekRange, nowIso, todayIso, weekStartOf } from '../
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
-import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
+import { Banner, Button, ButtonLink, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
 
 const NAV_BUTTON = 'grid min-w-11 place-items-center text-ink-soft transition-colors hover:bg-paper-sunk disabled:cursor-not-allowed disabled:opacity-40 lg:min-w-9';
 import { hasForm } from './changeForms';
@@ -196,7 +196,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </nav>
       </header>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
-      <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
+        </div>
+        <ButtonLink to="/shift-check" variant="secondary" size="sm" icon={<Icon name="briefcase" size={16} />}>
+          Asked to work a shift?
+        </ButtonLink>
+      </div>
       <SomethingCameUp
         ref={sheet}
         weekStart={weekStart}

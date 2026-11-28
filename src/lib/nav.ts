@@ -86,6 +86,14 @@ export const DESTINATIONS: Destination[] = [
     keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
   },
   {
+    to: '/shift-check',
+    label: 'Shift check',
+    hint: 'Asked to work a shift? See if it fits before you answer',
+    icon: 'briefcase',
+    group: 'recruiting',
+    keywords: ['extra shift', 'manager', 'work', 'can i work', 'cover', 'pick up', 'text'],
+  },
+  {
     to: '/what-if',
     label: 'What if',
     hint: 'Try a change and compare weeks. Nothing is saved',
@@ -172,6 +180,14 @@ export interface QuickAction {
 }
 
 export const QUICK_ACTIONS: QuickAction[] = [
+  {
+    id: 'shift-check',
+    label: 'Asked to work a shift?',
+    hint: 'Paste the message and see if it fits before you answer',
+    icon: 'briefcase',
+    to: '/shift-check',
+    keywords: ['extra shift', 'manager', 'can i work', 'cover', 'pick up'],
+  },
   {
     id: 'came-up',
     label: 'Something came up',

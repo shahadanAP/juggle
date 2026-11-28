@@ -5,6 +5,7 @@ import type { DraftRequest, DraftResponse } from '../../../src/types/index.js';
 /** The only context keys each kind may use (data minimisation): everything else is ignored. */
 export const DRAFT_KEYS: Record<DraftRequest['kind'], readonly string[]> = {
   application_follow_up: ['company', 'role', 'appliedOn'],
+  shift_reply: ['answer', 'shift', 'job', 'otherTimes'],
 };
 
 /** The allowed, non-blank context values for this kind. */
@@ -21,7 +22,19 @@ export function followUpSubject(ctx: Record<string, string>): string {
   return `Following up: ${ctx.role ?? 'my'} application`;
 }
 
-export function draftTemplate(_kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse {
+/** A short text to a manager about a shift: yes, no, or another time. No subject, no reasons. */
+export function shiftReplyTemplate(ctx: Record<string, string>): DraftResponse {
+  const shift = ctx.shift ?? 'that shift';
+  let body: string;
+  if (ctx.answer === 'yes') body = `Hi, yes, I can work ${shift}. See you then!`;
+  else if (ctx.answer === 'other_time' && ctx.otherTimes) {
+    body = `Hi, thanks for asking. I can't make ${shift}, but I could work ${ctx.otherTimes} instead. Would one of those work?`;
+  } else body = `Hi, thanks for asking. I can't make ${shift}, sorry. Let me know if another time comes up.`;
+  return { body, source: 'template' };
+}
+
+export function draftTemplate(kind: DraftRequest['kind'], ctx: Record<string, string>): DraftResponse {
+  if (kind === 'shift_reply') return shiftReplyTemplate(ctx);
   const role = ctx.role ?? 'the role';
   const company = ctx.company ?? 'your company';
   const when = ctx.appliedOn ? ` on ${ctx.appliedOn}` : '';

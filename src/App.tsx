@@ -14,6 +14,7 @@ import { Week } from './pages/Week';
 // Later screens load on demand, so the first screen stays fast on a phone.
 const ImportHub = lazy(() => import('./pages/ImportHub').then((m) => ({ default: m.ImportHub })));
 const WhatIf = lazy(() => import('./pages/WhatIf').then((m) => ({ default: m.WhatIf })));
+const ShiftCheck = lazy(() => import('./pages/ShiftCheck').then((m) => ({ default: m.ShiftCheck })));
 const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Review })));
 const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
 const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
@@ -47,6 +48,7 @@ export default function App() {
                 <Route path="/import" element={<ImportHub />} />
                 <Route path="/import/:kind" element={<ImportHub />} />
                 <Route path="/what-if" element={<WhatIf />} />
+                <Route path="/shift-check" element={<ShiftCheck />} />
                 <Route path="/review" element={<Review />} />
                 <Route path="/retro" element={<Retro />} />
                 <Route path="/pipeline" element={<Pipeline />} />

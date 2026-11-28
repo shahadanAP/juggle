@@ -142,3 +142,30 @@ describe('draftTemplate', () => {
     expect(f.body.endsWith('Kind regards,\n[Your name]')).toBe(true);
   });
 });
+
+describe('POST /api/ai/draft: shift replies', () => {
+  const ask: DraftRequest = {
+    kind: 'shift_reply',
+    context: { answer: 'other_time', shift: 'Sat, Nov 28, 10 am – 4 pm', job: 'Cafe', otherTimes: 'Sun, Nov 29, 10 am – 4 pm' },
+  };
+
+  it('returns a reply with no subject, sending only the allowed keys and the no-reasons rule', async () => {
+    generateContent.mockResolvedValue(reply({ subject: 'Shift', body: ' Hi, I can’t do Saturday, but Sunday works. ', wellbeing: false }));
+    const r = await call({ ...ask, context: { ...ask.context, reason: 'my midterm is Monday' } });
+    expect(r.body).toEqual({ body: 'Hi, I can’t do Saturday, but Sunday works.', source: 'llm' });
+    expect(prompt()).toContain('otherTimes: Sun, Nov 29, 10 am – 4 pm');
+    expect(prompt()).not.toContain('midterm');
+    expect(system()).toContain('Never give a reason or excuse');
+  });
+
+  it('falls back to a short template for each answer', async () => {
+    generateContent.mockRejectedValue(apiError(400));
+    expect((await call(ask)).body).toEqual({
+      body: "Hi, thanks for asking. I can't make Sat, Nov 28, 10 am – 4 pm, but I could work Sun, Nov 29, 10 am – 4 pm instead. Would one of those work?",
+      source: 'template',
+    });
+    expect(draftTemplate('shift_reply', { answer: 'yes', shift: 'Sat, Nov 28, 10 am – 4 pm' }).body).toBe('Hi, yes, I can work Sat, Nov 28, 10 am – 4 pm. See you then!');
+    // "Another time" with no times to offer is a plain no.
+    expect(draftTemplate('shift_reply', { answer: 'other_time', shift: 'Sat' }).body).toBe("Hi, thanks for asking. I can't make Sat, sorry. Let me know if another time comes up.");
+  });
+});

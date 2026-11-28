@@ -125,6 +125,11 @@ function TodayView({ state }: { state: UserState }) {
         <NextUp item={next} now={now} tz={tz} courses={input.courses} />
       </div>
       <ExamNeedTile input={input} today={today} tz={tz} />
+      {!ended ? (
+        <ButtonLink to="/shift-check" variant="secondary" size="sm" icon={<Icon name="briefcase" size={16} />}>
+          Asked to work a shift?
+        </ButtonLink>
+      ) : null}
 
       {noCourses ? (
         <EmptyState

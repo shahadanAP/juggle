@@ -84,7 +84,9 @@ export function DraftEditor({
       <p role="status" className="text-sm text-ink-soft">
         {draft.source === 'llm'
           ? 'Written by AI. Check the details before you use it.'
-          : "Juggle's standard template. Fill in anything in [brackets]."}
+          : draft.body.includes('[')
+            ? "Juggle's standard template. Fill in anything in [brackets]."
+            : "Juggle's standard template."}
       </p>
       {text.subject || draft.subject !== undefined ? (
         <div className="flex items-end gap-2">
