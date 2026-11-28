@@ -146,7 +146,7 @@ export function ComponentCard({ deliverable: d, tz, saved, paused, onSave, need,
         ) : need !== null ? (
           <>
             <p className="nums text-sm font-bold text-ink">{need <= 0 ? 'Target already secured' : need > 100 ? 'Would need over 100%' : `Need ${pctNeeded(need)}`}</p>
-            {floor > 0 && floor <= 100 && need <= 100 ? <p className="nums text-ink-muted">At least {pctNeeded(floor)} if others are 100%</p> : null}
+            {whatIf && floor > 0 && floor <= 100 && need <= 100 ? <p className="nums text-ink-muted">At least {pctNeeded(floor)} if others are 100%</p> : null}
           </>
         ) : null}
       </div>
