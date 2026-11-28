@@ -147,8 +147,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    <div className="space-y-3 max-lg:pb-20 lg:-mt-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+    <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">
           <p className="meta text-brand-700">
             {weekStart === thisWeek ? 'This week · ' : ''}Week {weekNumber}
@@ -157,18 +157,18 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </div>
         {/* Two quiet notes, only when they apply: one row under the title on a phone. */}
         {estimated || unplaced > 0 ? (
-          <div className="order-last flex w-full gap-2 overflow-x-auto [scrollbar-width:none] lg:order-none lg:w-auto">
+          <div className="order-last flex w-full flex-col gap-2 lg:order-none lg:w-auto lg:flex-row">
             {estimated ? (
-              <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE}`}>
+              <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE} w-full justify-between lg:w-auto`}>
                 <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
                 <span>Shifts are estimates</span>
                 <span className="font-bold text-brand-700">Confirm</span>
               </button>
             ) : null}
             {unplaced > 0 ? (
-              <button type="button" aria-haspopup="dialog" onClick={() => setRoomOpen(true)} className={`${NOTE}`}>
+              <button type="button" aria-haspopup="dialog" onClick={() => setRoomOpen(true)} className={`${NOTE} w-full justify-between lg:w-auto`}>
                 <Icon name="alert" size={14} className="text-over" />
-                <span className="nums">{formatHours(unplaced)} not placed</span>
+                <span className="nums">{formatHours(unplaced)} not placed this term</span>
             <span className="font-bold text-brand-700">Make room</span>
               </button>
             ) : null}
@@ -201,8 +201,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         ref={sheet}
         weekStart={weekStart}
         onApplied={() => setNotice(null)}
-        buttonLabel={<span className="sr-only">Something came up</span>}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 size-14 rounded-full! p-0! shadow-float lg:hidden"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-12 rounded-full! px-4! shadow-float lg:hidden"
       />
 
       {/* Undo stays offered only while the plan is still exactly the one applied. */}

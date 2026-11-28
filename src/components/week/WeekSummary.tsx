@@ -1,6 +1,8 @@
+import { Icon } from '../ui';
 import { CATEGORIES, CATEGORY, type Category } from './category';
 import { busyHours, categoryHours } from './gridModel';
 import type { WeekItem } from './weekModel';
+import { useWide } from './useWide';
 
 const wholeHours = (h: number) => `${Math.round(h)} h`;
 
@@ -25,12 +27,15 @@ export function WeekSummary({
 }) {
   const totals = categoryHours(items);
   const kinds = CATEGORIES.filter((c) => totals[c] > 0);
+  // On a phone the key would take three rows: the total shows, and the breakdown opens on request.
+  const roomy = useWide('(min-width: 640px)');
   if (kinds.length === 0) return null;
-  return (
-    <section aria-label="Where your hours go" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="shrink-0 text-sm text-ink-soft">
-        <span className="nums font-display text-base font-extrabold text-ink">{wholeHours(busyHours(items))}</span> booked
-      </p>
+  const total = (
+    <p className="shrink-0 text-sm text-ink-soft">
+      <span className="nums font-display text-base font-extrabold text-ink">{wholeHours(busyHours(items))}</span> booked
+    </p>
+  );
+  const legend = (
       <div role="group" aria-label="Pick out a kind of time" className="flex min-w-0 flex-wrap gap-1">
         {kinds.map((c) => (
           <button
@@ -56,6 +61,27 @@ export function WeekSummary({
           Daily life
         </button>
       </div>
+  );
+  if (!roomy) {
+    return (
+      <section aria-label="Where your hours go">
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            {total}
+            <span className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-800">
+              Details
+              <Icon name="chevron-right" size={16} className="transition-transform group-open:rotate-90" />
+            </span>
+          </summary>
+          <div className="pb-1">{legend}</div>
+        </details>
+      </section>
+    );
+  }
+  return (
+    <section aria-label="Where your hours go" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {total}
+      {legend}
     </section>
   );
 }
