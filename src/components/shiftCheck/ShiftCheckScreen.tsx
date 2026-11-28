@@ -11,7 +11,7 @@ import { controlClass } from '../onboarding/styles';
 import { DraftEditor, DraftWriting } from '../pipeline/DraftEditor';
 import { useDraft } from '../pipeline/draft';
 import { LoadBar } from '../radar/LoadBar';
-import { Banner, Button, ButtonLink, ErrorState, Icon, StatusBadge, Toggle, type IconName } from '../ui';
+import { Banner, Button, ButtonLink, ErrorState, Icon, PageHeader, StatusBadge, Toggle, type IconName } from '../ui';
 import { buildChange, emptyValues, validate, type Errors, type ShiftValues } from '../week/changeForms';
 import { DiffList } from '../week/DiffList';
 import { rememberChange } from '../week/rebalanceChanges';
@@ -154,14 +154,12 @@ export function ShiftCheckScreen({ state }: { state: UserState }) {
 
   return (
     <div className="space-y-4">
-      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:px-5">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-12 -right-6 size-24 rounded-full bg-highlight" />
-        <div className="relative pr-14">
-          <p className="meta text-brand-100">Shift check</p>
-          <h1 className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-2xl">Can I take this shift?</h1>
-          <p className="mt-1 text-sm text-brand-100">Paste what your manager sent, or enter the time. Juggle checks it against your classes, exams and study plan.</p>
-        </div>
-      </header>
+      <PageHeader
+        className="mb-0!"
+        kicker="Shift check"
+        title="Can I take this shift?"
+        lead="Paste what your manager sent, or enter the time. Juggle checks it against your classes, exams and study plan."
+      />
 
       {pending ? <PendingChangeBanner /> : null}
 
