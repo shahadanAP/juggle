@@ -48,7 +48,9 @@ export function eventsFromResponse(body: unknown): ImportedIcsEvent[] | null {
   if (!Array.isArray(list)) return null;
   return list.flatMap((e: Partial<ImportedIcsEvent> | null): ImportedIcsEvent[] => {
     if (!e || typeof e.title !== 'string' || typeof e.start !== 'string') return [];
-    return [{ uid: e.uid ?? `${e.start}|${e.title}`, title: e.title, start: e.start, end: e.end ?? e.start }];
+    // D2L names the course in the event's location: matching needs it.
+    const location = 'location' in e && typeof e.location === 'string' && e.location ? { location: e.location } : {};
+    return [{ uid: e.uid ?? `${e.start}|${e.title}`, title: e.title, start: e.start, end: e.end ?? e.start, ...location }];
   });
 }
 
