@@ -256,7 +256,8 @@ export interface UserState {
   upgradeIntentAt: ISODateTime | null; // 'Upgrade' tapped during the free pilot
   input: PlannerInput;
   schedule: ScheduleResult | null;
-  lastRebalance: { before: ScheduleResult; result: RebalanceResult; explanation: ExplainResponse | null } | null;
+  /** `beforeInput` (the input before the change) is saved too, so Undo still works after a reload. */
+  lastRebalance: { before: ScheduleResult; beforeInput?: PlannerInput; result: RebalanceResult; explanation: ExplainResponse | null } | null;
   prevWeeks?: WeekLoad[];       // written by the nightly email job (Tristan) to spot newly red weeks; the app keeps it as is
 }
 

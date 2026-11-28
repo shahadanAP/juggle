@@ -4,6 +4,7 @@
  * Days are local dates in the student's zone; all date arithmetic is on calendar days (DST-safe).
  */
 import { DateTime } from 'luxon';
+import { applicationName, isPlaceholderCompany } from '../../lib/applications';
 import { formatDate, formatHours, hoursBetween, toLocalDate, weekStartOf } from '../../lib/format';
 import type { CheckIn, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
 import { itemsByDay, itemsForWeek, tzOf, type WeekItem } from '../week/weekModel';
@@ -55,7 +56,8 @@ export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
   }
   for (const a of input.applications) {
     if (a.stage === 'researching' && !a.submittedAt && toLocalDate(a.deadline, tz) === date) {
-      out.push({ key: `a:${a.id}`, title: `${a.company} application`, due: a.deadline });
+      const title = isPlaceholderCompany(a.company) ? applicationName(a) : `${a.company.trim()} application`;
+      out.push({ key: `a:${a.id}`, title, due: a.deadline });
     }
   }
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));

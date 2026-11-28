@@ -16,8 +16,16 @@ export interface WeekHeadline {
 const day = (weekStart: string) => DateTime.fromISO(weekStart).toFormat('LLL d', { locale: 'en-US' });
 const when = (i: number) => (i === 0 ? '' : ` · in ${i} ${i === 1 ? 'week' : 'weeks'}`);
 
-/** `weeks` start with this week. The first overloaded week wins, then the work limit, then a tight week. */
-export function weekHeadline(weeks: WeekLoad[]): WeekHeadline {
+/**
+ * `weeks` are the weeks from now to the end of term; `current` is this week's Monday (before the
+ * term starts, the first week is still weeks away). The first overloaded week wins, then the work
+ * limit, then a tight week.
+ */
+export function weekHeadline(weeks: WeekLoad[], current: string = weeks[0]?.weekStart ?? ''): WeekHeadline {
+  const away = (w: WeekLoad) => {
+    const n = DateTime.fromISO(w.weekStart).diff(DateTime.fromISO(current), 'weeks').weeks;
+    return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+  };
   const i = weeks.findIndex((w) => w.status === 'red');
   if (i >= 0) {
     const w = weeks[i];
@@ -26,8 +34,8 @@ export function weekHeadline(weeks: WeekLoad[]): WeekHeadline {
       alarm: true,
       fix: { kind: 'overload', weekStart: w.weekStart },
       icon: 'alert',
-      title: i === 0 ? 'This week is overloaded' : `Week of ${day(w.weekStart)} looks overloaded`,
-      detail: `${over > 0 ? `${formatHours(over)} more work than free time` : 'No spare time left'}${when(i)}`,
+      title: away(w) === 0 ? 'This week is overloaded' : `Week of ${day(w.weekStart)} looks overloaded`,
+      detail: `${over > 0 ? `${formatHours(over)} more work than free time` : 'No spare time left'}${when(away(w))}`,
     };
   }
   const cap = weeks.findIndex((w) => w.overWorkCap);
@@ -37,17 +45,18 @@ export function weekHeadline(weeks: WeekLoad[]): WeekHeadline {
       alarm: true,
       fix: { kind: 'cap', weekStart: w.weekStart },
       icon: 'alert',
-      title: cap === 0 ? 'Work is over 24 h this week' : `Work goes over 24 h the week of ${day(w.weekStart)}`,
-      detail: `${formatHours(w.offCampusH)} off campus${when(cap)}`,
+      title: away(w) === 0 ? 'Work is over 24 h this week' : `Work goes over 24 h the week of ${day(w.weekStart)}`,
+      detail: `${formatHours(w.offCampusH)} off campus${when(away(w))}`,
     };
   }
   const t = weeks.findIndex((w) => w.status === 'amber');
   if (t >= 0) {
+    const now = away(weeks[t]) === 0;
     return {
       alarm: false,
       icon: 'tight',
-      title: t === 0 ? 'This week is tight' : `A tight week is coming`,
-      detail: `${t === 0 ? '' : `Week of ${day(weeks[t].weekStart)}`}${t === 0 ? 'Nearly all your free time is spoken for' : when(t)}`,
+      title: now ? 'This week is tight' : `A tight week is coming`,
+      detail: now ? 'Nearly all your free time is spoken for' : `Week of ${day(weeks[t].weekStart)}${when(away(weeks[t]))}`,
     };
   }
   return { alarm: false, icon: 'check-circle', title: 'No heavy weeks in sight', detail: `All ${weeks.length} weeks ahead fit your free time` };

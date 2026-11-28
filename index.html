@@ -14,6 +14,44 @@
       href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500&display=swap"
     />
     <title>Juggle</title>
+    <script>
+      // After a deploy, a page from the old cache can ask for script files that no longer exist,
+      // which left a blank white screen. Reload once (after asking the service worker for the new
+      // version) instead. The time check stops a reload loop if the files are really missing.
+      (function () {
+        var KEY = 'juggle:asset-reload';
+        var started = false;
+        function recover() {
+          if (started) return;
+          try {
+            if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 20000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) {
+            return;
+          }
+          started = true;
+          var reload = function () { location.reload(); };
+          var sw = navigator.serviceWorker;
+          if (!sw) return reload();
+          setTimeout(reload, 3000);
+          sw.getRegistrations()
+            .then(function (rs) { return Promise.all(rs.map(function (r) { return r.update(); })); })
+            .catch(function () {})
+            .then(reload);
+        }
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            var url = t && (t.src || t.href);
+            if (url && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && url.indexOf('/assets/') !== -1) recover();
+          },
+          true,
+        );
+        // Vite fires this when a screen's code (loaded on demand) can't be fetched.
+        window.addEventListener('vite:preloadError', recover);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

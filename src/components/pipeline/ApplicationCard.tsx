@@ -1,4 +1,5 @@
 import type { PointerEvent } from 'react';
+import { realCompany } from '../../lib/applications';
 import { formatDate, formatHours, toLocalDate } from '../../lib/format';
 import type { ApplicationTask, ISODate, PipelineStage } from '../../types';
 import { Button, Icon, Select } from '../ui';
@@ -56,12 +57,12 @@ export function ApplicationCard({
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 lg:grid-cols-[auto_minmax(0,1fr)]">
         <span
           aria-hidden="true"
-          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(app.company)}`}
+          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(realCompany(app.company))}`}
         >
-          {companyInitial(app.company)}
+          {companyInitial(realCompany(app.company))}
         </span>
         <div className="min-w-0 lg:order-3 lg:col-span-2 lg:mt-2">
-          <h3 className="leading-snug font-semibold break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
+          <h3 className="leading-snug font-semibold break-words text-ink">{realCompany(app.company) || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
         {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to". */}

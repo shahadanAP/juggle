@@ -1,5 +1,6 @@
 // Everything worth knowing about one deadline, worked out from the plan.
 import { courseStatus, gradeMessage } from '../grades/gradeText';
+import { applicationName } from '../../lib/applications';
 import { hoursBetween } from '../../lib/format';
 import { cutoffsFor } from '../../logic/gradePlan';
 import type { ApplicationTask, Course, DeliverableType, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
@@ -55,7 +56,7 @@ export function dueDetail(due: DueItem, input: PlannerInput, schedule: ScheduleR
   const base = { due, blocks, plannedHours, exam: false };
   if (kind === 'a') {
     const application = input.applications.find((a) => a.id === id);
-    return { ...base, title: application?.company ?? due.title, typeLabel: 'Application', group: 'applications', icon: 'briefcase', application };
+    return { ...base, title: application ? applicationName(application) : due.title, typeLabel: 'Application', group: 'applications', icon: 'briefcase', application };
   }
   const course = input.courses.find((c) => c.deliverables.some((d) => d.id === id));
   const item = course?.deliverables.find((d) => d.id === id);

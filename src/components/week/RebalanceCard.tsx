@@ -127,7 +127,7 @@ export function RebalanceCard({
         </Button>
       </div>
       {!canUndo ? (
-        <p className="mt-2 text-sm text-ink-muted">Undo and Edit aren&apos;t available after the page reloads. Accept to keep this plan.</p>
+        <p className="mt-2 text-sm text-ink-muted">Undo isn&apos;t available for this change any more. Accept to keep this plan.</p>
       ) : null}
     </section>
   );

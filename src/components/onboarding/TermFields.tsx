@@ -4,7 +4,7 @@ import { ChoiceCard } from '../flow/ChoiceCard';
 import { Button, Card, Icon } from '../ui';
 import { CellInput, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
-import { DEFAULT_TERM } from './model';
+import { knownTermLabel, suggestedTerm } from './model';
 import type { StepProps } from './types';
 
 /** Term basics: first Monday of classes, last day, and break weeks (Mondays). */
@@ -17,10 +17,10 @@ export function TermFields({ draft, update, issues }: StepProps) {
 
   const setTerm = (patch: Partial<typeof term>) => update((d) => ({ ...d, term: { ...d.term, ...patch } }));
   const [changing, setChanging] = useState(false);
-  const usual = term.start === DEFAULT_TERM.start && term.end === DEFAULT_TERM.end && term.breakWeeks.join() === DEFAULT_TERM.breakWeeks.join();
+  const usual = knownTermLabel(term);
   const wrong = !!start.error || !!end.error || issues.some((i) => i.field === 'breakWeeks' || i.field.startsWith('breakWeeks['));
 
-  // The usual Fall 2026 dates are filled in: one card to accept, and the dates only if they're wrong.
+  // The coming term's usual dates are filled in: one card to accept, and the dates only if they're wrong.
   if (!changing && !wrong) {
     const day = (iso: string) => formatDate(iso, draft.profile.timezone, { weekday: false });
     return (
@@ -32,7 +32,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
           icon="calendar"
           title={`${day(term.start)} to ${day(term.end)}`}
           description={term.breakWeeks.length > 0 ? `No classes the week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}.` : 'No break weeks.'}
-          badge={usual ? 'Fall 2026' : undefined}
+          badge={usual ?? undefined}
           selected
           onClick={() => {}}
         />
@@ -47,7 +47,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
     <Card
       title="Your term"
       headingLevel={3}
-      description="Fall 2026 is filled in. Change the dates if your term is different."
+      description={`${usual ?? suggestedTerm().label} dates are filled in. Change them if your term is different.`}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <CellInput

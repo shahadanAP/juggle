@@ -35,6 +35,13 @@ export function getGemini(): GoogleGenAI {
 /** How long a model that ran out of quota is skipped before we try it again. */
 export const QUOTA_REST_MS = 10 * 60_000;
 
+/**
+ * How long a model that said it is too busy (503 "high demand") is skipped. These spikes pass
+ * quickly, but on Nov 28, 2026 gemini-3.5-flash answered 503 to every call for minutes while the
+ * lite models answered in under a second, so every syllabus failed without this switch.
+ */
+export const BUSY_REST_MS = 2 * 60_000;
+
 /** Model id → time (ms) until which it is skipped, for this server instance. */
 const restingUntil = new Map<string, number>();
 
@@ -50,16 +57,19 @@ export function modelId(now: number = Date.now()): string {
 }
 
 /**
- * A 429 means the current model's quota (per minute or per day) is used up. Rest that model and
- * return true when another one is left to try, so the caller can retry straight away.
+ * A 429 means the current model's quota (per minute or per day) is used up; a 503 means it is too
+ * busy right now. Rest that model and return true when another one is left to try, so the caller
+ * can retry straight away on the next model.
  */
 export function switchModelIfQuota(err: unknown, now: number = Date.now()): boolean {
-  if ((err as { status?: unknown } | null)?.status !== 429) return false;
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status !== 429 && status !== 503) return false;
   const current = modelId(now);
   const chain = modelChain();
   if (current === chain[chain.length - 1]) return false;
-  restingUntil.set(current, now + QUOTA_REST_MS);
-  logError('gemini', new Error(`quota used up on ${current}; switching to ${modelId(now)}`));
+  restingUntil.set(current, now + (status === 429 ? QUOTA_REST_MS : BUSY_REST_MS));
+  const why = status === 429 ? 'quota used up' : 'model busy';
+  logError('gemini', new Error(`${why} on ${current}; switching to ${modelId(now)}`));
   return true;
 }
 
@@ -126,6 +136,52 @@ export function isRetryable(err: unknown): boolean {
   return typeof status === 'number' && (status === 429 || status >= 500);
 }
 
+/**
+ * One model gets this long to answer a structured read. Normally they take 1-5 s, but on Nov 28,
+ * 2026 gemini-3.5-flash sometimes hung for minutes without answering, which used up the whole
+ * time limit. After this long the model counts as busy and the next one in the chain is tried.
+ */
+export const ATTEMPT_TIMEOUT_MS = 15_000;
+
+/**
+ * A model that didn't answer within ATTEMPT_TIMEOUT_MS. Its 503 status moves withRetry on to the
+ * next model; if it is the last error, endpoints treat it like any other time-out (504).
+ */
+export class ModelBusyError extends TimeoutError {
+  readonly status = 503;
+  constructor(ms: number) {
+    super();
+    this.message = `No answer within ${ms} ms`;
+  }
+}
+
+/** Runs one Gemini call, aborting it after `ms` with a ModelBusyError. */
+export function attemptWithLimit<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+  outer: AbortSignal,
+  ms: number = ATTEMPT_TIMEOUT_MS,
+): Promise<T> {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (outer.aborted) controller.abort();
+  else outer.addEventListener('abort', onAbort);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      // Reject first, so the race ends with this "busy" error and not the aborted call's error.
+      reject(new ModelBusyError(ms));
+      controller.abort();
+    }, ms);
+  });
+  const work = run(controller.signal);
+  // Once the limit wins the race, the aborted call still rejects; nothing is waiting for it.
+  work.catch(() => {});
+  return Promise.race([work, limit]).finally(() => {
+    clearTimeout(timer);
+    outer.removeEventListener('abort', onAbort);
+  });
+}
+
 /** Calls to Gemini when the output doesn't match the schema (first try + one retry). */
 const SCHEMA_ATTEMPTS = 2;
 
@@ -141,22 +197,29 @@ export async function generateStructured<T>(opts: {
   schema: z.ZodType<T>;
   jsonSchema: Record<string, unknown>;
   signal: AbortSignal;
+  /** How long one model gets before the next is tried (default ATTEMPT_TIMEOUT_MS). */
+  attemptMs?: number;
 }): Promise<T | null> {
   const gemini = getGemini();
   for (let attempt = 1; attempt <= SCHEMA_ATTEMPTS; attempt++) {
     const response = await withRetry(
       () =>
-        gemini.models.generateContent({
-          model: modelId(),
-          contents: [{ role: 'user', parts: opts.parts }],
-          config: {
-            systemInstruction: opts.system,
-            responseMimeType: 'application/json',
-            responseJsonSchema: opts.jsonSchema,
-            thinkingConfig: thinkingConfig(),
-            abortSignal: opts.signal,
-          },
-        }),
+        attemptWithLimit(
+          (signal) =>
+            gemini.models.generateContent({
+              model: modelId(),
+              contents: [{ role: 'user', parts: opts.parts }],
+              config: {
+                systemInstruction: opts.system,
+                responseMimeType: 'application/json',
+                responseJsonSchema: opts.jsonSchema,
+                thinkingConfig: thinkingConfig(),
+                abortSignal: signal,
+              },
+            }),
+          opts.signal,
+          opts.attemptMs,
+        ),
       opts.signal,
     );
     const parsed = opts.schema.safeParse(parseJson(response.text));
@@ -178,7 +241,7 @@ function parseJson(text: string | undefined): unknown {
 /**
  * Calls `fn`; on a 429 or 5xx waits 2 s and tries once more (unless `signal` has aborted). If the
  * model turns down the thinking setting, tries again at once without it; on a 429 with a fallback
- * model left, tries again at once on that model. `fn` must build its request each time it runs
+ * model left (or a 503 from a busy model), tries again at once on that model. `fn` must build its request each time it runs
  * (calling `modelId()` and `thinkingConfig()`), so the retry picks up the change.
  */
 export async function withRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {

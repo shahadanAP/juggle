@@ -3,7 +3,7 @@
  * Times typed here are local wall time in the student's zone; code turns them into UTC (DST-safe).
  */
 import { DateTime } from 'luxon';
-import { formatDate, formatDateTime, formatTimeRange, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
+import { formatDate, formatDateTime, formatTime, formatTimeRange, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
 import type {
   ChangeEvent,
   Course,
@@ -18,7 +18,7 @@ import type {
   Shift,
 } from '../../types';
 import { LOW_CONFIDENCE, isValidDate, isValidTime, newKey } from '../onboarding/model';
-import { jobLabels, jobOffCampus, shiftsForWeek, weekHasConfirmedShifts } from '../week/weekModel';
+import { jobLabels, jobOffCampus, shiftsForWeek, weekHasConfirmedShifts, type ProjectedShift } from '../week/weekModel';
 import { normTitle } from './d2lModel';
 
 export type EmailKind = ExtractedEmailItem['kind'];
@@ -76,7 +76,9 @@ export interface EmailRow {
 export type RowMatch =
   | { kind: 'new' }
   | { kind: 'duplicate'; text: string }
-  | { kind: 'moves'; deliverable: Deliverable };
+  | { kind: 'moves'; deliverable: Deliverable }
+  /** A shift the email moves: it replaces this one (same day, overlapping, or the email says it moved). */
+  | { kind: 'moves-shift'; shift: ProjectedShift };
 
 export interface RowNote {
   tone: 'info' | 'check';
@@ -91,7 +93,7 @@ export interface AppliedItem {
   courseCode: string | null;
   start: ISODateTime;
   end: ISODateTime | null;
-  /** The old due date when a deadline was moved (null when it had none); undefined when it is new. */
+  /** The old due date when a deadline was moved (null when it had none), or the old start of a moved shift; undefined when it is new. */
   movedFrom?: ISODateTime | null;
   change: ChangeEvent;
 }
@@ -212,10 +214,23 @@ export function matchRow(row: EmailRow, input: PlannerInput, tz: string): RowMat
     const event = input.oneOffEvents.find(same);
     return event ? { kind: 'duplicate', text: `Already in your plan as "${event.title}".` } : { kind: 'new' };
   }
-  const shift = shiftsForWeek(input, weekStartOf(span.start, tz)).find(same);
-  if (!shift) return { kind: 'new' };
-  return { kind: 'duplicate', text: shift.confirmed ? `Already in your plan: your ${shift.jobLabel} shift.` : `Already in your plan: your usual ${shift.jobLabel} shift.` };
+  const shifts = shiftsForWeek(input, weekStartOf(span.start, tz));
+  const shift = shifts.find(same);
+  if (shift) {
+    return { kind: 'duplicate', text: shift.confirmed ? `Already in your plan: your ${shift.jobLabel} shift.` : `Already in your plan: your usual ${shift.jobLabel} shift.` };
+  }
+  // "Your Saturday shift is moved to 11-5 instead of 10-4": the new time replaces that day's shift,
+  // instead of a second shift on top of it.
+  const day = toLocalDate(span.start, tz);
+  const sameDay = shifts.filter((s) => toLocalDate(s.start, tz) === day);
+  const overlapping = sameDay.filter((s) => ms(s.start) < ms(span.end) && ms(span.start) < ms(s.end));
+  if (overlapping.length === 1) return { kind: 'moves-shift', shift: overlapping[0] };
+  if (sameDay.length === 1 && MOVED_WORDS.test(`${row.title} ${row.quote}`)) return { kind: 'moves-shift', shift: sameDay[0] };
+  return { kind: 'new' };
 }
+
+/** Words that say a shift changed time rather than being an extra one. */
+const MOVED_WORDS = /\b(mov(e|ed|ing)|instead|chang(e|ed)|switch(ed)?|swap(ped)?|reschedul\w*|push(ed)? (back|to))\b/i;
 
 /** The notes under a row: why it starts unticked, what adding it does, and what to check. */
 export function rowNotes(row: EmailRow, match: RowMatch, tz: string, today: ISODate): RowNote[] {
@@ -224,6 +239,11 @@ export function rowNotes(row: EmailRow, match: RowMatch, tz: string, today: ISOD
   if (match.kind === 'moves') {
     const from = match.deliverable.due ? formatDate(match.deliverable.due, tz) : 'no date yet';
     notes.push({ tone: 'info', text: `Moves "${match.deliverable.title}" from ${from} to ${isValidDate(row.date) ? formatDate(row.date, tz) : 'the new date'}.` });
+  }
+  if (match.kind === 'moves-shift') {
+    const old = match.shift;
+    const which = old.confirmed ? `${old.jobLabel} shift` : `usual ${old.jobLabel} shift`;
+    notes.push({ tone: 'info', text: `Replaces your ${which} that day (${formatTimeRange(old.start, old.end, tz)}), so it isn't counted twice.` });
   }
   if (row.twin) notes.push({ tone: 'info', text: 'Listed twice in the email.' });
   if (isValidDate(row.date) && row.date < today) notes.push({ tone: 'info', text: 'This date has passed.' });
@@ -306,6 +326,34 @@ export function applyEmailRows(input: PlannerInput, rows: EmailRow[], tz: string
       items.push({ kind: 'event', title, courseCode: null, ...span, change: { type: 'add_event', event } });
       continue;
     }
+    const match = matchRow(r, next, tz);
+    if (match.kind === 'moves-shift') {
+      // Confirm the week with the old shift swapped for the new one (like a roster for that week).
+      const weekStart = weekStartOf(span.start, tz);
+      const old = match.shift;
+      const listed = (s: { start: string; end: string }) => next.shifts.find((x) => x.start === s.start && x.end === s.end);
+      const kept: Shift[] = shiftsForWeek(next, weekStart)
+        .filter((s) => !(s.start === old.start && s.end === old.end))
+        .map((s) => ({
+          id: listed(s)?.id ?? uniqueId(`email:${stableHash(`shift|${s.jobLabel}|${s.start}|${s.end}`)}`, shiftIds),
+          jobLabel: s.jobLabel,
+          offCampus: s.offCampus,
+          start: s.start,
+          end: s.end,
+          confirmed: true,
+        }));
+      const moved: Shift = {
+        id: uniqueId(`email:${stableHash(`shift|${old.jobLabel}|${span.start}|${span.end}`)}`, shiftIds),
+        jobLabel: old.jobLabel,
+        offCampus: old.offCampus,
+        ...span,
+        confirmed: true,
+      };
+      const week = [...kept, moved].sort((a, b) => a.start.localeCompare(b.start));
+      next = { ...next, shifts: [...next.shifts.filter((s) => weekStartOf(s.start, tz) !== weekStart), ...week] };
+      items.push({ kind: 'shift', title, courseCode: null, ...span, movedFrom: old.start, change: { type: 'confirm_week_shifts', weekStart, shifts: week } });
+      continue;
+    }
     const shift: Shift = {
       id: uniqueId(`email:${stableHash(`shift|${job}|${span.start}|${span.end}`)}`, shiftIds),
       jobLabel: job,
@@ -327,7 +375,8 @@ export function appliedLine(item: AppliedItem, tz: string): string {
     return `${KIND_LABELS.deadline}: ${name}, due ${formatDateTime(item.start, tz)}${moved}`;
   }
   const when = item.end ? `${formatDate(item.start, tz)}, ${formatTimeRange(item.start, item.end, tz)}` : formatDateTime(item.start, tz);
-  return `${KIND_LABELS[item.kind]}: ${name}, ${when}`;
+  const moved = item.kind === 'shift' && item.movedFrom ? ` (moved from ${formatTime(item.movedFrom, tz)})` : '';
+  return `${KIND_LABELS[item.kind]}: ${name}, ${when}${moved}`;
 }
 
 const MAX_SUMMARY = 200;

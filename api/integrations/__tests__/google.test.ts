@@ -5,7 +5,7 @@ import { __setDbForTests } from '../_lib/db.js';
 import { createState, eventFor, eventIdFor, STATE_COOKIE, verifyState } from '../_lib/google.js';
 import callback from '../_routes/google/callback.js';
 import disconnect from '../_routes/google/disconnect.js';
-import start from '../_routes/google/start.js';
+import start, { GOOGLE_OFF } from '../_routes/google/start.js';
 import sync from '../_routes/google/sync.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
@@ -104,6 +104,15 @@ describe('OAuth state', () => {
 });
 
 describe('GET /api/integrations/google/start', () => {
+  it('says plainly when Google sync isn\'t set up on this server', async () => {
+    db.setUser('user-1');
+    vi.stubEnv('GOOGLE_CLIENT_ID', '');
+    const out = fakeRes();
+    await start(fakeReq({ method: 'GET', headers: AUTH }), out.res);
+    expect(out.statusCode).toBe(503);
+    expect(out.body).toEqual({ error: GOOGLE_OFF });
+  });
+
   it('needs a signed-in user', async () => {
     const out = fakeRes();
     await start(fakeReq({ method: 'GET' }), out.res);

@@ -8,6 +8,7 @@ vi.mock('../../../lib/engine', () => ({
 }));
 
 import { testInput } from '../../week/__tests__/weekFixture';
+import { shiftsForWeek } from '../../week/weekModel';
 import {
   applyEmailRows,
   appliedLine,
@@ -154,6 +155,43 @@ describe('what is already in the plan', () => {
     expect(rowNotes(moved, matchRow(moved, input, TZ), TZ, TODAY)).toEqual([{ tone: 'info', text: 'Moves "Quiz 2" from Thu, Oct 29 to Thu, Nov 5.' }]);
     expect(rowNotes(final, matchRow(final, input, TZ), TZ, TODAY)[0].text).toBe('Moves "Final exam" from no date yet to Mon, Dec 14.');
     expect(matchRow({ ...moved, courseId: '' }, input, TZ)).toEqual({ kind: 'new' });
+  });
+});
+
+describe('a shift the email moves', () => {
+  // Week 7 (Oct 19–25) uses the usual week: Tue 5–9 pm and Sat 10 am – 5 pm at the Cafe.
+  it('replaces that day\'s shift instead of adding a second one', () => {
+    const input = testInput();
+    const [moved] = rows([item({ title: 'Moved shift', start: at('2026-10-24T11:00'), end: at('2026-10-24T18:00'), quote: 'your Saturday shift is moved to 11-6' })], input);
+    const match = matchRow(moved, input, TZ);
+    expect(match).toMatchObject({ kind: 'moves-shift', shift: { start: at('2026-10-24T10:00'), end: at('2026-10-24T17:00') } });
+    expect(moved.include).toBe(true);
+    expect(rowNotes(moved, match, TZ, TODAY)[0].text).toBe("Replaces your usual Cafe shift that day (10 am – 5 pm), so it isn't counted twice.");
+
+    const { input: next, items } = applyEmailRows(input, [moved], TZ);
+    const week = shiftsForWeek(next, '2026-10-19');
+    expect(week.map((s) => [s.start, s.end, s.confirmed])).toEqual([
+      [at('2026-10-20T17:00'), at('2026-10-20T21:00'), true],
+      [at('2026-10-24T11:00'), at('2026-10-24T18:00'), true],
+    ]);
+    expect(items[0].change.type).toBe('confirm_week_shifts');
+    expect(appliedLine(items[0], TZ)).toContain('(moved from 10 am)');
+    // Other weeks keep the usual pattern.
+    expect(shiftsForWeek(next, '2026-11-02').every((s) => !s.confirmed)).toBe(true);
+  });
+
+  it('keeps an extra shift on the same week, and moves a same-day shift only when the email says so', () => {
+    const input = testInput();
+    const [extra, moved] = rows(
+      [item(), item({ title: 'Moved shift', start: at('2026-10-24T11:00'), end: at('2026-10-24T18:00'), quote: 'Saturday is now 11-6 instead' })],
+      input,
+    );
+    const { input: next } = applyEmailRows(input, [extra, moved], TZ);
+    expect(shiftsForWeek(next, '2026-10-19').map((s) => s.start)).toEqual([at('2026-10-20T17:00'), at('2026-10-22T17:00'), at('2026-10-24T11:00')]);
+
+    const evening = (quote: string) => rows([item({ start: at('2026-10-24T18:00'), end: at('2026-10-24T21:00'), quote })], input)[0];
+    expect(matchRow(evening('Your Saturday shift moved to the evening'), input, TZ).kind).toBe('moves-shift');
+    expect(matchRow(evening('Can you also do Saturday evening?'), input, TZ).kind).toBe('new');
   });
 });
 

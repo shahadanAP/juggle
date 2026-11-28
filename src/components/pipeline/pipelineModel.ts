@@ -1,6 +1,7 @@
 /** Pure helpers for the pipeline board: stages, sorting, the add/edit form, and follow-up notes. */
 import { DateTime } from 'luxon';
 import { moveStage } from '../../lib/engine';
+import { realCompany } from '../../lib/applications';
 import { formatDate, localToUtcIso, toLocalDate } from '../../lib/format';
 import type { ApplicationTask, ISODate, ISODateTime, PipelineStage } from '../../types';
 
@@ -35,7 +36,7 @@ export function safeUrl(url: string | undefined): string | null {
 
 /** Short name for messages: "ATB Financial, Summer analyst" or just one of them. */
 export function appName(app: Pick<ApplicationTask, 'company' | 'role'>): string {
-  return [app.company, app.role].map((s) => s.trim()).filter(Boolean).join(', ') || 'this application';
+  return [realCompany(app.company), app.role.trim()].filter(Boolean).join(', ') || 'this application';
 }
 
 export function appsByStage(apps: ApplicationTask[]): Record<PipelineStage, ApplicationTask[]> {
@@ -76,7 +77,7 @@ export function withFollowUpNote(app: ApplicationTask, today: ISODate, tz: strin
 /** The message used when the AI draft is slow or unavailable. */
 export function followUpTemplate(app: ApplicationTask, tz: string): { subject: string; body: string } {
   const role = app.role.trim() || 'the role';
-  const company = app.company.trim() || 'your company';
+  const company = realCompany(app.company) || 'your company';
   const when = app.submittedAt ? ` on ${formatDate(app.submittedAt, tz, { weekday: false })}` : '';
   return {
     subject: `Following up: ${role} application`,

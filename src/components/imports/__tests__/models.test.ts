@@ -31,7 +31,7 @@ import {
 } from '../d2lModel';
 import { normaliseFeedUrl, normaliseWebUrl, safeHttpUrl } from '../links';
 import { diffSchedules, planChange, replan, taskHours } from '../planChange';
-import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors } from '../postingModel';
+import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors, sameApplication } from '../postingModel';
 import { blankRosterRow, confirmedShifts, isOvernight, manualRows, otherShifts, rosterErrors, rowsFromRoster, weekFromQuery, type RosterRow } from '../rosterModel';
 
 const TZ = 'America/Denver'; // still changes clocks; Alberta stays on UTC-6 from Nov 2026
@@ -174,6 +174,24 @@ describe('posting form', () => {
 
   it('checks every field', () => {
     expect(Object.keys(postingErrors({ ...blankPosting('javascript:alert(1)'), hours: '' })).sort()).toEqual(['company', 'deadlineDate', 'hours', 'role', 'url']);
+  });
+});
+
+describe('a posting that may already be in the plan', () => {
+  const tz = 'America/Edmonton';
+  const app = { id: 'a1', company: 'ATB Financial', role: 'Business Analyst Intern', deadline: '2027-02-13T05:59:00Z', hours: 2.5, stage: 'researching' as const, submittedAt: null, source: 'manual' as const };
+  const input = { ...testInput(), applications: [app] } as PlannerInput;
+
+  it('matches the same company when one role contains the other or the deadline day is the same', () => {
+    expect(sameApplication(input, 'atb financial', 'Business Analyst Intern')).toBe(app);
+    expect(sameApplication(input, 'ATB Financial', 'Summer 2027 Business Analyst Intern')).toBe(app);
+    expect(sameApplication(input, 'ATB Financial', 'Data Intern', '2027-02-12', tz)).toBe(app);
+  });
+
+  it('leaves other jobs alone', () => {
+    expect(sameApplication(input, 'ATB Financial', 'Data Intern', '2027-03-01', tz)).toBeNull();
+    expect(sameApplication(input, 'TD Bank', 'Business Analyst Intern', '2027-02-12', tz)).toBeNull();
+    expect(sameApplication(input, '', 'Business Analyst Intern')).toBeNull();
   });
 });
 

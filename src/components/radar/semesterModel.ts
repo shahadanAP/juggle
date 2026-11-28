@@ -1,5 +1,6 @@
 // What the semester view draws: each week's forecast with what is due in it, and two term-wide facts.
 // Display only: the workload maths stays in src/logic.
+import { isPlaceholderCompany } from '../../lib/applications';
 import { DEFAULT_TIMEZONE, toLocalDate, weekStartOf } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, WeekLoad } from '../../types';
 import { weekTiming, type WeekTiming } from './radarUtils';
@@ -39,7 +40,7 @@ function dueEntries(input: PlannerInput, tz: string): DueEntry[] {
   );
   const applications = input.applications
     .filter((a) => a.deadline && a.stage !== 'rejected')
-    .map((a): DueEntry => ({ id: a.id, kind: 'application', code: a.company, title: a.role, at: a.deadline, date: toLocalDate(a.deadline, tz), done: a.stage !== 'researching' || !!a.submittedAt }));
+    .map((a): DueEntry => ({ id: a.id, kind: 'application', code: isPlaceholderCompany(a.company) ? 'Internship' : a.company, title: a.role, at: a.deadline, date: toLocalDate(a.deadline, tz), done: a.stage !== 'researching' || !!a.submittedAt }));
   return [...graded, ...applications].sort((a, b) => a.at.localeCompare(b.at));
 }
 
