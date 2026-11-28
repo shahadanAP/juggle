@@ -121,10 +121,9 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       drag={draggable ? 'y' : false}
       dragElastic={0}
       dragMomentum={false}
-      onPan={onPan}
-      onPanEnd={onPanEnd}
-      animate={{ y: 0 }}
-      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+      dragSnapToOrigin
+      onDrag={onPan}
+      onDragEnd={onPanEnd}
       onMouseEnter={() => setPeeking(true)}
       onMouseLeave={() => setPeeking(false)}
       onFocus={() => setPeeking(true)}
@@ -134,14 +133,19 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         data-kind={first.kind}
         className={`group relative h-full overflow-clip rounded-[6px] border-l-4 transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
-        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : ''} ${
-          dimmed ? 'opacity-20' : past ? 'opacity-65' : ''
-        } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
+          dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
+        } ${dimmed ? 'opacity-20' : past ? 'opacity-65' : ''} ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{
           ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
           ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
         }}
       >
+        {draggable && !dragState ? (
+          <span aria-hidden="true" className="pointer-events-none absolute top-0.5 left-0.5 z-10 grid size-4 place-items-center rounded-full bg-white/80 text-ink-soft">
+            <Icon name="compare" size={10} />
+          </span>
+        ) : null}
         <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} />
         {run.items.map((item, i) => {
           const offset = ((Date.parse(item.start) - Date.parse(run.start)) / HOUR) * hourPx;

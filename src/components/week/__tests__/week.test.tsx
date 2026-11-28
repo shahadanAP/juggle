@@ -464,4 +464,14 @@ describe('Rebalance card', () => {
     });
     expect(screen.getByRole('region', { name: 'Your plan changed' })).toBeInTheDocument();
   });
+
+  it('the Rearrange toggle turns dragging on and off, distinct from the per-item Edit button', async () => {
+    renderWeek();
+    const toggle = await screen.findByRole('button', { name: 'Rearrange' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Rearrange' })).toHaveAttribute('aria-pressed', 'false');
+  });
 });

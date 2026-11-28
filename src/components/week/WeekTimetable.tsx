@@ -30,6 +30,8 @@ export interface WeekTimetableProps {
   addedIds: Set<string>;
   pinDisabled: boolean;
   onTogglePin: (blockId: string) => void;
+  /** The page's Edit toggle: only while on do movable blocks show they can be dragged, or can be. */
+  editing: boolean;
   /** Drag-to-reschedule on desktop, same-day only: moving a block always pins it afterwards. */
   onMoveBlock?: (blockId: string, newStart: ISODateTime, newEnd: ISODateTime) => void;
 }
@@ -44,7 +46,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, onMoveBlock }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock }: WeekTimetableProps) {
   const now = useNow();
   const wide = useWide();
   const [only, setOnly] = useState<Category | null>(null);
@@ -93,7 +95,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     const shift = (iso: ISODateTime) => new Date(Date.parse(iso) + deltaMinutes * 60_000).toISOString() as ISODateTime;
     return { start: shift(block.start), end: shift(block.end) };
   }
-  const canDrag = wide && !!onMoveBlock && !!schedule;
+  const canDrag = wide && editing && !!onMoveBlock && !!schedule;
   const onCheckMove = canDrag
     ? (blockId: string, deltaMinutes: number) => {
         const target = moveTarget(blockId, deltaMinutes);

@@ -85,6 +85,9 @@ export function WeekScreen({ state }: { state: UserState }) {
 function WeekView({ state, input, schedule }: { state: UserState; input: PlannerInput; schedule: ScheduleResult }) {
   const { setSchedule, updateInput, updateState, canUndo, acceptRebalance, undoRebalance, setRebalanceExplanation } = useApp();
   const [roomOpen, setRoomOpen] = useState(false);
+  // On, every block you can drag shows it (a handle and a dashed outline) and can be dragged; off,
+  // the timetable is just click-to-open and hover-to-pin, as it always was. Desktop only.
+  const [editing, setEditing] = useState(false);
   // The plan as it was before the last suggestion was applied, for Undo.
   const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
@@ -196,6 +199,18 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             ) : null}
           </div>
         ) : null}
+        <button
+          type="button"
+          aria-pressed={editing}
+          onClick={() => setEditing((e) => !e)}
+          className={`hidden min-h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold transition-colors lg:flex ${
+            editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
+          }`}
+          title={editing ? 'Done rearranging: blocks go back to click-to-open' : 'Drag study blocks to a new time'}
+        >
+          {editing ? <Icon name="check" size={15} /> : <Icon name="compare" size={15} />}
+          {editing ? 'Done' : 'Rearrange'}
+        </button>
         <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
           <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
             <Icon name="chevron-right" size={18} className="rotate-180" />
@@ -320,6 +335,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
+        editing={editing}
         onMoveBlock={pending ? undefined : onMoveBlock}
       />
 
