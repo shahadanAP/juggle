@@ -12,3 +12,14 @@ export { REAL_DAY, STUDY_RULES, type StudyMethodId, type StudyRules } from './me
 export { applyRoutine, gymBlocks, readRoutine, type Routine, type TimeOfDay } from './habits.js';
 export { makeRoom, type Room, type RoomCost, type RoomPlan } from './room.js';
 export { DEFAULT_FLEXIBILITY, flexibilityOf, roomOf, withRoom, type Flexibility, type PlanChange, type RoomSettings } from './settings.js';
+export {
+  dayAdherence,
+  projectCapacity,
+  projectSemester,
+  termAdherence,
+  termIsOver,
+  type DayAdherence,
+  type PersonalHours,
+  type SemesterProjection,
+  type TermAdherence,
+} from './semesterStats.js';
