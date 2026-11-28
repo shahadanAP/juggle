@@ -17,6 +17,7 @@ export function QuestionCard({
   onSkip,
   skipLabel = 'Skip',
   extra,
+  focusFirst = false,
 }: {
   /** Changes when the question does. */
   step: string;
@@ -33,10 +34,12 @@ export function QuestionCard({
   skipLabel?: string;
   /** Shortcuts, shown beside Back and Skip. */
   extra?: ReactNode;
+  /** Also focus the first question, when the flow opens because the student asked for it. */
+  focusFirst?: boolean;
 }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(step);
+  const shown = useRef<string | null>(focusFirst ? null : step);
   useEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
