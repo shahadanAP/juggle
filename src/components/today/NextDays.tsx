@@ -27,9 +27,10 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
   const open = days.flatMap((d) => d.due).find((d) => d.due.key === openKey);
 
   return (
-    <section aria-labelledby="next-days-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
+    // Quiet, not a card: this is supporting detail under the one hero above, not another headline.
+    <section aria-labelledby="next-days-title" className="px-1">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 id="next-days-title" className="font-display text-lg font-extrabold tracking-[-0.02em] text-ink">
+        <h2 id="next-days-title" className="meta text-ink-muted">
           Coming up
         </h2>
         <p className="nums text-sm font-semibold text-ink-muted">{total === 0 ? 'Nothing in the next 7 days' : `${total} due in the next 7 days`}</p>

@@ -28,9 +28,9 @@ function shown(w: WeekLoad): { status: LoadStatus; word: string } {
 const day = (weekStart: string) => DateTime.fromISO(weekStart).toFormat('LLL d', { locale: 'en-US' });
 
 /**
- * Home's one focal point: is a heavy week coming? A plain-words answer, the next weeks as tall bars
- * (height = how full the week is, the dashed line = all your free time) and one next step. The card turns
- * warm only when a week needs action.
+ * Is a heavy week coming? A plain-words answer, the next weeks as tall bars (height = how full the
+ * week is, the dashed line = all your free time) and one next step. Secondary to what's due today
+ * above it, so it stays quiet (no border/shadow) unless a week actually needs action.
  */
 export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule: ScheduleResult | null }) {
   const all = useMemo(() => weeksAhead(input), [input]);
@@ -45,12 +45,13 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   const cap = head.fix?.kind === 'cap';
   // The footnote explains the "Work 24 h+" bars, unless the headline already says it.
   const overCap = !cap && weeks.some((w) => w.overWorkCap);
+  // Flat, no border or shadow, even when a week needs attention: a left accent stripe carries the
+  // warning instead, so this never outweighs what's due today (the page's one hero, above it).
+  const needsAttention = cap || head.alarm;
+  const stripe = needsAttention ? (cap ? 'border-l-4 border-tight-line' : 'border-l-4 border-over-line') : '';
   return (
-    <section
-      aria-labelledby="weeks-strip-title"
-      className={`overflow-hidden rounded-panel border bg-paper-raised shadow-card ${cap ? 'border-tight-line' : 'border-line'}`}
-    >
-      <div className={`px-4 py-4 sm:px-6 sm:py-5 ${cap ? 'bg-tight-bg' : 'bg-paper-raised'}`}>
+    <section aria-labelledby="weeks-strip-title" className={`overflow-hidden rounded-panel ${stripe}`}>
+      <div className={`px-4 py-4 sm:px-6 sm:py-5 ${cap ? 'bg-tight-bg' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="weeks-strip-title" className="meta text-ink-soft">Your weeks ahead</h2>
           <Link to="/radar" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-brand-800">

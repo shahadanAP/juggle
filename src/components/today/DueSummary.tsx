@@ -26,7 +26,8 @@ export function DueSummary({ input, schedule, blocks, today, now, tz }: { input:
   const open = [...due, ...(nextDetail ? [nextDetail] : [])].find((d) => d.due.key === openKey);
 
   return (
-    <section aria-labelledby="due-today-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
+    // The page's one hero: a visibly stronger border than any card below it, so the eye lands here first.
+    <section aria-labelledby="due-today-title" className="rounded-panel border-2 border-brand-700/25 bg-paper-raised p-4 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {due.length > 0 ? (
