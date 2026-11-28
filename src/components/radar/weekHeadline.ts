@@ -45,8 +45,8 @@ export function weekHeadline(weeks: WeekLoad[], current: string = weeks[0]?.week
       alarm: true,
       fix: { kind: 'cap', weekStart: w.weekStart },
       icon: 'alert',
-      title: away(w) === 0 ? 'Work is over 24 h this week' : `Work goes over 24 h the week of ${day(w.weekStart)}`,
-      detail: `${formatHours(w.offCampusH)} off campus${when(away(w))}`,
+      title: away(w) === 0 ? `${formatHours(w.offCampusH)} of shifts this week` : `${formatHours(w.offCampusH)} of shifts the week of ${day(w.weekStart)}`,
+      detail: 'Your study permit allows 24 h off campus during classes.',
     };
   }
   const t = weeks.findIndex((w) => w.status === 'amber');

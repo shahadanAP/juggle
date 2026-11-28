@@ -8,6 +8,7 @@ import { JuggleScene } from '../components/landing/JuggleScene';
 import { LoadBar } from '../components/radar/LoadBar';
 import { Banner, Button, ButtonLink, Icon, StatusBadge, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
+import { formatLoad } from '../lib/format';
 import type { LoadStatus } from '../types';
 
 /* ---------- Sample data: Priya's fall, as the radar shows it ---------- */
@@ -83,7 +84,7 @@ function WeekLine({ w }: { w: SampleWeek }) {
         <LoadBar load={load} status={w.status} />
       </div>
       <p className="nums mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-soft">
-        <span className="font-semibold text-ink">{Math.round(load * 100)}%</span>
+        <span className="font-semibold text-ink">{formatLoad(load)}</span>
         <span>
           {w.needed} h needed / {w.free} h free
         </span>

@@ -8,7 +8,7 @@ import { SemesterChart } from '../components/radar/SemesterChart';
 import { buildSemester } from '../components/radar/semesterModel';
 import { TermHeadline } from '../components/radar/TermHeadline';
 import { WeekDetail } from '../components/radar/WeekDetail';
-import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState } from '../components/ui';
+import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
 import { useApp } from '../lib/appState';
 import { keepCarried } from '../lib/carry';
 import {
@@ -193,14 +193,8 @@ export function Radar() {
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
 
-  // A slim band, so the chart is on screen straight away.
-  const header = (
-    <header className="on-brand planner-rule-blue relative mb-4 overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:mb-5 sm:px-6 sm:py-4">
-      <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-24 rounded-full bg-highlight sm:-top-14 sm:-right-6 sm:size-32" />
-      <p className="meta relative text-brand-100">Crunch Radar</p>
-      <h1 className="relative mt-0.5 pr-14 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-[28px]">Your semester, week by week</h1>
-    </header>
-  );
+  // The shared slim band, so the chart is on screen straight away.
+  const header = <PageHeader kicker="Crunch Radar" title="Your semester, week by week" className="mb-4 sm:mb-5" />;
 
   const previewHint =
     import.meta.env.DEV && usingMocks ? (

@@ -14,7 +14,7 @@ describe('weekHeadline', () => {
 
   it('warns about the 24 h work limit when nothing is overloaded', () => {
     const head = weekHeadline([week('2026-10-19', 'amber', { overWorkCap: true, offCampusH: 26 })]);
-    expect(head).toMatchObject({ alarm: true, title: 'Work is over 24 h this week', fix: { kind: 'cap' } });
+    expect(head).toMatchObject({ alarm: true, title: '26 h of shifts this week', fix: { kind: 'cap' } });
   });
 
   it('counts weeks from today, not from the first term week, before the term starts', () => {
