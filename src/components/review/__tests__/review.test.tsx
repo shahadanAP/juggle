@@ -70,18 +70,24 @@ afterEach(() => {
 const answer = (name: RegExp, label: string) =>
   fireEvent.click(within(screen.getByRole('group', { name })).getByRole('radio', { name: label }));
 
+const card = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
+
 async function saveReview() {
   expect(await screen.findByLabelText('Week to review')).toHaveValue('2026-10-19');
   answer(/FNCE midterm prep/, 'Done');
-  answer(/RBC application/, 'Skipped');
   fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '3' } });
+  card(/Applications/);
+  answer(/RBC application/, 'Skipped');
   fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
 }
 
 describe('Weekly review', () => {
   it('saves the checklist + hours, explains the new estimates, and replans only what changed', async () => {
     renderWithPlan(<Review />, input(), plan());
-    expect(await screen.findByLabelText('Hours it took: RBC application')).toBeDisabled();
+    await screen.findByLabelText('Week to review');
+    card(/Applications/);
+    expect(screen.getByLabelText('Hours it took: RBC application')).toBeDisabled();
+    card(/FNCE 341/);
     expect(screen.getByLabelText('Hours it took: FNCE midterm prep')).toHaveValue(2); // planned hours, prefilled
     await saveReview();
 
@@ -130,6 +136,7 @@ describe('Weekly review', () => {
     await saveReview();
     expect(screen.getByRole('alert')).toHaveTextContent("Your review wasn't saved");
     expect(app.current!.state!.input).toEqual(input());
+    card(/FNCE 341/);
     expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Done' })).toBeChecked();
   });
 
@@ -144,6 +151,38 @@ describe('Weekly review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
     expect(screen.getByText('Enter hours between 0 and 100.')).toBeInTheDocument();
     expect(mockPace).not.toHaveBeenCalled();
+  });
+
+  it('shows one course at a time, keeps answers, and fills only the blanks', async () => {
+    renderWithPlan(<Review />, input(), plan());
+    await screen.findByLabelText('Week to review');
+    expect(screen.getByRole('tab', { name: /FNCE 341 0\/1 answered/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('group', { name: /RBC application/ })).not.toBeInTheDocument();
+    answer(/FNCE midterm prep/, 'Partial');
+    card(/Applications/);
+    fireEvent.click(screen.getByRole('button', { name: 'All done in Applications' }));
+    expect(screen.getByRole('tab', { name: /Applications 1\/1 answered/ })).toBeInTheDocument();
+    card(/FNCE 341/);
+    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Partial' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark the rest done' }));
+    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Partial' })).toBeChecked();
+    expect(mockPace).not.toHaveBeenCalled();
+  });
+
+  it('jumps to the course whose hours need fixing, and shows a saved course read-only', async () => {
+    renderWithPlan(<Review />, input(), plan());
+    await screen.findByLabelText('Week to review');
+    answer(/FNCE midterm prep/, 'Done');
+    fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '' } });
+    card(/Applications/);
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(screen.getByRole('tab', { name: /FNCE 341/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter hours between 0 and 100.');
+    fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    card(/FNCE 341/);
+    expect(screen.getByText(/Took 4 h, planned 2 h/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('has empty and no-plan states', async () => {
