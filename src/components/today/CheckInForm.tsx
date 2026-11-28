@@ -57,7 +57,6 @@ export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel 
           step={block.id}
           done={index}
           total={blocks.length}
-          kicker="How did it go?"
           question={block.title}
           detail={`${formatTimeRange(block.start, block.end, tz)}${ahead(block) ? ' · still ahead' : ''}`}
           onBack={index > 0 ? () => go(blocks[index - 1].id) : undefined}
