@@ -27,15 +27,6 @@ export function dueTimeLabel(due: ISODateTime, today: ISODate, tz: string): stri
   return formatTime(due, tz);
 }
 
-/** Chip fill and text for each tone (theme `due-*` tokens). */
-export const DUE_CHIP: Record<DueTone, string> = {
-  now: 'bg-due-now text-due-now-ink',
-  today: 'bg-over-bg text-over border border-over-line',
-  tomorrow: 'bg-due-next text-due-next-ink',
-  later: 'bg-due-soon text-due-soon-ink border border-line',
-  past: 'bg-paper-sunk text-ink-muted',
-};
-
 /** A solid dot for each tone (the day strip). */
 export const DUE_DOT: Record<DueTone, string> = {
   now: 'bg-due-now',
@@ -51,13 +42,4 @@ const ORDER: DueTone[] = ['now', 'today', 'tomorrow', 'later', 'past'];
 export function nearestTone(dues: ISODateTime[], today: ISODate, tz: string): DueTone | null {
   const tones = dues.map((d) => dueTone(d, today, tz));
   return ORDER.find((t) => tones.includes(t)) ?? null;
-}
-
-/** Above this many deadlines, a day shows two chips and a "+n more" until opened. */
-export const DUE_FOLD = 3;
-
-/** Rows of chips above a day: all of up to three; otherwise two plus "+n more" (or all plus "Show fewer"). */
-export function dueRows(count: number, all: boolean): number {
-  if (count <= DUE_FOLD) return count;
-  return all ? count + 1 : DUE_FOLD;
 }
