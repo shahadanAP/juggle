@@ -39,7 +39,7 @@ describe('DueToday', () => {
   it("shows today's deadlines as tiles with the time left and the prep planned, and nothing from later days", async () => {
     const input = inputDue('2026-10-20T21:00:00Z', '2026-10-23T21:00:00Z');
     renderWithPlan(<Screen />, input, withPrep());
-    expect(await screen.findByRole('heading', { name: '1 due · 2 left' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '1 due · 2 still to come' })).toBeInTheDocument();
     const tiles = screen.getByRole('list', { name: 'Due today' });
     for (const part of ['Quiz 0', 'FNCE 341', '3 pm', 'in 7 h', '0 / 1 h prep']) expect(tiles).toHaveTextContent(part);
     expect(within(tiles).getByRole('button', { name: /0 of 1 h prep done$/ })).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe('DueToday', () => {
   it('says so calmly when nothing is due today', async () => {
     const input = inputDue();
     renderWithPlan(<Screen />, input, null);
-    expect(await screen.findByRole('heading', { name: 'Nothing due · 1 left' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nothing due · 1 still to come' })).toBeInTheDocument();
     expect(screen.getByText('Nothing is due today.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Due today' })).not.toBeInTheDocument();
   });

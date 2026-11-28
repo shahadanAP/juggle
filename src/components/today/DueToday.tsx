@@ -6,6 +6,7 @@ import { Sheet } from '../week/Sheet';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
 import { ComingUp } from './ComingUp';
+import { DayList } from './DayList';
 import { DayDone } from './DayDone';
 import { DayRibbon } from './DayRibbon';
 import { dayRange, focusIndex, mergeRuns, readyToCheckIn, studyProgress, unanswered, withSittings } from './dayPlan';
@@ -22,7 +23,7 @@ import { useNow } from './useNow';
 
 function headline(due: number, left: number, planned: number, allDone: boolean): string {
   if (due === 0 && planned === 0) return 'A free day';
-  const parts = [due > 0 ? `${due} due` : 'Nothing due', planned === 0 ? null : left > 0 ? `${left} left` : allDone ? 'all done' : 'nothing left'];
+  const parts = [due > 0 ? `${due} due` : 'Nothing due', planned === 0 ? null : left > 0 ? `${left} still to come` : allDone ? 'all done' : 'nothing left'];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -41,7 +42,8 @@ export function DueToday({ state }: { state: UserState }) {
   const range = dayRange(runs, today, tz, now);
   const progress = studyProgress(blocks, answers);
   const anyEnded = blocks.some((b) => Date.parse(b.end) <= Date.parse(now));
-  const coming = dueWithin(input, today, 7)
+  // The next three deadlines, however far off, so a quiet week still shows what is ahead.
+  const coming = dueWithin(input, today, 120)
     .filter((d) => d.daysLeft > 0)
     .slice(0, 3)
     .map((d) => ({
@@ -141,6 +143,7 @@ export function DueToday({ state }: { state: UserState }) {
           ) : (
             <DayDone planned={runs.length > 0} allDone={progress.total > 0 && progress.fraction >= 1} toCheckIn={toCheckIn} onCheckIn={checkIn} />
           )}
+          <DayList runs={runs} now={now} tz={tz} courses={input.courses} selected={selected} onSelect={pick} />
         </div>
         <div className="space-y-5">
           {details.length > 0 ? (
