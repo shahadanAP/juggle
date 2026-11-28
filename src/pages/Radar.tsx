@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AheadList } from '../components/radar/AheadList';
+import { buildAhead } from '../components/radar/aheadModel';
 import { FixList, type FixStatus } from '../components/radar/FixList';
 import { WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
@@ -107,6 +109,8 @@ export function Radar() {
     () => (input && weeks.length > 0 ? buildSemester(input, weeks, currentWeekStart) : null),
     [input, weeks, currentWeekStart],
   );
+  const ahead = useMemo(() => (input ? buildAhead(input) : []), [input]);
+  const [chartView, setChartView] = useState<'load' | 'ahead'>('load');
 
   // Analytics: once per visit, after the forecast is shown.
   const viewed = useRef(false);
@@ -266,16 +270,36 @@ export function Radar() {
       {previewHint}
       <div className="calm space-y-4 sm:space-y-5">
         <section aria-labelledby="radar-term-title" className="space-y-5 rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
-          <TermHeadline semester={semester} today={todayIso(tz)} />
-          <SemesterChart
-            semester={semester}
-            selected={week.weekStart}
-            onSelect={setPicked}
-            onOpen={(start) => navigate(start === currentWeekStart ? '/week' : `/week?week=${start}`)}
-          />
-          {semester.undated > 0 ? (
-            <p className="text-xs text-ink-muted">{semester.undated} graded {semester.undated === 1 ? 'item has' : 'items have'} no date yet.</p>
-          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TermHeadline semester={semester} today={todayIso(tz)} />
+            <div role="group" aria-label="How to see the term" className="flex shrink-0 rounded-full bg-paper-sunk p-1">
+              {(
+                [
+                  ['load', 'Load by week'],
+                  ['ahead', "What's ahead"],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={chartView === id} onClick={() => setChartView(id)} className={`min-h-9 rounded-full px-3 text-xs font-semibold whitespace-nowrap ${chartView === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {chartView === 'load' ? (
+            <>
+              <SemesterChart
+                semester={semester}
+                selected={week.weekStart}
+                onSelect={setPicked}
+                onOpen={(start) => navigate(start === currentWeekStart ? '/week' : `/week?week=${start}`)}
+              />
+              {semester.undated > 0 ? (
+                <p className="text-xs text-ink-muted">{semester.undated} graded {semester.undated === 1 ? 'item has' : 'items have'} no date yet.</p>
+              ) : null}
+            </>
+          ) : (
+            <AheadList months={ahead} />
+          )}
         </section>
 
         <WeekDetail
