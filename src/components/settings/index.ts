@@ -5,6 +5,7 @@ import { CalendarCard } from './CalendarCard';
 import { CohortCard } from './CohortCard';
 import { EmailCard } from './EmailCard';
 import { GoogleCard } from './GoogleCard';
+import { RemindersCard } from './RemindersCard';
 import { RhythmCard } from './RhythmCard';
 
 export interface SettingsSection {
@@ -18,6 +19,7 @@ export interface SettingsSection {
 /** Settings cards, in display order (rendered between Account and Your data), grouped under a heading. */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'daily-rhythm', label: 'My daily rhythm', group: 'planning', Component: RhythmCard },
+  { id: 'reminders', label: 'Reminders and alarms', group: 'calendars', Component: RemindersCard },
   { id: 'emails', label: 'Emails', group: 'calendars', Component: EmailCard },
   { id: 'calendar-feed', label: 'Calendar feed', group: 'calendars', Component: CalendarCard },
   { id: 'google-calendar', label: 'Google Calendar', group: 'calendars', Component: GoogleCard },

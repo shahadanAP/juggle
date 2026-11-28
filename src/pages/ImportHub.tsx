@@ -88,11 +88,15 @@ export function ImportHub() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {CHOICES.map((c, i) => (
           <Reveal as="li" key={c.to} delay={i * 60} effect="pop">
-            <Link to={c.to} className="group pressable lift flex h-full flex-col rounded-card border border-line bg-paper-raised p-5 shadow-card sm:p-6">
-              <Icon name={c.icon} size={24} className="text-brand-700" />
-              <span className="mt-4 block font-display text-2xl font-bold tracking-[-0.02em] text-ink">{c.title}</span>
-              <span className="mt-1 block flex-1 text-ink-soft">{c.text}</span>
-              <span aria-hidden="true" className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800">
+            <Link to={c.to} className="group pressable lift flex h-full flex-col rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+              <span className="flex items-center gap-3">
+                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
+                  <Icon name={c.icon} size={20} />
+                </span>
+                <span className="block font-display text-xl font-bold tracking-[-0.02em] text-ink sm:text-2xl">{c.title}</span>
+              </span>
+              <span className="mt-2 block flex-1 text-ink-soft">{c.text}</span>
+              <span aria-hidden="true" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800">
                 Start
                 <Icon name="arrow-right" size={16} className="transition-transform duration-150 ease-out group-hover:translate-x-0.5" />
               </span>

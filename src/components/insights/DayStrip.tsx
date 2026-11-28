@@ -16,7 +16,7 @@ export function DayStrip({ days }: { days: DayAnswers[] }) {
           const date = DateTime.fromISO(d.date).toFormat('ccc, LLL d', { locale: 'en-US' });
           const name = d.results.length ? `${date}: ${d.results.map((r) => WORD[r]).join(', ')}` : `${date}: no check-in`;
           return (
-            <li key={d.date} aria-label={name} title={name} className="flex h-[4.5rem] flex-col-reverse items-stretch gap-0.5">
+            <li key={d.date} aria-label={name} title={name} className="flex h-14 flex-col-reverse items-stretch gap-0.5">
               {d.results.length === 0 ? <span className="h-1 rounded-full bg-line" /> : null}
               {d.results.slice(0, SHOWN).map((r, i) => (
                 <span key={i} className={`h-4 rounded-[4px] ${FILL[r]}`} style={r === 'not_done' ? { backgroundImage: HATCH, backgroundColor: 'var(--color-paper-sunk)' } : undefined} />

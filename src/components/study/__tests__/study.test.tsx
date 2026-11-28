@@ -57,6 +57,27 @@ describe('Study style', () => {
   });
 });
 
+describe('Templates', () => {
+  it('picks a template, tunes the longest day, uses it, and can undo', async () => {
+    const input = testInput();
+    const schedule = testSchedule();
+    renderWithPlan(<StudyScreen state={{ input, schedule } as never} />, input, schedule);
+    fireEvent.click(await screen.findByRole('button', { name: 'Templates' }));
+    fireEvent.click(screen.getByRole('button', { name: /Night owl/ }));
+    expect(screen.getByRole('heading', { name: 'What is the longest study day you want?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '4 hours' }));
+    expect(screen.getByRole('heading', { name: 'Use this setup?' })).toBeInTheDocument();
+    expect(screen.getByText(/up to 4 hours a day/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use this setup' }));
+    expect(getStudyMethod()).toBe('interleaved');
+    expect(app.current?.state?.input.profile.maxFlexHoursPerDay).toBe(4);
+    expect(app.current?.state?.input.profile.preferredStudyStart).not.toBe(input.profile.preferredStudyStart);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(getStudyMethod()).toBe('balanced');
+    expect(app.current?.state?.input.profile.maxFlexHoursPerDay).toBe(input.profile.maxFlexHoursPerDay);
+  });
+});
+
 describe('Your routine', () => {
   it('plans gym time and a study window around it, and can undo', async () => {
     const input = testInput();

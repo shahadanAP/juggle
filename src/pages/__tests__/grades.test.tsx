@@ -169,7 +169,7 @@ describe('Grades', () => {
     });
     renderPage(<Grades />, '/grades', two);
     await screen.findByText('2 marks to add');
-    expect(screen.getByRole('tab', { name: /ACCT 323.*No target.*1 to add/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /ACCT 323.*0 of 1 marks in.*1 to add/ })).toBeInTheDocument();
     press('Add marks');
     enter('63');
     enter(''); // the midterm isn't back

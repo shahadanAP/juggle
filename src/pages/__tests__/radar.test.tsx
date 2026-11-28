@@ -234,8 +234,12 @@ describe('Crunch Radar', () => {
     expect(column(6)).toHaveAttribute('aria-selected', 'true');
     expect(within(panel).getByText('Overloaded').closest('[data-status]')).toHaveAttribute('data-status', 'red');
     expect(within(panel).getByText('45 h of work, 40 h free')).toBeInTheDocument();
-    const due = within(panel).getByRole('list', { name: 'Due in week 6' });
-    expect(due).toHaveTextContent('Exam: Fri 16FNCE 341Midterm');
+    const due = within(panel).getByRole('list', { name: 'Due Fri, Oct 16' });
+    expect(due).toHaveTextContent('Exam: FNCE 341Midterm');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Whole week' }));
+    expect(within(panel).getByRole('list', { name: 'Due week 6' })).toHaveTextContent('Fri, Oct 16 · FNCE 341Midterm');
+    fireEvent.click(within(panel).getByRole('button', { name: /^Mon, Oct 12/ }));
+    expect(within(panel).getByText('Nothing due Mon, Oct 12.')).toBeInTheDocument();
   });
 
   it('counts exams and assignments under their week, in rows named in words', () => {
@@ -300,9 +304,10 @@ describe('Crunch Radar', () => {
     const panel = detail(container);
     expect(within(panel).getByText('est.')).toBeInTheDocument();
     expect(panel).toHaveTextContent('est. (estimated from your usual shifts until the real roster is in)');
+    fireEvent.click(within(panel).getByRole('button', { name: /^Thu, Oct 8/ }));
     const flag = panel.querySelector('[data-flag="same-day"]')!;
     expect(flag.querySelector('svg')).not.toBeNull();
-    expect(flag).toHaveTextContent('Same-day deadlines: 2 things due Thu, Oct 8');
+    expect(flag).toHaveTextContent('Same-day deadlines: several things due Thu, Oct 8');
   });
 
   it('expands fixes, applies one as pinned prep in the earlier week, and undoes it exactly', () => {

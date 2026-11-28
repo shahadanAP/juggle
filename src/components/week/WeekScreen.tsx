@@ -13,6 +13,7 @@ import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
 import { MakeRoom } from './room/MakeRoom';
 import { changeFor } from './rebalanceChanges';
+import { TellJuggle } from './TellJuggle';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
 import { UnplacedCard } from './UnplacedCard';
 import { WeekTimetable } from './WeekTimetable';
@@ -195,6 +196,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </nav>
       </header>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
+      <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
       <SomethingCameUp
         ref={sheet}
         weekStart={weekStart}

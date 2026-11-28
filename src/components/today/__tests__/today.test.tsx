@@ -244,6 +244,23 @@ describe('Home', () => {
     expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
   });
 
+  it('makes a before-you-submit checklist from a pasted description, and keeps the ticks', async () => {
+    const input = testInput();
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<Home />, input, plan());
+    const due = await screen.findByRole('region', { name: '1 due today' });
+    fireEvent.click(within(due).getByRole('button', { name: /^FNCE 341 Quiz/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make a checklist' }));
+    fireEvent.change(screen.getByLabelText(/Paste the assignment description/), { target: { value: 'You must include a title page.\nSubmit one PDF.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make my checklist' }));
+    expect(await screen.findByText('Include a title page'.replace('Include', 'You must include'))).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('0 of 5 checked');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Submit one PDF/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 5 checked');
+  });
+
   it('keeps progress off Home, and does not scroll Today out of view', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

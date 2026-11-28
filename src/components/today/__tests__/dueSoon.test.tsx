@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AppProvider } from '../../../lib/appState';
 import { testInput } from '../../week/__tests__/weekFixture';
 import { DueSoon } from '../DueSoon';
 
@@ -13,9 +14,11 @@ function view(...dates: string[]) {
     id: `d${i}`, courseId: 'c1', title: `Quiz ${i}`, type: 'quiz', due: `${date}T21:00:00Z`, weightPct: 5, status: 'scheduled',
   }));
   render(
-    <MemoryRouter>
-      <DueSoon input={input} schedule={null} today="2026-10-20" now="2026-10-20T14:00:00Z" tz="America/Denver" />
-    </MemoryRouter>,
+    <AppProvider>
+      <MemoryRouter>
+        <DueSoon input={input} schedule={null} today="2026-10-20" now="2026-10-20T14:00:00Z" tz="America/Denver" />
+      </MemoryRouter>
+    </AppProvider>,
   );
 }
 const region = () => within(screen.getByRole('region', { name: 'Due soon' }));

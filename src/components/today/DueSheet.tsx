@@ -4,6 +4,7 @@ import { STAGE_LABEL } from '../pipeline/pipelineModel';
 import { ButtonLink } from '../ui';
 import { Sheet } from '../week/Sheet';
 import type { PlannerInput } from '../../types';
+import { AssignmentChecklist } from './AssignmentChecklist';
 import { gradeNote, type DueDetail } from './dueDetails';
 import { timeLeft } from './dueText';
 
@@ -65,6 +66,8 @@ export function DueSheet({ detail, input, now, tz, onClose }: { detail: DueDetai
       ) : (
         <p className="text-sm text-ink-soft">Nothing more is planned before it is due.</p>
       )}
+
+      {course && detail.due.key.startsWith('d:') ? <AssignmentChecklist input={input} deliverableId={detail.due.key.slice(2)} /> : null}
 
       {grade ? (
         <div className="mt-5 rounded-card bg-brand-50 p-4">

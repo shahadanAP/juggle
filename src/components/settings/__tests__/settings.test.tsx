@@ -308,8 +308,8 @@ describe('AI assistant', () => {
     click(screen.getByRole('button', { name: 'Create token' }));
     setApp('anonymous', { state: null });
     view.rerender(ui());
-    await act(async () => resolve({ token: 'late', url: '' }));
-    expect(document.body.innerHTML).not.toContain('late');
+    await act(async () => resolve({ token: 'late-secret-token', url: '' }));
+    expect(document.body.innerHTML).not.toContain('late-secret-token');
   });
 
   it('revokes, and says so when it may still work', async () => {

@@ -27,11 +27,11 @@ export function WeekSummary({
   const kinds = CATEGORIES.filter((c) => totals[c] > 0);
   if (kinds.length === 0) return null;
   return (
-    <section aria-label="Where your hours go" className="flex items-center gap-x-3">
+    <section aria-label="Where your hours go" className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <p className="shrink-0 text-sm text-ink-soft">
         <span className="nums font-display text-base font-extrabold text-ink">{wholeHours(busyHours(items))}</span> booked
       </p>
-      <div role="group" aria-label="Pick out a kind of time" className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div role="group" aria-label="Pick out a kind of time" className="flex min-w-0 flex-wrap gap-1">
         {kinds.map((c) => (
           <button
             key={c}
