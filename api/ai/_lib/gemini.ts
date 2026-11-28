@@ -197,6 +197,8 @@ export async function generateStructured<T>(opts: {
   schema: z.ZodType<T>;
   jsonSchema: Record<string, unknown>;
   signal: AbortSignal;
+  /** How long one model gets before the next is tried (default ATTEMPT_TIMEOUT_MS). */
+  attemptMs?: number;
 }): Promise<T | null> {
   const gemini = getGemini();
   for (let attempt = 1; attempt <= SCHEMA_ATTEMPTS; attempt++) {
@@ -216,6 +218,7 @@ export async function generateStructured<T>(opts: {
               },
             }),
           opts.signal,
+          opts.attemptMs,
         ),
       opts.signal,
     );

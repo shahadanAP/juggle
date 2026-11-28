@@ -14,6 +14,8 @@ import { draftRequestSchema, modelDraftJsonSchema, modelDraftSchema } from './_l
 
 /** The client uses its own template after 8 s; answer (or send ours) before that. */
 export const DRAFT_BUDGET_MS = 7_000;
+/** A short message: a model that hasn't answered in 3 s is busy, so the next one gets its turn. */
+export const DRAFT_ATTEMPT_MS = 3_000;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
@@ -38,6 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           schema: modelDraftSchema,
           jsonSchema: modelDraftJsonSchema,
           signal,
+          attemptMs: DRAFT_ATTEMPT_MS,
         }),
       DRAFT_BUDGET_MS,
     );
