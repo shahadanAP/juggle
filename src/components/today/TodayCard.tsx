@@ -4,13 +4,12 @@ import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
 import { WeeksStrip } from '../radar/WeeksStrip';
-import { weeksAhead } from '../radar/weeksAhead';
-import { DueSoon } from './DueSoon';
-import { InsightsCard } from '../insights/InsightsCard';
 import { Banner, ButtonLink, Card, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
+import { DueSummary } from './DueSummary';
+import { NextDays } from './NextDays';
 import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
 import {
@@ -26,7 +25,7 @@ import { useNow } from './useNow';
 /** Reminders dismissed in this session (also remembered per device when signed in). */
 const dismissedRuns = new Set<string>();
 
-/** Morning "Today" card + evening check-in (FR-24). The top of Home. */
+/** Home as a summary: what's on, what's due, the next week and the weeks ahead, plus the check-in (FR-24). */
 export function TodayCard() {
   return (
     <TodayBoundary>
@@ -51,8 +50,6 @@ function TodayView({ state }: { state: UserState }) {
   const [, refresh] = useState(0);
 
   const items = useMemo(() => withSittings(itemsOn(input, schedule, today), input, today), [input, schedule, today]);
-  // The weeks-ahead card offers "See fixes" for overloaded weeks; then How you're doing doesn't repeat it.
-  const radarOverloaded = useMemo(() => weeksAhead(input).some((w) => w.status === 'red'), [input]);
 
   // The first day this student could have checked in on this device (a new plan is never nagged).
   const firstSeen = useMemo(() => readLocal<ISODate>(scope, 'today:firstSeen', today), [scope, today]);
@@ -99,11 +96,12 @@ function TodayView({ state }: { state: UserState }) {
         </div>
       </header>
 
-      {/* The one focal point: is a heavy week coming? Everything below is quiet. */}
-      <WeeksStrip input={input} schedule={schedule} />
+      <div className="calm">
+        <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} />
+      </div>
 
       {/* Each section is its own card, so they read apart. */}
-      <div className="calm space-y-4">
+      <div className="calm space-y-4 empty:hidden">
         {showReminder ? (
           <Banner tone="info" className="mb-3" onDismiss={dismissReminder}>
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
@@ -149,9 +147,6 @@ function TodayView({ state }: { state: UserState }) {
           </p>
         ) : null}
 
-        <DueSoon input={input} schedule={schedule} today={today} now={now} tz={tz} />
-        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
-
 
         {schedule === null ? (
           <p className="mt-2 text-sm text-ink-soft">
@@ -178,6 +173,11 @@ function TodayView({ state }: { state: UserState }) {
           </div>
         ) : null}
       </div>
+
+      <div className="calm">
+        <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} />
+      </div>
+      <WeeksStrip input={input} schedule={schedule} />
     </section>
   );
 }

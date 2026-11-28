@@ -6,7 +6,6 @@ import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
 import { ButtonLink, Icon } from '../ui';
 import { BAR_MAX } from './LoadBar';
-import { plural } from './radarUtils';
 import { weekHeadline } from './weekHeadline';
 import { unplacedHours, weeksAhead } from './weeksAhead';
 
@@ -37,7 +36,6 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   const all = useMemo(() => weeksAhead(input), [input]);
   if (all.length === 0) return null;
   const weeks = all.slice(0, SHOWN);
-  const red = all.filter((w) => w.status === 'red').length;
   const unplaced = unplacedHours(schedule);
   const head = weekHeadline(all);
   const overCap = weeks.some((w) => w.overWorkCap);
@@ -59,14 +57,15 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
             <Icon name={head.alarm ? 'alert' : head.icon} size={22} />
           </span>
           <div className="min-w-0">
-            <p className="font-display text-[26px] leading-[1.1] font-black tracking-[-0.03em] text-balance text-ink sm:text-[34px]">{head.title}</p>
+            <p className="font-display text-xl leading-tight font-black tracking-[-0.025em] text-balance text-ink sm:text-2xl">{head.title}</p>
             <p className="nums mt-1 text-sm text-ink-soft sm:text-base">{head.detail}</p>
           </div>
         </div>
-        <p className="mt-3 flex flex-wrap gap-2 text-[13px] font-bold">
-          {red > 0 ? <span className="rounded-full bg-paper-raised px-3 py-1 text-over">{plural(red, 'week')} overloaded</span> : null}
-          {unplaced > 0 ? <span className="nums rounded-full bg-paper-raised px-3 py-1 text-ink">{formatHours(unplaced)} not placed yet</span> : null}
-        </p>
+        {unplaced > 0 ? (
+          <p className="mt-2">
+            <span className="nums rounded-full bg-paper-raised px-3 py-1 text-[13px] font-bold text-ink">{formatHours(unplaced)} not placed yet</span>
+          </p>
+        ) : null}
       </div>
 
       <ol className="grid gap-1.5 px-3 pt-4 sm:gap-4 sm:px-6" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
@@ -84,7 +83,7 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
                 className="group block rounded-control py-1 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
               >
                 <span aria-hidden="true" className={`nums block text-center text-xs font-bold ${hot ? 'text-over' : 'text-ink-muted'}`}>{Math.round(w.load * 100)}%</span>
-                <span aria-hidden="true" className="relative mx-auto mt-1 block h-28 w-full max-w-16 overflow-hidden rounded-[8px] bg-paper-sunk sm:h-36">
+                <span aria-hidden="true" className="relative mx-auto mt-1 block h-14 w-full max-w-16 overflow-hidden rounded-[8px] bg-paper-sunk sm:h-20">
                   <span className={`absolute inset-x-0 bottom-0 rounded-[8px] transition-[height,filter] duration-500 group-hover:brightness-95 ${BAR[s.status]}`} style={{ height: `${Math.max(pct, 5)}%` }} />
                   <span className="absolute inset-x-0 border-t-2 border-dashed border-ink/50" style={{ bottom: `${100 / BAR_MAX}%` }} />
                 </span>
@@ -104,7 +103,6 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           <span>Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</span>
         </p>
       ) : null}
-      <p className="px-4 pt-2 text-xs text-ink-muted sm:px-6">Dashed line: all your free time.</p>
       <div className="flex flex-wrap gap-2 px-4 pt-3 pb-4 sm:px-6 sm:pb-5">
         {head.fix?.kind === 'overload' ? (
           <>

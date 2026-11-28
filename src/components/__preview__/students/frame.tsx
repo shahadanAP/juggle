@@ -15,6 +15,7 @@ import { NotFound } from '../../../pages/NotFound';
 import { Pipeline } from '../../../pages/Pipeline';
 import { Pricing } from '../../../pages/Pricing';
 import { Privacy } from '../../../pages/Privacy';
+import { Progress } from '../../../pages/Progress';
 import { Radar } from '../../../pages/Radar';
 import { Retro } from '../../../pages/Retro';
 import { Review } from '../../../pages/Review';
@@ -59,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Home />} />
             <Route path="/today" element={<Today />} />
             <Route path="/radar" element={<Radar />} />
+            <Route path="/progress" element={<Progress />} />
             <Route path="/week" element={<Week />} />
             <Route path="/study" element={<Study />} />
             <Route path="/settings" element={<Settings />} />

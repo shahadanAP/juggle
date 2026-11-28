@@ -23,6 +23,7 @@ import type { ChangeEvent, PlanBlock, PlannerInput, ScheduleResult } from '../..
 import { app, renderWithPlan, testInput } from '../../week/__tests__/weekFixture';
 import * as weekModel from '../../week/weekModel';
 import { TodayCard } from '../TodayCard';
+import { Progress } from '../../../pages/Progress';
 
 const mockRebalance = vi.mocked(rebalance);
 
@@ -79,11 +80,12 @@ describe('Today card', () => {
     // The next block is shown at the top; the day's timeline lives on Today only.
     expect(screen.getAllByText('ACCT quiz prep', { selector: 'p' })[0]).toHaveClass('font-display');
     expect(screen.queryByRole('listbox', { name: 'Your day' })).not.toBeInTheDocument();
-    // Deadlines show as countdown tiles; tomorrow's gets the "Tomorrow" pill.
-    const due = screen.getByRole('region', { name: 'Due soon' });
+    // Home is a summary: nothing is due today, so the next deadline is named, and counted on its day.
+    const due = screen.getByRole('region', { name: 'Nothing due today' });
+    expect(due).toHaveTextContent('FNCE 341 · Midterm');
     expect(due).toHaveTextContent('Tomorrow');
-    expect(due).toHaveTextContent('Midterm');
-    expect(due).toHaveTextContent('FNCE 341');
+    expect(screen.getByRole('button', { name: 'Wednesday, Oct 21: 1 due, with an exam' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Thursday, Oct 22: nothing due' })).toBeDisabled();
     // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
@@ -223,17 +225,34 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: 'Open the Crunch Radar' })).toHaveAttribute('href', '/radar');
   });
 
-  it('does not scroll Today out of view, and links to the weekly review only on Sundays', async () => {
+  it('shows what is due today as cards that open', async () => {
+    const input = testInput();
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<Home />, input, plan());
+    const due = await screen.findByRole('region', { name: '1 due today' });
+    fireEvent.click(within(due).getByRole('button', { name: /^FNCE 341 Quiz, due 7 pm$/ }));
+    expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
+  });
+
+  it('keeps progress off Home, and does not scroll Today out of view', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     renderWithPlan(<Home />, testInput(), plan());
     await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
     await act(async () => {});
     expect(scroll).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: "How you're doing" })).not.toBeInTheDocument();
+  });
+
+  it('offers the weekly review on Progress, only on Sundays', async () => {
+    renderWithPlan(<Progress />, testInput(), plan());
+    await screen.findByRole('heading', { level: 1, name: "How you're getting on" });
     expect(screen.queryByRole('link', { name: 'Review this week' })).not.toBeInTheDocument();
     cleanup();
     vi.setSystemTime(new Date('2026-10-25T18:00:00Z'));
-    renderWithPlan(<Home />, testInput(), plan());
+    renderWithPlan(<Progress />, testInput(), plan());
     await waitFor(() => expect(screen.getByRole('link', { name: 'Review this week' })).toHaveAttribute('href', '/review'));
   });
 });

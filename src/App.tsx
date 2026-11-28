@@ -22,6 +22,7 @@ const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.P
 const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
 const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
+const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })));
 const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
 const More = lazy(() => import('./pages/More').then((m) => ({ default: m.More })));
 const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })));
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="/today" element={<Today />} />
                 <Route path="/week" element={<Week />} />
                 <Route path="/radar" element={<Radar />} />
+                <Route path="/progress" element={<Progress />} />
                 <Route path="/study" element={<Study />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/import" element={<ImportHub />} />

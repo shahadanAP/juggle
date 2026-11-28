@@ -34,7 +34,7 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/',
     label: 'Home',
-    hint: 'Your day at a glance, the check-in and the weeks ahead',
+    hint: 'A summary: what is due and the weeks ahead',
     icon: 'home',
     group: 'plan',
     keywords: ['overview', 'check in', 'dashboard'],
@@ -100,6 +100,15 @@ export const DESTINATIONS: Destination[] = [
     icon: 'check-circle',
     group: 'plan',
     keywords: ['sunday', 'pace', 'done', 'estimates'],
+  },
+  {
+    to: '/progress',
+    label: 'Progress',
+    hint: 'How your weeks are going, and what is coming up',
+    icon: 'trend',
+    group: 'progress',
+    keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
+    tab: true,
   },
   {
     to: '/pipeline',

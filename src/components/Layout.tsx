@@ -211,7 +211,7 @@ function TopBar({ withPlan }: { withPlan: boolean }) {
   );
 }
 
-/** Phones: five main screens and "Menu", which opens every other screen. */
+/** Phones: six main screens and "Menu", which opens every other screen. */
 function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { pathname } = useLocation();
   const inTabs = TAB_DESTINATIONS.some((d) => isActivePath(d.to, pathname));
@@ -220,14 +220,14 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper-raised/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-6">
+      <ul className="mx-auto grid max-w-lg grid-cols-7">
         {TAB_DESTINATIONS.map((d) => (
           <li key={d.to}>
             <NavLink
               to={d.to}
               end={d.to === '/'}
               className={({ isActive }) =>
-                `relative flex min-h-15 flex-col items-center justify-center gap-1 text-[11.5px] font-medium transition-colors ${
+                `relative flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors max-[359px]:text-[9.5px] ${
                   isActive ? 'text-brand-800' : 'text-ink-muted'
                 }`
               }
@@ -255,7 +255,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
             onClick={onMenu}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
-            className={`relative flex min-h-15 w-full flex-col items-center justify-center gap-1 text-[11.5px] font-medium transition-colors ${
+            className={`relative flex min-h-15 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors max-[359px]:text-[9.5px] ${
               !inTabs || menuOpen ? 'text-brand-800' : 'text-ink-muted'
             }`}
           >
