@@ -23,3 +23,11 @@ export {
   type SemesterProjection,
   type TermAdherence,
 } from './semesterStats.js';
+export {
+  applicationStageFor,
+  pendingFollowUps,
+  type ApplicationAnswer,
+  type FollowUpAnswer,
+  type FollowUpAsk,
+  type FollowUpKind,
+} from './followUp.js';
