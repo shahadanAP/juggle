@@ -106,6 +106,19 @@ describe('Grades', () => {
     expect(grades()).toEqual([{ deliverableId: 'd2', scorePct: 70 }]);
   });
 
+  it('never saves an undone mark back from an open row', async () => {
+    renderPage(<Grades />, '/grades', input());
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    enter('63');
+    press(/^Problem set 1, /);
+    expect(field()).toHaveValue('63');
+    press('Undo');
+    expect(field()).toHaveValue('');
+    press(/^Final exam, /);
+    expect(grades()).toEqual([]);
+  });
+
   it('rejects bad marks, corrects and clears one', async () => {
     renderPage(<Grades />, '/grades', input());
     await screen.findByText('2 marks to add');
@@ -182,7 +195,7 @@ describe('Grades', () => {
     });
     renderPage(<Grades />, '/grades', input(), sched);
     await screen.findByText('2 marks to add');
-    press(/change target for FNCE 341/);
+    press(/Change target for FNCE 341/);
     press('C 65%+');
     expect(app.current?.state?.input.courses[0].targetBand).toBe('C');
     expect(vi.mocked(buildPlanSchedule).mock.calls[0][1].locked?.map((b) => b.taskId)).toEqual(['app:rbc']);
@@ -220,6 +233,19 @@ describe('Grades', () => {
     expect(figure('Need on the others')).toContain('60%');
     press(/^Midterm, /);
     expect(row('Final exam')).toHaveAccessibleName(/try 90%$/);
+    expect(row('Final exam')).not.toHaveAccessibleName(/needs/);
+    // Emptying a field takes its try away, and Cancel leaves things as they were.
+    fireEvent.change(field(), { target: { value: '40' } });
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(figure('Need on the others')).toContain('60%');
+    fireEvent.change(field(), { target: { value: '100' } });
+    press('Cancel');
+    expect(figure('Need on the others')).toContain('60%');
+    press(/^Midterm, /);
+    enter('100');
+    // 20% still open and 75 already reached by the tries
+    expect(screen.getByText('Nothing more needed with these tries')).toBeInTheDocument();
+    expect(screen.queryByText(/Your marks already reach/)).not.toBeInTheDocument();
     press('Exit what if');
     expect(figure('Need on the rest')).toContain('75%');
     expect(grades()).toEqual([]);
