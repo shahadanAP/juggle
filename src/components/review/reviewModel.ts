@@ -278,3 +278,19 @@ export function loggedHours(input: PlannerInput, id: string): number {
     .reduce((sum, [, h]) => sum + h, 0);
   return Math.round(total * 10) / 10;
 }
+
+// ---------- one question at a time ----------
+
+export type ReviewStep =
+  | { key: string; kind: 'session'; card: CourseGroup; group: TaskGroup; block: PlanBlock }
+  | { key: string; kind: 'hours'; card: CourseGroup; group: TaskGroup };
+
+/** The questions in order: course by course, each task's sessions and then, if it was worked on, its hours. */
+export function reviewSteps(cards: CourseGroup[], answers: Record<string, ReviewAnswer | undefined>): ReviewStep[] {
+  return cards.flatMap((card) =>
+    card.groups.flatMap((group): ReviewStep[] => [
+      ...group.blocks.map((block): ReviewStep => ({ key: `s:${block.id}`, kind: 'session', card, group, block })),
+      ...(countsHours(group, answers) ? [{ key: `h:${group.taskId}`, kind: 'hours' as const, card, group }] : []),
+    ]),
+  );
+}
