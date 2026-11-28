@@ -53,7 +53,9 @@ function carryToThursday() {
 }
 
 const group = (name: RegExp) => screen.getByRole('group', { name });
-const answer = (name: RegExp, label: string) => fireEvent.click(within(group(name)).getByRole('radio', { name: label }));
+const answer = (name: RegExp, label: string) => fireEvent.click(within(group(name)).getByRole('button', { name: label }));
+const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+const chosen = (name: RegExp, label: string) => expect(within(group(name)).getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -99,11 +101,12 @@ describe('Today card', () => {
   it('checks in, shows "2 h carried to Thu", and accepts without asking again', async () => {
     renderWithPlan(<TodayCard />, testInput(), plan());
     fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
-    // Both blocks are over, so both need an answer.
+    // One block at a time; both are over, so neither can be left for later.
+    expect(screen.queryByRole('group', { name: /FNCE midterm prep/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Not yet' })).not.toBeInTheDocument();
     answer(/ACCT quiz prep/, 'Done');
-    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    expect(screen.getByRole('heading', { name: 'FNCE midterm prep' })).toHaveFocus();
     expect(mockRebalance).not.toHaveBeenCalled();
-    expect(within(group(/FNCE midterm prep/)).getByText('Choose one.')).toBeInTheDocument();
 
     answer(/FNCE midterm prep/, 'Not done');
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
@@ -131,7 +134,10 @@ describe('Today card', () => {
     expect(screen.getByText('All checked off. Nothing to carry over.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change answers' }));
-    expect(within(group(/FNCE midterm prep/)).getByRole('radio', { name: 'Done' })).toBeChecked();
+    chosen(/ACCT quiz prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    chosen(/FNCE midterm prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(app.current?.state?.input.checkins).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
@@ -147,6 +153,7 @@ describe('Today card', () => {
     renderWithPlan(<TodayCard />, testInput(), plan());
     fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
     answer(/ACCT quiz prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     // The 1–3 pm block can't be checked in yet; at 2:55 pm it can.
@@ -172,7 +179,8 @@ describe('Today card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     expect(screen.getByRole('alert')).toHaveTextContent("Your check-in wasn't saved");
-    expect(within(group(/ACCT quiz prep/)).getByRole('radio', { name: 'Done' })).toBeChecked();
+    back();
+    chosen(/FNCE midterm prep/, 'Done');
     expect(app.current?.state?.input.checkins).toEqual([]);
   });
 

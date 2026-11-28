@@ -3,11 +3,19 @@
  * what changed in the learned pace (in words), and which blocks stay put when the plan is rebuilt.
  */
 import { DateTime } from 'luxon';
+import { courseIdForTask } from '../../lib/courseColor';
 import { formatPercent, hoursBetween, toLocalDate, weekStartOf } from '../../lib/format';
-import type { CheckIn, ISODate, ISODateTime, PaceKey, PlanBlock, PlannerInput, RebalanceDiff, ScheduleResult, WeeklyReview } from '../../types';
+import type { CheckIn, Course, ISODate, ISODateTime, PaceKey, PlanBlock, PlannerInput, RebalanceDiff, ScheduleResult, WeeklyReview } from '../../types';
 import { semesterWeeks, tzOf } from '../week/weekModel';
 
 export type ReviewAnswer = WeeklyReview['results'][string];
+
+/** The three answers, in the order shown, each with its word and icon. */
+export const ANSWERS = [
+  { value: 'done', label: 'Done', icon: 'check' },
+  { value: 'partial', label: 'Partial', icon: 'tight' },
+  { value: 'skipped', label: 'Skipped', icon: 'arrow-right' },
+] as const satisfies readonly { value: ReviewAnswer; label: string; icon: string }[];
 
 export interface TaskGroup {
   taskId: string;
@@ -223,4 +231,66 @@ export function scheduleDiff(before: ScheduleResult, after: ScheduleResult): Reb
     }
   }
   return diff;
+}
+
+// ---------- by course ----------
+
+export interface CourseGroup {
+  /** A course id, or 'applications' / 'other' for work that belongs to no course. */
+  id: string;
+  code: string;
+  course: Course | null;
+  groups: TaskGroup[];
+}
+
+const groupId = (input: PlannerInput, taskId: string): string =>
+  courseIdForTask(taskId, input.courses) ?? (taskId.replace(/^(carry:)+/, '').startsWith('app:') ? 'applications' : 'other');
+
+/** The week's tasks under their course. Every course is listed, even with nothing planned. */
+export function courseGroups(input: PlannerInput, groups: TaskGroup[]): CourseGroup[] {
+  const mine = (id: string) => groups.filter((g) => groupId(input, g.taskId) === id);
+  const courses = input.courses.map((c): CourseGroup => ({ id: c.id, code: c.code, course: c, groups: mine(c.id) }));
+  const rest = (
+    [
+      ['applications', 'Applications'],
+      ['other', 'Other'],
+    ] as const
+  ).map(([id, code]): CourseGroup => ({ id, code, course: null, groups: mine(id) }));
+  return [...courses, ...rest.filter((r) => r.groups.length > 0)];
+}
+
+/** The next thing due for this card: a graded item for a course, a deadline for applications. */
+export function nextDue(input: PlannerInput, group: CourseGroup, today: ISODate): { title: string; at: ISODateTime; weightPct?: number } | null {
+  const tz = tzOf(input);
+  const items = group.course
+    ? group.course.deliverables.flatMap((d) => (d.due && d.status === 'scheduled' ? [{ title: d.title, at: d.due, weightPct: d.weightPct }] : []))
+    : group.id === 'applications'
+      ? input.applications.flatMap((a) => (a.deadline && a.stage === 'researching' && !a.submittedAt ? [{ title: a.company, at: a.deadline }] : []))
+      : [];
+  return items.filter((i) => toLocalDate(i.at, tz) >= today).sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
+}
+
+/** Hours the student has recorded for this card across every saved review. */
+export function loggedHours(input: PlannerInput, id: string): number {
+  const total = input.weeklyReviews
+    .flatMap((r) => Object.entries(r.actualHours))
+    .filter(([taskId]) => groupId(input, taskId) === id)
+    .reduce((sum, [, h]) => sum + h, 0);
+  return Math.round(total * 10) / 10;
+}
+
+// ---------- one question at a time ----------
+
+export type ReviewStep =
+  | { key: string; kind: 'session'; card: CourseGroup; group: TaskGroup; block: PlanBlock }
+  | { key: string; kind: 'hours'; card: CourseGroup; group: TaskGroup };
+
+/** The questions in order: course by course, each task's sessions and then, if it was worked on, its hours. */
+export function reviewSteps(cards: CourseGroup[], answers: Record<string, ReviewAnswer | undefined>): ReviewStep[] {
+  return cards.flatMap((card) =>
+    card.groups.flatMap((group): ReviewStep[] => [
+      ...group.blocks.map((block): ReviewStep => ({ key: `s:${block.id}`, kind: 'session', card, group, block })),
+      ...(countsHours(group, answers) ? [{ key: `h:${group.taskId}`, kind: 'hours' as const, card, group }] : []),
+    ]),
+  );
 }

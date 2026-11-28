@@ -42,7 +42,8 @@ function Seed({ children }: { children: ReactNode }) {
     done.current = true;
     let schedule = null;
     try {
-      schedule = buildPlanSchedule(input, { from: nowIso() });
+      // ?from= starts the plan earlier, so a past week has sessions to review.
+      schedule = buildPlanSchedule(input, { from: params.get('from') ?? nowIso() });
     } catch (err) {
       console.error(err); // screens show their own state without a schedule
     }

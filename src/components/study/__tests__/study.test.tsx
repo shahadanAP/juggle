@@ -62,9 +62,14 @@ describe('Your routine', () => {
     const input = testInput();
     const schedule = testSchedule();
     renderWithPlan(<RoutineCard state={{ input, schedule } as never} />, input, schedule);
-    fireEvent.click(await screen.findByRole('radio', { name: '2 a week' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Mornings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Use this routine' }));
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    await screen.findByRole('heading', { name: 'Gym or sport?' });
+    expect(screen.queryByRole('heading', { name: 'When do you study best?' })).not.toBeInTheDocument(); // one at a time
+    press('2 a week');
+    press('Next'); // keep the training time
+    press('Mornings');
+    press('Next'); // keep the applications
+    press('Use this routine');
     const after = app.current?.state?.input;
     expect(after?.protectedBlocks.filter((p) => p.label === 'Gym')).toHaveLength(2);
     expect(after?.profile.preferredStudyEnd).toBe('15:00');
