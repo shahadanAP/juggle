@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CUTOFFS } from '../../../logic/gradePlan';
 import type { Course, Deliverable, GradeEntry } from '../../../types';
-import { finalNeed, finalNeedLine, finalNeedTile, leftLabel, upcomingExamNeed } from '../finalNeed';
+import { finalNeed, finalNeedLine, leftLabel, needShort } from '../finalNeed';
 
 const item = (id: string, weightPct: number, extra: Partial<Deliverable> = {}): Deliverable => ({
   id,
@@ -124,25 +124,16 @@ describe('finalNeed', () => {
   });
 });
 
-describe('upcomingExamNeed (Home tile)', () => {
-  const tz = 'America/Edmonton';
-  const g = marks(['a1', 80], ['mid', 80]);
-
-  it('shows the final when it is within 21 days', () => {
-    const found = upcomingExamNeed([base()], g, () => DEFAULT_CUTOFFS, '2026-11-25', tz);
-    expect(found?.line).toBe('FNCE 341 final: you need 92.5% for an A');
-  });
-
-  it('stays quiet when the exam is further out, already marked, or the course has no marks', () => {
-    expect(upcomingExamNeed([base()], g, () => DEFAULT_CUTOFFS, '2026-11-01', tz)).toBeNull();
-    expect(upcomingExamNeed([base()], [...g, { deliverableId: 'final', scorePct: 70 }], () => DEFAULT_CUTOFFS, '2026-11-25', tz)).toBeNull();
-    expect(upcomingExamNeed([base()], [], () => DEFAULT_CUTOFFS, '2026-11-25', tz)).toBeNull();
-  });
-
-  it('words a secured or out-of-reach target calmly', () => {
+describe('needShort (under an exam on Home)', () => {
+  it('says what the exam needs, or that the target is secured or out of reach', () => {
+    expect(needShort(finalNeed(base(), marks(['a1', 80], ['mid', 80]), DEFAULT_CUTOFFS))).toBe('Need 92.5% for an A');
+    expect(needShort(finalNeed(base(), marks(['a1', 80]), DEFAULT_CUTOFFS))).toBe('Need 87.2% on average for an A');
     const safe = course([item('a1', 45), item('mid', 45), { ...final, weightPct: 10 }]);
-    expect(finalNeedTile(safe, final, finalNeed(safe, marks(['a1', 100], ['mid', 100]), DEFAULT_CUTOFFS))).toBe('FNCE 341 final: your A is already secured');
-    const c = base();
-    expect(finalNeedTile(c, final, finalNeed(c, marks(['a1', 50], ['mid', 60]), DEFAULT_CUTOFFS))).toBe('FNCE 341 final: an A is out of reach, a C needs 80%');
+    expect(needShort(finalNeed(safe, marks(['a1', 100], ['mid', 100]), DEFAULT_CUTOFFS))).toBe('Your A is secured');
+    expect(needShort(finalNeed(base(), marks(['a1', 50], ['mid', 60]), DEFAULT_CUTOFFS))).toBe('A is out of reach; C needs 80%');
+  });
+
+  it('stays quiet with no marks in', () => {
+    expect(needShort(finalNeed(base(), [], DEFAULT_CUTOFFS))).toBeNull();
   });
 });

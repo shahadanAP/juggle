@@ -1,4 +1,5 @@
 import { NavLinks } from '../components/nav/NavLinks';
+import { GROUP_ORDER } from '../lib/nav';
 import { openSearch, shortcutLabel } from '../components/nav/CommandPalette';
 import { Icon, PageHeader } from '../components/ui';
 
@@ -25,7 +26,7 @@ export function More() {
         }
       />
       <div className="max-w-2xl">
-        <NavLinks variant="menu" indicatorId="more-indicator" />
+        <NavLinks variant="menu" groups={[...GROUP_ORDER, 'account']} indicatorId="more-indicator" />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ApplicationAnswer, FollowUpAsk } from '../../logic';
-import { Banner, Button } from '../ui';
+import { Banner, Button, Icon } from '../ui';
 
 /**
  * A calm, batched ask about applications whose deadline passed while still "Researching" — the one
@@ -45,5 +45,26 @@ export function FollowUpCard({ asks, onAnswer, onDismiss }: { asks: FollowUpAsk[
         </Button>
       </div>
     </Banner>
+  );
+}
+
+/**
+ * Home keeps the ask to one quiet line until the student chooses to answer: a deadline that passed
+ * is worth a question, not the top of the page.
+ */
+export function FollowUpRow({ asks, onAnswer, onDismiss }: { asks: FollowUpAsk[]; onAnswer: (id: string, answer: ApplicationAnswer) => void; onDismiss: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (asks.length === 0) return null;
+  if (open) return <FollowUpCard asks={asks} onAnswer={onAnswer} onDismiss={onDismiss} />;
+  return (
+    <div className="flex min-h-12 items-center gap-3 rounded-card border border-line bg-paper-raised px-4 py-2 shadow-card">
+      <Icon name="briefcase" size={18} className="shrink-0 text-ink-muted" />
+      <p className="min-w-0 flex-1 text-sm text-ink">
+        {asks.length === 1 ? 'An application deadline passed. Did you send it?' : `${asks.length} application deadlines passed. Did you send them?`}
+      </p>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        Answer
+      </Button>
+    </div>
   );
 }

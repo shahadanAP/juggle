@@ -11,13 +11,13 @@ import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
 import { DueSummary } from './DueSummary';
-import { ExamNeedTile } from './ExamNeedTile';
-import { FollowUpCard } from './FollowUpCard';
+import { FollowUpRow } from './FollowUpCard';
 import { NextDays } from './NextDays';
 import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
 import {
   answerCounts,
+  dueWithin,
   itemsOn,
   missedCheckins,
 } from './todayModel';
@@ -109,6 +109,9 @@ function TodayView({ state }: { state: UserState }) {
 
 
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
+  // When nothing is due today, the hero leads with the next deadline; the list below starts after it.
+  const ahead = dueWithin(input, today, 28);
+  const heroKey = ahead.some((d) => d.daysLeft === 0) ? undefined : ahead.find((d) => d.daysLeft > 0)?.key;
   // A brand-new plan: one clear first step instead of near-empty cards.
   const noCourses = input.courses.length === 0;
   async function tryDemo() {
@@ -124,12 +127,6 @@ function TodayView({ state }: { state: UserState }) {
         </h1>
         <NextUp item={next} now={now} tz={tz} courses={input.courses} />
       </div>
-      <ExamNeedTile input={input} today={today} tz={tz} />
-      {!ended ? (
-        <ButtonLink to="/shift-check" variant="secondary" size="sm" icon={<Icon name="briefcase" size={16} />}>
-          Asked to work a shift?
-        </ButtonLink>
-      ) : null}
 
       {noCourses ? (
         <EmptyState
@@ -160,7 +157,7 @@ function TodayView({ state }: { state: UserState }) {
           </Banner>
         ) : null}
 
-        {followUps.length > 0 ? <FollowUpCard asks={followUps} onAnswer={answerFollowUp} onDismiss={settleFollowUp} /> : null}
+        {followUps.length > 0 ? <FollowUpRow asks={followUps} onAnswer={answerFollowUp} onDismiss={settleFollowUp} /> : null}
 
         {canCheckIn ? <CheckInPrompt titles={ready.map((b) => b.title)} again={checkedIn} onStart={() => openForm()} /> : null}
 
@@ -230,7 +227,7 @@ function TodayView({ state }: { state: UserState }) {
 
       {noCourses ? null : (
         <div className="calm">
-          <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} />
+          <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} skipKey={heroKey} />
         </div>
       )}
       <WeeksStrip input={input} schedule={schedule} />

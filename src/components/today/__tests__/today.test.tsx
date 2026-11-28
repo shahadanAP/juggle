@@ -86,8 +86,10 @@ describe('Today card', () => {
     const due = screen.getByRole('region', { name: 'Nothing due today' });
     expect(due).toHaveTextContent('FNCE 341 · Midterm');
     expect(due).toHaveTextContent('Tomorrow');
-    expect(screen.getByRole('button', { name: 'Wednesday, Oct 21: 1 due, with an exam' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Thursday, Oct 22: nothing due' })).toBeDisabled();
+    // The list below starts after the deadline the summary already names.
+    const after = screen.getByRole('region', { name: 'After that' });
+    expect(after).toHaveTextContent('Nothing else due in the next two weeks.');
+    expect(after).not.toHaveTextContent('Midterm');
     // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
@@ -285,7 +287,11 @@ describe('Home', () => {
     const input = testInput();
     input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-18T18:00:00Z', hours: 2.5, stage: 'researching' }];
     renderWithPlan(<TodayCard />, input, plan());
-    expect(await screen.findByText('Did you send this application?')).toBeInTheDocument();
+    // One quiet line until the student chooses to answer.
+    expect(await screen.findByText('An application deadline passed. Did you send it?')).toBeInTheDocument();
+    expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(screen.getByText('Did you send this application?')).toBeInTheDocument();
     expect(screen.getByText(/Acme/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Yes, I sent it' }));
     await waitFor(() => expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument());
@@ -297,6 +303,26 @@ describe('Home', () => {
     input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-20T18:00:00Z', hours: 2.5, stage: 'researching' }];
     renderWithPlan(<TodayCard />, input, plan());
     await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
-    expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument();
+    expect(screen.queryByText(/deadline passed/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Home: coming up', () => {
+  it('lists the deadlines after the next one, and says what an exam needs', async () => {
+    vi.setSystemTime(new Date('2026-10-20T14:00:00Z'));
+    const input = testInput();
+    input.courses[0].targetBand = 'B';
+    input.courses[0].deliverables = [
+      { id: 'q1', courseId: 'c1', title: 'Quiz 1', type: 'quiz', due: '2026-10-01T00:00:00Z', weightPct: 20, status: 'scheduled' },
+      { id: 'a1', courseId: 'c1', title: 'Case 2', type: 'case_report', due: '2026-10-22T00:00:00Z', weightPct: 30, status: 'scheduled' },
+      { id: 'm1', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-28T00:00:00Z', weightPct: 50, status: 'scheduled' },
+    ];
+    input.grades = [{ deliverableId: 'q1', scorePct: 80 }];
+    renderWithPlan(<TodayCard />, input, plan());
+    const after = await screen.findByRole('region', { name: 'After that' });
+    expect(screen.getByRole('region', { name: 'Nothing due today' })).toHaveTextContent('Case 2');
+    expect(after).not.toHaveTextContent('Case 2');
+    // 16 of 20 in; B (75) needs (75 − 16) / 80 = 73.75 → 73.8% on average across what's left.
+    expect(within(after).getByRole('button', { name: /FNCE 341 · Midterm/ })).toHaveTextContent('Need 73.8% on average for a B');
   });
 });
