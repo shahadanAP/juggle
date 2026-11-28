@@ -19,7 +19,7 @@ describe('ActivityTray', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
   });
 
-  it('the duration stepper moves in 15-minute steps, clamped to 15 min-4 h', () => {
+  it('the duration stepper moves in 15-minute steps, with no upper limit', () => {
     const onAdd = vi.fn();
     render(<ActivityTray drafts={[]} onAdd={onAdd} onRemove={() => {}} onDrag={() => {}} onDragEnd={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText('Read Chapter 4'), { target: { value: 'X' } });

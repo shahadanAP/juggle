@@ -11,10 +11,10 @@ export interface ActivityDraft {
 
 const STEP_MIN = 15;
 const MIN_MIN = 15;
-const MAX_MIN = 240;
 
 /** A duration, set by tapping +/- in 15-minute steps rather than typing a number — easier to get
- * right than fiddly free-text time entry, and the only control this needs (a small, known range). */
+ * right than fiddly free-text time entry. No upper limit: a student knows better than a ceiling
+ * would what counts as one activity. */
 function DurationStepper({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-control border border-line-strong bg-paper-raised px-2 py-1">
@@ -31,9 +31,8 @@ function DurationStepper({ minutes, onChange }: { minutes: number; onChange: (mi
       <button
         type="button"
         aria-label="15 minutes more"
-        disabled={minutes >= MAX_MIN}
-        onClick={() => onChange(Math.min(MAX_MIN, minutes + STEP_MIN))}
-        className="grid size-9 shrink-0 place-items-center rounded-control text-ink-soft hover:bg-paper-sunk disabled:opacity-30"
+        onClick={() => onChange(minutes + STEP_MIN)}
+        className="grid size-9 shrink-0 place-items-center rounded-control text-ink-soft hover:bg-paper-sunk"
       >
         <Icon name="plus" size={14} />
       </button>
