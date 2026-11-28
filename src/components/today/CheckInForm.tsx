@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODateTime, PlanBlock } from '../../types';
+import { AnswerButtons, type Answer } from '../flow/AnswerButtons';
+import { QuestionCard } from '../flow/QuestionCard';
 import { Button, ErrorState, Icon } from '../ui';
-import { ChoiceRow, type ChoiceRowProps } from './ChoiceRow';
 import type { CheckInAnswer } from './todayModel';
 
-const OPTIONS: ChoiceRowProps<CheckInAnswer>['options'] = [
-  { value: 'done', label: 'Done', icon: 'check-circle', tone: 'ok' },
-  { value: 'partly', label: 'Partly', icon: 'tight', tone: 'tight' },
-  { value: 'not_done', label: 'Not done', icon: 'refresh', tone: 'neutral' },
+const OPTIONS: Answer<CheckInAnswer>[] = [
+  { value: 'done', label: 'Done', icon: 'check' },
+  { value: 'partly', label: 'Partly', icon: 'tight' },
+  { value: 'not_done', label: 'Not done', icon: 'refresh' },
 ];
+const END = 'end';
 
 export interface CheckInFormProps {
   blocks: PlanBlock[];
@@ -22,67 +24,99 @@ export interface CheckInFormProps {
   onCancel: () => void;
 }
 
-/** The 30-second check-in. Blocks still ahead can be left blank and checked in later. */
+/** The 30-second check-in, one block at a time. A block still ahead can be left for later. */
 export function CheckInForm({ blocks, tz, now, initial, error, onSave, onCancel }: CheckInFormProps) {
   const [answers, setAnswers] = useState<Record<string, CheckInAnswer>>(() => ({ ...initial }));
-  const [tried, setTried] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const [at, setAt] = useState(() => (blocks.find((b) => !initial?.[b.id]) ?? blocks[0])?.id ?? END);
+  const [empty, setEmpty] = useState(false);
 
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
-
+  const index = blocks.findIndex((b) => b.id === at);
+  const block = blocks[index];
   const ahead = (b: PlanBlock) => Date.parse(b.start) > Date.parse(now);
-  const missing = blocks.filter((b) => !answers[b.id] && !ahead(b));
   const answered = blocks.filter((b) => answers[b.id]);
+  const go = (id: string) => {
+    setAt(id);
+    setEmpty(false);
+  };
+  const after = (i: number) => blocks[i + 1]?.id ?? END;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (missing.length > 0 || answered.length === 0) {
-      setTried(true);
-      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
-      return;
-    }
+    // A block that is over still needs its answer, wherever the student jumped from.
+    const missing = blocks.find((b) => !answers[b.id] && !ahead(b));
+    if (missing) return go(missing.id);
+    if (answered.length === 0) return setEmpty(true);
     onSave(Object.fromEntries(answered.map((b) => [b.id, answers[b.id]])));
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate aria-labelledby="checkin-title" className="mt-5 rounded-card border border-brand-100 bg-brand-50/50 p-4 sm:p-5">
-      <h3 ref={heading} id="checkin-title" tabIndex={-1} className="font-display text-xl font-bold tracking-[-0.01em] text-ink focus:outline-none">
-        How did today go?
-      </h3>
-      <p className="mt-1 text-sm text-ink-soft">Unfinished work gets new time later, so there&apos;s no wrong answer. Blocks still ahead can be left blank.</p>
-      {error ? <ErrorState title="Your check-in wasn't saved" message={error} className="mt-3" /> : null}
-      <div className="mt-4 space-y-5">
-        {blocks.map((b) => (
-          <ChoiceRow
-            key={b.id}
-            legend={
-              <>
-                <span className="font-semibold">{b.title}</span>{' '}
-                <span className="nums text-ink-soft">{formatTimeRange(b.start, b.end, tz)}</span>
-                {ahead(b) ? <span className="text-ink-muted"> · still ahead</span> : null}
-              </>
-            }
-            options={OPTIONS}
-            value={answers[b.id]}
-            error={tried && !answers[b.id] && (!ahead(b) || answered.length === 0) ? 'Choose one.' : undefined}
-            onChange={(v) => setAnswers((a) => ({ ...a, [b.id]: v }))}
-          />
-        ))}
-      </div>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button type="submit" size="sm" icon={<Icon name="check" size={16} />}>
-          Save check-in
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => setAnswers(Object.fromEntries(blocks.map((b) => [b.id, 'done' as const])))}
+    <form onSubmit={submit} noValidate aria-label="Check in" className="mt-5 space-y-3">
+      {block ? (
+        <QuestionCard
+          focusFirst
+          step={block.id}
+          done={index}
+          total={blocks.length}
+          kicker="How did it go?"
+          question={block.title}
+          detail={`${formatTimeRange(block.start, block.end, tz)}${ahead(block) ? ' · still ahead' : ''}`}
+          onBack={index > 0 ? () => go(blocks[index - 1].id) : undefined}
+          onSkip={ahead(block) || answers[block.id] ? () => go(after(index)) : undefined}
+          skipLabel={answers[block.id] ? 'Next' : 'Not yet'}
+          extra={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAnswers(Object.fromEntries(blocks.map((b) => [b.id, 'done' as const])));
+                go(END);
+              }}
+            >
+              Mark all done
+            </Button>
+          }
         >
-          Mark all done
-        </Button>
+          <AnswerButtons
+            label={`${block.title}, ${formatTimeRange(block.start, block.end, tz)}`}
+            options={OPTIONS}
+            value={answers[block.id]}
+            onAnswer={(value) => {
+              setAnswers((a) => ({ ...a, [block.id]: value }));
+              go(after(index));
+            }}
+          />
+        </QuestionCard>
+      ) : (
+        <QuestionCard
+          focusFirst
+          step={END}
+          done={blocks.length}
+          total={blocks.length}
+          kicker={`${answered.length} of ${blocks.length} answered`}
+          question="Save your check-in?"
+          detail="Unfinished work gets new time later."
+          onBack={() => go(blocks[blocks.length - 1].id)}
+        >
+          <dl className="grid grid-cols-3 gap-2">
+            {OPTIONS.map((o) => (
+              <div key={o.value} className="flex flex-col-reverse rounded-card bg-paper-sunk py-2">
+                <dt className="text-xs text-ink-muted">{o.label}</dt>
+                <dd className="nums font-display text-3xl font-extrabold text-ink">{answered.filter((b) => answers[b.id] === o.value).length}</dd>
+              </div>
+            ))}
+          </dl>
+          {empty ? (
+            <p role="alert" className="mt-3 text-sm font-medium text-over">
+              Answer at least one block.
+            </p>
+          ) : null}
+          <Button type="submit" className="mt-4" icon={<Icon name="check" size={16} />}>
+            Save check-in
+          </Button>
+        </QuestionCard>
+      )}
+      {error ? <ErrorState title="Your check-in wasn't saved" message={error} /> : null}
+      <div className="text-center">
         <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
