@@ -11,11 +11,11 @@ import { Banner, Button, ButtonLink, Icon, PageHeader, type IconName } from '../
 
 type Billing = 'yearly' | 'monthly';
 
-const PILOT_TEXT = 'The pilot is free: Pro features are unlocked.';
+const PILOT_TEXT = 'Everything in Pro is free during the pilot.';
 
-// On the pen-blue Pro card, the main action takes the highlighter (blue on blue would vanish) and
-// keyboard focus shows in yellow so it stays visible.
-const HIGHLIGHT_BUTTON = 'bg-highlight! text-ink! shadow-card! hover:bg-highlight-soft! active:bg-highlight!';
+// On the pen-blue Pro card, the main action is white (blue on blue would vanish) and keyboard focus
+// shows in yellow so it stays visible.
+const HIGHLIGHT_BUTTON = 'bg-white! text-brand-800! shadow-card! hover:bg-brand-50! active:bg-brand-100!';
 const ON_BLUE_FOCUS = 'focus-visible:outline-highlight!';
 
 /**
@@ -66,14 +66,14 @@ export function PricingScreen() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Pricing"
-        icon="star"
-        lead="Juggle is free during the pilot. Tapping Upgrade tells us Pro is worth building."
+        kicker="Plans"
+        title="Free during the pilot"
+        lead="Telling us you'd pay for Pro shows us it's worth building. Nothing is charged."
       />
       <CheckoutReturn />
       {/* The three plans arrive one after another; Pro, the one we're asking about, is in pen blue. */}
       <div className="grid items-start gap-4 md:grid-cols-3">
-        <Reveal className="h-full">
+        <Reveal className="md:h-full">
           <PlanCard
             name="Free"
             icon="heart"
@@ -86,11 +86,11 @@ export function PricingScreen() {
             ]}
           />
         </Reveal>
-        <Reveal className="h-full" delay={80}>
+        <Reveal className="md:h-full" delay={80}>
           {/* Remounts per account, so a message or choice never carries over. */}
           <ProCard key={`${mode}:${user?.id ?? ''}`} />
         </Reveal>
-        <Reveal className="h-full" delay={160}>
+        <Reveal className="md:h-full" delay={160}>
           <PlanCard
             name="Career centre"
             icon="users"
@@ -107,7 +107,7 @@ export function PricingScreen() {
           />
         </Reveal>
       </div>
-      <p className="max-w-prose text-sm text-ink-muted">
+      <p className="mt-6 max-w-prose text-sm text-ink-muted">
         Prices are the plan for after the pilot. Payments run in test mode only: no real card is charged.
       </p>
     </div>
@@ -143,7 +143,7 @@ function PlanCard({
 }) {
   return (
     <section
-      className={`flex h-full flex-col rounded-card p-5 sm:p-6 ${
+      className={`flex flex-col rounded-card p-5 sm:p-6 md:h-full ${
         featured
           ? 'on-brand bg-brand-700 text-white shadow-float'
           : 'border border-line bg-paper-raised shadow-card'
@@ -261,25 +261,27 @@ function ProCard() {
                     {PILOT_TEXT}
                   </Banner>
                 ) : null}
-                <Button
-                  fullWidth
-                  variant={intent ? 'secondary' : 'primary'}
-                  className={`${ON_BLUE_FOCUS} ${intent ? '' : HIGHLIGHT_BUTTON}`}
-                  onClick={upgrade}
-                  loading={busy !== null}
-                  loadingText="One moment…"
-                >
-                  {intent ? 'Upgrade again' : 'Upgrade to Pro'}
-                </Button>
+                {!intent || error ? (
+                  <Button
+                    fullWidth
+                    variant={intent ? 'secondary' : 'primary'}
+                    className={`${ON_BLUE_FOCUS} ${intent ? '' : HIGHLIGHT_BUTTON}`}
+                    onClick={upgrade}
+                    loading={busy !== null}
+                    loadingText="One moment…"
+                  >
+                    {intent ? 'Try again' : "Tell us you'd pay for Pro"}
+                  </Button>
+                ) : null}
               </>
             )
           ) : mode === 'demo' ? (
             <p className="text-sm text-brand-100">Upgrading is off in the demo, and nothing is recorded. {PILOT_TEXT}</p>
           ) : (
             <>
-              <p className="text-sm text-brand-100">Sign in to upgrade. {PILOT_TEXT}</p>
+              <p className="text-sm text-brand-100">{PILOT_TEXT} Sign in to tell us you&apos;d pay for it later.</p>
               <ButtonLink to="/" fullWidth className={`${ON_BLUE_FOCUS} ${HIGHLIGHT_BUTTON}`}>
-                Sign in to upgrade
+                Sign in
               </ButtonLink>
             </>
           )}
