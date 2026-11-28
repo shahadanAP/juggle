@@ -15,9 +15,6 @@ export function tierOf(taskId: string): Tier {
 
 export const isFlexible = (taskId: string) => tierOf(taskId) > 1;
 
-/** Flexible work that misses its week may use this many further days. */
-export const CATCH_UP_DAYS = 7;
-
 /** The cost of one hour of each compromise: suggestions that cost less come first. */
 export const COST = {
   extraStudy: 1, // study above the daily limit
