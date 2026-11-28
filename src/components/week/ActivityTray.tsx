@@ -51,9 +51,12 @@ function DraftChip({ draft, onDrag, onDragEnd }: { draft: ActivityDraft; onDrag:
       dragElastic={0}
       dragMomentum={false}
       dragSnapToOrigin
+      dragTransition={{ bounceStiffness: 500, bounceDamping: 40 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+      whileDrag={{ scale: 1.05, boxShadow: '0 12px 28px rgb(15 16 19 / 0.22)' }}
       onDrag={(_event, info) => onDrag(draft.id, info)}
       onDragEnd={(_event, info) => onDragEnd(draft.id, info)}
-      className="cursor-grab touch-none rounded-card border border-dashed border-brand-600/60 bg-brand-50 px-3 py-2 active:cursor-grabbing"
+      className="cursor-grab touch-none rounded-card border border-dashed border-brand-600/60 bg-brand-50 px-3 py-2 select-none active:cursor-grabbing"
     >
       <p className="truncate text-sm font-bold text-ink">{draft.title}</p>
       <p className="nums text-xs text-ink-soft">{formatHours(draft.minutes / 60)} · drag onto a day</p>

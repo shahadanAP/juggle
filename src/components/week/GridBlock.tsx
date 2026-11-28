@@ -8,6 +8,7 @@ import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
 import { CATEGORY, categoryOf } from './category';
 import { dayAtX } from './dragTarget';
+import { DropGhost } from './DropGhost';
 import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
 import type { WeekItem } from './weekModel';
@@ -73,7 +74,15 @@ const SNAP_MIN = 15;
 
 export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
-  const [dragState, setDragState] = useState<{ deltaMinutes: number; date: ISODate; ok: boolean; reason?: string } | null>(null);
+  const [dragState, setDragState] = useState<{
+    deltaMinutes: number;
+    date: ISODate;
+    ok: boolean;
+    reason?: string;
+    x: number;
+    y: number;
+    shadow?: { left: number; width: number; top: number; height: number };
+  } | null>(null);
   // True only while a real drag (not a plain click) is in progress or just finished: the click
   // handlers below check this so a small drag-then-release never also opens the details sheet.
   const dragHappened = useRef(false);
@@ -90,20 +99,10 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   // protected item, a multi-item run, or anything already marked done.
   const soleBlock = run.items.length === 1 && first.kind === 'block' ? first.block : undefined;
   const draggable = drag && soleBlock && !soleBlock.done && soleBlock.kind !== 'buffer' ? drag : undefined;
+  // The drag-state time now lives in the floating DropGhost tooltip, not the block's own label.
   const tags = [
     moved ? <span key="moved" className="rounded-[4px] bg-brand-700 px-1 text-white">Moved</span> : null,
     added ? <span key="new" className="rounded-[4px] bg-brand-700 px-1 text-white">New</span> : null,
-    dragState ? (
-      <span key="drag" className={`rounded-[4px] px-1 text-white ${dragState.ok ? 'bg-brand-700' : 'bg-over'}`}>
-        {dragState.ok
-          ? `${dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate() ? `${DateTime.fromISO(dragState.date).toFormat('ccc')} ` : ''}${formatTimeRange(
-              shiftIso(first.start, dragState.deltaMinutes, dragState.date, tz),
-              shiftIso(first.end, dragState.deltaMinutes, dragState.date, tz),
-              tz,
-            )}`
-          : (dragState.reason ?? "Can't drop here")}
-      </span>
-    ) : null,
   ].filter(Boolean);
   const style: CSSProperties = {
     // A clear band of white between boxes that follow each other.
@@ -125,6 +124,17 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     return DateTime.fromISO(first.start, { zone: tz }).toISODate() as ISODate;
   }
 
+  /** The target day column's own rect, and where this block's box would sit within it — the actual
+   * drop-target shadow, in viewport coordinates, portal-rendered regardless of which column it's in. */
+  function shadowRect(date: ISODate, deltaMinutes: number): { left: number; width: number; top: number; height: number } | undefined {
+    const col = document.querySelector<HTMLElement>(`[data-date="${date}"]`);
+    const body = col?.querySelector<HTMLElement>('[data-grid-body]');
+    if (!body) return undefined;
+    const rect = body.getBoundingClientRect();
+    const deltaPx = (deltaMinutes / 60) * hourPx;
+    return { left: rect.left, width: rect.width, top: rect.top + top * hourPx + deltaPx, height: px };
+  }
+
   function onPan(event: unknown, info: PanInfo) {
     if (!draggable) return;
     dragHappened.current = true;
@@ -132,7 +142,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
     const date = dayUnderPointer(event);
     const check = draggable.check(deltaMinutes, date);
-    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason });
+    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason, x: info.point.x, y: info.point.y, shadow: shadowRect(date, deltaMinutes) });
   }
 
   function onPanEnd() {
@@ -146,12 +156,15 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
 
   return (
     <motion.li
-      className="absolute touch-none"
+      className="absolute touch-none select-none"
       style={style}
       drag={draggable ? true : false}
       dragElastic={0}
       dragMomentum={false}
       dragSnapToOrigin
+      dragTransition={{ bounceStiffness: 500, bounceDamping: 40 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+      whileDrag={{ scale: 1.035, boxShadow: '0 12px 28px rgb(15 16 19 / 0.22)' }}
       onDrag={onPan}
       onDragEnd={onPanEnd}
       onMouseEnter={() => setPeeking(true)}
@@ -222,6 +235,19 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         })}
       </div>
       {peeking && peek ? <BlockPeek run={run} tz={tz} movedFrom={moved} side={peek} up={top + height / 2 > hours * 0.65} /> : null}
+      {dragState ? (
+        <DropGhost
+          x={dragState.x}
+          y={dragState.y}
+          tz={tz}
+          ok={dragState.ok}
+          reason={dragState.reason}
+          label={dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate() ? `Moving to ${DateTime.fromISO(dragState.date).toFormat('ccc LLL d')}` : 'Moving'}
+          start={shiftIso(first.start, dragState.deltaMinutes, dragState.date, tz)}
+          end={shiftIso(first.end, dragState.deltaMinutes, dragState.date, tz)}
+          shadow={dragState.shadow}
+        />
+      ) : null}
     </motion.li>
   );
 }

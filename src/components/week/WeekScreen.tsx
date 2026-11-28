@@ -15,6 +15,7 @@ const NAV_BUTTON = 'grid min-w-11 place-items-center text-ink-soft transition-co
 import { ActivityTray, type ActivityDraft } from './ActivityTray';
 import { hasForm } from './changeForms';
 import { dayAtX, hoursAtY } from './dragTarget';
+import { DropGhost } from './DropGhost';
 import { hourRange } from './gridModel';
 import { RebalanceCard } from './RebalanceCard';
 import { MakeRoom } from './room/MakeRoom';
@@ -96,7 +97,16 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // Quick ad-hoc activities created in the tray but not yet placed on the grid (title + duration
   // only; not saved anywhere until dragged onto a day, same as the plan said up front).
   const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
-  const [draftDrop, setDraftDrop] = useState<{ id: string; ok: boolean; reason?: string } | null>(null);
+  const [draftDrop, setDraftDrop] = useState<{
+    id: string;
+    ok: boolean;
+    reason?: string;
+    x: number;
+    y: number;
+    start?: ISODateTime;
+    end?: ISODateTime;
+    shadow?: { left: number; width: number; top: number; height: number };
+  } | null>(null);
   // The plan as it was before the last suggestion was applied, for Undo.
   const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
@@ -196,13 +206,37 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     return { start, end };
   }
 
+  /** The target day column's own rect and where the draft's box would sit within it, for the
+   * drop-target shadow — mirrors GridBlock's own shadowRect, for a drag coming from outside the grid. */
+  function draftShadowRect(date: ISODate, startMinuteOfDay: number, minutes: number): { left: number; width: number; top: number; height: number } | undefined {
+    const col = document.querySelector<HTMLElement>(`[data-date="${date}"]`);
+    const body = col?.querySelector<HTMLElement>('[data-grid-body]');
+    if (!body) return undefined;
+    const rect = body.getBoundingClientRect();
+    const [first, last] = hourRange(days, tz);
+    const hourPx = rect.height / (last - first);
+    return { left: rect.left, width: rect.width, top: rect.top + (startMinuteOfDay / 60) * hourPx, height: Math.max((minutes / 60) * hourPx, 14) };
+  }
+
   function onDraftDrag(id: string, info: PanInfo) {
     const draft = drafts.find((d) => d.id === id);
     if (!draft) return;
+    const date = dayAtX(info.point.x);
     const target = draftTarget(draft, info.point.x, info.point.y);
-    if (!target) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day' });
+    if (!target || !date) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day', x: info.point.x, y: info.point.y });
     const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
-    setDraftDrop({ id, ok: check.ok, reason: check.ok ? undefined : check.reason });
+    const [first] = hourRange(days, tz);
+    const startMinuteOfDay = DateTime.fromISO(target.start, { zone: tz }).diff(DateTime.fromISO(date, { zone: tz }).set({ hour: first }), 'minutes').minutes;
+    setDraftDrop({
+      id,
+      ok: check.ok,
+      reason: check.ok ? undefined : check.reason,
+      x: info.point.x,
+      y: info.point.y,
+      start: target.start,
+      end: target.end,
+      shadow: draftShadowRect(date, startMinuteOfDay, draft.minutes),
+    });
   }
 
   function onDraftDragEnd(id: string, info: PanInfo) {
@@ -407,6 +441,20 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           <ActivityTray drafts={drafts} onAdd={addDraft} onRemove={removeDraft} onDrag={onDraftDrag} onDragEnd={onDraftDragEnd} />
         ) : null}
       </div>
+
+      {draftDrop ? (
+        <DropGhost
+          x={draftDrop.x}
+          y={draftDrop.y}
+          tz={tz}
+          ok={draftDrop.ok}
+          reason={draftDrop.reason}
+          label={drafts.find((d) => d.id === draftDrop.id)?.title}
+          start={draftDrop.start ?? nowIso()}
+          end={draftDrop.end ?? nowIso()}
+          shadow={draftDrop.shadow}
+        />
+      ) : null}
 
       {roomOpen ? (
         <MakeRoom
