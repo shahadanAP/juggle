@@ -18,6 +18,7 @@ export interface DayRules {
   recoveryAfterH: number; // outings with more committed hours than this earn a rest afterwards
   recoveryMinPerH: number; // minutes of rest for each hour beyond that
   recoveryMaxMin: number;
+  minHomeMin: number; // stay out unless going home would give at least this long there
   wakeUpMin: number; // getting ready after waking
   windDownMin: number; // no study just before sleep
   mealPortion: number; // the part of living time that is meals; the rest is chores
@@ -32,6 +33,7 @@ export const DEFAULT_RULES: DayRules = {
   recoveryAfterH: 4,
   recoveryMinPerH: 10,
   recoveryMaxMin: 60,
+  minHomeMin: 60,
   wakeUpMin: 30,
   windDownMin: 30,
   mealPortion: 0.6,

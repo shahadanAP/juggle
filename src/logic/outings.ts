@@ -75,7 +75,7 @@ export function outingsIn(input: PlannerInput, week: ISODate, rules: DayRules): 
   const weekly = input.profile.commuteH * 60;
   const lengthFor = (trips: number) =>
     trips === 0 || weekly <= 0 ? 0 : Math.min(MAX_TRIP_MIN, Math.ceil(weekly / trips / TRIP_STEP_MIN) * TRIP_STEP_MIN);
-  const gapFor = (trip: number) => (2 * trip + 2 * rules.changeoverMin) * MIN_MS;
+  const gapFor = (trip: number) => (2 * trip + rules.minHomeMin) * MIN_MS;
   // Trip length and grouping depend on each other: start from a trip each way for every visit, then settle.
   let trip = lengthFor(2 * visits.length);
   trip = lengthFor(tripsIn(group(visits, gapFor(trip), zone)));
