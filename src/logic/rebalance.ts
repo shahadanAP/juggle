@@ -34,10 +34,7 @@ export function keptBlocks(input: PlannerInput, blocks: PlanBlock[], nowMs: numb
   return blocks.filter((b) => kept.has(b));
 }
 
-/**
- * Plans the next weeks again around what must stay: finished, pinned, started and far-off blocks.
- * Weekly reading and recruiting time that can't fit their week catch up the week after.
- */
+/** Plans the next weeks again around what must stay: finished, pinned, started and far-off blocks. */
 export function replan(input: PlannerInput, current: ScheduleResult, now: ISODateTime, method?: StudyRules): ScheduleResult {
   const nowMs = instantMs(now);
   const { blocks } = current;
@@ -48,7 +45,7 @@ export function replan(input: PlannerInput, current: ScheduleResult, now: ISODat
   const carried = carriedWork(input, { ...current, blocks: blocks.filter(isOld), unplaced: current.unplaced.filter(isOld) }, nowMs);
   const own = blocks.filter((b) => !isOld(b));
   const locked = [...keptBlocks(input, own, nowMs), ...carried.blocks];
-  const planned = buildSchedule(input, { from: now, locked, method, catchUp: true });
+  const planned = buildSchedule(input, { from: now, locked, method });
   return { ...planned, unplaced: [...planned.unplaced, ...carried.unplaced] };
 }
 

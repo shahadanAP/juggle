@@ -2,14 +2,15 @@
 // again with the changes, so its numbers are what the student would actually get. Only what the
 // student allows is tried: study limits within their flexibility, and protected time marked "Can move".
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult } from '../types/index.js';
-import type { StudyRules } from './methods.js';
+import { REAL_DAY, type StudyRules } from './methods.js';
+import { usefulUntil } from './catchUp.js';
 import { keptBlocks, replan } from './rebalance.js';
 import { newSlot } from './roomSlots.js';
 import { usesSlotOf, weekUse, type WeekUse } from './roomUse.js';
 import { flexibilityOf, roomOf, withRoom, type PlanChange } from './settings.js';
 import { schedulerTasks } from './tasks.js';
 import { addDays, clockHours, instantMs, localDateOf, mondayOf, roundH, toIso, zoneOf } from './time.js';
-import { CATCH_UP_DAYS, COST, isFlexible } from './weights.js';
+import { COST, isFlexible } from './weights.js';
 
 const MAX_WEEKS = 4;
 const round = roundH;
@@ -44,8 +45,12 @@ const missing = (s: ScheduleResult) => s.unplaced.reduce((sum, u) => sum + u.hou
 /** The weeks the missing work can still use, and when each week's pressing deadlines are over. */
 function crunchWeeks(input: PlannerInput, schedule: ScheduleResult, fromMs: number) {
   const zone = zoneOf(input);
-  const due = new Map(schedulerTasks(input).map((t) => [t.id, t.dueMs]));
-  const ends = schedule.unplaced.map((u) => (due.get(u.taskId) ?? fromMs) + (isFlexible(u.taskId) ? CATCH_UP_DAYS * 86_400_000 : 0));
+  const tasks = new Map(schedulerTasks(input).map((t) => [t.id, t]));
+  const due = new Map([...tasks.values()].map((t) => [t.id, t.dueMs]));
+  const ends = schedule.unplaced.map((u) => {
+    const task = tasks.get(u.taskId);
+    return task ? usefulUntil(input, task) : fromMs;
+  });
   const first = mondayOf(localDateOf(toIso(fromMs), zone));
   const last = mondayOf(localDateOf(toIso(Math.max(fromMs, ...ends)), zone));
   const weeks: ISODate[] = [];
@@ -145,7 +150,7 @@ function pick(tried: Tried[]): RoomPlan[] {
   return chosen.slice(0, 3).sort((a, b) => a.leftH - b.leftH || a.cost - b.cost);
 }
 
-export function makeRoom(input: PlannerInput, schedule: ScheduleResult, from: ISODateTime, method?: StudyRules): Room {
+export function makeRoom(input: PlannerInput, schedule: ScheduleResult, from: ISODateTime, method: StudyRules = REAL_DAY): Room {
   const leftH = round(missing(schedule));
   if (leftH <= 0) return { leftH: 0, plans: [] };
   const fromMs = instantMs(from);
