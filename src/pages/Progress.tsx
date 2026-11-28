@@ -4,6 +4,7 @@ import { SundayReviewLink } from '../components/review/SundayReviewLink';
 import { DueSoon } from '../components/today/DueSoon';
 import { useNow } from '../components/today/useNow';
 import { tzOf } from '../components/week/weekModel';
+import { EmptyState } from '../components/ui';
 import { toLocalDate } from '../lib/format';
 import type { UserState } from '../types';
 
@@ -18,10 +19,18 @@ function ProgressView({ state }: { state: UserState }) {
         <p className="meta relative text-brand-100">Progress</p>
         <h1 className="relative mt-0.5 pr-14 font-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-[28px]">How you&apos;re getting on</h1>
       </header>
-      <div className="calm space-y-4">
+      <div className="calm peer space-y-4">
         <SundayReviewLink />
         <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
         <DueSoon input={input} schedule={schedule} today={toLocalDate(now, tz)} now={now} tz={tz} />
+      </div>
+      {/* Each card above hides itself until it has something to say (before the term starts, none do). */}
+      <div className="hidden peer-empty:block">
+        <EmptyState
+          icon="chart"
+          title="Nothing to show yet"
+          description="Once your term is underway and you check in on your study blocks, how the weeks went and the deadlines coming up show here."
+        />
       </div>
     </div>
   );

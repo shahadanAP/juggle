@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
-import { formatHours, formatWeekRange, nowIso, todayIso } from '../../lib/format';
+import { formatHours, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
@@ -89,6 +89,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const today = todayIso(tz);
   const weeks = semesterWeeks(input);
   const current = defaultWeek(input, today);
+  // Before the term starts, the week that opens first is week 1, not this week.
+  const thisWeek = weekStartOf(today, tz);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">
           <p className="meta text-brand-700">
-            {weekStart === current ? 'This week · ' : ''}Week {weekNumber}
+            {weekStart === thisWeek ? 'This week · ' : ''}Week {weekNumber}
           </p>
           <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
         </div>
