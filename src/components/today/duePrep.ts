@@ -14,7 +14,7 @@ export interface DuePrep {
 const bare = (taskId: string) => taskId.replace(/^(carry:)+/, '').split('#')[0];
 
 export function duePrep(due: DueItem, input: PlannerInput, schedule: ScheduleResult | null, now: string): DuePrep {
-  const task = due.key.startsWith('a:') ? `app:${due.key.slice(2)}` : `prep:${due.key.slice(2)}`;
+  const task = due.key.startsWith('a:') || due.key.startsWith('b:') ? `app:${due.key.slice(2)}` : `prep:${due.key.slice(2)}`;
   const answers = Object.assign({}, ...input.checkins.map((c) => c.results)) as Record<string, string>;
   const prep = { done: 0, ahead: 0, total: 0 };
   for (const b of schedule?.blocks ?? []) {

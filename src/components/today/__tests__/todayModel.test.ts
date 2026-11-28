@@ -40,6 +40,19 @@ describe('days', () => {
     expect(dueOn(input, '2026-10-21').map((d) => d.title)).toEqual(['FNCE 341 Midterm', 'RBC application']);
     expect(dueOn(input, '2026-10-22')).toEqual([]);
   });
+
+  it('reminds on the day a student chose to apply by, before the deadline', () => {
+    const input = testInput();
+    input.courses[0].deliverables = [];
+    const app = { id: 'a1', company: 'RBC', role: 'Analyst', deadline: '2026-11-21T06:59:00Z', hours: 2, stage: 'researching' as const, applyBy: '2026-10-21' };
+    input.applications = [app, { ...app, id: 'a2', company: 'TD', stage: 'applied' }];
+    const due = dueOn(input, '2026-10-21');
+    expect(due.map((d) => [d.key, d.title])).toEqual([['b:a1', 'Apply to RBC']]);
+    expect(dueOn(input, '2026-10-22')).toEqual([]);
+    // On the deadline day itself the deadline is the reminder.
+    input.applications = [{ ...app, applyBy: '2026-11-20' }];
+    expect(dueOn(input, '2026-11-20').map((d) => d.key)).toEqual(['a:a1']);
+  });
 });
 
 describe('missedCheckins', () => {

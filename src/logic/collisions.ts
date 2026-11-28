@@ -4,11 +4,15 @@ import type { PlannerInput } from '../types/index.js';
 import type { SchedulerTask } from './tasks.js';
 import { instantAt, zoneOf } from './time.js';
 
-/** The time each task's work should end by: its deadline, or midnight before a crowded due day. */
-export function finishBy(input: PlannerInput, tasks: SchedulerTask[]): Map<string, number> {
+/**
+ * The time each task's work should end by: its deadline, an apply-by day that hasn't passed yet
+ * (`fromMs`), or midnight before a crowded due day.
+ */
+export function finishBy(input: PlannerInput, tasks: SchedulerTask[], fromMs = -Infinity): Map<string, number> {
   const byDay = new Map<string, SchedulerTask[]>();
   for (const t of tasks) if (t.isDeliverable) byDay.set(t.dueDate, [...(byDay.get(t.dueDate) ?? []), t]);
-  const ends = new Map(tasks.map((t) => [t.id, t.dueMs]));
+  // An apply-by day is an earlier aim; when there's no room before it, the deadline still applies.
+  const ends = new Map(tasks.map((t) => [t.id, Math.min(t.dueMs, t.targetMs !== undefined && t.targetMs > fromMs ? t.targetMs : Infinity)]));
   for (const [date, due] of byDay) {
     if (due.length < 2) continue;
     // The item due last that day keeps that day; the rest are front-loaded.

@@ -3,6 +3,8 @@ import { cutoffsFor, gradeOutlook, hasGoal, type Band, type Cutoffs } from '../.
 import type { Course, Deliverable, ISODate, PlannerInput } from '../../types';
 import { Button, Icon } from '../ui';
 import { awaitingMarks } from './awaiting';
+import { finalNeed } from './finalNeed';
+import { FinalNeedCard } from './FinalNeedCard';
 import { pct, pctNeeded } from './gradeText';
 import { ItemRow, MarkEditor } from './MarkRow';
 import { Summary } from './Summary';
@@ -146,6 +148,7 @@ export function CourseLedger({
           onCancel={changing ? () => setChanging(false) : undefined}
         />
       ) : null}
+      {goal && !changing && !whatIf ? <FinalNeedCard course={course} need={finalNeed(course, input.grades, cutoffs)} /> : null}
       {goal && (!changing || whatIf) ? (
         <Summary
           course={course}

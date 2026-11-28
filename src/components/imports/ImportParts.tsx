@@ -243,6 +243,7 @@ export function AddedPanel({
   onUndo,
   onAgain,
   againLabel,
+  extraLink,
 }: {
   title: string;
   summary: ReactNode;
@@ -253,6 +254,8 @@ export function AddedPanel({
   onUndo: () => void;
   onAgain: () => void;
   againLabel: string;
+  /** Another place to go next, e.g. back to Applications. */
+  extraLink?: { to: string; label: string };
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -270,6 +273,11 @@ export function AddedPanel({
       <DiffList lines={lines} unchanged={unchangedLine(change.after.input)} />
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink to="/week">See my week</ButtonLink>
+        {extraLink ? (
+          <ButtonLink to={extraLink.to} variant="secondary">
+            {extraLink.label}
+          </ButtonLink>
+        ) : null}
         <Button variant="secondary" onClick={onAgain}>
           {againLabel}
         </Button>

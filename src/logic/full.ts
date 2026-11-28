@@ -83,7 +83,7 @@ export function chunksToPlace(
   from: ISODateTime,
   carried: ReadonlySet<string>,
   chunkMin?: number,
-  ends: ReadonlyMap<string, number> = finishBy(input, tasks),
+  ends: ReadonlyMap<string, number> = finishBy(input, tasks, instantMs(from)),
 ): Chunk[] {
   const free = draft.grid.cells.filter((_, i) => !draft.grid.taken[i]);
   const kept = [...draft.blocks];
@@ -170,7 +170,7 @@ export function buildSchedule(
   const longBreak = realistic ? { maxMs: day.longRunH * 3_600_000, breakMs: day.longBreakMin * 60_000 } : undefined;
   const kept = new Set(draft.ids);
   const maxDayHours = dayLimit(input);
-  const ends = finishBy(input, tasks);
+  const ends = finishBy(input, tasks, fromMs);
   const rules = (spread: boolean, start: (t: SchedulerTask) => number, early = true, mix = false) => (t: SchedulerTask) => ({
     earliestMs: Math.max(fromMs, start(t)),
     dueMs: early ? (ends.get(t.id) ?? t.dueMs) : t.dueMs,

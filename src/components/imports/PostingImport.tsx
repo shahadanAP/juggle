@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { DateTime } from 'luxon';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { extractPosting } from '../../lib/api';
 import { formatDate, formatDateTime, formatHours, nowIso, toLocalDate, todayIso } from '../../lib/format';
@@ -14,6 +16,7 @@ import { AddedPanel, Choice, FailureBanner, FormError, ImportHeader, PendingChan
 import { normaliseWebUrl } from './links';
 import { taskHours } from './planChange';
 import {
+  APPLY_CHOICES,
   ROLLING_DAYS,
   applicationFromDraft,
   blankPosting,
@@ -29,6 +32,13 @@ import { useRead } from './useRead';
 
 type Source = 'paste' | 'url';
 const MAX_TEXT = 30_000;
+
+/** Route state: posting text pasted on the Applications page, read as soon as this screen opens. */
+export interface PostingRouteState {
+  postingText?: string;
+}
+
+const plusDays = (date: string, days: number) => DateTime.fromISO(date).plus({ days }).toISODate() ?? date;
 
 /** `/import/posting`: paste a posting or its link → check the form → added as an application and planned. */
 export function PostingImport({ state }: { state: UserState }) {
@@ -46,6 +56,12 @@ export function PostingImport({ state }: { state: UserState }) {
   const [draft, setDraft] = useState<PostingDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  /** Opened from the Applications page with pasted text (read once, then cleared from history). */
+  const sourceNow = source;
+  const textNow = text;
+  const [fromBoard] = useState(() => !!(location.state as PostingRouteState | null)?.postingText);
 
   const stage = plan.applied ? 'added' : draft ? 'confirm' : 'source';
   const lastStage = useRef(stage);
@@ -59,13 +75,26 @@ export function PostingImport({ state }: { state: UserState }) {
   function typeIn() {
     read.cancel();
     setNotice(null);
-    setDraft(blankPosting(source === 'url' ? (normaliseWebUrl(url) ?? '') : ''));
+    setDraft(blankPosting(source === 'url' ? (normaliseWebUrl(url) ?? '') : '', todayIso(tz)));
   }
 
-  async function readPosting() {
+  // Text pasted on the Applications page: show it here and read it straight away, once.
+  useEffect(() => {
+    const pasted = (location.state as PostingRouteState | null)?.postingText;
+    if (!pasted) return;
+    navigate(location.pathname, { replace: true, state: null });
+    setText(pasted);
+    void readPosting({ source: 'paste', text: pasted });
+    // Runs on arrival only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function readPosting(given?: { source: 'paste'; text: string }) {
     setFailure(null);
     setInputError(null);
-    const link = normaliseWebUrl(url);
+    const source: Source = given?.source ?? sourceNow;
+    const text = given?.text ?? textNow;
+    const link = given ? null : normaliseWebUrl(url);
     if (source === 'paste' && text.trim().length < 40) {
       setInputError('Paste the posting, including the company, role and deadline.');
       document.getElementById(`${ids}-text`)?.focus();
@@ -111,6 +140,7 @@ export function PostingImport({ state }: { state: UserState }) {
   if (plan.applied && draft) {
     const app = plan.applied.after.input.applications.find((a) => a.id === draft.id);
     const hours = taskHours(plan.applied.after.schedule, [`app:${draft.id}`]);
+    const applyBy = app?.applyBy;
     return (
       <div className="space-y-5">
         {header}
@@ -130,6 +160,7 @@ export function PostingImport({ state }: { state: UserState }) {
                   : 'No time is planned for it yet.'}
                 {hours.unplaced > 0 ? ` ${formatHours(hours.unplaced)} couldn't be placed. See the options on This week.` : ''}
               </p>
+              {applyBy ? <p>Aiming to apply by {formatDate(applyBy, tz)}. Juggle reminds you on Today when the day comes.</p> : null}
             </>
           }
           onUndo={() => {
@@ -137,6 +168,7 @@ export function PostingImport({ state }: { state: UserState }) {
             setNotice("Removed, and your plan is back to how it was. The details are still here if you need them.");
           }}
           againLabel="Add another posting"
+          extraLink={{ to: '/pipeline', label: fromBoard ? 'Back to applications' : 'See it on Applications' }}
           onAgain={() => {
             plan.reset();
             setDraft(null);
@@ -161,6 +193,7 @@ export function PostingImport({ state }: { state: UserState }) {
             key={draft.id}
             draft={draft}
             tz={tz}
+            today={todayIso(tz)}
             duplicate={sameApplication(input, draft.company, draft.role, draft.deadlineDate, tz)}
             busy={!!state.lastRebalance}
             error={plan.error}
@@ -275,6 +308,7 @@ export function PostingImport({ state }: { state: UserState }) {
 function PostingForm({
   draft,
   tz,
+  today,
   duplicate,
   busy,
   error,
@@ -284,6 +318,7 @@ function PostingForm({
 }: {
   draft: PostingDraft;
   tz: string;
+  today: string;
   duplicate: ApplicationTask | null;
   busy: boolean;
   error: string | null;
@@ -293,7 +328,7 @@ function PostingForm({
 }) {
   const [attempted, setAttempted] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const errors = attempted ? postingErrors(draft) : {};
+  const errors = attempted ? postingErrors(draft, today) : {};
   const set = (patch: Partial<PostingDraft>) => onChange({ ...draft, ...patch });
   const errorCount = Object.keys(errors).length;
   const past = isValidDate(draft.deadlineDate) && draft.deadlineDate < toLocalDate(nowIso(), tz);
@@ -308,7 +343,7 @@ function PostingForm({
           <ReaderNotes warnings={draft.warnings} />
           {draft.rolling ? (
             <Banner tone="info" title="No deadline found">
-              Juggle plans it {ROLLING_DAYS} days out, for {formatDate(draft.deadlineDate, tz)}. Change the date if you know it.
+              Rolling postings can fill early, so apply soon. Juggle keeps it in your plan until {formatDate(draft.deadlineDate, tz)}. Change the date if you know it.
             </Banner>
           ) : null}
           {duplicate ? (
@@ -348,6 +383,27 @@ function PostingForm({
             </p>
           ) : null}
           <p className="text-sm text-ink-muted">A tailored application usually takes about 2.5 h.</p>
+          <ApplyByPicker draft={draft} today={today} tz={tz} error={errors.applyBy} onChange={(applyBy) => set({ applyBy })} />
+          <div>
+            <label htmlFor={`${draft.id}-summary`} className="block text-sm font-medium text-ink">
+              What the job is (optional)
+            </label>
+            <textarea
+              id={`${draft.id}-summary`}
+              rows={3}
+              maxLength={600}
+              value={draft.summary}
+              placeholder="e.g. Summer 2027 analyst role in Calgary, 16 weeks."
+              onChange={(e) => set({ summary: e.target.value })}
+              className={`${controlClass(false)} mt-1.5 py-2.5`}
+            />
+          </div>
+          <CellInput
+            label="What to send (optional)"
+            value={draft.materials}
+            placeholder="e.g. Resume, cover letter, transcript"
+            onChange={(e) => set({ materials: e.target.value })}
+          />
           {error ? (
             <Banner tone="error" title="Your plan hasn't changed">
               {error}
@@ -359,7 +415,7 @@ function PostingForm({
               icon={<Icon name="check" size={18} />}
               onClick={() => {
                 setAttempted(true);
-                if (Object.keys(postingErrors(draft)).length > 0) focusFirstInvalid(root.current);
+                if (Object.keys(postingErrors(draft, today)).length > 0) focusFirstInvalid(root.current);
                 else onConfirm();
               }}
             >
@@ -373,5 +429,59 @@ function PostingForm({
         </div>
       </Card>
     </div>
+  );
+}
+
+/** "When do you want to apply?": quick picks plus a date. The plan aims for that day; the deadline stays the limit. */
+function ApplyByPicker({
+  draft,
+  today,
+  tz,
+  error,
+  onChange,
+}: {
+  draft: PostingDraft;
+  today: string;
+  tz: string;
+  error?: string;
+  onChange: (applyBy: string) => void;
+}) {
+  const deadline = isValidDate(draft.deadlineDate) ? draft.deadlineDate : '';
+  const picks = APPLY_CHOICES.map((c) => ({ ...c, date: plusDays(today, c.days) })).filter((c) => !deadline || c.date <= deadline);
+  return (
+    <fieldset className="space-y-3 rounded-control border border-line p-3">
+      <legend className="px-1 text-sm font-semibold text-ink">When do you want to apply?</legend>
+      <p className="text-sm text-ink-soft">
+        Many postings fill before the deadline. Juggle plans the work before the day you pick and reminds you on it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {picks.map((c) => (
+          <Button
+            key={c.days}
+            size="sm"
+            variant={draft.applyBy === c.date ? 'primary' : 'secondary'}
+            aria-pressed={draft.applyBy === c.date}
+            onClick={() => onChange(c.date)}
+          >
+            {c.label}
+          </Button>
+        ))}
+        <Button size="sm" variant={draft.applyBy ? 'ghost' : 'primary'} aria-pressed={!draft.applyBy} onClick={() => onChange('')}>
+          Any time before the deadline
+        </Button>
+      </div>
+      <CellInput
+        label="Apply by"
+        type="date"
+        min={today}
+        max={deadline || undefined}
+        value={draft.applyBy}
+        onChange={(e) => onChange(e.target.value)}
+        error={error}
+      />
+      {draft.applyBy && isValidDate(draft.applyBy) && !error ? (
+        <p className="text-sm text-ink-soft">Juggle aims to have it ready by the end of {formatDate(draft.applyBy, tz)}.</p>
+      ) : null}
+    </fieldset>
   );
 }

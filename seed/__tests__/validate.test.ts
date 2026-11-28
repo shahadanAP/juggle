@@ -116,6 +116,9 @@ const application = z.strictObject({
   notes: z.string().optional(),
   submittedAt: isoDateTime.nullable().optional(),
   source: z.enum(['manual', 'paste', 'url', 'playbook', 'pack']).optional(),
+  applyBy: isoDate.optional(),
+  summary: z.string().optional(),
+  materials: z.array(z.string().min(1)).optional(),
 });
 
 const oneOffEvent = z.strictObject({

@@ -208,6 +208,10 @@ export interface ExtractedPosting {
   deadline: ISODateTime | null; // null = rolling; Juggle plans it 21 days out
   hours: number; // default 2.5
   warnings: string[];
+  /** One or two sentences on what the job is ('' when unclear). Missing from older servers. */
+  summary?: string;
+  /** What to send, e.g. ["Resume", "Cover letter"]. */
+  materials?: string[];
 }
 
 /** POST /api/ai/posting: pasted posting text, or `{ url }` for best-effort URL mode. */

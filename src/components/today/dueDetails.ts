@@ -50,13 +50,16 @@ const bare = (taskId: string) => taskId.replace(/^(carry:)+/, '').split('#')[0];
 
 export function dueDetail(due: DueItem, input: PlannerInput, schedule: ScheduleResult | null, now: string): DueDetail {
   const [kind, id] = [due.key.slice(0, 1), due.key.slice(2)];
-  const taskId = kind === 'a' ? `app:${id}` : `prep:${id}`;
+  const isApp = kind === 'a' || kind === 'b'; // b = the day the student chose to apply by
+  const taskId = isApp ? `app:${id}` : `prep:${id}`;
   const blocks = (schedule?.blocks ?? []).filter((b) => bare(b.taskId) === taskId && !b.done && Date.parse(b.end) > Date.parse(now));
   const plannedHours = blocks.reduce((sum, b) => sum + hoursBetween(b.start, b.end), 0);
   const base = { due, blocks, plannedHours, exam: false };
-  if (kind === 'a') {
+  if (isApp) {
     const application = input.applications.find((a) => a.id === id);
-    return { ...base, title: application ? applicationName(application) : due.title, typeLabel: 'Application', group: 'applications', icon: 'briefcase', application };
+    const typeLabel = kind === 'b' ? 'Your apply-by day' : 'Application';
+    const title = kind === 'b' ? due.title : application ? applicationName(application) : due.title;
+    return { ...base, title, typeLabel, group: 'applications', icon: 'briefcase', application };
   }
   const course = input.courses.find((c) => c.deliverables.some((d) => d.id === id));
   const item = course?.deliverables.find((d) => d.id === id);

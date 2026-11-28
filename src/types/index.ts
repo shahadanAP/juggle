@@ -109,6 +109,12 @@ export interface ApplicationTask {
   notes?: string;
   submittedAt?: ISODateTime | null;
   source?: 'manual' | 'paste' | 'url' | 'playbook' | 'pack';
+  /** Local day the student wants to apply by. The plan aims for it; the deadline stays the limit. */
+  applyBy?: ISODate;
+  /** One or two sentences on what the job is, from the posting. */
+  summary?: string;
+  /** What to send, e.g. ["Resume", "Cover letter"]. */
+  materials?: string[];
 }
 
 export type PipelineStage = 'researching' | 'applied' | 'interview' | 'offer' | 'rejected';

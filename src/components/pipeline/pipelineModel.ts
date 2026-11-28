@@ -103,6 +103,8 @@ export interface AppForm {
   deadline: ISODate;
   hours: string;
   appliedOn: ISODate;
+  /** The day the student wants to apply by ('' = any time before the deadline). */
+  applyBy: ISODate;
   url: string;
   notes: string;
 }
@@ -118,6 +120,7 @@ export function blankForm(today: ISODate): AppForm {
     deadline: DateTime.fromISO(today).plus({ days: 21 }).toISODate() ?? today,
     hours: String(DEFAULT_HOURS),
     appliedOn: '',
+    applyBy: DateTime.fromISO(today).plus({ days: 2 }).toISODate() ?? today,
     url: '',
     notes: '',
   };
@@ -131,6 +134,7 @@ export function formFromApp(app: ApplicationTask, tz: string): AppForm {
     deadline: app.deadline ? toLocalDate(app.deadline, tz) : '',
     hours: String(app.hours),
     appliedOn: app.submittedAt ? toLocalDate(app.submittedAt, tz) : '',
+    applyBy: app.applyBy ?? '',
     url: app.url ?? '',
     notes: app.notes ?? '',
   };
@@ -146,6 +150,12 @@ export function validateForm(form: AppForm, today: ISODate, existing: Applicatio
   if (form.stage === 'researching') {
     const h = Number(form.hours);
     if (form.hours.trim() === '' || !Number.isFinite(h) || h < 0.5 || h > 40) e.hours = 'Enter between 0.5 and 40 hours.';
+    if (form.applyBy) {
+      const unchanged = existing?.applyBy === form.applyBy;
+      if (!isDate(form.applyBy)) e.applyBy = 'Choose a day, or clear it.';
+      else if (!unchanged && form.applyBy < today) e.applyBy = 'Choose today or a later day.';
+      else if (isDate(form.deadline) && form.applyBy > form.deadline) e.applyBy = 'Choose a day on or before the deadline.';
+    }
   } else if (form.appliedOn) {
     if (!isDate(form.appliedOn)) e.appliedOn = 'Choose a date.';
     else if (form.appliedOn > today) e.appliedOn = "This date hasn't happened yet.";
@@ -180,6 +190,10 @@ export function appFromForm(form: AppForm, existing: ApplicationTask | null, id:
   else delete app.url;
   if (form.notes.trim()) app.notes = form.notes.trim();
   else delete app.notes;
+  if (form.stage === 'researching') {
+    if (form.applyBy) app.applyBy = form.applyBy;
+    else delete app.applyBy;
+  }
   if (form.stage !== app.stage) app = moveApplication(app, form.stage, now);
   if (form.stage !== 'researching' && form.appliedOn) {
     const same = app.submittedAt && toLocalDate(app.submittedAt, tz) === form.appliedOn;
