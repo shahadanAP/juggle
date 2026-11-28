@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -157,6 +157,20 @@ describe('Grades', () => {
     press(/^Final exam, /);
     enter('90');
     expect(screen.getByText(/Your marks total/).textContent).toContain('Your marks total 68%, which is below your B.');
+  });
+
+  it('leads with what the final needs, for each letter', async () => {
+    renderPage(<Grades />, '/grades', input());
+    await screen.findByText('2 marks to add');
+    expect(screen.getByText(/^Enter your marks so far to see what/)).toBeInTheDocument();
+    press('Add marks');
+    enter('80');
+    enter('70');
+    // 16 + 21 = 37 of 50 graded; B needs (75 - 37) / 50 = 76%.
+    const card = screen.getByRole('region', { name: 'What CODE needs on the final'.replace('CODE', course.code) });
+    expect(card).toHaveTextContent(`To get a B in ${course.code} you need 76% on the final (50% of your grade).`);
+    const rows = within(card).getAllByRole('row').map((r) => r.textContent);
+    expect(rows).toEqual(['LetterFromOn the final', 'A85%96%', 'Byour target75%76%', 'C65%56%']);
   });
 
   it('moves on to the next course with marks waiting', async () => {

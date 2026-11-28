@@ -10,6 +10,7 @@ import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
 import { DueSummary } from './DueSummary';
+import { ExamNeedTile } from './ExamNeedTile';
 import { FollowUpCard } from './FollowUpCard';
 import { NextDays } from './NextDays';
 import { NextUp } from './NextUp';
@@ -123,6 +124,7 @@ function TodayView({ state }: { state: UserState }) {
       <div className="calm">
         <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} />
       </div>
+      <ExamNeedTile input={input} today={today} tz={tz} />
 
       {/* Each section is its own card, so they read apart. */}
       <div className="calm space-y-4 empty:hidden">
