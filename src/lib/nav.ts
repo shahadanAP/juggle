@@ -128,6 +128,14 @@ export const DESTINATIONS: Destination[] = [
     tabLabel: 'Apps',
   },
   {
+    to: '/courses',
+    label: 'Courses',
+    hint: 'Which course is doing well, which needs the most work, and everything due for it',
+    icon: 'chart',
+    group: 'progress',
+    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
+  },
+  {
     to: '/grades',
     label: 'Grades',
     hint: 'Your marks, and what each course still needs',

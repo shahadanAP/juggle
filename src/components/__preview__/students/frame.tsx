@@ -7,6 +7,7 @@ import '../../../index.css';
 import { AppProvider, useApp } from '../../../lib/appState';
 import { buildPlanSchedule } from '../../../lib/engine';
 import { nowIso } from '../../../lib/format';
+import { Courses } from '../../../pages/Courses';
 import { Grades } from '../../../pages/Grades';
 import { Home } from '../../../pages/Home';
 import { ImportHub } from '../../../pages/ImportHub';
@@ -74,6 +75,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/retro" element={<Retro />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/grades" element={<Grades />} />
+            <Route path="/courses" element={<Courses />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/more" element={<More />} />
             <Route path="/privacy" element={<Privacy />} />
