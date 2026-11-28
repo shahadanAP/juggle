@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DateTime } from 'luxon';
-import { formatHours, formatTime } from '../../lib/format';
+import { formatHours } from '../../lib/format';
 import type { DueDetail } from './dueDetails';
 import { Countdown } from './Countdown';
 import { dayWord } from './dueGroups';
