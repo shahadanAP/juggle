@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { DateTime } from 'luxon';
 import { Link } from 'react-router-dom';
-import { formatHours } from '../../lib/format';
+import { DEFAULT_TIMEZONE, formatHours, todayIso, weekStartOf } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
 import { ButtonLink, Icon } from '../ui';
@@ -37,7 +37,10 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   if (all.length === 0) return null;
   const weeks = all.slice(0, SHOWN);
   const unplaced = unplacedHours(schedule);
-  const head = weekHeadline(all);
+  // Before the term starts, the first week shown is weeks away: only this week is "Now".
+  const tz = input.profile.timezone || DEFAULT_TIMEZONE;
+  const current = weekStartOf(todayIso(tz), tz);
+  const head = weekHeadline(all, current);
   const overCap = weeks.some((w) => w.overWorkCap);
   return (
     <section
@@ -69,16 +72,17 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
       </div>
 
       <ol className="grid gap-1.5 px-3 pt-4 sm:gap-4 sm:px-6" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
-        {weeks.map((w, i) => {
+        {weeks.map((w) => {
           const s = shown(w);
           const pct = Math.min(1, w.load / BAR_MAX) * 100;
-          const label = i === 0 ? 'Now' : day(w.weekStart);
-          const word = i === 0 ? 'This week' : `Week of ${day(w.weekStart)}`;
+          const now = w.weekStart === current;
+          const label = now ? 'Now' : day(w.weekStart);
+          const word = now ? 'This week' : `Week of ${day(w.weekStart)}`;
           const hot = s.status === 'red' || w.overWorkCap;
           return (
             <li key={w.weekStart} className="min-w-0">
               <Link
-                to={i === 0 ? '/week' : `/week?week=${w.weekStart}`}
+                to={now ? '/week' : `/week?week=${w.weekStart}`}
                 aria-label={`${word}, ${s.word.toLowerCase()}, ${Math.round(w.load * 100)}% of free time, open`}
                 className="group block rounded-control py-1 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
               >
@@ -87,7 +91,7 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
                   <span className={`absolute inset-x-0 bottom-0 rounded-[8px] transition-[height,filter] duration-500 group-hover:brightness-95 ${BAR[s.status]}`} style={{ height: `${Math.max(pct, 5)}%` }} />
                   <span className="absolute inset-x-0 border-t-2 border-dashed border-ink/50" style={{ bottom: `${100 / BAR_MAX}%` }} />
                 </span>
-                <span aria-hidden="true" className={`mt-1.5 block truncate text-center text-xs font-bold ${i === 0 ? 'text-brand-800' : 'text-ink'}`}>{label}</span>
+                <span aria-hidden="true" className={`mt-1.5 block truncate text-center text-xs font-bold ${now ? 'text-brand-800' : 'text-ink'}`}>{label}</span>
                 <span aria-hidden="true" className={`block truncate text-center text-[11px] leading-tight font-semibold ${hot ? 'text-over' : 'text-ink-muted'}`}>
                   <span className="sm:hidden">{SHORT[s.word] ?? s.word}</span>
                   <span className="hidden sm:inline">{s.word}</span>
