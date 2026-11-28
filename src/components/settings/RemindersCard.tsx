@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { alarmCalendar, leadWords } from '../../logic/alarms';
+import { alarmCalendar } from '../../logic/alarms';
 import { useApp } from '../../lib/appState';
 import { todayIso } from '../../lib/format';
 import { AnswerButtons } from '../flow/AnswerButtons';
@@ -47,10 +47,14 @@ export function RemindersCard() {
       description="Get an alert before classes, study sessions and deadlines."
     >
       <div className="space-y-5">
-        <AnswerButtons label="Before a class" options={EARLY} value={leads.classMin as 10 | 30 | 60} onAnswer={(classMin) => change({ ...prefs, leads: { ...leads, classMin } })} />
-        <p className="-mt-3 text-sm text-ink-muted">Classes: {leadWords(leads.classMin)} before.</p>
-        <AnswerButtons label="Before a study session" options={EARLY} value={leads.studyMin as 10 | 30 | 60} onAnswer={(studyMin) => change({ ...prefs, leads: { ...leads, studyMin } })} />
-        <p className="-mt-3 text-sm text-ink-muted">Study sessions: {leadWords(leads.studyMin)} before.</p>
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-ink">Before classes</legend>
+          <AnswerButtons compact label="Before a class" options={EARLY} value={leads.classMin as 10 | 30 | 60} onAnswer={(classMin) => change({ ...prefs, leads: { ...leads, classMin } })} />
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-ink">Before study sessions</legend>
+          <AnswerButtons compact label="Before a study session" options={EARLY} value={leads.studyMin as 10 | 30 | 60} onAnswer={(studyMin) => change({ ...prefs, leads: { ...leads, studyMin } })} />
+        </fieldset>
         <div>
           <Toggle label="A day before a deadline" checked={dayBefore} onChange={(v) => setDue(v, hourBefore)} />
           <Toggle label="An hour before a deadline" checked={hourBefore} onChange={(v) => setDue(dayBefore, v)} />
