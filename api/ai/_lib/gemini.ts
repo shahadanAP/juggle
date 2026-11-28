@@ -11,6 +11,13 @@ import { MESSAGES } from './messages.js';
  */
 export const DEFAULT_MODEL = 'gemini-3.5-flash';
 
+/**
+ * Tried in order when the current model says its quota is used up (429). The free tier counts
+ * quota per model and allows gemini-3.5-flash only 20 requests a day, so one busy demo would
+ * otherwise stop every reader. Both answered the same test in about 1 s.
+ */
+export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
 /** Wait before the single retry on a 429 or 5xx. */
 export const RETRY_DELAY_MS = 2_000;
 
@@ -25,8 +32,40 @@ export function getGemini(): GoogleGenAI {
   return client;
 }
 
-export function modelId(): string {
-  return process.env.GEMINI_MODEL || DEFAULT_MODEL;
+/** How long a model that ran out of quota is skipped before we try it again. */
+export const QUOTA_REST_MS = 10 * 60_000;
+
+/** Model id → time (ms) until which it is skipped, for this server instance. */
+const restingUntil = new Map<string, number>();
+
+function modelChain(): string[] {
+  const first = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  return [first, ...FALLBACK_MODELS.filter((m) => m !== first)];
+}
+
+/** The first model in the chain that isn't resting; the last one if they all are. */
+export function modelId(now: number = Date.now()): string {
+  const chain = modelChain();
+  return chain.find((m) => (restingUntil.get(m) ?? 0) <= now) ?? chain[chain.length - 1];
+}
+
+/**
+ * A 429 means the current model's quota (per minute or per day) is used up. Rest that model and
+ * return true when another one is left to try, so the caller can retry straight away.
+ */
+export function switchModelIfQuota(err: unknown, now: number = Date.now()): boolean {
+  if ((err as { status?: unknown } | null)?.status !== 429) return false;
+  const current = modelId(now);
+  const chain = modelChain();
+  if (current === chain[chain.length - 1]) return false;
+  restingUntil.set(current, now + QUOTA_REST_MS);
+  logError('gemini', new Error(`quota used up on ${current}; switching to ${modelId(now)}`));
+  return true;
+}
+
+/** Test-only: every model available again. */
+export function __resetModelsForTests(): void {
+  restingUntil.clear();
 }
 
 let thinkingAccepted = true;
@@ -138,14 +177,16 @@ function parseJson(text: string | undefined): unknown {
 
 /**
  * Calls `fn`; on a 429 or 5xx waits 2 s and tries once more (unless `signal` has aborted). If the
- * model turns down the thinking setting, tries again at once without it. `fn` must build its
- * request each time it runs, so the retry picks up the change.
+ * model turns down the thinking setting, tries again at once without it; on a 429 with a fallback
+ * model left, tries again at once on that model. `fn` must build its request each time it runs
+ * (calling `modelId()` and `thinkingConfig()`), so the retry picks up the change.
  */
 export async function withRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
     return await fn();
   } catch (err) {
     if (!signal?.aborted && dropThinkingIfRejected(err)) return withRetry(fn, signal);
+    if (!signal?.aborted && switchModelIfQuota(err)) return withRetry(fn, signal);
     if (!isRetryable(err) || signal?.aborted) throw err;
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     if (signal?.aborted) throw err;
