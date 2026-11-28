@@ -37,7 +37,7 @@ export function ChoiceCard({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-display text-base font-extrabold text-ink">
           {title}
-          {badge ? <span className="rounded-full bg-highlight px-2 py-0.5 text-[11px] font-bold text-ink">{badge}</span> : null}
+          {badge ? <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-800">{badge}</span> : null}
         </span>
         {description ? <span className="mt-0.5 block text-sm text-ink-soft">{description}</span> : null}
       </span>
