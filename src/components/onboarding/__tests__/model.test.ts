@@ -30,7 +30,8 @@ import {
   weightsTotal,
 } from '../model';
 import { outlineProgress, pdfProblem, syllabusFailure, worthRetrying, type OutlineJob } from '../outlineQueue';
-import type { ExtractedSyllabus } from '../../../types';
+import type { ExtractedSyllabus, PlannerInput } from '../../../types';
+import { cutoffsFor, hasGoal } from '../../../logic/gradePlan';
 
 const TZ = 'America/Edmonton';
 
@@ -179,6 +180,14 @@ describe('draft', () => {
     expect(input.shiftPatterns).toEqual([]);
     expect(input.applications[0]).toMatchObject({ deadline: '2026-10-16T05:59:00Z', hours: 2.5, stage: 'researching', source: 'manual' });
     expect(input.applications[0].url).toBeUndefined();
+  });
+
+  it('keeps the grade each course is aiming for, so Grades shows it as the target', () => {
+    const d = createDraft();
+    d.courses = [{ id: 'enti-333', code: 'ENTI 333', targetBand: 'A' } as PlannerInput['courses'][number]];
+    const input = draftToInput(d);
+    expect(hasGoal(input, 'enti-333')).toBe(true);
+    expect(cutoffsFor(input, 'enti-333')).toEqual({ A: 85, B: 75, C: 65 });
   });
 
   it('ignores a corrupt saved draft', () => {

@@ -5,6 +5,7 @@
 import { DateTime } from 'luxon';
 import { defaultProfile, emptyPlannerInput, type Issue } from '../../lib/engine';
 import { courseFromExtraction, slugify } from '../../lib/fromExtraction';
+import { DEFAULT_CUTOFFS, withGoal } from '../../logic/gradePlan';
 import { DEFAULT_TIMEZONE, localToUtcIso } from '../../lib/format';
 import type {
   ApplicationTask,
@@ -563,7 +564,7 @@ export function addApplicationRows(rows: ApplicationRow[], apps: ApplicationTask
 export function draftToInput(draft: Draft): PlannerInput {
   const base = emptyPlannerInput({ start: draft.term.start, end: draft.term.end, breakWeeks: draft.term.breakWeeks.filter(isValidDate) });
   const tz = draft.profile.timezone || DEFAULT_TIMEZONE;
-  return {
+  const input: PlannerInput = {
     ...base,
     profile: { ...base.profile, ...draft.profile },
     goals: draft.goals.map((g, i) => ({ ...g, title: g.title.trim(), target: g.target.trim(), priority: Math.min(i + 1, 4) as Goal['priority'] })),
@@ -572,6 +573,9 @@ export function draftToInput(draft: Draft): PlannerInput {
     protectedBlocks: draft.protectedBlocks.map((b) => ({ ...b, label: b.label.trim() })),
     applications: draft.applications.map((a) => toApplication(a, tz)),
   };
+  // Each course's confirm table asks "Grade you're aiming for", so Grades starts with that target
+  // set (at the usual cut-offs) instead of "No target".
+  return draft.courses.reduce((acc, c) => withGoal(acc, c.id, { ...DEFAULT_CUTOFFS }), input);
 }
 
 /** Checks the screens make themselves (same `field` paths as validateInput). */
