@@ -9,7 +9,7 @@ import { Banner, Button, ButtonLink, Card, ErrorState, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CoursesStep } from './CoursesStep';
 import { GoalsStep } from './GoalsStep';
-import { placeIssues, sortBySeverity, type Issue } from './issues';
+import { STEP_PARTS, issuePart, placeIssues, sortBySeverity, type Issue } from './issues';
 import { LifeStep } from './LifeStep';
 import {
   STEP_COUNT,
@@ -91,6 +91,8 @@ export function OnboardingWizard() {
   const [revealed, setRevealed] = useState<boolean[]>(() => Array(STEP_COUNT).fill(false));
   const [blockedNotice, setBlockedNotice] = useState(false);
   const [build, setBuild] = useState<BuildState>({ status: 'idle' });
+  /** The screen within the step. Not saved: a refresh opens the step at its start. */
+  const [part, setPart] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
   // Saving once up front tells us whether this browser keeps the draft at all.
   const [storageOk] = useState(() => saveDraft(initial.draft));
@@ -99,7 +101,7 @@ export function OnboardingWizard() {
   const heading = useRef<HTMLHeadingElement>(null);
   const stepBody = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLDivElement>(null);
-  const lastStep = useRef(draft.step);
+  const lastStep = useRef(draft.step * 10);
   // The redirect after the celebration; cancelled if the user leaves the page first.
   const redirect = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -125,13 +127,14 @@ export function OnboardingWizard() {
     if (!finished.current) saveDraft(draft);
   }, [draft]);
 
-  // Move focus to the new step's heading (not on first load).
+  // Move focus to the new screen's heading (not on first load).
   useEffect(() => {
-    if (lastStep.current === step) return;
-    lastStep.current = step;
+    const at = step * 10 + part;
+    if (lastStep.current === at) return;
+    lastStep.current = at;
     heading.current?.focus();
     if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0 });
-  }, [step]);
+  }, [step, part]);
 
   const update = (fn: (d: Draft) => Draft) => {
     setDraft(fn);
@@ -146,9 +149,15 @@ export function OnboardingWizard() {
     return key;
   });
 
-  function goTo(target: number) {
+  /** The screens of a step that hold something to fix. */
+  const partsToFix = (s: number) => placed.byStep[s].filter((i) => i.severity === 'error').map((i) => issuePart(i.field));
+
+  function goTo(target: number, at?: number) {
     if (target < 0 || target >= STEP_COUNT) return;
     setBlockedNotice(false);
+    // A step with a marked problem opens on it.
+    const wrong = revealed[target] ? partsToFix(target) : [];
+    setPart(at ?? (wrong.length > 0 ? Math.min(...wrong) : 0));
     setDraft((d) => ({ ...d, step: target, visited: Math.max(d.visited, target) }));
   }
 
@@ -158,21 +167,37 @@ export function OnboardingWizard() {
 
   function focusFirstProblem() {
     setTimeout(() => {
-      const el = stepBody.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      const el = stepBody.current?.querySelector<HTMLElement>('[data-part]:not([hidden]) [aria-invalid="true"], :not([data-part]) > [aria-invalid="true"]') ?? stepBody.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (el) el.focus();
       else document.getElementById('step-blocked')?.focus();
     }, 0);
   }
 
+  function block(at: number) {
+    reveal([step]);
+    setPart(at);
+    setBlockedNotice(true);
+    focusFirstProblem();
+  }
+
   function next() {
-    if (stepErrors[step] > 0) {
-      reveal([step]);
-      setBlockedNotice(true);
-      focusFirstProblem();
-      return;
+    const wrong = partsToFix(step);
+    if (wrong.includes(part)) return block(part);
+    if (part < STEP_PARTS[step] - 1) {
+      setBlockedNotice(false);
+      return setPart(part + 1);
     }
+    if (wrong.length > 0) return block(Math.min(...wrong));
     void track('step_completed', { step: STEP_NAMES[step].toLowerCase(), index: step + 1 });
-    goTo(step + 1);
+    goTo(step + 1, 0);
+  }
+
+  function back() {
+    if (part > 0) {
+      setBlockedNotice(false);
+      return setPart(part - 1);
+    }
+    goTo(step - 1, STEP_PARTS[step - 1] - 1);
   }
 
   function buildPlan() {
@@ -218,6 +243,7 @@ export function OnboardingWizard() {
     const fresh = createDraft();
     lastStep.current = fresh.step;
     setDraft(fresh);
+    setPart(0);
     setRevealed(Array(STEP_COUNT).fill(false));
     setBlockedNotice(false);
     setBuild({ status: 'idle' });
@@ -226,17 +252,20 @@ export function OnboardingWizard() {
   }
 
   const Step = STEPS[step].component;
-  const isLast = step === STEP_COUNT - 1;
+  const parts = STEP_PARTS[step];
+  const lastPart = part >= parts - 1;
+  const isLast = step === STEP_COUNT - 1 && lastPart;
+  const errorsHere = partsToFix(step).filter((p) => p === part).length;
   const stepsWithErrors = stepErrors.map((n, i) => ({ n, i })).filter((x) => x.n > 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {mode === 'demo' ? (
         <Banner tone="info" title="You're in the demo">
           Building your own plan closes Priya&apos;s demo. Nothing from her semester is copied into yours.
         </Banner>
       ) : null}
-      {mode === 'anonymous' ? (
+      {mode === 'anonymous' && step === 0 && part === 0 ? (
         <Banner
           tone="info"
           title="Sign in to keep this plan"
@@ -333,16 +362,18 @@ export function OnboardingWizard() {
       ) : null}
 
       <section aria-labelledby="step-title" key={step}>
-        <div className="flex items-center gap-3">
-          <Icon name={stepLook(step).icon} size={24} className="shrink-0 text-brand-700" />
-          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-[28px] leading-tight font-extrabold tracking-[-0.025em] text-ink focus:outline-none">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <Icon name={stepLook(step).icon} size={20} className="shrink-0 text-brand-700" />
+          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-xl leading-tight font-extrabold tracking-[-0.025em] text-ink focus:outline-none">
             {STEPS[step].title}
           </h2>
+          {/* A split step says only where you are; each screen has its own heading. */}
+          {parts > 1 ? <p className="nums text-sm text-ink-muted">{`Part ${part + 1} of ${parts}`}</p> : null}
         </div>
-        <p className="mt-2 mb-6 text-ink-soft">{STEPS[step].lead}</p>
+        {parts > 1 ? <div className="h-3" /> : <p className="mt-1 mb-4 text-sm text-ink-soft">{STEPS[step].lead}</p>}
         <div ref={stepBody}>
           <OutlineQueueContext.Provider value={outlines}>
-            <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} />
+            <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} part={part} />
           </OutlineQueueContext.Provider>
         </div>
       </section>
@@ -351,16 +382,16 @@ export function OnboardingWizard() {
         <ErrorState title="Juggle couldn't build your plan" message={build.message} onRetry={buildPlan} />
       ) : null}
 
-      {blockedNotice && stepErrors[step] > 0 ? (
+      {blockedNotice && errorsHere > 0 ? (
         <p id="step-blocked" tabIndex={-1} role="alert" className="flex items-start gap-1.5 text-sm font-medium text-over focus:outline-none">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-          <span>Fix the {stepErrors[step] === 1 ? 'item' : `${stepErrors[step]} items`} marked above to continue.</span>
+          <span>Fix the {errorsHere === 1 ? 'item' : `${errorsHere} items`} marked above to continue.</span>
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-        {step > 0 ? (
-          <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={() => goTo(step - 1)}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+        {step > 0 || part > 0 ? (
+          <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={back}>
             Back
           </Button>
         ) : (
@@ -387,9 +418,9 @@ export function OnboardingWizard() {
             </span>
           </div>
         ) : (
-          <Button onClick={next} aria-label={`Next: ${STEP_NAMES[step + 1]}`}>
+          <Button onClick={next} aria-label={lastPart ? `Next: ${STEP_NAMES[step + 1]}` : 'Next'}>
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              Next: {STEP_NAMES[step + 1]}
+              {lastPart ? `Next: ${STEP_NAMES[step + 1]}` : 'Next'}
               <Icon name="arrow-right" size={18} />
             </span>
           </Button>
