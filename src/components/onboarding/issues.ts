@@ -109,3 +109,15 @@ export function placeIssues(issues: Issue[], draft: Draft, steps: number): Place
   }
   return { byStep, unplaced };
 }
+
+/** How many screens each step is split into, one thing at a time. */
+export const STEP_PARTS = [3, 1, 1, 4, 1];
+
+/** Which of its step's screens shows this field. */
+export function issuePart(field: string): number {
+  if (field === 'goals') return 1;
+  if (field.startsWith('goals[') || field.startsWith('protectedBlocks')) return 2;
+  if (field.startsWith('profile.preferredStudy')) return 1;
+  if (field.startsWith('profile.intlWorkCap')) return 3;
+  return 0;
+}
