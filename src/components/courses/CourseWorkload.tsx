@@ -19,10 +19,8 @@ function Card({ row, rank, most }: { row: CourseWork; rank: number; most: number
           {rank}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-lg leading-tight font-extrabold text-ink">
-            {course.code}
-            {rank === 1 && row.score > 0 ? <span className="ml-2 rounded-full bg-highlight-soft px-2 py-0.5 align-middle text-xs font-bold text-ink">Needs the most work</span> : null}
-          </h3>
+          <h3 className="font-display text-lg leading-tight font-extrabold text-ink">{course.code}</h3>
+          {rank === 1 && row.score > 0 ? <p className="mt-1 inline-block rounded-full bg-highlight-soft px-2 py-0.5 text-xs font-bold text-ink">Needs the most work</p> : null}
           <p className="truncate text-sm text-ink-muted">{course.name}</p>
         </div>
         <div className="shrink-0 text-right">
