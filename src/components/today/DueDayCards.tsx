@@ -26,7 +26,7 @@ export function DueDayCards({ details, tz, onOpen }: { details: DueDetail[]; tz:
               <span className="mt-2 line-clamp-2 font-display text-base leading-snug font-extrabold text-ink">{d.title}</span>
               <span className="text-[13px] text-ink-muted">{d.course?.code ?? 'Application'}</span>
               <span className="nums mt-auto flex items-end justify-between gap-2 pt-3">
-                <span className="text-xl font-extrabold text-ink">{formatTime(d.due.due, tz)}</span>
+                <span className="text-lg font-extrabold whitespace-nowrap text-ink sm:text-xl">{formatTime(d.due.due, tz)}</span>
                 <span className="text-xs font-semibold text-ink-muted">{d.plannedHours > 0 ? `${formatHours(d.plannedHours)} planned` : 'No prep left'}</span>
               </span>
             </button>
