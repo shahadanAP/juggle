@@ -4,7 +4,7 @@ import type { Course, Deliverable, ISODate, PlannerInput } from '../../types';
 import { Button, Icon } from '../ui';
 import { awaitingMarks } from './awaiting';
 import { pct, pctNeeded } from './gradeText';
-import { ItemRow, MarkEditor, ROW_COLUMNS } from './MarkRow';
+import { ItemRow, MarkEditor } from './MarkRow';
 import { Summary } from './Summary';
 import { TargetStrip } from './TargetStrip';
 
@@ -25,6 +25,7 @@ export function CourseLedger({
   onMark,
   onTarget,
   onNextCourse,
+  onTrying,
 }: {
   input: PlannerInput;
   course: Course;
@@ -41,6 +42,8 @@ export function CourseLedger({
   onMark: (d: Deliverable, value: number | null) => void;
   onTarget: (band: Band, cutoffs: Cutoffs) => void;
   onNextCourse: (id: string) => void;
+  /** Entering "What if", where earlier saves have no place. */
+  onTrying: () => void;
 }) {
   const rows = [...course.deliverables].sort(byDate);
   const marks = new Map(input.grades.map((g) => [g.deliverableId, g.scorePct]));
@@ -88,7 +91,13 @@ export function CourseLedger({
     setFinished(true);
   }
 
+  const exitWhatIf = () => {
+    setWhatIf(false);
+    setTried({});
+    open(null);
+  };
   const startWhatIf = () => {
+    onTrying();
     setWhatIf(true);
     // Start on the heaviest open item, usually the final.
     const heaviest = rows.filter((d) => d.weightPct > 0 && !marks.has(d.id)).sort((a, b) => b.weightPct - a.weightPct)[0];
@@ -106,19 +115,20 @@ export function CourseLedger({
   }
 
   return (
-    <div className={`space-y-1.5 ${whatIf ? 'rounded-card border-2 border-dashed border-brand-600 p-2' : ''}`}>
+    // Framed in both modes (invisibly when off), so nothing shifts on the way in.
+    <div className={`space-y-1.5 rounded-card border-2 border-dashed p-1 ${whatIf ? 'border-brand-600' : 'border-transparent'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-baseline gap-2 font-display text-lg font-extrabold text-ink">
           {course.code} <span className="truncate text-sm font-medium text-ink-muted max-sm:hidden">{course.name}</span>
         </h2>
         {whatIf ? (
-          <p className="meta flex items-center gap-1 text-brand-700">
+          <p className="meta flex min-h-11 items-center gap-1 text-brand-700">
             <Icon name="sparkle" size={14} /> What if · not saved
           </p>
         ) : goal && !changing ? (
           <Button size="sm" variant="secondary" disabled={paused} onClick={() => setChanging(true)}>
-            Target {course.targetBand} {pct(cutoffs[course.targetBand])}
-            <span className="sr-only">, change target for {course.code}</span>
+            Target {course.targetBand} {pct(cutoffs[course.targetBand])} <span className="text-brand-700 underline">Change</span>{' '}
+            <span className="sr-only">target for {course.code}</span>
           </Button>
         ) : null}
       </div>
@@ -148,34 +158,39 @@ export function CourseLedger({
         />
       ) : null}
 
-      {!whatIf ? (
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-t border-line pt-1.5">
-          <p className="nums text-sm font-bold text-ink">
-            {waiting.length > 0 ? `${waiting.length} ${waiting.length === 1 ? 'mark' : 'marks'} to add` : 'All marks that were due are in.'}
-          </p>
-          {waiting.length > 0 && !openId ? (
-            <Button size="sm" disabled={paused} onClick={() => open(waiting[0].id)} icon={<Icon name="plus" size={16} />}>
-              Add marks
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-t border-line pt-1.5">
+        {whatIf ? (
+          <>
+            <p className="text-sm font-bold text-ink">Type a mark to try. Nothing is saved.</p>
+            <Button size="sm" variant="secondary" onClick={exitWhatIf}>
+              Exit what if
             </Button>
-          ) : waiting.length === 0 && nextCourse ? (
-            <button ref={onward} type="button" onClick={() => onNextCourse(nextCourse.id)} className="pressable inline-flex min-h-10 items-center gap-1.5 rounded-control bg-brand-700 px-3 text-sm font-bold text-white">
-              Next: {nextCourse.code}, {nextCourse.count} to add
-              <Icon name="arrow-right" size={16} />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+          </>
+        ) : (
+          <>
+            <p className="nums text-sm font-bold text-ink">
+              {waiting.length > 0 ? `${waiting.length} ${waiting.length === 1 ? 'mark' : 'marks'} to add` : 'All marks that were due are in.'}
+            </p>
+            {waiting.length > 0 && !openId ? (
+              <Button size="sm" disabled={paused} onClick={() => open(waiting[0].id)} icon={<Icon name="plus" size={16} />}>
+                Add marks
+              </Button>
+            ) : waiting.length === 0 && nextCourse ? (
+              <button ref={onward} type="button" onClick={() => onNextCourse(nextCourse.id)} className="pressable inline-flex min-h-10 items-center gap-1.5 rounded-control bg-brand-700 px-3 text-sm font-bold text-white">
+                Next: {nextCourse.code}, {nextCourse.count} to add
+                <Icon name="arrow-right" size={16} />
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
 
       <div>
-        <div aria-hidden="true" className={`${ROW_COLUMNS} px-2 text-[11px] font-semibold text-ink-muted`}>
-          <span>Item · weight · date</span>
-          <span className="text-right">{needWord ? 'Need' : ''}</span>
-          <span className="text-right">Mark</span>
-        </div>
         <ul aria-label={`Marks for ${course.code}`} className="divide-y divide-line">
           {rows.map((d) => {
             const mark = marks.get(d.id) ?? null;
-            const need = mark === null && d.weightPct > 0 ? needWord : null;
+            // A tried item shows its try, not what the others need.
+            const need = mark === null && d.weightPct > 0 && shown[d.id] === undefined ? needWord : null;
             const isWaiting = !whatIf && waiting.some((w) => w.id === d.id);
             return (
               <li key={d.id}>
@@ -188,6 +203,7 @@ export function CourseLedger({
                     need={need}
                     saved={whatIf ? (shown[d.id] ?? null) : mark}
                     paused={paused}
+                    submitLabel={isWaiting ? 'Save and next' : 'Save'}
                     onSave={(value, then) => {
                       if (whatIf) setTried((t) => ({ ...t, [d.id]: value }));
                       else onMark(d, value);
@@ -196,7 +212,17 @@ export function CourseLedger({
                       else onwards(d, isWaiting);
                     }}
                     // What-if marks follow the typing and are never saved.
-                    onType={whatIf ? (value) => setTried((t) => ({ ...t, [d.id]: value })) : undefined}
+                    onType={
+                      whatIf
+                        ? (value) =>
+                            setTried((t) => {
+                              const next = { ...t };
+                              if (value === null) delete next[d.id];
+                              else next[d.id] = value;
+                              return next;
+                            })
+                        : undefined
+                    }
                     onLeave={(value) => {
                       if (!whatIf) onMark(d, value);
                     }}
@@ -213,6 +239,7 @@ export function CourseLedger({
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="order-5 sm:order-2"
                           onClick={drop(() => {
                             onSkip(d.id);
                             onwards(d, true);
@@ -224,6 +251,7 @@ export function CourseLedger({
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="order-5 sm:order-2"
                           disabled={paused}
                           onClick={drop(() => {
                             onMark(d, null);
@@ -256,31 +284,18 @@ export function CourseLedger({
         <p className="text-xs text-ink-soft">Weights here add up to {pct(numbers.totalWeight)}, not 100%. Check them against the course outline.</p>
       ) : null}
       {whatIf ? (
-        <div className="flex flex-wrap gap-2">
+        Object.keys(tried).length > 0 ? (
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             onClick={() => {
-              setWhatIf(false);
               setTried({});
               open(null);
             }}
           >
-            Exit what if
+            Clear tries
           </Button>
-          {Object.keys(tried).length > 0 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setTried({});
-                open(null);
-              }}
-            >
-              Clear tries
-            </Button>
-          ) : null}
-        </div>
+        ) : null
       ) : goal && rows.some((d) => d.weightPct > 0 && !marks.has(d.id)) ? (
         <Button size="sm" variant="secondary" onClick={startWhatIf} icon={<Icon name="sparkle" size={16} />}>
           What if

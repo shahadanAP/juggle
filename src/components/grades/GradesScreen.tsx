@@ -132,6 +132,7 @@ export function GradesScreen({ state }: { state: UserState }) {
                 onMark={(d, v) => setMark(course, d, v)}
                 onTarget={(band, cutoffs) => setTarget(course, band, cutoffs)}
                 onNextCourse={(id) => choose(id, true)}
+                onTrying={() => setLast(null)}
               />
               <div role="status" className="text-right text-sm text-ink-soft">
                 {last?.courseId === course.id ? (
