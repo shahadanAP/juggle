@@ -12,6 +12,7 @@ import { MethodPicker } from './MethodPicker';
 import { MethodPreview } from './MethodPreview';
 import { methodInfo } from './methods';
 import { RoutineCard } from './RoutineCard';
+import { TemplatesCard } from './TemplatesCard';
 import { weekShape } from './shape';
 
 /** Choose a study method, see what it does to the week, and use it. Always undoable. */
@@ -24,7 +25,7 @@ export function StudyScreen({ state }: { state: UserState }) {
   const [chosen, setChosen] = useState<StudyMethodId>(current);
   const [undo, setUndo] = useState<{ method: StudyMethodId; schedule: ScheduleResult } | null>(null);
   const [now] = useState(nowIso);
-  const [view, setView] = useState<'method' | 'routine'>('method');
+  const [view, setView] = useState<'method' | 'templates' | 'routine'>('method');
   const doneRef = useRef<HTMLDivElement>(null);
   // "Use …" goes away once the method is in use: move focus to the confirmation (with its Undo).
   const undoKey = undo ? undo.method : null;
@@ -72,6 +73,7 @@ export function StudyScreen({ state }: { state: UserState }) {
         {(
           [
             ['method', 'Study method'],
+            ['templates', 'Templates'],
             ['routine', 'My routine'],
           ] as const
         ).map(([id, label]) => (
@@ -88,6 +90,16 @@ export function StudyScreen({ state }: { state: UserState }) {
       </div>
       <PlanChangeNotice />
       {view === 'routine' ? <RoutineCard state={state} /> : null}
+      {view === 'templates' ? (
+        <TemplatesCard
+          state={state}
+          scope={scope}
+          onMethod={(id) => {
+            setCurrent(id);
+            setChosen(id);
+          }}
+        />
+      ) : null}
       {view === 'method' ? (
         <>
           {undo ? (
