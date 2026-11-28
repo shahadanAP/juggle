@@ -9,19 +9,15 @@ vi.mock('../../lib/engine', () => ({
   isNotImplemented: (err: unknown) => err instanceof Error && err.message.startsWith('not implemented'),
   buildPlanSchedule: vi.fn(),
   rebalance: vi.fn(),
-  gradeStatus: vi.fn(),
 }));
 
 import { gradeMessage, parseMark, pctNeeded } from '../../components/grades/gradeText';
 import { testInput, testSchedule } from '../../components/week/__tests__/weekFixture';
-import { buildPlanSchedule, gradeStatus } from '../../lib/engine';
-import { gradeStatus as realShape } from '../../lib/__preview__/mocksLater';
+import { buildPlanSchedule } from '../../lib/engine';
 import type { Course, PlannerInput } from '../../types';
 import { DEFAULT_CUTOFFS, withGoal } from '../../logic/gradePlan';
 import { Grades } from '../Grades';
 import { app, renderPage } from './planHarness';
-
-const status = vi.mocked(gradeStatus);
 
 const course: Course = {
   ...testInput().courses[0],
@@ -50,11 +46,14 @@ function enter(name: RegExp, value: string) {
 const grades = () => app.current?.state?.input.grades;
 
 beforeEach(() => {
-  status.mockImplementation(realShape);
+  // The first two items are past due on this day; the final has no date.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-01T18:00:00Z'));
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
@@ -69,9 +68,12 @@ describe('Grades', () => {
     expect(headline('You need 78% on the rest to hit your B target')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /FNCE 341 78% needed/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/20% of the course graded · average so far 63%/)).toBeInTheDocument();
-    // Each open item says what it needs, and the least it needs if the others are perfect.
+    // Each open item says what it needs; "What if" adds the least it needs if the others are perfect.
     expect(screen.getAllByText('Need 78%')).toHaveLength(2);
+    expect(screen.queryByText(/if others are 100%/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'What if' }));
     expect(screen.getByText('At least 41.4% if others are 100%')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'My marks' }));
     expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -134,11 +136,29 @@ describe('Grades', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('A needs to be higher than B');
     fireEvent.change(cutoff('B'), { target: { value: '80' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
+    // Two items are past due, so their marks are asked one at a time.
+    expect(screen.getByRole('heading', { name: 'What did you get on Problem set 1?' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Midterm/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See course' }));
     expect(headline('No marks yet')).toBeInTheDocument();
     expect(screen.getByText('An average of 80% across the course reaches your B target.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(app.current?.state?.input).toEqual(fresh());
     expect(screen.getByRole('group', { name: /What are you aiming for/ })).toBeInTheDocument();
+  });
+
+  it('asks for the marks that may be back, one at a time', async () => {
+    renderPage(<Grades />, '/grades', input());
+    await screen.findByText('No marks yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Add marks (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mark' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your mark');
+    fireEvent.change(mark(/Mark for Problem set 1/), { target: { value: '63' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save mark' }));
+    expect(screen.getByRole('heading', { name: 'What did you get on Midterm?' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Not back yet' }));
+    expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
+    expect(headline('You need 78% on the rest to hit your B target')).toBeInTheDocument();
   });
 
   it('tries marks without saving them', async () => {
