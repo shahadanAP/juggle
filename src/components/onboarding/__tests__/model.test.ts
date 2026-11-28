@@ -16,12 +16,16 @@ import {
   courseFromDraft,
   createDraft,
   defaultGoalEndDate,
+  defaultTerm,
   draftFromCourse,
   draftFromExtraction,
   draftToInput,
+  goalTextForTerm,
+  knownTermLabel,
   loadDraft,
   localIssues,
   queueCourseDraft,
+  suggestedTerm,
   termHint,
   weightsTotal,
 } from '../model';
@@ -44,7 +48,37 @@ const EXTRACTED: ExtractedSyllabus = {
   warnings: ['Final exam date is set by the Registrar.'],
 };
 
+// Setup fills in the coming term from today's date; most tests here are written for early Fall 2026.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-09-10T16:00:00Z'));
+
 afterEach(() => localStorage.clear());
+
+describe('the term filled in at setup', () => {
+  it('suggests Fall 2026 until it has under three weeks left, then Winter 2027', () => {
+    expect(suggestedTerm('2026-08-15').label).toBe('Fall 2026');
+    expect(suggestedTerm('2026-11-20').label).toBe('Fall 2026');
+    expect(suggestedTerm('2026-11-28').label).toBe('Winter 2027');
+    expect(defaultTerm('2026-11-28')).toEqual({ start: '2027-01-11', end: '2027-04-28', breakWeeks: ['2027-02-15'] });
+    expect(suggestedTerm('2027-09-01').label).toBe('Winter 2027'); // past every known term: the last one
+  });
+
+  it('names a known term only when every date matches', () => {
+    expect(knownTermLabel(defaultTerm('2026-11-28'))).toBe('Winter 2027');
+    expect(knownTermLabel({ ...defaultTerm('2026-11-28'), end: '2027-04-30' })).toBeNull();
+  });
+
+  it('keeps a "by Nov 30" goal inside a Winter term and says the real date', () => {
+    const winter = defaultTerm('2026-11-28');
+    const title = '10 internship applications by Nov 30';
+    expect(defaultGoalEndDate(title, winter)).toBe('2027-04-28');
+    expect(goalTextForTerm(title, title, winter)).toBe('10 internship applications by Apr 28');
+    expect(goalTextForTerm('Slots spread out before Nov 30.', title, winter)).toBe('Slots spread out before Apr 28.');
+    const fall = defaultTerm('2026-09-10');
+    expect(goalTextForTerm(title, title, fall)).toBe(title);
+    expect(goalTextForTerm('3.7+ GPA this term', '3.7+ GPA this term', winter)).toBe('3.7+ GPA this term');
+  });
+});
 
 describe('issue placement', () => {
   const draft = { ...createDraft(), goals: [{ id: 'g', type: 'career' as const, title: 'x', target: '10', priority: 1 as const, endDate: '2026-11-30' }] };

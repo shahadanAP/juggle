@@ -52,7 +52,47 @@ export interface TermDraft {
   breakWeeks: ISODate[];
 }
 
-/** Fall 2026 at UCalgary: classes from Mon Sep 7, last day Dec 18, reading week Nov 9. */
+export interface KnownTerm extends TermDraft {
+  label: string;
+}
+
+/**
+ * UCalgary terms Juggle can fill in. Fall 2026: classes from Mon Sep 7, last day Dec 18, reading
+ * week Nov 9. Winter 2027: classes from Mon Jan 11, exams end about Apr 28, reading week Feb 15.
+ */
+export const KNOWN_TERMS: KnownTerm[] = [
+  { label: 'Fall 2026', start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] },
+  { label: 'Winter 2027', start: '2027-01-11', end: '2027-04-28', breakWeeks: ['2027-02-15'] },
+];
+
+/** A term with fewer days left than this isn't worth planning; suggest the next one. */
+const MIN_DAYS_LEFT = 21;
+
+/**
+ * The term to fill in for someone setting up on `today` (local 'YYYY-MM-DD'): the first known term
+ * with at least three weeks left, so a student signing up in late November plans Winter.
+ */
+export function suggestedTerm(today: ISODate = DateTime.now().toISODate() ?? ''): KnownTerm {
+  const now = DateTime.fromISO(today);
+  const fits = KNOWN_TERMS.find((t) => !now.isValid || DateTime.fromISO(t.end).diff(now, 'days').days >= MIN_DAYS_LEFT);
+  return fits ?? KNOWN_TERMS[KNOWN_TERMS.length - 1];
+}
+
+/** The known term these dates match exactly, if any (for its "Winter 2027" badge). */
+export function knownTermLabel(term: TermDraft): string | null {
+  const hit = KNOWN_TERMS.find(
+    (t) => t.start === term.start && t.end === term.end && t.breakWeeks.join() === term.breakWeeks.join(),
+  );
+  return hit?.label ?? null;
+}
+
+/** Plain dates of the suggested term (no label), as saved in a draft. */
+export function defaultTerm(today?: ISODate): TermDraft {
+  const { start, end, breakWeeks } = suggestedTerm(today);
+  return { start, end, breakWeeks: [...breakWeeks] };
+}
+
+/** The first known term (Fall 2026), kept for code that needs any valid term. */
 export const DEFAULT_TERM: TermDraft = { start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] };
 
 export interface MeetingRow {
@@ -225,7 +265,7 @@ export function createDraft(): Draft {
     version: 1,
     step: 0,
     visited: 0,
-    term: { ...DEFAULT_TERM, breakWeeks: [...DEFAULT_TERM.breakWeeks] },
+    term: defaultTerm(),
     goals: [],
     courses: [],
     editing: null,
@@ -238,16 +278,37 @@ export function createDraft(): Draft {
   };
 }
 
-/** A goal template's "by Nov 30" as a date in the term's year; otherwise the term end. */
+const BY_DATE = /\bby ([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/;
+
+/**
+ * A goal template's "by Nov 30" as a date in the term's year; otherwise the term end. A date that
+ * lands after the term (Nov 30 for a Winter term) becomes the term end, so goals stay in the term.
+ */
 export function defaultGoalEndDate(title: string, term: TermDraft): ISODate {
-  const m = /\bby ([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/.exec(title);
+  const m = BY_DATE.exec(title);
   const start = DateTime.fromISO(term.start);
   if (m && start.isValid) {
     let dt = DateTime.fromFormat(`${m[1]} ${m[2]} ${start.year}`, 'LLL d yyyy', { locale: 'en-US' });
     if (dt.isValid && dt < start) dt = dt.plus({ years: 1 });
+    const end = DateTime.fromISO(term.end);
+    if (dt.isValid && end.isValid && dt > end) return term.end;
     if (dt.isValid) return dt.toISODate() ?? term.end;
   }
   return term.end;
+}
+
+/**
+ * A template's title or description with its "Nov 30" moved to the date the goal really gets in
+ * this term ("10 internship applications by Apr 28" for Winter). Text without a date is unchanged.
+ */
+export function goalTextForTerm(text: string, title: string, term: TermDraft): string {
+  const m = BY_DATE.exec(title);
+  if (!m) return text;
+  const due = DateTime.fromISO(defaultGoalEndDate(title, term));
+  if (!due.isValid) return text;
+  const named = `${m[1]} ${m[2]}`;
+  const actual = due.toFormat('LLL d', { locale: 'en-US' });
+  return named === actual ? text : text.split(named).join(actual);
 }
 
 export function blankCourse(): CourseDraft {

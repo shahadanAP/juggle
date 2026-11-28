@@ -4,7 +4,7 @@ import type { Goal, GoalType } from '../../types';
 import { Button, Card, ErrorState, Icon, type IconName } from '../ui';
 import { CellInput, CellSelect, Chevron, IconButton, IssueNotes, SectionTitle } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
-import { MAX_GOALS, defaultGoalEndDate, newKey } from './model';
+import { MAX_GOALS, defaultGoalEndDate, goalTextForTerm, newKey } from './model';
 import { TermFields } from './TermFields';
 import { StepPart } from './StepPart';
 import type { StepProps } from './types';
@@ -34,7 +34,17 @@ function focusSoon(id: string, fallbackId?: string) {
 /** Step 1: term dates, then pick 1–4 goals from templates and rank them. */
 export function GoalsStep(props: StepProps) {
   const { draft, update, issues } = props;
-  const [{ templates, error: templatesError }, setLoaded] = useState(loadTemplates);
+  const [{ templates: rawTemplates, error: templatesError }, setLoaded] = useState(loadTemplates);
+  // "by Nov 30" only makes sense in Fall: move the date into the term the student picked.
+  const templates = useMemo(
+    () =>
+      rawTemplates.map((t) => ({
+        ...t,
+        title: goalTextForTerm(t.title, t.title, draft.term),
+        description: goalTextForTerm(t.description, t.title, draft.term),
+      })),
+    [rawTemplates, draft.term],
+  );
   const [announcement, setAnnouncement] = useState('');
   const goals = draft.goals;
   const full = goals.length >= MAX_GOALS;

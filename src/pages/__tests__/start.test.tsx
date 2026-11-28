@@ -94,6 +94,9 @@ const FNCE: Course = courseFromExtraction({
 });
 
 beforeEach(() => {
+  // Setup fills in the coming term from today's date; these tests are written for early Fall 2026.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-09-10T16:00:00Z'));
   localStorage.clear();
   app.mode = 'anonymous';
   app.hasPlan = false;
@@ -106,6 +109,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 describe('Start (onboarding)', () => {
