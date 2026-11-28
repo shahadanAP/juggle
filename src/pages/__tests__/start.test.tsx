@@ -172,6 +172,43 @@ describe('Start (onboarding)', () => {
     expect(screen.getByRole('button', { name: /^No/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('asks about the term, work and applications with cards before showing any form', () => {
+    const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
+    const tap = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+    // The usual term is one card; the date pickers wait behind "Change the dates".
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Is this your term?' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Last day of the term')).not.toBeInTheDocument();
+    tap(/Change the dates/);
+    expect(screen.getByLabelText('Last day of the term')).toBeInTheDocument();
+    cleanup();
+    localStorage.clear();
+
+    // Work: no shift form until the answer is yes.
+    seedDraft({ goals: [GPA_GOAL], step: 2, visited: 2 });
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Do you work this term?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
+    tap(/Yes, I have shifts/);
+    expect(screen.getByRole('button', { name: 'Add a shift' })).toBeInTheDocument();
+    tap(/No, I don't work/);
+    expect(draft().noWork).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
+    cleanup();
+    localStorage.clear();
+
+    // Applications: asked first, and "not right now" asks for nothing more.
+    seedDraft({ goals: [GPA_GOAL], noWork: true, step: 4, visited: 4 });
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Are you applying for internships?' })).toBeInTheDocument();
+    tap(/Not right now/);
+    expect(screen.queryByRole('button', { name: /Add an application/ })).not.toBeInTheDocument();
+    tap(/Yes, add what I know/);
+    expect(draft().applications).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Add another application/ })).toBeInTheDocument();
+  });
+
   it('keeps the draft through a refresh and clears it with Start over', () => {
     const { unmount } = renderStart();
     nextScreen();
