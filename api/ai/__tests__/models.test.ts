@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_MODEL,
   FALLBACK_MODELS,
+  BUSY_REST_MS,
   QUOTA_REST_MS,
   __resetModelsForTests,
   modelId,
@@ -40,7 +41,16 @@ describe('model fallback on a used-up quota', () => {
     expect(modelId(now)).toBe(FALLBACK_MODELS[1]);
   });
 
-  it('ignores errors that are not 429s', () => {
+  it('moves to the next model on a 503 and rests the busy one for a shorter time', () => {
+    const now = 1_000_000;
+    expect(switchModelIfQuota(apiError(503, 'This model is currently experiencing high demand.'), now)).toBe(true);
+    expect(modelId(now)).toBe(FALLBACK_MODELS[0]);
+    expect(modelId(now + BUSY_REST_MS - 1)).toBe(FALLBACK_MODELS[0]);
+    expect(modelId(now + BUSY_REST_MS)).toBe(DEFAULT_MODEL);
+    expect(BUSY_REST_MS).toBeLessThan(QUOTA_REST_MS);
+  });
+
+  it('ignores errors that are not 429s or 503s', () => {
     expect(switchModelIfQuota(apiError(500, 'busy'))).toBe(false);
     expect(switchModelIfQuota(apiError(400, 'bad request'))).toBe(false);
     expect(modelId()).toBe(DEFAULT_MODEL);
