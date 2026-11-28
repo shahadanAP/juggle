@@ -49,7 +49,7 @@ export function NumberAnswer({
             disabled={disabled}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className={`nums h-16 w-28 rounded-card border-2 bg-paper-raised text-center font-display text-3xl font-extrabold text-ink placeholder:text-ink-muted/60 focus:outline-none focus-visible:border-brand-700 ${error ? 'border-over' : 'border-line-strong'}`}
+            className={`nums h-14 w-28 rounded-card border-2 bg-paper-raised text-center font-display text-3xl font-extrabold text-ink placeholder:text-ink-muted/60 focus:outline-none focus-visible:border-brand-700 ${error ? 'border-over' : 'border-line-strong'}`}
           />
           <span aria-hidden="true" className="text-lg text-ink-soft">
             {unit}
