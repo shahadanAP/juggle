@@ -202,7 +202,7 @@ export function DayRibbon({
           const past = Date.parse(run.end) <= at;
           const look = past ? pastStyle(run.category) : null;
           const fill = look ? `${look.solid} ${look.fade}` : CATEGORY[run.category].solid;
-          const ink = past && run.category === 'class' ? 'text-brand-900' : ON_SOLID[run.category];
+          const ink = past && run.category === 'class' ? 'text-load-class-ink' : ON_SOLID[run.category];
           const exam = isSitting(run.items[0]);
           return (
             <div

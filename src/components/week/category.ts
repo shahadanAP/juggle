@@ -21,13 +21,13 @@ export interface CategoryStyle {
   stripe: string;
   /** Thin lines on white (work uses its darker edge). */
   line: string;
-  /** A box on the week grid: fill, text and left stripe. Classes are filled, so they read apart from study. */
+  /** A box on the week grid: its soft fill, text and left stripe, so boxes that follow each other read apart. */
   block: string;
 }
 
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-load-class text-white border-l-brand-950' },
-  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-brand-50 text-brand-900', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-brand-50 text-brand-900 border border-brand-200 border-l-load-study' },
+  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-load-class-soft text-load-class-ink border-l-load-class' },
+  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-load-study-soft text-load-study-ink border-l-load-study' },
   work: {
     label: 'Work',
     icon: 'briefcase',
@@ -60,19 +60,17 @@ export function categoryOf(item: WeekItem): Category {
 }
 
 export interface PastStyle {
-  /** Grid box: fill, text and left stripe. */
-  block: string;
   /** Solid fill (ribbons, bars). */
   solid: string;
-  /** Extra fade for the whole item ('' when the colours already say "past"). */
+  /** Extra fade for the whole item ('' when the colour already says "past"). */
   fade: string;
 }
 
 /**
- * How time that has already ended looks, the same on every screen. Classes switch to a light indigo
- * (their dark fill faded over white turns muddy); everything else keeps its colours at 60% opacity.
+ * How time that has already ended looks on a day ribbon. Classes switch to their light blue (the dark
+ * fill faded over white turns muddy); everything else keeps its colour at 60% opacity.
  */
 export function pastStyle(category: Category): PastStyle {
-  if (category === 'class') return { block: 'bg-brand-200 text-brand-900 border-l-load-class', solid: 'bg-brand-200', fade: '' };
-  return { block: CATEGORY[category].block, solid: CATEGORY[category].solid, fade: 'opacity-60' };
+  if (category === 'class') return { solid: 'bg-load-class-soft', fade: '' };
+  return { solid: CATEGORY[category].solid, fade: 'opacity-60' };
 }

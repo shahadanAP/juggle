@@ -31,26 +31,29 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* One colour per kind of time, the same on every screen, kept soft so a day reads calmly: slate indigo
-     class, periwinkle study, terracotta work, soft teal applications, berry exams, slate events, grey personal.
-     The five main ones pass the colour-blind separation check; every use also has a word or icon. */
-  --color-load-class: #4a4f9e;
-  --color-load-class-soft: #e4e6f8;
-  --color-load-class-ink: #262a66;
-  --color-load-study: #a3a8ee;
+  /* One colour per kind of time, the same on every screen: blue class, violet study, terracotta work,
+     green-teal applications, berry exams, slate events, grey personal. Boxes are filled with the soft
+     tint and edged with the full colour. The five main ones pass the colour-blind separation check;
+     every use also has a word or icon. */
+  --color-load-class: #2d5fbe;
+  --color-load-class-soft: #d5e2fb;
+  --color-load-class-ink: #16356f;
+  --color-load-study: #b39ae3;
+  --color-load-study-soft: #e9e0fa;
+  --color-load-study-ink: #432a7c;
   --color-load-work: #d9805f;
-  --color-load-work-soft: #f9ebe5;
-  --color-load-work-ink: #7c3b22;
+  --color-load-work-soft: #fbe0d3;
+  --color-load-work-ink: #7a3418;
   --color-load-work-edge: #b4654a;
-  --color-load-apply: #3db39a;
-  --color-load-apply-soft: #e1f3ee;
-  --color-load-apply-ink: #17604f;
+  --color-load-apply: #35ad90;
+  --color-load-apply-soft: #d2efe7;
+  --color-load-apply-ink: #0f5446;
   --color-load-exam: #a8475c;
-  --color-load-exam-soft: #f6e7ea;
-  --color-load-exam-ink: #7e2f43;
+  --color-load-exam-soft: #f6d5dd;
+  --color-load-exam-ink: #7c2339;
   --color-load-event: #64748b;
-  --color-load-event-soft: #edf0f4;
-  --color-load-event-ink: #3d4a5c;
+  --color-load-event-soft: #e0e6ee;
+  --color-load-event-ink: #334155;
   --color-load-personal: var(--color-line-strong);
 
   /* Highlighter: the signature swipe and the logo */
