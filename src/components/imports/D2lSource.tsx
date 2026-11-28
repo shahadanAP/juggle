@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { importIcs } from '../../lib/api';
 import { todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
@@ -70,13 +70,10 @@ export function D2lSource({
   const [inputError, setInputError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [saved, setSaved] = useState<string | null>(() => readSavedFeedUrl(rememberScope));
   const [remember, setRemember] = useState(false);
-  // A different account on the same device has its own saved link (or none).
-  useEffect(() => {
-    setSaved(readSavedFeedUrl(rememberScope));
-    setRemember(false);
-  }, [rememberScope]);
+  // Read from this device each time, so another account on it has its own link (or none).
+  const [, refresh] = useState(0);
+  const saved = readSavedFeedUrl(rememberScope);
 
   /** Hands over what was read, or explains why not. */
   function showEvents(source: D2lSourceKind, body: unknown) {
@@ -116,7 +113,7 @@ export function D2lSource({
       // Remembered only once it has worked, and only if asked.
       if (!saved && remember && rememberScope) {
         saveFeedUrl(rememberScope, link);
-        setSaved(link);
+        refresh((n) => n + 1);
       }
       showEvents('feed', result.value);
       return;
@@ -188,7 +185,7 @@ export function D2lSource({
                 variant="ghost"
                 onClick={() => {
                   forgetFeedUrl(rememberScope);
-                  setSaved(null);
+                  refresh((n) => n + 1);
                 }}
               >
                 Forget my link
