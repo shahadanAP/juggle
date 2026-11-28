@@ -1,6 +1,10 @@
+import { useState } from 'react';
+import { formatDate } from '../../lib/format';
+import { ChoiceCard } from '../flow/ChoiceCard';
 import { Button, Card, Icon } from '../ui';
 import { CellInput, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
+import { DEFAULT_TERM } from './model';
 import type { StepProps } from './types';
 
 /** Term basics: first Monday of classes, last day, and break weeks (Mondays). */
@@ -12,6 +16,32 @@ export function TermFields({ draft, update, issues }: StepProps) {
   const breakRest = issuesWithin(issues, 'breakWeeks', shownBreaks);
 
   const setTerm = (patch: Partial<typeof term>) => update((d) => ({ ...d, term: { ...d.term, ...patch } }));
+  const [changing, setChanging] = useState(false);
+  const usual = term.start === DEFAULT_TERM.start && term.end === DEFAULT_TERM.end && term.breakWeeks.join() === DEFAULT_TERM.breakWeeks.join();
+  const wrong = !!start.error || !!end.error || issues.some((i) => i.field === 'breakWeeks' || i.field.startsWith('breakWeeks['));
+
+  // The usual Fall 2026 dates are filled in: one card to accept, and the dates only if they're wrong.
+  if (!changing && !wrong) {
+    const day = (iso: string) => formatDate(iso, draft.profile.timezone, { weekday: false });
+    return (
+      <section aria-labelledby="term-q" className="space-y-3">
+        <h3 id="term-q" className="text-lg leading-snug font-semibold text-ink">
+          Is this your term?
+        </h3>
+        <ChoiceCard
+          icon="calendar"
+          title={`${day(term.start)} to ${day(term.end)}`}
+          description={term.breakWeeks.length > 0 ? `No classes the week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}.` : 'No break weeks.'}
+          badge={usual ? 'Fall 2026' : undefined}
+          selected
+          onClick={() => {}}
+        />
+        <Button variant="ghost" size="sm" onClick={() => setChanging(true)}>
+          Change the dates
+        </Button>
+      </section>
+    );
+  }
 
   return (
     <Card
