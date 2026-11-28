@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
-import { formatHours, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
+import { formatHours, formatTimeRange, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
+import { moveBlock } from '../../logic';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
@@ -28,7 +29,7 @@ import {
   weekNumberOf,
 } from './weekModel';
 
-type Notice = { tone: 'success' | 'info'; text: string };
+type Notice = { tone: 'success' | 'info'; text: string; undo?: () => void };
 
 const NOTE = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-paper-sunk';
 
@@ -146,6 +147,21 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     if (pinned) void track('block_pinned', { kind: block.kind });
   }
 
+  function onMoveBlock(blockId: string, newStart: ISODateTime, newEnd: ISODateTime) {
+    const before = schedule.blocks.find((b) => b.id === blockId);
+    if (!before) return;
+    setSchedule(moveBlock(schedule, blockId, newStart, newEnd));
+    void track('block_moved', { kind: before.kind });
+    setNotice({
+      tone: 'success',
+      text: `Moved to ${formatTimeRange(newStart, newEnd, tz)}. Pinned so it stays here.`,
+      undo: () => {
+        setSchedule({ ...schedule, blocks: schedule.blocks.map((b) => (b.id === blockId ? before : b)) });
+        setNotice({ tone: 'info', text: 'Moved back.' });
+      },
+    });
+  }
+
   return (
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -238,7 +254,17 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
               <Celebrate burst={cheer} />
             </span>
           ) : null}
-          <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
+          <Banner
+            tone={notice.tone}
+            onDismiss={() => setNotice(null)}
+            action={
+              notice.undo ? (
+                <Button size="sm" variant="secondary" onClick={notice.undo}>
+                  Undo
+                </Button>
+              ) : undefined
+            }
+          >
             {notice.text}
           </Banner>
         </div>
@@ -294,6 +320,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
+        onMoveBlock={pending ? undefined : onMoveBlock}
       />
 
       {roomOpen ? (

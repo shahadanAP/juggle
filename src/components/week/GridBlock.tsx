@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { motion, type PanInfo } from 'motion/react';
 import { DateTime } from 'luxon';
 import { formatTimeRange } from '../../lib/format';
 import type { Course, ISODateTime } from '../../types';
@@ -30,6 +31,13 @@ export interface GridBlockProps {
   onOpen: (item: WeekItem) => void;
   /** For naming: a course code plus a short title. */
   courses: Course[];
+  /** Drag-to-reschedule, desktop only: a live check as the block is dragged, and the drop itself.
+   * Undefined when this run can't be dragged (more than one item, a class/shift/protected item, done). */
+  drag?: {
+    /** Minutes of vertical offset from the block's current start; returns whether that drop is valid. */
+    check: (deltaMinutes: number) => { ok: boolean; reason?: string };
+    onDrop: (deltaMinutes: number) => void;
+  };
 }
 
 /** Protected time: a faint hatch, so it stays quiet next to real work. */
@@ -37,6 +45,11 @@ const HATCH = 'repeating-linear-gradient(135deg, rgb(95 103 121 / 0.05) 0 6px, t
 const HOUR = 3_600_000;
 /** A run's blocks sit this far apart, so each reads as its own piece. */
 const GAP = 1;
+
+/** An ISO instant, shifted by a whole number of minutes (never a fraction of a millisecond off). */
+function shiftIso(iso: string, minutes: number): string {
+  return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+}
 
 /** Stacking order: later starts sit on top, and classes and shifts always above flexible time. */
 function stackOrder(item: WeekItem, tz: string): number {
@@ -50,8 +63,12 @@ function stackOrder(item: WeekItem, tz: string): number {
  * shows only what it is (the course code, or its name); pointing at it shows the rest, and clicking
  * opens everything. Each block in a run keeps its own tap target and pin.
  */
-export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses }: GridBlockProps) {
+/** Snap drag offsets to this many minutes, so a drop always lands on a clean time. */
+const SNAP_MIN = 15;
+
+export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
+  const [dragState, setDragState] = useState<{ deltaMinutes: number; ok: boolean; reason?: string } | null>(null);
   const { run, top, height, depth, col, cols } = placed;
   const first = run.items[0];
   const category = categoryOf(first);
@@ -61,9 +78,18 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   const label = itemLabel(first, courses);
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
   const added = run.items.some((i) => i.kind === 'block' && addedIds.has(i.block.id));
+  // Only a single, undone, non-buffer study/application block can be dragged — never a class, shift,
+  // protected item, a multi-item run, or anything already marked done.
+  const soleBlock = run.items.length === 1 && first.kind === 'block' ? first.block : undefined;
+  const draggable = drag && soleBlock && !soleBlock.done && soleBlock.kind !== 'buffer' ? drag : undefined;
   const tags = [
     moved ? <span key="moved" className="rounded-[4px] bg-brand-700 px-1 text-white">Moved</span> : null,
     added ? <span key="new" className="rounded-[4px] bg-brand-700 px-1 text-white">New</span> : null,
+    dragState ? (
+      <span key="drag" className={`rounded-[4px] px-1 text-white ${dragState.ok ? 'bg-brand-700' : 'bg-over'}`}>
+        {dragState.ok ? formatTimeRange(shiftIso(first.start, dragState.deltaMinutes), shiftIso(first.end, dragState.deltaMinutes), tz) : (dragState.reason ?? "Can't drop here")}
+      </span>
+    ) : null,
   ].filter(Boolean);
   const style: CSSProperties = {
     // A clear band of white between boxes that follow each other.
@@ -71,12 +97,34 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     height: px - 1,
     left: `calc(${box.left}% + 2px)`,
     width: `calc(${box.width}% - 3px)`,
-    zIndex: peeking ? 400 : stackOrder(first, tz),
+    zIndex: peeking || dragState ? 400 : stackOrder(first, tz),
   };
+
+  function onPan(_: unknown, info: PanInfo) {
+    if (!draggable) return;
+    const rawMinutes = (info.offset.y / hourPx) * 60;
+    const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
+    const check = draggable.check(deltaMinutes);
+    setDragState({ deltaMinutes, ok: check.ok, reason: check.reason });
+  }
+
+  function onPanEnd() {
+    if (!draggable || !dragState) return setDragState(null);
+    if (dragState.ok && dragState.deltaMinutes !== 0) draggable.onDrop(dragState.deltaMinutes);
+    setDragState(null);
+  }
+
   return (
-    <li
-      className="absolute"
+    <motion.li
+      className="absolute touch-none"
       style={style}
+      drag={draggable ? 'y' : false}
+      dragElastic={0}
+      dragMomentum={false}
+      onPan={onPan}
+      onPanEnd={onPanEnd}
+      animate={{ y: 0 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
       onMouseEnter={() => setPeeking(true)}
       onMouseLeave={() => setPeeking(false)}
       onFocus={() => setPeeking(true)}
@@ -86,7 +134,9 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         data-kind={first.kind}
         className={`group relative h-full overflow-clip rounded-[6px] border-l-4 transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
-        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dimmed ? 'opacity-20' : past ? 'opacity-65' : ''}`}
+        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : ''} ${
+          dimmed ? 'opacity-20' : past ? 'opacity-65' : ''
+        } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{
           ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
           ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
@@ -131,6 +181,6 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         })}
       </div>
       {peeking && peek ? <BlockPeek run={run} tz={tz} movedFrom={moved} side={peek} up={top + height / 2 > hours * 0.65} /> : null}
-    </li>
+    </motion.li>
   );
 }

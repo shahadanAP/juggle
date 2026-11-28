@@ -11,6 +11,10 @@ import { LifeLayer } from './LifeLayer';
 import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detail' | 'peek' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
+  /** `undefined` disables dragging for the whole day (phones). A block decides on its own whether it
+   * personally qualifies (single, undone, non-buffer) — see GridBlock. */
+  onMoveBlock?: (blockId: string, deltaMinutes: number) => { ok: boolean; reason?: string };
+  onDropBlock?: (blockId: string, deltaMinutes: number) => void;
   date: ISODate;
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
@@ -85,6 +89,14 @@ export function GridDay(props: GridDayProps) {
                 addedIds={props.addedIds}
                 pinDisabled={props.pinDisabled}
                 onTogglePin={props.onTogglePin}
+                drag={
+                  props.onMoveBlock && props.onDropBlock
+                    ? {
+                        check: (deltaMinutes) => props.onMoveBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes),
+                        onDrop: (deltaMinutes) => props.onDropBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes),
+                      }
+                    : undefined
+                }
                 onOpen={(item) => {
                   const sitting = isSitting(item) ? props.sittings.find((x) => x.id === item.id) : undefined;
                   const detail = sitting && due.find((d) => d.due.key === sitting.dueKey);

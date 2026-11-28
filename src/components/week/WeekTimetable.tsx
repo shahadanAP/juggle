@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { DateTime } from 'luxon';
 import { lifeBlocks } from '../../logic/day';
+import { canPlaceAt } from '../../logic';
 import { formatTime, nowIso, toLocalDate } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
 import { dueDetail, type DueDetail } from '../today/dueDetails';
@@ -29,6 +30,8 @@ export interface WeekTimetableProps {
   addedIds: Set<string>;
   pinDisabled: boolean;
   onTogglePin: (blockId: string) => void;
+  /** Drag-to-reschedule on desktop, same-day only: moving a block always pins it afterwards. */
+  onMoveBlock?: (blockId: string, newStart: ISODateTime, newEnd: ISODateTime) => void;
 }
 
 const SWIPE_PX = 48;
@@ -41,7 +44,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, onMoveBlock }: WeekTimetableProps) {
   const now = useNow();
   const wide = useWide();
   const [only, setOnly] = useState<Category | null>(null);
@@ -81,6 +84,29 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     const next = dates[dates.indexOf(chosen) + (dx < 0 ? 1 : -1)];
     if (next) setPicked(next);
   }
+
+  // Drag-to-reschedule: desktop only (a packed phone timetable is too easy to mis-drag). Checked live
+  // against the real schedule as the block moves, and committed the same way on drop.
+  function moveTarget(blockId: string, deltaMinutes: number): { start: ISODateTime; end: ISODateTime } | null {
+    const block = schedule?.blocks.find((b) => b.id === blockId);
+    if (!block) return null;
+    const shift = (iso: ISODateTime) => new Date(Date.parse(iso) + deltaMinutes * 60_000).toISOString() as ISODateTime;
+    return { start: shift(block.start), end: shift(block.end) };
+  }
+  const canDrag = wide && !!onMoveBlock && !!schedule;
+  const onCheckMove = canDrag
+    ? (blockId: string, deltaMinutes: number) => {
+        const target = moveTarget(blockId, deltaMinutes);
+        if (!target) return { ok: false, reason: "Can't move this." };
+        return canPlaceAt(input, schedule!, blockId, target.start, target.end);
+      }
+    : undefined;
+  const onDropMove = canDrag
+    ? (blockId: string, deltaMinutes: number) => {
+        const target = moveTarget(blockId, deltaMinutes);
+        if (target) onMoveBlock!(blockId, target.start, target.end);
+      }
+    : undefined;
 
   return (
     <div className="space-y-2">
@@ -133,6 +159,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             addedIds={addedIds}
             pinDisabled={pinDisabled}
             onTogglePin={onTogglePin}
+            onMoveBlock={onCheckMove}
+            onDropBlock={onDropMove}
             onOpenItem={(item) => setOpenItem(item.id)}
             onOpenDue={setOpenDue}
             onOpenManyDue={setChoosing}

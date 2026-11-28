@@ -33,3 +33,4 @@ export {
   type FollowUpAsk,
   type FollowUpKind,
 } from './followUp.js';
+export { canPlaceAt, moveBlock, type MoveCheck } from './moveBlock.js';
