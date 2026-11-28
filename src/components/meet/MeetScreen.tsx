@@ -6,7 +6,7 @@ import { todayIso } from '../../lib/format';
 import type { UserState } from '../../types';
 import { AnswerButtons } from '../flow/AnswerButtons';
 import { ChoiceCard } from '../flow/ChoiceCard';
-import { Banner, Button, Icon, TextInput } from '../ui';
+import { Banner, Button, Icon, PageHeader, TextInput } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { FreeGrid, hoursByDay } from './FreeGrid';
 import { downloadPdf, meetingPdf, readSharePdf, sharePdf } from './sharePdf';
@@ -74,13 +74,7 @@ export function MeetScreen({ state }: { state: UserState }) {
 
   return (
     <div className="space-y-4">
-      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-2.5 text-white sm:px-5">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-12 -right-6 size-24 rounded-full bg-highlight" />
-        <div className="relative flex flex-col pr-14 sm:flex-row sm:items-baseline sm:gap-3">
-          <p className="meta text-brand-100">Group projects</p>
-          <h1 className="font-display text-lg leading-tight font-extrabold tracking-[-0.02em] sm:text-xl">Find a time to meet</h1>
-        </div>
-      </header>
+      <PageHeader kicker="Group projects" title="Find a time to meet" className="mb-0" />
 
       {mode === null ? (
         <section aria-labelledby="meet-q" className="mx-auto w-full max-w-xl rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
