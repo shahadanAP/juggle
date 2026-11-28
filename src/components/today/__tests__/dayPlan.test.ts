@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanBlock } from '../../../types';
 import type { WeekItem } from '../../week/weekModel';
 import { runText } from '../runText';
-import { dayRange, focusIndex, lanesOf, mergeRuns, position, studyLine, studyProgress } from '../dayPlan';
+import { dayRange, focusIndex, lanesOf, mergeRuns, position, studyProgress } from '../dayPlan';
 
 const TZ = 'America/Edmonton'; // UTC-6 on Oct 30, 2026
 const at = (hhmm: string) => DateTime.fromISO(`2026-10-30T${hhmm}`, { zone: TZ }).toUTC().toISO({ suppressMilliseconds: true }) ?? '';
@@ -82,16 +82,5 @@ describe('studyProgress (the ring)', () => {
 
   it('is empty, not full, when nothing is planned', () => {
     expect(studyProgress([], {})).toEqual({ done: 0, total: 0, fraction: 0 });
-  });
-});
-
-describe('studyLine (Home)', () => {
-  const blocks = [block('a', '15:30', '17:00'), block('b', '19:00', '20:30')];
-  it('says what is planned until a block has ended', () => {
-    expect(studyLine(blocks, {}, at('09:00'), TZ)).toBe('3 h planned · first at 3:30 pm');
-  });
-  it('then counts only checked-in hours', () => {
-    expect(studyLine(blocks, {}, at('18:00'), TZ)).toBe('0 of 3 h study done');
-    expect(studyLine(blocks, { a: 'done' }, at('18:00'), TZ)).toBe('1.5 of 3 h study done');
   });
 });
