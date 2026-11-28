@@ -8,14 +8,16 @@ const MAX_RUN = 2; // blocks back to back before a break is needed
 
 export interface Grid {
   cells: StudySlot[]; // free cells in time order
+  stepMin: number; // the length of one cell
   taken: Uint8Array;
   dayHours: Map<ISODate, number>;
   taskDays: Map<string, number>; // blocks per task per day
   spans: Interval[]; // every block on the plan, sorted by start
 }
 
-export const newGrid = (cells: StudySlot[]): Grid => ({
+export const newGrid = (cells: StudySlot[], stepMin = 30): Grid => ({
   cells,
+  stepMin,
   taken: new Uint8Array(cells.length),
   dayHours: new Map(),
   taskDays: new Map(),

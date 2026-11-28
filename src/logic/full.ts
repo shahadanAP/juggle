@@ -35,7 +35,7 @@ export interface Rules {
 
 /** The earliest place for a block that keeps every rule, or null. */
 export function findSpot(grid: Grid, chunk: Chunk, rules: Rules): { date: ISODate; span: Interval } | null {
-  const cells = chunk.minutes / GRID_MIN;
+  const cells = chunk.minutes / grid.stepMin;
   const hours = chunk.minutes / 60;
   for (let i = lowerBound(grid.cells, rules.earliestMs, (c) => c.startMs); i < grid.cells.length; i++) {
     const { date, startMs } = grid.cells[i];
@@ -58,7 +58,9 @@ export interface Draft {
 
 /** Sets up the grid with the locked blocks already on it, exactly as they are. */
 export function startDraft(input: PlannerInput, fromMs: number, untilMs: number, locked: PlanBlock[], realistic = false): Draft {
-  const draft: Draft = { grid: newGrid(studySlots(input, fromMs, untilMs, GRID_MIN, realistic)), blocks: [], ids: new Set() };
+  // A realistic day has edges on the quarter hour (travel, changeovers), so its grid is finer.
+  const step = realistic ? GRID_MIN / 2 : GRID_MIN;
+  const draft: Draft = { grid: newGrid(studySlots(input, fromMs, untilMs, step, realistic), step), blocks: [], ids: new Set() };
   for (const block of locked) {
     if (draft.ids.has(block.id)) continue;
     draft.ids.add(block.id);
@@ -89,7 +91,7 @@ export function chunksToPlace(
     .flatMap((task) => {
       const handled = handledHours(input, kept, task.id, instantMs(from), carried);
       const minutes = gridMinutes(gridMinutes(task.hours) / 60 - handled);
-      return chunksFor(free, task, chunkSizes(minutes, chunkMin ?? task.chunkMin), ends.get(task.id) ?? task.dueMs);
+      return chunksFor(free, task, chunkSizes(minutes, chunkMin ?? task.chunkMin), ends.get(task.id) ?? task.dueMs, draft.grid.stepMin);
     })
     .sort(bySlack);
 }
