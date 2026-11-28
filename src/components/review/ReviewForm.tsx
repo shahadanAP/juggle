@@ -104,7 +104,7 @@ export function ReviewForm({ state, schedule, weekStart, onSaved }: { state: Use
       else go(after(step.key));
       return;
     }
-    if (looking || at !== END) return;
+    if (looking || step) return; // Save belongs to the last screen only
     const bad = groups.find(badHours);
     if (bad) {
       go(`h:${bad.taskId}`);
