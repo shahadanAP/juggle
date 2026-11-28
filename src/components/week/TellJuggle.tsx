@@ -61,8 +61,8 @@ export function TellJuggle({ input, onChange }: { input: PlannerInput; onChange:
   }
 
   return (
-    <form onSubmit={submit} className="rounded-card border border-line bg-paper-raised p-3 shadow-card" aria-label="Tell Juggle">
-      <label htmlFor="tell-juggle" className="meta mb-1.5 block text-ink-muted">Tell Juggle what came up</label>
+    <form onSubmit={submit} className="rounded-card border border-line bg-paper-raised p-2.5 shadow-card sm:p-3" aria-label="Tell Juggle">
+      <label htmlFor="tell-juggle" className="meta mb-1.5 block text-ink-muted max-sm:sr-only">Tell Juggle what came up</label>
       <div className="flex items-center gap-2">
         <input
           id="tell-juggle"
@@ -73,7 +73,7 @@ export function TellJuggle({ input, onChange }: { input: PlannerInput; onChange:
             setText(e.target.value);
             setProblem(null);
           }}
-          placeholder="e.g. Dentist tomorrow at 3pm for an hour"
+          placeholder="e.g. Dentist at 3pm"
           className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-line-strong bg-paper-raised px-3 text-ink placeholder:text-ink-muted/70 focus:outline-none focus-visible:border-brand-700"
         />
         {canSpeak ? (
@@ -85,7 +85,7 @@ export function TellJuggle({ input, onChange }: { input: PlannerInput; onChange:
       </div>
       {listening ? <p role="status" className="mt-2 text-sm font-semibold text-brand-800">Listening…</p> : null}
       {problem ? <p role="alert" className="mt-2 text-sm font-medium text-over">{problem}</p> : null}
-      <p className="mt-2 text-xs text-ink-muted">Works for events and shifts. You check the details before anything changes.</p>
+      <p className="mt-2 text-xs text-ink-muted max-sm:hidden">Works for events and shifts. You check the details before anything changes.</p>
     </form>
   );
 }
