@@ -10,6 +10,13 @@ import { semesterWeeks, tzOf } from '../week/weekModel';
 
 export type ReviewAnswer = WeeklyReview['results'][string];
 
+/** The three answers, in the order shown, each with its word and icon. */
+export const ANSWERS = [
+  { value: 'done', label: 'Done', icon: 'check' },
+  { value: 'partial', label: 'Partial', icon: 'tight' },
+  { value: 'skipped', label: 'Skipped', icon: 'arrow-right' },
+] as const satisfies readonly { value: ReviewAnswer; label: string; icon: string }[];
+
 export interface TaskGroup {
   taskId: string;
   title: string;
