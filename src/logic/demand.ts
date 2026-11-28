@@ -143,6 +143,18 @@ function upkeepItems(input: PlannerInput): WorkItem[] {
   );
 }
 
+/**
+ * "ATB Financial application", or for a goal placeholder (company "TBD" until the student names one)
+ * "Internship application 3 of 10", so study blocks never read "TBD application".
+ */
+export function applicationLabel(a: Pick<ApplicationTask, 'company' | 'role'>): string {
+  const company = a.company.trim();
+  if (company && company.toUpperCase() !== 'TBD') return `${company} application`;
+  const role = a.role.trim();
+  if (/^application \d+ of \d+$/i.test(role)) return `Internship ${role.charAt(0).toLowerCase()}${role.slice(1)}`;
+  return role ? `${role} application` : 'Internship application';
+}
+
 /** Applications not yet sent, spread evenly over the week before the deadline. */
 function applicationItems(input: PlannerInput): WorkItem[] {
   return input.applications
@@ -155,7 +167,7 @@ function applicationItems(input: PlannerInput): WorkItem[] {
       return {
         taskId: `app:${a.id}`,
         kind: 'application',
-        label: `${a.company} application`,
+        label: applicationLabel(a),
         hours,
         dueDate,
         dueAt: a.deadline || null,
