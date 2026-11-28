@@ -24,7 +24,7 @@ type Table = D2lRead & { source: 'feed' | 'file' | 'manual' };
 
 /** `/import/d2l`: paste the D2L calendar feed → check the table → graded items merged into courses. */
 export function D2lImport({ state }: { state: UserState }) {
-  const { mode } = useApp();
+  const { mode, user } = useApp();
   const { input } = state;
   const tz = tzOf(input);
   const plan = usePlanChange();
@@ -140,6 +140,7 @@ export function D2lImport({ state }: { state: UserState }) {
             tz={tz}
             linkAvailable
             signedIn={mode === 'signedIn'}
+            rememberScope={mode === 'signedIn' ? (user?.id ?? null) : null}
             howTo={
               <>
                 <p className="font-medium text-ink">Where to find the link</p>
