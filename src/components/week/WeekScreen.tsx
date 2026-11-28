@@ -202,8 +202,9 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </nav>
       </header>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
+      {/* Stacked on a phone, so the text box keeps its full width; side by side from 640 px. */}
+      <div className="flex flex-col items-start gap-2 sm:flex-row">
+        <div className="w-full min-w-0 sm:flex-1">
           <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
         </div>
         <ButtonLink to="/shift-check" variant="secondary" size="sm" icon={<Icon name="briefcase" size={16} />}>

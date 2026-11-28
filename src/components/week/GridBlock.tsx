@@ -5,7 +5,7 @@ import type { Course, ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
-import { CATEGORY, categoryOf } from './category';
+import { CATEGORY, ESTIMATED_BLOCK, ESTIMATED_HATCH, PROTECTED_HATCH, categoryOf } from './category';
 import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
 import type { WeekItem } from './weekModel';
@@ -32,8 +32,6 @@ export interface GridBlockProps {
   courses: Course[];
 }
 
-/** Protected time: a faint hatch, so it stays quiet next to real work. */
-const HATCH = 'repeating-linear-gradient(135deg, rgb(95 103 121 / 0.05) 0 6px, transparent 6px 12px)';
 const HOUR = 3_600_000;
 /** A run's blocks sit this far apart, so each reads as its own piece. */
 const GAP = 1;
@@ -59,6 +57,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   const px = Math.max(14, height * hourPx - 2);
   const past = Date.parse(run.end) <= Date.parse(now);
   const label = itemLabel(first, courses);
+  const estimated = first.kind === 'shift' && first.projected;
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
   const added = run.items.some((i) => i.kind === 'block' && addedIds.has(i.block.id));
   const tags = [
@@ -84,13 +83,10 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     >
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[6px] border-l-4 transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
+        className={`group relative h-full overflow-clip rounded-[6px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
-        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dimmed ? 'opacity-20' : past ? 'opacity-65' : ''}`}
-        style={{
-          ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
-          ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
-        }}
+        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dimmed ? 'opacity-20' : past ? 'saturate-[.3]' : ''}`}
+        style={estimated ? { backgroundImage: ESTIMATED_HATCH } : first.kind === 'protected' ? { backgroundImage: PROTECTED_HATCH } : undefined}
       >
         <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} />
         {run.items.map((item, i) => {
