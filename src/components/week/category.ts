@@ -19,7 +19,7 @@ export interface CategoryStyle {
   soft: string;
   /** Left stripe on a soft card. */
   stripe: string;
-  /** Thin lines on white (sand uses its darker edge). */
+  /** Thin lines on white (work uses its darker edge). */
   line: string;
   /** A box on the week grid: fill, text and left stripe. Classes are filled, so they read apart from study. */
   block: string;

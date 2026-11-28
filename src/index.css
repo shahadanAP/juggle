@@ -32,16 +32,16 @@
   --color-brand-950: #1c1a4d;
 
   /* One colour per kind of time, the same on every screen, kept soft so a day reads calmly: slate indigo
-     class, periwinkle study, sand work, soft teal applications, berry exams, slate events, grey personal.
+     class, periwinkle study, terracotta work, soft teal applications, berry exams, slate events, grey personal.
      The five main ones pass the colour-blind separation check; every use also has a word or icon. */
   --color-load-class: #4a4f9e;
   --color-load-class-soft: #e4e6f8;
   --color-load-class-ink: #262a66;
   --color-load-study: #a3a8ee;
-  --color-load-work: #c9a85c;
-  --color-load-work-soft: #f6efdf;
-  --color-load-work-ink: #5e4a1c;
-  --color-load-work-edge: #a68a45;
+  --color-load-work: #d9805f;
+  --color-load-work-soft: #f9ebe5;
+  --color-load-work-ink: #7c3b22;
+  --color-load-work-edge: #b4654a;
   --color-load-apply: #3db39a;
   --color-load-apply-soft: #e1f3ee;
   --color-load-apply-ink: #17604f;
