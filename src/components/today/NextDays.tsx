@@ -4,6 +4,7 @@ import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
 import { Icon } from '../ui';
 import { dueDetail, type DueDetail } from './dueDetails';
 import { DuePicker } from './DuePicker';
+import { ComingUp } from './ComingUp';
 import { DueSheet } from './DueSheet';
 import { dueWithin } from './todayModel';
 
@@ -23,15 +24,20 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
     return { date, due: coming.filter((d) => d.daysLeft === i + 1).map((d) => dueDetail(d, input, schedule, now)) };
   });
   const total = coming.length;
-  const open = days.flatMap((d) => d.due).find((d) => d.due.key === openKey);
+  /** The next few deadlines of the whole term, so a quiet week still shows what is ahead. */
+  const ahead = dueWithin(input, today, 150)
+    .filter((d) => d.daysLeft > 0)
+    .slice(0, 5)
+    .map((d) => ({ detail: dueDetail(d, input, schedule, now), daysLeft: d.daysLeft }));
+  const open = [...days.flatMap((d) => d.due), ...ahead.map((a) => a.detail)].find((d) => d.due.key === openKey);
 
   return (
     <section aria-labelledby="next-days-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 id="next-days-title" className="font-display text-lg font-extrabold tracking-[-0.02em] text-ink">
-          Next 7 days
+          Coming up
         </h2>
-        <p className="nums text-sm font-semibold text-ink-muted">{total} due</p>
+        <p className="nums text-sm font-semibold text-ink-muted">{total} due in the next 7 days</p>
       </div>
       <ul className="grid grid-cols-7 gap-1 sm:gap-2">
         {days.map(({ date, due }) => {
@@ -61,6 +67,9 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
           );
         })}
       </ul>
+      <div className="mt-4">
+        <ComingUp items={ahead} tz={tz} onOpen={setOpenKey} title="Next deadlines" id="next-deadlines-title" />
+      </div>
       {openDay ? (
         <DuePicker
           title="Due that day"

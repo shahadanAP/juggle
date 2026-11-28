@@ -1,10 +1,9 @@
 import { useId, type ReactNode } from 'react';
-import { formatDate, formatHours, formatWeekRange } from '../../lib/format';
-import type { ISODate } from '../../types';
+import { formatHours, formatWeekRange } from '../../lib/format';
 import { Button, ButtonLink, Icon, StatusBadge } from '../ui';
-import { DueCard } from './DueCard';
 import { EstBadge } from './EstBadge';
 import type { SemesterWeek } from './semesterModel';
+import { WeekPulse } from './WeekPulse';
 
 function StepButton({ label, icon, onClick }: { label: string; icon: 'arrow-left' | 'arrow-right'; onClick?: () => void }) {
   return (
@@ -17,7 +16,6 @@ function StepButton({ label, icon, onClick }: { label: string; icon: 'arrow-left
 export interface WeekDetailProps {
   week: SemesterWeek;
   tz: string;
-  dueByDate: Map<ISODate, string[]>;
   onPrevious?: () => void;
   onNext?: () => void;
   /** Present for upcoming overloaded weeks. */
@@ -27,18 +25,11 @@ export interface WeekDetailProps {
 }
 
 /** The week picked on the chart: whether it fits, what's due, and what to do about it. */
-export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFixes, fixesOpen, fixPanel }: WeekDetailProps) {
+export function WeekDetail({ week, tz, onPrevious, onNext, onToggleFixes, fixesOpen, fixPanel }: WeekDetailProps) {
   const headingId = useId();
   const panelId = useId();
   const current = week.timing === 'current';
   const when = current ? 'This week' : week.timing === 'past' ? 'Past week' : week.isBreak ? 'Break week' : null;
-  /** What to say about a day with deadlines stacked on it, for the bolt on its cards. */
-  const sameDay = (date: ISODate) => {
-    if (!week.sameDayFlags.includes(date)) return undefined;
-    const n = dueByDate.get(date)?.length ?? 0;
-    return `${n >= 2 ? `${n} things` : '2 or more things'} due ${formatDate(date, tz)}`;
-  };
-
   return (
     <section aria-labelledby={headingId} data-week={week.weekStart} data-timing={week.timing} className="scroll-mt-20 rounded-panel border border-line bg-paper-raised p-3 shadow-card sm:p-5">
       <header className="flex items-center gap-2">
@@ -75,14 +66,7 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFi
         </ButtonLink>
       </div>
       {onToggleFixes ? <div id={panelId}>{fixesOpen ? fixPanel : null}</div> : null}
-      {week.due.length > 0 ? (
-        <ul aria-label={`Due in week ${week.weekNumber}`} tabIndex={0} className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:overflow-visible">
-          {week.due.map((d) => <DueCard key={d.id} entry={d} sameDay={sameDay(d.date)} />)}
-        </ul>
-      ) : (
-        <p className="mt-4 text-center text-sm text-ink-muted">Nothing due this week.</p>
-      )}
-
+      <WeekPulse key={week.weekStart} week={week} tz={tz} />
     </section>
   );
 }

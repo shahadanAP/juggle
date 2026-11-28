@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FixList, type FixStatus } from '../components/radar/FixList';
 import { WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
-import { dueItemsByDate, fixesByWeek, summarize } from '../components/radar/radarUtils';
+import { fixesByWeek, summarize } from '../components/radar/radarUtils';
 import { SemesterChart } from '../components/radar/SemesterChart';
 import { buildSemester } from '../components/radar/semesterModel';
 import { TermHeadline } from '../components/radar/TermHeadline';
@@ -101,7 +101,6 @@ export function Radar() {
     }
   }, [weeks, currentWeekStart]);
 
-  const dueByDate = useMemo(() => (input ? dueItemsByDate(input) : new Map<ISODate, string[]>()), [input]);
   const weeksByStart = useMemo(() => new Map(weeks.map((w) => [w.weekStart, w])), [weeks]);
   const summary = useMemo(() => summarize(weeks, currentWeekStart), [weeks, currentWeekStart]);
   const semester = useMemo(
@@ -282,7 +281,6 @@ export function Radar() {
         <WeekDetail
           week={week}
           tz={tz}
-          dueByDate={dueByDate}
           onPrevious={at > 0 ? () => setPicked(list[at - 1].weekStart) : undefined}
           onNext={at < list.length - 1 ? () => setPicked(list[at + 1].weekStart) : undefined}
           onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
