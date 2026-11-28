@@ -17,6 +17,7 @@ import { testInput, testSchedule } from '../../components/week/__tests__/weekFix
 import { buildPlanSchedule, gradeStatus } from '../../lib/engine';
 import { gradeStatus as realShape } from '../../lib/__preview__/mocksLater';
 import type { Course, PlannerInput } from '../../types';
+import { DEFAULT_CUTOFFS, withGoal } from '../../logic/gradePlan';
 import { Grades } from '../Grades';
 import { app, renderPage } from './planHarness';
 
@@ -31,7 +32,10 @@ const course: Course = {
     { id: 'd3', courseId: 'c1', title: 'Final exam', type: 'final', due: null, weightPct: 50, status: 'TBA' },
   ],
 };
-const input = (): PlannerInput => ({ ...testInput(), courses: [structuredClone(course)], grades: [] });
+const fresh = (): PlannerInput => ({ ...testInput(), courses: [structuredClone(course)], grades: [] });
+/** A course whose target the student has already saved. */
+const input = (): PlannerInput => withGoal(fresh(), 'c1', DEFAULT_CUTOFFS);
+const headline = (text: string) => screen.getByText((_, el) => el?.tagName === 'P' && spoken(el) === text);
 /** Text a screen reader gets: aria-hidden parts (the animated count) left out. */
 function spoken(el: Element): string {
   const copy = el.cloneNode(true) as Element;
@@ -61,12 +65,13 @@ describe('Grades', () => {
     expect(screen.getByText('An average of 75% across the course reaches your B target.')).toBeInTheDocument();
 
     enter(/Problem set 1/, '63');
-    // (75 - 12.6) / 80 = 78%
-    // The figure is its own big, counting span (highlighted: this is the only course that needs anything).
-    // Screen readers hear the sentence once, with the final figure.
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && spoken(el) === 'You need 78% on the rest to hit your B target')).toBeInTheDocument();
-    expect(screen.getByText('78%', { selector: '.sr-only' }).closest('.highlight')).not.toBeNull();
+    // (75 - 12.6) / 80 = 78%. Screen readers hear the sentence once, with the final figure.
+    expect(headline('You need 78% on the rest to hit your B target')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /FNCE 341 78% needed/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/20% of the course graded · average so far 63%/)).toBeInTheDocument();
+    // Each open item says what it needs, and the least it needs if the others are perfect.
+    expect(screen.getAllByText('Need 78%')).toHaveLength(2);
+    expect(screen.getByText('At least 41.4% if others are 100%')).toBeInTheDocument();
     expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -109,7 +114,9 @@ describe('Grades', () => {
     });
     renderPage(<Grades />, '/grades', input(), sched);
     await screen.findByText('No marks yet');
-    fireEvent.change(screen.getByRole('combobox', { name: /Target for FNCE 341/ }), { target: { value: 'C' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Change target for FNCE 341' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^C/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
     expect(app.current?.state?.input.courses[0].targetBand).toBe('C');
     expect(vi.mocked(buildPlanSchedule).mock.calls[0][1].locked?.map((b) => b.taskId)).toEqual(['app:rbc']);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -117,14 +124,44 @@ describe('Grades', () => {
     expect(app.current?.state?.schedule).toEqual(sched);
   });
 
-  it('still lets marks be entered when gradeStatus is not available', async () => {
-    status.mockImplementation(() => {
-      throw new Error('not implemented: gradeStatus');
-    });
+  it('asks for the target first, with a cut-off the student can correct', async () => {
+    renderPage(<Grades />, '/grades', fresh());
+    expect(await screen.findByRole('group', { name: /What are you aiming for/ })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Midterm/ })).not.toBeInTheDocument();
+    const cutoff = (band: string) => screen.getByRole('textbox', { name: new RegExp(`Percentage for ${band}`) });
+    fireEvent.change(cutoff('B'), { target: { value: '90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('A needs to be higher than B');
+    fireEvent.change(cutoff('B'), { target: { value: '80' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
+    expect(headline('No marks yet')).toBeInTheDocument();
+    expect(screen.getByText('An average of 80% across the course reaches your B target.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(app.current?.state?.input).toEqual(fresh());
+    expect(screen.getByRole('group', { name: /What are you aiming for/ })).toBeInTheDocument();
+  });
+
+  it('tries marks without saving them', async () => {
     renderPage(<Grades />, '/grades', input());
-    expect(await screen.findByText(/target check isn't available in this version yet/)).toBeInTheDocument();
-    enter(/Midterm/, '88');
-    expect(grades()).toEqual([{ deliverableId: 'd2', scorePct: 88 }]);
+    await screen.findByText('No marks yet');
+    fireEvent.click(screen.getByRole('button', { name: 'What if' }));
+    fireEvent.change(screen.getByRole('slider', { name: /Final exam/ }), { target: { value: '90' } });
+    // (75 - 45) / 50 = 60% on the other two
+    expect(screen.getByText('What if · not saved')).toBeInTheDocument();
+    expect(screen.getAllByText('Need 60%')).toHaveLength(2);
+    expect(grades()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'My marks' }));
+    expect(screen.getAllByText('Need 75%')).toHaveLength(3);
+  });
+
+  it('shows one course at a time', async () => {
+    const two = input();
+    two.courses.push({ ...structuredClone(course), id: 'c2', code: 'ACCT 323', deliverables: [] });
+    renderPage(<Grades />, '/grades', two);
+    await screen.findByText('No marks yet');
+    fireEvent.click(screen.getByRole('tab', { name: /ACCT 323/ }));
+    expect(screen.getByText(/No graded items yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Midterm/ })).not.toBeInTheDocument();
   });
 
 
