@@ -178,6 +178,7 @@ export function ReviewForm({ state, schedule, weekStart, onSaved }: { state: Use
               </Button>
             }
           >
+            <p className="mb-2 text-sm font-semibold text-ink-soft">How did it go?</p>
             <AnswerButtons
               label={`${step.group.title}, ${formatDate(step.block.start, tz)}`}
               options={ANSWERS}
