@@ -7,7 +7,11 @@ import { pct, pctNeeded } from './gradeText';
 /** Where a course stands, in a few words. */
 function courseLine(input: PlannerInput, course: Course): string {
   if (course.deliverables.length === 0) return 'No graded items';
-  if (!hasGoal(input, course.id)) return 'No target';
+  if (!hasGoal(input, course.id)) {
+    const marked = new Set(input.grades.map((g) => g.deliverableId));
+    const graded = course.deliverables.filter((d) => marked.has(d.id)).length;
+    return `${graded} of ${course.deliverables.length} marks in`;
+  }
   const numbers = gradeOutlook(course, input.grades, cutoffsFor(input, course.id)[course.targetBand]);
   const band = course.targetBand;
   if (numbers.neededPct === null) return numbers.totalWeight > 0 ? 'All graded' : 'No weights yet';

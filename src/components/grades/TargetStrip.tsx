@@ -44,7 +44,7 @@ export function TargetStrip({
   return (
     <form onSubmit={submit} noValidate className="rounded-card bg-brand-50 px-3 py-2">
       <div role="group" aria-label={`What are you aiming for in ${course.code}?`} className="flex flex-wrap items-center justify-center gap-2">
-        <p aria-hidden="true" className="mr-1 font-display text-base font-extrabold text-ink">
+        <p aria-hidden="true" className="basis-full text-center font-display text-base font-extrabold text-ink sm:mr-1 sm:basis-auto">
           What are you aiming for?
         </p>
         {BANDS.map((b) => {
