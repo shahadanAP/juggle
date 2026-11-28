@@ -40,7 +40,7 @@ const STEPS: { component: ComponentType<StepProps>; title: string; lead: string 
   {
     component: CoursesStep,
     title: 'Your courses and due dates',
-    lead: "Add your course outlines (you can pick several at once) and, if you use D2L, pull every due date from its calendar. You check everything before it's saved.",
+    lead: "Add your courses and their due dates. You check everything before it's saved.",
   },
   { component: WorkStep, title: 'Your work', lead: 'Your usual week of shifts. You can confirm real rosters week by week later.' },
   { component: LifeStep, title: 'Life outside class', lead: "Sleep, study hours and time that's off-limits to planning." },
