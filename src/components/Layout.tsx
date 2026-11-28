@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/appState';
+import { useReminders } from './reminders/useReminders';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
 import { TAB_DESTINATIONS, isActivePath } from '../lib/nav';
 import { Logo, LogoMark } from './brand/Logo';
@@ -364,7 +365,8 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
  * plus search (Ctrl K) everywhere. Without a plan (landing, setup): a slim top bar.
  */
 export function Layout({ children }: { children: ReactNode }) {
-  const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave } = useApp();
+  const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave, state } = useApp();
+  useReminders(state);
   const { pathname, search } = useLocation();
   // The menu belongs to the screen it was opened on, so going anywhere else closes it.
   const here = pathname + search;
