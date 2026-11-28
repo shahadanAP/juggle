@@ -31,7 +31,7 @@ import {
 } from '../d2lModel';
 import { normaliseFeedUrl, normaliseWebUrl, safeHttpUrl } from '../links';
 import { diffSchedules, planChange, replan, taskHours } from '../planChange';
-import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors, sameApplication } from '../postingModel';
+import { applicationFromDraft, blankPosting, defaultApplyBy, draftFromPosting, postingErrors, sameApplication, splitMaterials } from '../postingModel';
 import { blankRosterRow, confirmedShifts, isOvernight, manualRows, otherShifts, rosterErrors, rowsFromRoster, weekFromQuery, type RosterRow } from '../rosterModel';
 
 const TZ = 'America/Denver'; // still changes clocks; Alberta stays on UTC-6 from Nov 2026
@@ -174,6 +174,37 @@ describe('posting form', () => {
 
   it('checks every field', () => {
     expect(Object.keys(postingErrors({ ...blankPosting('javascript:alert(1)'), hours: '' })).sort()).toEqual(['company', 'deadlineDate', 'hours', 'role', 'url']);
+  });
+
+  it('suggests applying in 2 days, or by the deadline when that comes first', () => {
+    expect(defaultApplyBy('2026-10-20')).toBe('2026-10-22');
+    expect(defaultApplyBy('2026-10-20', '2026-11-30')).toBe('2026-10-22');
+    expect(defaultApplyBy('2026-10-20', '2026-10-21')).toBe('2026-10-21');
+    expect(defaultApplyBy('2026-10-20', '2026-10-01')).toBe('2026-10-20');
+    expect(blankPosting('', '2026-10-20').applyBy).toBe('2026-10-22');
+  });
+
+  it('keeps the summary, what to send and the apply-by day', () => {
+    const d = draftFromPosting(
+      { company: 'ATB', role: 'Analyst', deadline: '2026-11-21T06:59:00Z', hours: 2.5, warnings: [], summary: ' Summer analyst role. ', materials: ['Resume', 'Cover letter', 'resume'] },
+      'paste',
+      '',
+      TZ,
+    );
+    expect(d).toMatchObject({ applyBy: '2026-10-22', summary: 'Summer analyst role.', materials: 'Resume, Cover letter' });
+    const app = applicationFromDraft({ ...d, materials: 'Resume; cover letter,\ntranscript' }, TZ);
+    expect(app).toMatchObject({ applyBy: '2026-10-22', summary: 'Summer analyst role.', materials: ['Resume', 'cover letter', 'transcript'] });
+    // Cleared: plan any time before the deadline.
+    expect(applicationFromDraft({ ...d, applyBy: '', summary: ' ', materials: '' }, TZ)).not.toHaveProperty('applyBy');
+    expect(splitMaterials(' , ;')).toEqual([]);
+  });
+
+  it('an apply-by day must be from today up to the deadline', () => {
+    const d = { ...draftFromPosting({ company: 'ATB', role: 'Analyst', deadline: '2026-11-21T06:59:00Z', hours: 2.5, warnings: [] }, 'paste', '', TZ) };
+    expect(postingErrors({ ...d, applyBy: '2026-10-19' }, '2026-10-20').applyBy).toBe('Pick today or a later day.');
+    expect(postingErrors({ ...d, applyBy: '2026-11-22' }, '2026-10-20').applyBy).toBe('Pick a day on or before the deadline.');
+    expect(postingErrors({ ...d, applyBy: '2026-11-20' }, '2026-10-20')).toEqual({});
+    expect(postingErrors({ ...d, applyBy: '' }, '2026-10-20')).toEqual({});
   });
 });
 

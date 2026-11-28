@@ -5,7 +5,7 @@
  */
 import { DateTime } from 'luxon';
 import { applicationName, isPlaceholderCompany } from '../../lib/applications';
-import { formatDate, formatHours, hoursBetween, toLocalDate, weekStartOf } from '../../lib/format';
+import { formatDate, formatHours, hoursBetween, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
 import type { CheckIn, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
 import { itemsByDay, itemsForWeek, tzOf, type WeekItem } from '../week/weekModel';
 
@@ -43,7 +43,10 @@ export interface DueItem {
   due: ISODateTime;
 }
 
-/** Graded items and unsent applications due on one local day. */
+/**
+ * Graded items and unsent applications due on one local day, plus the day a student chose to apply
+ * by (key `b:<id>`, due at the end of that day) when it comes before the deadline.
+ */
 export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
   const tz = tzOf(input);
   const out: DueItem[] = [];
@@ -58,6 +61,10 @@ export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
     if (a.stage === 'researching' && !a.submittedAt && toLocalDate(a.deadline, tz) === date) {
       const title = isPlaceholderCompany(a.company) ? applicationName(a) : `${a.company.trim()} application`;
       out.push({ key: `a:${a.id}`, title, due: a.deadline });
+    }
+    if (a.stage === 'researching' && !a.submittedAt && a.applyBy === date && a.applyBy < toLocalDate(a.deadline, tz)) {
+      const title = isPlaceholderCompany(a.company) ? `Apply: ${applicationName(a)}` : `Apply to ${a.company.trim()}`;
+      out.push({ key: `b:${a.id}`, title, due: localToUtcIso(a.applyBy, '23:59', tz) });
     }
   }
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));

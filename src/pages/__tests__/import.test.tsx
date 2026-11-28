@@ -54,7 +54,7 @@ function Seed({ input }: { input: PlannerInput | null }) {
   );
 }
 
-function renderAt(path: string, input: PlannerInput | null = testInput()) {
+function renderAt(path: string | { pathname: string; state: unknown }, input: PlannerInput | null = testInput()) {
   return render(
     <AppProvider>
       <MemoryRouter initialEntries={[path]}>
@@ -258,6 +258,39 @@ describe('/import/posting', () => {
     expect(app.current!.state!.input).toBe(before.input);
     expect(app.current!.state!.schedule).toBe(before.schedule);
     expect(screen.getByLabelText('Company')).toHaveValue('ATB Financial');
+  });
+
+  it('reads a posting pasted on Applications, keeps its summary, and plans it by the chosen day', async () => {
+    vi.mocked(extractPosting).mockResolvedValue({
+      company: 'ATB Financial',
+      role: 'Summer analyst',
+      deadline: '2026-11-21T06:59:00Z',
+      hours: 2.5,
+      warnings: [],
+      summary: 'Summer 2027 analyst role in Calgary.',
+      materials: ['Resume', 'Cover letter'],
+    });
+    renderAt({ pathname: '/import/posting', state: { postingText: POSTING } });
+    expect(await screen.findByText('When do you want to apply?')).toBeInTheDocument();
+    expect(vi.mocked(extractPosting).mock.calls[0][0]).toEqual({ text: POSTING });
+    expect(screen.getByLabelText('Apply by')).toHaveValue('2026-10-22'); // in 2 days
+    expect(screen.getByLabelText('What the job is (optional)')).toHaveValue('Summer 2027 analyst role in Calgary.');
+    expect(screen.getByLabelText('What to send (optional)')).toHaveValue('Resume, Cover letter');
+
+    await click('Today');
+    expect(screen.getByLabelText('Apply by')).toHaveValue('2026-10-20');
+    type('Apply by', '2026-10-01');
+    await click('Confirm & add');
+    expect(screen.getByText('Pick today or a later day.')).toBeInTheDocument();
+    expect(app.current?.state?.input.applications).toEqual([]);
+
+    await click('In a week');
+    await click('Confirm & add');
+    expect(app.current!.state!.input.applications).toMatchObject([
+      { company: 'ATB Financial', applyBy: '2026-10-27', summary: 'Summer 2027 analyst role in Calgary.', materials: ['Resume', 'Cover letter'] },
+    ]);
+    expect(screen.getByText(/Aiming to apply by/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to applications' })).toHaveAttribute('href', '/pipeline');
   });
 
   it('checks links, and has a typed path that works when reading fails', async () => {

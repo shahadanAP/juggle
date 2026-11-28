@@ -225,6 +225,14 @@ export const modelPostingSchema = z.object({
     .string()
     .nullable()
     .describe('IANA time zone of the deadline if the posting states one (e.g. "America/Toronto"), otherwise null.'),
+  summary: z
+    .string()
+    .optional()
+    .describe('One or two plain sentences on what the job is: what you would do, the term or length, and the location or pay if stated. Empty string if unclear.'),
+  materials: z
+    .array(z.string())
+    .optional()
+    .describe('What the posting asks applicants to send, as short names such as "Resume", "Cover letter" or "Unofficial transcript". Empty list if not stated.'),
 });
 export type ModelPosting = z.infer<typeof modelPostingSchema>;
 export const modelPostingJsonSchema = geminiJsonSchema(modelPostingSchema);

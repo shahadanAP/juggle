@@ -87,7 +87,30 @@ describe('POST /api/ai/posting: pasted text', () => {
       deadline: '2099-03-01T22:00:00Z', // 17:00 EST (UTC-5)
       hours: 2.5,
       warnings: [],
+      summary: '',
+      materials: [],
     });
+  });
+
+  it('returns a one-line summary and the distinct things to send', async () => {
+    generateContent.mockResolvedValue(
+      reply({
+        ...modelOutput,
+        summary: '  Summer 2027 analyst role in Calgary.\n Pays $25/h.  ',
+        materials: ['Resume', ' Cover   letter ', 'resume', '', 'Transcript', 'A', 'B', 'C', 'D'],
+      }),
+    );
+    const out = (await call({ text: 'x' })).body as ExtractedPosting;
+    expect(out.summary).toBe('Summer 2027 analyst role in Calgary. Pays $25/h.');
+    expect(out.materials).toEqual(['Resume', 'Cover letter', 'Transcript', 'A', 'B', 'C']);
+    expect(lastParams().config.systemInstruction).toContain('materials lists what applicants must send');
+  });
+
+  it('cuts a long summary at a word', async () => {
+    generateContent.mockResolvedValue(reply({ ...modelOutput, summary: 'word '.repeat(200) }));
+    const out = (await call({ text: 'x' })).body as ExtractedPosting;
+    expect(out.summary!.length).toBeLessThanOrEqual(401);
+    expect(out.summary!.endsWith('word…')).toBe(true);
   });
 
   it('uses Calgary time when the posting names no zone (or an invalid one)', async () => {

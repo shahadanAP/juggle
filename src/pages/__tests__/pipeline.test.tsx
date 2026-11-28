@@ -79,7 +79,7 @@ describe('Pipeline board', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.queryByRole('link', { name: /Posting for Shady/ })).not.toBeInTheDocument();
     expect(screen.getAllByText('Follow-up due')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Add from a posting' })).toHaveAttribute('href', '/import/posting');
+    expect(screen.getByRole('link', { name: 'Use a posting link' })).toHaveAttribute('href', '/import/posting');
   });
 
   it('moves a card with "Move to", frees only its future hours, and undoes exactly', async () => {

@@ -10,6 +10,7 @@ import { tzOf } from '../week/weekModel';
 import { ApplicationCard } from './ApplicationCard';
 import { ApplicationSheet } from './ApplicationSheet';
 import { FollowUpSheet } from './FollowUpSheet';
+import { PastePosting } from './PastePosting';
 import { PlanChangeNotice } from './PlanGate';
 import {
   STAGES,
@@ -186,7 +187,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
             Add application
           </Button>
           <ButtonLink to="/import/posting" variant="secondary">
-            Add from a posting
+            Use a posting link
           </ButtonLink>
         </>
       }
@@ -198,6 +199,8 @@ export function PipelineBoard({ state }: { state: UserState }) {
       {header}
       <div className="space-y-4">
         <PlanChangeNotice />
+
+        <PastePosting disabled={paused} />
 
         {followUps.ids.size > 0 ? (
           <p className="inline-flex items-center gap-2 text-sm text-ink-soft">
@@ -217,7 +220,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
           <EmptyState
             icon="briefcase"
             title="No applications yet"
-            description="Add a posting you're interested in, and Juggle plans time for it before the deadline."
+            description="Paste a posting above, and Juggle plans time to apply by the day you choose."
           />
         ) : (
           <>

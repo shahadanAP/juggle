@@ -27,6 +27,15 @@ function dateLine(app: ApplicationTask, tz: string, today: ISODate): string {
   return `${passed ? 'Deadline was' : 'Due'} ${formatDate(app.deadline, tz)}`;
 }
 
+/** "Apply by today" / "Apply by Wed, Oct 14" / "You planned to apply by Oct 12", or null. */
+function applyByLine(app: ApplicationTask, tz: string, today: ISODate): { text: string; late: boolean } | null {
+  if (app.stage !== 'researching' || app.submittedAt || !app.applyBy) return null;
+  if (app.deadline && app.applyBy >= toLocalDate(app.deadline, tz)) return null;
+  if (app.applyBy === today) return { text: 'Apply by today', late: false };
+  if (app.applyBy < today) return { text: `You planned to apply by ${formatDate(app.applyBy, tz, { weekday: false })}`, late: true };
+  return { text: `Apply by ${formatDate(app.applyBy, tz)}`, late: false };
+}
+
 /** One application. Drag it by the handle (or anywhere with a mouse), or use "Move to". */
 export function ApplicationCard({
   app,
@@ -43,6 +52,7 @@ export function ApplicationCard({
   const name = appName(app);
   const url = safeUrl(app.url);
   const line = dateLine(app, tz, today);
+  const applyBy = applyByLine(app, tz, today);
 
   return (
     <li
@@ -97,6 +107,25 @@ export function ApplicationCard({
         <p className="nums mt-1 text-sm text-ink-soft">
           {line}
           {app.stage === 'researching' && app.hours > 0 ? ` · ${formatHours(app.hours)} to prepare` : ''}
+        </p>
+      ) : null}
+
+      {applyBy ? (
+        <p
+          className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
+            applyBy.late ? 'border-tight-line bg-tight-bg text-tight' : 'border-brand-200 bg-brand-50 text-brand-800'
+          }`}
+        >
+          <Icon name="bell" size={14} />
+          {applyBy.text}
+        </p>
+      ) : null}
+
+      {app.summary?.trim() ? <p className="mt-2 line-clamp-3 text-sm break-words text-ink">{app.summary}</p> : null}
+
+      {app.materials?.length ? (
+        <p className="mt-1.5 text-sm break-words text-ink-soft">
+          <span className="font-semibold text-ink">Send:</span> {app.materials.join(', ')}
         </p>
       ) : null}
 

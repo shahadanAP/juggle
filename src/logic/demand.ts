@@ -11,7 +11,7 @@ import type {
   PaceKey,
   PlannerInput,
 } from '../types/index.js';
-import { addDays, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
+import { addDays, daysBetween, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
 const TARGET: Record<Course['targetBand'], number> = { A: 1.2, B: 1.0, C: 0.8 };
@@ -35,6 +35,8 @@ const UPKEEP_H_PER_CREDIT = 0.55;
 const WEEKLY_LEAD_DAYS = 7;
 const BREAK_UPKEEP_FACTOR = 0.3;
 const APPLICATION_LEAD_DAYS = 7;
+/** With an apply-by day, the work is spread over the days just before it. */
+const APPLY_BY_LEAD_DAYS = 3;
 const RECRUITING_BUFFER_H = 3;
 const ROLLING_DAYS = 21;
 const SUBMITTED_STAGES: ReadonlySet<ApplicationTask['stage']> = new Set(['applied', 'offer', 'rejected']);
@@ -49,6 +51,8 @@ export interface WorkItem {
   dueDate: ISODate; // the spread ends the day before this date
   dueAt: ISODateTime | null; // exact deadline; null = the start of dueDate
   leadDays: number; // the work window opens this many days before dueDate
+  /** Aim to finish before the start of this date when there is room (an apply-by day); dueDate stays the limit. */
+  targetDate?: ISODate;
   deliverableType?: DeliverableType; // prep only
   days: { date: ISODate; hours: number }[];
 }
@@ -155,7 +159,11 @@ export function applicationLabel(a: Pick<ApplicationTask, 'company' | 'role'>): 
   return role ? `${role} application` : 'Internship application';
 }
 
-/** Applications not yet sent, spread evenly over the week before the deadline. */
+/**
+ * Applications not yet sent, spread evenly over the week before the deadline. With an apply-by day
+ * before the deadline, over the few days before that instead: the plan aims to have it sent by the
+ * end of that day, and the deadline stays the limit when there is no room (or the day has passed).
+ */
 function applicationItems(input: PlannerInput): WorkItem[] {
   return input.applications
     .filter((a) => !SUBMITTED_STAGES.has(a.stage) && !a.submittedAt)
@@ -164,6 +172,9 @@ function applicationItems(input: PlannerInput): WorkItem[] {
         ? localDateOf(a.deadline, zoneOf(input))
         : addDays(input.semesterStart, ROLLING_DAYS);
       const hours = a.hours * paceFor(input, 'application');
+      const target = a.applyBy && a.applyBy < dueDate ? addDays(a.applyBy, 1) : undefined;
+      const lead = target ? APPLY_BY_LEAD_DAYS : APPLICATION_LEAD_DAYS;
+      const spreadEnd = target ?? dueDate;
       return {
         taskId: `app:${a.id}`,
         kind: 'application',
@@ -171,10 +182,11 @@ function applicationItems(input: PlannerInput): WorkItem[] {
         hours,
         dueDate,
         dueAt: a.deadline || null,
-        leadDays: APPLICATION_LEAD_DAYS,
-        days: Array.from({ length: APPLICATION_LEAD_DAYS }, (_, k) => ({
-          date: inTerm(input, addDays(dueDate, k - APPLICATION_LEAD_DAYS)),
-          hours: hours / APPLICATION_LEAD_DAYS,
+        leadDays: daysBetween(spreadEnd, dueDate) + lead,
+        ...(target ? { targetDate: target } : {}),
+        days: Array.from({ length: lead }, (_, k) => ({
+          date: inTerm(input, addDays(spreadEnd, k - lead)),
+          hours: hours / lead,
         })),
       };
     });
