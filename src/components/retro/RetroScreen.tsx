@@ -77,13 +77,11 @@ export function RetroScreen({ state }: { state: UserState }) {
   return (
     <div className="space-y-6">
       {header}
-      <Reveal as="section" aria-labelledby="retro-hours" className="overflow-hidden rounded-panel border border-line bg-paper-raised shadow-card">
-        <div className="planner-grid on-brand bg-brand-700 px-5 py-3 text-white sm:px-6">
-          <h2 id="retro-hours" className="font-display text-lg font-semibold">
-            Hours
-          </h2>
-        </div>
-        <div className="grid items-center gap-6 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8 sm:p-6">
+      <Reveal as="section" aria-labelledby="retro-hours" className="rounded-panel border border-line bg-paper-raised p-5 shadow-card sm:p-6">
+        <h2 id="retro-hours" className="font-display text-lg font-semibold text-ink">
+          Hours
+        </h2>
+        <div className="mt-4 grid items-center gap-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8">
           <CompletionRing pct={pct} />
           <div>
             <dl className="grid grid-cols-2 gap-4">
