@@ -71,6 +71,9 @@ function card(name: RegExp): HTMLElement {
   return found[0];
 }
 
+/** Moves on within a step that is split into screens. */
+const nextScreen = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
 function seedDraft(patch: Partial<Draft>) {
   localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...createDraft(), ...patch }));
 }
@@ -112,12 +115,17 @@ describe('Start (onboarding)', () => {
     expect(screen.getByText('Step 1 of 5')).toBeInTheDocument();
     expect(track).toHaveBeenCalledWith('onboarding_started');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next: Courses' }));
-    expect(stepHeading()).toHaveTextContent('Your term and goals');
+    // One screen at a time: the term, then goals, then their order.
+    expect(screen.getByText('Part 1 of 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /3\.7\+ GPA this term/ })).not.toBeInTheDocument();
+    nextScreen();
+    nextScreen();
+    expect(screen.getByText('Part 2 of 3')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/to continue/);
     expect(screen.getByText(/Pick at least one goal/)).toBeInTheDocument();
 
     fireEvent.click(card(/3\.7\+ GPA this term/));
+    nextScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Next: Courses' }));
     expect(stepHeading()).toHaveTextContent('Your courses');
     expect(screen.getByText('Step 2 of 5')).toBeInTheDocument();
@@ -136,24 +144,29 @@ describe('Start (onboarding)', () => {
 
   it('keeps the draft through a refresh and clears it with Start over', () => {
     const { unmount } = renderStart();
+    nextScreen();
     fireEvent.click(card(/3\.7\+ GPA this term/));
     unmount();
     renderStart();
+    nextScreen();
     expect(card(/3\.7\+ GPA this term/)).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    nextScreen();
     expect(card(/3\.7\+ GPA this term/)).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('allows at most 4 goals and ranks them with the arrow buttons', () => {
     renderStart();
+    nextScreen();
     for (const name of [/10 internship applications/, /3\.7\+ GPA/, /12–15 work hours/, /Sunday family time/]) {
       fireEvent.click(card(name));
     }
     expect(screen.getByText(/4 of 4 picked/)).toBeInTheDocument();
     expect(card(/8 hours of sleep/)).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Write your own goal' })).toBeDisabled();
+    nextScreen();
 
     expect(screen.getByRole('listitem', { name: /^Goal 1:/ })).toHaveAccessibleName(/10 internship applications/);
     expect(screen.getByRole('button', { name: 'Move 10 internship applications by Nov 30 up' })).toBeDisabled();
@@ -166,6 +179,7 @@ describe('Start (onboarding)', () => {
     expect(screen.getByRole('listitem', { name: /^Goal 2:/ })).toHaveAccessibleName(/3\.7\+ GPA/);
 
     // Removing one frees a slot again.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(card(/Sunday family time/));
     expect(card(/8 hours of sleep/)).toBeEnabled();
   });
