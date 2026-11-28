@@ -1,11 +1,18 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { D2lImport, EmailImport, PostingImport, RosterImport } from '../components/imports';
+import { D2lImport, EmailImport, OutlineImport, PostingImport, RosterImport } from '../components/imports';
 import { Reveal } from '../components/motion';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
 
 /** Each import is a card: what it reads, what you do, and a Start cue. */
-const CHOICES: { to: string; title: string; text: string; icon: IconName }[] = [
+const CHOICES: { to: string; title: string; text: string; icon: IconName; focal?: boolean }[] = [
+  {
+    to: '/import/syllabus',
+    title: 'Course outline',
+    text: 'Upload a syllabus PDF and confirm the deadlines Juggle finds.',
+    icon: 'upload',
+    focal: true,
+  },
   {
     to: '/import/roster',
     title: 'Roster photo',
@@ -33,7 +40,7 @@ const CHOICES: { to: string; title: string; text: string; icon: IconName }[] = [
 ];
 const TITLE = 'Add to your plan';
 
-/** `/import` (choices) and `/import/:kind` (roster, posting, d2l). The screens live in src/components/imports/. */
+/** `/import` (choices) and `/import/:kind` (syllabus, roster, posting, d2l, email). The screens live in src/components/imports/. */
 export function ImportHub() {
   const { kind } = useParams();
   const [params] = useSearchParams();
@@ -64,6 +71,7 @@ export function ImportHub() {
   // A different plan (demo or account) or week starts a fresh screen, so nothing carries over between them.
   const key = `${mode}:${user?.id ?? ''}`;
   const week = params.get('week');
+  if (kind === 'syllabus') return <OutlineImport key={key} state={state} />;
   if (kind === 'roster') return <RosterImport key={`${key}:${week ?? ''}`} state={state} week={week} />;
   if (kind === 'posting') return <PostingImport key={key} state={state} />;
   if (kind === 'd2l') return <D2lImport key={key} state={state} />;
@@ -75,7 +83,7 @@ export function ImportHub() {
         <PageHeader title={TITLE} icon="plus" />
         <EmptyState
           title="That import doesn't exist"
-          description="Juggle can read roster photos, job postings, your D2L calendar and emails you paste."
+          description="Juggle can read course outlines, roster photos, job postings, your D2L calendar and emails you paste."
           action={<ButtonLink to="/import">See what you can add</ButtonLink>}
         />
       </div>
@@ -84,11 +92,11 @@ export function ImportHub() {
 
   return (
     <div>
-      <PageHeader title={TITLE} icon="plus" lead="Juggle reads it, you check it. Nothing changes until you confirm, and you can undo it." />
+      <PageHeader kicker={TITLE} title="What do you want to add?" lead="Juggle reads it, you check it. Nothing changes until you confirm, and you can undo it." />
       <ul className="grid gap-4 sm:grid-cols-2">
         {CHOICES.map((c, i) => (
-          <Reveal as="li" key={c.to} delay={i * 60} effect="pop">
-            <Link to={c.to} className="group pressable lift flex h-full flex-col rounded-card border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+          <Reveal as="li" key={c.to} delay={i * 60} effect="pop" className={c.focal ? 'sm:col-span-2' : undefined}>
+            <Link to={c.to} className={`group pressable lift flex h-full flex-col rounded-card border p-4 shadow-card sm:p-6 ${c.focal ? 'border-brand-300 bg-brand-50' : 'border-line bg-paper-raised'}`}>
               <span className="flex items-center gap-3">
                 <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
                   <Icon name={c.icon} size={20} />

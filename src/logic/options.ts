@@ -32,7 +32,8 @@ export function shiftOption(input: PlannerInput, crunch: Crunch, weekLabel: stri
   const hours = crunch.weeks.flatMap((w) => shiftsInWeek(input, w).shifts).reduce((a, s) => a + s.hours, 0);
   const h = freed(hours, crunch.missingH);
   if (h <= 0) return [];
-  return [{ kind: 'shift_message', text: `Ask your manager for fewer hours the week of ${weekLabel} (frees up to ${h} h)`, hoursFreed: h }];
+  const when = crunch.weeks.length > 1 ? `over the ${crunch.weeks.length} weeks from ${weekLabel}` : `the week of ${weekLabel}`;
+  return [{ kind: 'shift_message', text: `Ask your manager for fewer hours ${when} (frees up to ${h} h)`, hoursFreed: h }];
 }
 
 const goalTypeOf = (taskId: string): GoalType => (/^(carry:)*(app|buffer):/.test(taskId) ? 'career' : 'academic');

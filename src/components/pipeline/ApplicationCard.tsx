@@ -75,7 +75,7 @@ export function ApplicationCard({
           <h3 className="leading-snug font-semibold break-words text-ink">{realCompany(app.company) || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
-        {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to". */}
+        {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to" (phones) or Edit's Stage. */}
         <span
           aria-hidden="true"
           data-drag-handle
@@ -103,12 +103,8 @@ export function ApplicationCard({
         </span>
       </div>
 
-      {line || app.stage === 'researching' ? (
-        <p className="nums mt-1 text-sm text-ink-soft">
-          {line}
-          {app.stage === 'researching' && app.hours > 0 ? ` · ${formatHours(app.hours)} to prepare` : ''}
-        </p>
-      ) : null}
+      {line ? <p className="nums mt-1 text-sm text-ink-soft">{line}</p> : null}
+      {app.stage === 'researching' && app.hours > 0 ? <p className="nums text-sm text-ink-soft">{formatHours(app.hours)} to prepare</p> : null}
 
       {applyBy ? (
         <p
@@ -152,12 +148,12 @@ export function ApplicationCard({
         </a>
       ) : null}
 
-      {/* One compact row: the stage, then the actions for it. */}
+      {/* One compact row: the stage (phones; on a desktop, drag the card or change it in Edit), then the actions. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
         <Select
           label={<>Move to <span className="sr-only">(stage for {name})</span></>}
           hideLabel
-          containerClassName="min-w-0 flex-1 basis-32"
+          containerClassName="min-w-0 flex-1 basis-32 lg:hidden"
           // Columns are narrow on desktop: a smaller face and tighter padding keep "Researching" whole.
           className="min-h-10! pr-8! pl-3! text-sm font-semibold"
           value={app.stage}

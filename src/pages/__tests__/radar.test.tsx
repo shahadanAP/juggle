@@ -226,8 +226,8 @@ describe('Crunch Radar', () => {
 
   it('answers at a glance and opens on the first overloaded week', () => {
     const { container } = renderRadar();
-    expect(screen.getByRole('heading', { name: '1 heavy week ahead' })).toBeInTheDocument();
-    expect(screen.getByText('Busiest: week 6, Oct 12')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '1 week needs a rethink' })).toBeInTheDocument();
+    expect(screen.getByText('Week 6. Start earlier to spread them out.')).toBeInTheDocument();
     expect(screen.getByText('Next exam').parentElement).toHaveTextContent('15 daysFNCE 341');
     const panel = detail(container);
     expect(panel).toHaveAttribute('data-week', '2026-10-12');

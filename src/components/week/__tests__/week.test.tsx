@@ -167,13 +167,17 @@ describe('This week', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderWeek();
-    const card = (await screen.findByRole('heading', { name: 'Unplaced hours' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: /doesn't fit yet$/ })).closest('section')!;
+    // The options come first; this week's items are folded away under them.
+    expect(within(card).getByText(/^Show the 1 item/)).toBeInTheDocument();
     expect(within(card).getByText('ACCT 323 midterm prep')).toBeInTheDocument();
     expect(within(card).getByText('No free time before Thu, Oct 22, 6 pm')).toBeInTheDocument();
     const options = within(card).getAllByRole('listitem').filter((li) => li.textContent?.includes('Frees'));
     expect(options[0]).toHaveTextContent('Do one fewer application this week');
     expect(options[1]).toHaveTextContent('Ask your manager to swap your Sat Cafe shift');
     expect(options[1]).toHaveTextContent('Frees 7 h');
+    // The number is said once, on the "Frees" line.
+    expect(options[1]).not.toHaveTextContent(/\(frees/);
   });
 
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {

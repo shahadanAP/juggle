@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { applicationStageFor, pendingFollowUps, type ApplicationAnswer } from '../../logic';
 import { useApp } from '../../lib/appState';
 import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
 import { WeeksStrip } from '../radar/WeeksStrip';
-import { Banner, ButtonLink, Card, Icon } from '../ui';
+import { Banner, Button, ButtonLink, Card, EmptyState, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
@@ -43,7 +44,8 @@ function TodayCardInner() {
 }
 
 function TodayView({ state }: { state: UserState }) {
-  const { mode, user, updateInput } = useApp();
+  const { mode, user, startDemo, demoStatus, updateInput } = useApp();
+  const navigate = useNavigate();
   const { input, schedule } = state;
   const now = useNow();
   const flow = useCheckIn(state, now);
@@ -107,24 +109,43 @@ function TodayView({ state }: { state: UserState }) {
 
 
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
+  // A brand-new plan: one clear first step instead of near-empty cards.
+  const noCourses = input.courses.length === 0;
+  async function tryDemo() {
+    if (await startDemo()) navigate('/');
+  }
 
   return (
     <section aria-labelledby="today-title" className="mb-8 space-y-5">
-      {/* A slim band: the date and what's on, in the theme's indigo without taking over the page. */}
-      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:px-6">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-24 rounded-full bg-highlight sm:-top-14 sm:-right-6 sm:size-32" />
-        <div className="relative pr-14 sm:pr-24">
-          <h1 id="today-title" className="meta text-brand-100">
-            Today, {formatDate(today, tz)}
-          </h1>
-          <NextUp item={next} now={now} tz={tz} courses={input.courses} />
-        </div>
-      </header>
-
-      <div className="calm">
-        <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} />
+      {/* A plain date row: the due-today card below is the one focal point. */}
+      <div className="meta text-ink-muted">
+        <h1 id="today-title" className="inline">
+          Today, {formatDate(today, tz)}
+        </h1>
+        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
       </div>
       <ExamNeedTile input={input} today={today} tz={tz} />
+
+      {noCourses ? (
+        <EmptyState
+          title="Start with your courses"
+          description="Add a course outline and Juggle finds every deadline. Takes about 2 minutes."
+          action={
+            <>
+              <ButtonLink to="/start">Add a course</ButtonLink>
+              {mode !== 'demo' ? (
+                <Button variant="ghost" onClick={() => void tryDemo()} loading={demoStatus === 'loading'} loadingText="Loading demo…">
+                  Try Priya&apos;s demo semester
+                </Button>
+              ) : null}
+            </>
+          }
+        />
+      ) : (
+        <div className="calm">
+          <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} />
+        </div>
+      )}
 
       {/* Each section is its own card, so they read apart. */}
       <div className="calm space-y-4 empty:hidden">
@@ -202,9 +223,11 @@ function TodayView({ state }: { state: UserState }) {
         ) : null}
       </div>
 
-      <div className="calm">
-        <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} />
-      </div>
+      {noCourses ? null : (
+        <div className="calm">
+          <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} />
+        </div>
+      )}
       <WeeksStrip input={input} schedule={schedule} />
     </section>
   );

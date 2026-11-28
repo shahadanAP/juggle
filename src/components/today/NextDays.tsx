@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { DateTime } from 'luxon';
+import { Link } from 'react-router-dom';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
 import { Icon } from '../ui';
 import { dueDetail, type DueDetail } from './dueDetails';
 import { DuePicker } from './DuePicker';
-import { ComingUp } from './ComingUp';
 import { DueSheet } from './DueSheet';
 import { dueWithin } from './todayModel';
 
@@ -12,8 +12,8 @@ const DAYS = 7;
 const day = (date: ISODate, format: string) => DateTime.fromISO(date).toFormat(format, { locale: 'en-US' });
 
 /**
- * The next seven days in one row: how many things are due each day, flagged when one is an exam.
- * Tapping a day with something on it shows what.
+ * The next seven days in one row: how many things are due each day, in words, with "exam" under a
+ * day that has one. Tapping a day with something on it shows what.
  */
 export function NextDays({ input, schedule, today, now, tz }: { input: PlannerInput; schedule: ScheduleResult | null; today: ISODate; now: string; tz: string }) {
   const [openDay, setOpenDay] = useState<DueDetail[] | null>(null);
@@ -24,12 +24,7 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
     return { date, due: coming.filter((d) => d.daysLeft === i + 1).map((d) => dueDetail(d, input, schedule, now)) };
   });
   const total = coming.length;
-  /** The next few deadlines of the whole term, so a quiet week still shows what is ahead. */
-  const ahead = dueWithin(input, today, 150)
-    .filter((d) => d.daysLeft > 0)
-    .slice(0, 5)
-    .map((d) => ({ detail: dueDetail(d, input, schedule, now), daysLeft: d.daysLeft }));
-  const open = [...days.flatMap((d) => d.due), ...ahead.map((a) => a.detail)].find((d) => d.due.key === openKey);
+  const open = days.flatMap((d) => d.due).find((d) => d.due.key === openKey);
 
   return (
     <section aria-labelledby="next-days-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
@@ -56,12 +51,12 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
                 <span className="text-[11px] font-bold text-ink-muted">{day(date, 'ccc')}</span>
                 <span className={`nums font-display text-lg leading-none font-extrabold ${due.length > 0 ? 'text-ink' : 'text-ink-muted'}`}>{day(date, 'd')}</span>
                 {due.length > 0 ? (
-                  <span className={`nums inline-flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-extrabold ${exam ? 'bg-load-exam-soft text-load-exam-ink' : 'bg-brand-700 text-white'}`}>
-                    {exam ? <Icon name="flag" size={10} /> : null}
-                    {due.length}
+                  <span aria-hidden="true" className="mt-1 flex flex-col items-center leading-tight">
+                    <span className="nums text-[11px] font-semibold text-ink-soft">{due.length} due</span>
+                    {exam ? <span className="text-[11px] font-bold text-load-exam-ink">exam</span> : null}
                   </span>
                 ) : (
-                  <span className="h-5" />
+                  <span className="h-4" />
                 )}
               </button>
             </li>
@@ -69,9 +64,10 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
         })}
       </ul>
       ) : null}
-      <div className={total > 0 ? 'mt-4' : ''}>
-        <ComingUp items={ahead} tz={tz} onOpen={setOpenKey} title="Next deadlines" id="next-deadlines-title" />
-      </div>
+      <Link to="/today" className={`inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-800 hover:underline ${total > 0 ? 'mt-2' : '-mt-1'}`}>
+        See all deadlines
+        <Icon name="arrow-right" size={14} />
+      </Link>
       {openDay ? (
         <DuePicker
           title="Due that day"

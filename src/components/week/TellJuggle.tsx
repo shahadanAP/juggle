@@ -73,14 +73,20 @@ export function TellJuggle({ input, onChange }: { input: PlannerInput; onChange:
             setText(e.target.value);
             setProblem(null);
           }}
-          placeholder="e.g. Dentist at 3pm"
+          placeholder="Dentist at 3pm"
           className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-line-strong bg-paper-raised px-3 text-ink placeholder:text-ink-muted/70 focus:outline-none focus-visible:border-brand-700"
         />
         {canSpeak ? (
           <Button type="button" variant={listening ? 'primary' : 'secondary'} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak instead'} onClick={speak} icon={<Icon name="mic" size={18} />} />
         ) : null}
-        <Button type="submit" disabled={text.trim() === ''} icon={<Icon name="arrow-right" size={16} />}>
-          Review
+        <Button
+          type="submit"
+          aria-label="Review"
+          disabled={text.trim() === ''}
+          icon={<Icon name="arrow-right" size={16} />}
+          className="shrink-0 disabled:bg-paper-sunk disabled:text-ink-muted disabled:opacity-100 disabled:shadow-none max-sm:size-11 max-sm:px-0"
+        >
+          <span className="max-sm:sr-only">Review</span>
         </Button>
       </div>
       {listening ? <p role="status" className="mt-2 text-sm font-semibold text-brand-800">Listening…</p> : null}

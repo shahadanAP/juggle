@@ -254,7 +254,8 @@ export function DayRibbon({
           {CATEGORIES.filter((c) => runs.some((run) => run.category === c)).map((c) => (
             <li key={c} className="inline-flex items-center gap-1.5">
               <span className={`size-3 rounded-[4px] ${CATEGORY[c].solid}`} />
-              {CATEGORY[c].label}
+              {/* The same word as the day list ("Recruiting · 2 h"). */}
+              {c === 'apply' ? 'Recruiting' : CATEGORY[c].label}
             </li>
           ))}
         </ul>

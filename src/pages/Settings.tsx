@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Fragment, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Banner, Button, ButtonLink, Card, Icon, LoadingState, OnThisPage, PageHeader } from '../components/ui';
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
 import { NeedsAccount, SectionTitle } from '../components/settings/shared';
@@ -101,12 +100,8 @@ export function Settings() {
               </button>
             </>
           ) : (
-            <>
-              <span>Not signed in</span>
-              <Link to="/" className="rounded-full bg-highlight px-3 py-1 font-semibold text-ink hover:bg-highlight-soft">
-                Sign in
-              </Link>
-            </>
+            // The Account card below has the one Sign in button.
+            <span className="pr-2">Not signed in</span>
           )}
         </AccountStatus>
       } />

@@ -33,6 +33,13 @@ export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
+/** A week's load as a percentage that never reads 100% for an overloaded (>1.0) week. */
+export function formatLoad(load: number): string {
+  if (!Number.isFinite(load)) return '–';
+  const p = Math.round(load * 100);
+  return `${load > 1 ? Math.max(101, p) : p}%`;
+}
+
 /** "Wed, Oct 21". Add `{ year: true }` for "Wed, Oct 21, 2026". */
 export function formatDate(
   value: ISODate | ISODateTime,

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { formatHours, formatPercent, formatWeekLabel } from '../../lib/format';
+import { formatHours, formatLoad, formatWeekLabel } from '../../lib/format';
 import type { WeekLoad } from '../../types';
 import { LoadBar } from '../radar/LoadBar';
 import { EstBadge } from '../radar/EstBadge';
@@ -93,7 +93,7 @@ function MiniWeek({ week, from, highlight }: { week: WeekLoad; from?: number; hi
       </div>
       <div className="mt-3 flex items-center gap-3">
         <LoadBar load={week.load} status={week.status} from={from} className="min-w-0 flex-1" />
-        <span className="nums w-11 shrink-0 text-right font-display text-base font-bold text-ink">{formatPercent(week.load)}</span>
+        <span className="nums w-11 shrink-0 text-right font-display text-base font-bold text-ink">{formatLoad(week.load)}</span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
         <p className="nums text-sm text-ink-soft">

@@ -5,7 +5,7 @@ import { withGoal, type Band, type Cutoffs } from '../../logic/gradePlan';
 import type { Course, Deliverable, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { PlanChangeNotice } from '../pipeline/PlanGate';
 import { rebuildPlan } from '../pipeline/planRebuild';
-import { Button, ButtonLink, EmptyState } from '../ui';
+import { Button, ButtonLink, EmptyState, PageHeader } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { awaitingMarks } from './awaiting';
 import { CourseLedger } from './CourseLedger';
@@ -98,13 +98,7 @@ export function GradesScreen({ state }: { state: UserState }) {
   return (
     // Slightly into the page margins on a laptop, so a whole course fits without scrolling.
     <div className="lg:-mt-5 lg:-mb-10">
-      <header className="on-brand planner-rule-blue relative mb-2 overflow-hidden rounded-card bg-brand-700 px-4 py-2.5 text-white sm:px-5">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-12 -right-6 size-24 rounded-full bg-highlight" />
-        <div className="relative flex flex-col pr-14 sm:flex-row sm:items-baseline sm:gap-3">
-          <p className="meta text-brand-100">Grades</p>
-          <h1 className="font-display text-lg leading-tight font-extrabold tracking-[-0.02em] sm:text-xl">Where each course stands</h1>
-        </div>
-      </header>
+      <PageHeader kicker="Grades" title="Where each course stands" />
       {!course ? (
         <EmptyState
           icon="chart"

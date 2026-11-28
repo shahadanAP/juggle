@@ -3,7 +3,7 @@
  * shift could go, and comparing the two forecasts. No workload maths here: that's `whatIf()`.
  */
 import { DateTime } from 'luxon';
-import { formatPercent, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
+import { formatLoad, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
 import type { ChangeEvent, Deliverable, ISODate, ISODateTime, PlannerInput, Shift, WeekLoad } from '../../types';
 import { NEW_JOB, type Errors } from '../week/changeForms';
@@ -238,8 +238,8 @@ export function comparisonLines(pairs: WeekPair[]): string[] {
     .slice(0, 3)
     .map((p) => {
       const n = p.before.weekNumber;
-      const from = formatPercent(p.before.load);
-      const to = formatPercent(p.after.load);
+      const from = formatLoad(p.before.load);
+      const to = formatLoad(p.after.load);
       return p.before.status === p.after.status
         ? `Week ${n} stays ${STATUS_WORD[p.after.status]}: ${from} of your free time before, ${to} after.`
         : `Week ${n} goes from ${STATUS_WORD[p.before.status]} (${from}) to ${STATUS_WORD[p.after.status]} (${to}).`;

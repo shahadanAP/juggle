@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { formatPercent } from '../../lib/format';
+import { formatLoad } from '../../lib/format';
 import type { LoadStatus } from '../../types';
 
 /** The track shows 0–125% of free time; the line at 80% of the width marks 100% (all free time). */
@@ -69,8 +69,8 @@ export function LoadBar({
   const beyond = safe > BAR_MAX;
   const label =
     safe > 1
-      ? `${formatPercent(safe)} of free time: ${formatPercent(safe - 1)} more than fits`
-      : `${formatPercent(safe)} of free time`;
+      ? `${formatLoad(safe)} of free time: ${Math.max(1, Math.round((safe - 1) * 100))}% more than fits`
+      : `${formatLoad(safe)} of free time`;
 
   return (
     <div role="img" aria-label={label} data-status={status} className={`relative h-3 ${className}`}>

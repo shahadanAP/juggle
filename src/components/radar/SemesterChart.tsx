@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatPercent } from '../../lib/format';
+import { formatLoad } from '../../lib/format';
 import type { ISODate } from '../../types';
 import { shortDay, weekName } from './chartText';
 import { KIND } from './kinds';
@@ -13,12 +13,20 @@ const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 /** A week belongs to the month most of it falls in (its Thursday's, three days on). */
 const monthOf = (w: SemesterWeek) => shortDay(new Date(Date.parse(w.weekStart) + 3 * 86_400_000).toISOString().slice(0, 10), 'LLL');
 
-/** Colour says one thing at a time: red doesn't fit, dark is the picked week, grey has passed. */
-function barColour(w: SemesterWeek, picked: boolean): string {
-  if (w.timing === 'past') return picked ? 'bg-ink-muted' : 'bg-line-strong';
-  if (w.status === 'red') return 'bg-over';
-  return picked ? 'bg-brand-700' : 'bg-brand-300';
+/** Colour says only how full a week is (see the legend); the picked week is marked by its label. */
+const BAR = { green: 'bg-line-strong', amber: 'bg-tight', red: 'bg-over' } as const;
+function barColour(w: SemesterWeek): string {
+  // A week that is over keeps its colour, faded: it is done.
+  return `${BAR[w.status]}${w.timing === 'past' ? ' opacity-50' : ''}`;
 }
+
+/** The key under the chart: every colour also has its word. */
+const LEGEND = [
+  { swatch: 'bg-line-strong', word: 'Fits' },
+  { swatch: 'bg-tight', word: 'Tight' },
+  { swatch: 'bg-over', word: 'Overloaded' },
+  { swatch: 'bg-line-strong opacity-50', word: 'Done' },
+];
 
 /**
  * The whole term on one chart. A bar per week shows how full it is (work against free time) and one
@@ -82,6 +90,7 @@ export function SemesterChart({
   }
 
   return (
+    <div>
     <div className="relative select-none [--label:2.75rem] sm:[--label:5.75rem]">
       <div aria-hidden="true">
         {/* How full each week is */}
@@ -95,10 +104,10 @@ export function SemesterChart({
             const height = Math.max(0.03, Math.min(w.load, max) / max);
             return (
               <span key={w.weekStart} className="relative">
-                <span className={`absolute bottom-0 left-1/2 w-[72%] max-w-8 -translate-x-1/2 rounded-t-[5px] transition-[height,background-color] duration-300 ${barColour(w, on)}`} style={{ height: pct(height) }} />
+                <span className={`absolute bottom-0 left-1/2 w-[72%] max-w-8 -translate-x-1/2 rounded-t-[5px] transition-[height,background-color] duration-300 ${barColour(w)}`} style={{ height: pct(height) }} />
                 {on ? (
                   <span className="nums absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-1.5 py-px text-[11px] font-bold text-paper" style={{ bottom: `calc(${pct(height)} + 4px)` }}>
-                    {formatPercent(w.load)}
+                    {formatLoad(w.load)}
                   </span>
                 ) : null}
               </span>
@@ -162,7 +171,7 @@ export function SemesterChart({
             role="option"
             aria-selected={w.weekStart === selected}
             aria-label={weekName(w)}
-            title={`Week ${w.weekNumber}: ${formatPercent(w.load)} full. Double-click to open it.`}
+            title={`Week ${w.weekNumber}: ${formatLoad(w.load)} full. Double-click to open it.`}
             onDoubleClick={() => onOpen(w.weekStart)}
             tabIndex={w.weekStart === selected ? 0 : -1}
             onClick={() => onSelect(w.weekStart)}
@@ -170,6 +179,15 @@ export function SemesterChart({
           />
         ))}
       </div>
+    </div>
+      <ul aria-label="What the colours mean" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-soft">
+        {LEGEND.map((l) => (
+          <li key={l.word} className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className={`size-2.5 rounded-sm ${l.swatch}`} />
+            {l.word}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

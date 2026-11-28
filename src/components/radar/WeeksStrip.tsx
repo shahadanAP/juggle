@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { DateTime } from 'luxon';
 import { Link } from 'react-router-dom';
-import { DEFAULT_TIMEZONE, formatHours, todayIso, weekStartOf } from '../../lib/format';
+import { DEFAULT_TIMEZONE, formatHours, formatLoad, todayIso, weekStartOf } from '../../lib/format';
 import { STATUS_WORD } from '../../lib/status';
 import type { LoadStatus, PlannerInput, ScheduleResult, WeekLoad } from '../../types';
 import { ButtonLink, Icon } from '../ui';
@@ -11,7 +11,7 @@ import { unplacedHours, weeksAhead } from './weeksAhead';
 
 const SHOWN = 6;
 /** Only a week that needs attention is coloured; calm weeks are grey. Every bar also has its word. */
-const BAR: Record<LoadStatus, string> = { green: 'bg-line-strong', amber: 'bg-brand-300', red: 'bg-over' };
+const BAR: Record<LoadStatus, string> = { green: 'bg-line-strong', amber: 'bg-tight', red: 'bg-over' };
 
 const PRIMARY =
   'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-brand-700 px-4 font-semibold whitespace-nowrap text-white shadow-card hover:bg-brand-800 sm:flex-none';
@@ -41,13 +41,16 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
   const tz = input.profile.timezone || DEFAULT_TIMEZONE;
   const current = weekStartOf(todayIso(tz), tz);
   const head = weekHeadline(all, current);
-  const overCap = weeks.some((w) => w.overWorkCap);
+  // Over the work limit without an overloaded week: a warning (amber), not an alarm (red).
+  const cap = head.fix?.kind === 'cap';
+  // The footnote explains the "Work 24 h+" bars, unless the headline already says it.
+  const overCap = !cap && weeks.some((w) => w.overWorkCap);
   return (
     <section
       aria-labelledby="weeks-strip-title"
-      className={`overflow-hidden rounded-panel border-2 bg-paper-raised shadow-float ${head.alarm ? 'border-over' : 'border-brand-700'}`}
+      className={`overflow-hidden rounded-panel border bg-paper-raised shadow-card ${cap ? 'border-tight-line' : 'border-line'}`}
     >
-      <div className={`px-4 py-4 sm:px-6 sm:py-5 ${head.alarm ? 'bg-over-bg' : 'bg-brand-50'}`}>
+      <div className={`px-4 py-4 sm:px-6 sm:py-5 ${cap ? 'bg-tight-bg' : 'bg-paper-raised'}`}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="weeks-strip-title" className="meta text-ink-soft">Your weeks ahead</h2>
           <Link to="/radar" className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-brand-800">
@@ -56,17 +59,17 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           </Link>
         </div>
         <div className="mt-1 flex items-start gap-3">
-          <span className={`grid size-11 shrink-0 place-items-center rounded-full text-white ${head.alarm ? 'bg-over' : 'bg-brand-700'}`}>
-            <Icon name={head.alarm ? 'alert' : head.icon} size={22} />
+          <span className={`grid size-8 shrink-0 place-items-center rounded-full ${cap ? 'bg-tight-bg text-tight' : head.alarm ? 'bg-over-bg text-over' : 'bg-brand-50 text-brand-700'}`}>
+            <Icon name={head.alarm ? 'alert' : head.icon} size={18} />
           </span>
           <div className="min-w-0">
-            <p className="font-display text-xl leading-tight font-black tracking-[-0.025em] text-balance text-ink sm:text-2xl">{head.title}</p>
+            <p className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-balance text-ink">{head.title}</p>
             <p className="nums mt-1 text-sm text-ink-soft sm:text-base">{head.detail}</p>
           </div>
         </div>
         {unplaced > 0 ? (
           <p className="mt-2">
-            <span className="nums rounded-full bg-paper-raised px-3 py-1 text-[13px] font-bold text-ink">{formatHours(unplaced)} not placed yet</span>
+            <span className="nums rounded-full bg-paper-raised px-3 py-1 text-[13px] font-bold text-ink">{formatHours(unplaced)} not placed yet this term</span>
           </p>
         ) : null}
       </div>
@@ -78,21 +81,21 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
           const now = w.weekStart === current;
           const label = now ? 'Now' : day(w.weekStart);
           const word = now ? 'This week' : `Week of ${day(w.weekStart)}`;
-          const hot = s.status === 'red' || w.overWorkCap;
+          const hot = s.status === 'red' ? 'text-over' : w.overWorkCap ? 'text-tight' : '';
           return (
             <li key={w.weekStart} className="min-w-0">
               <Link
                 to={now ? '/week' : `/week?week=${w.weekStart}`}
-                aria-label={`${word}, ${s.word.toLowerCase()}, ${Math.round(w.load * 100)}% of free time, open`}
+                aria-label={`${word}, ${s.word.toLowerCase()}, ${formatLoad(w.load)} of free time, open`}
                 className="group block rounded-control py-1 focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:outline-none"
               >
-                <span aria-hidden="true" className={`nums block text-center text-xs font-bold ${hot ? 'text-over' : 'text-ink-muted'}`}>{Math.round(w.load * 100)}%</span>
+                <span aria-hidden="true" className={`nums block text-center text-xs font-bold ${hot || 'text-ink-muted'}`}>{formatLoad(w.load)}</span>
                 <span aria-hidden="true" className="relative mx-auto mt-1 block h-14 w-full max-w-16 overflow-hidden rounded-[8px] bg-paper-sunk sm:h-20">
                   <span className={`absolute inset-x-0 bottom-0 rounded-[8px] transition-[height,filter] duration-500 group-hover:brightness-95 ${BAR[s.status]}`} style={{ height: `${Math.max(pct, 5)}%` }} />
                   <span className="absolute inset-x-0 border-t-2 border-dashed border-ink/50" style={{ bottom: `${100 / BAR_MAX}%` }} />
                 </span>
                 <span aria-hidden="true" className={`mt-1.5 block truncate text-center text-xs font-bold ${now ? 'text-brand-800' : 'text-ink'}`}>{label}</span>
-                <span aria-hidden="true" className={`block truncate text-center text-[11px] leading-tight font-semibold ${hot ? 'text-over' : 'text-ink-muted'}`}>
+                <span aria-hidden="true" className={`block truncate text-center text-[11px] leading-tight font-semibold ${hot || 'text-ink-muted'}`}>
                   <span className="sm:hidden">{SHORT[s.word] ?? s.word}</span>
                   <span className="hidden sm:inline">{s.word}</span>
                 </span>
@@ -103,7 +106,7 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
       </ol>
       {overCap ? (
         <p className="mx-4 mt-3 flex gap-1.5 text-[13px] text-ink sm:mx-6">
-          <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-over" />
+          <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-tight" />
           <span>Work 24 h+: off-campus hours go over the 24 h study-permit limit during classes.</span>
         </p>
       ) : null}

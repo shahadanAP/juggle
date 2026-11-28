@@ -79,8 +79,8 @@ describe('Today card', () => {
     ];
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
-    // The next block is shown at the top; the day's timeline lives on Today only.
-    expect(screen.getAllByText('ACCT quiz prep', { selector: 'p' })[0]).toHaveClass('font-display');
+    // The next block is named in the plain date row at the top; the day's timeline lives on Today only.
+    expect(screen.getByText(/^· Next: ACCT quiz prep in 1 h$/)).toBeInTheDocument();
     expect(screen.queryByRole('listbox', { name: 'Your day' })).not.toBeInTheDocument();
     // Home is a summary: nothing is due today, so the next deadline is named, and counted on its day.
     const due = screen.getByRole('region', { name: 'Nothing due today' });

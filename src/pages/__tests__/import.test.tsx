@@ -103,13 +103,18 @@ afterEach(() => {
 });
 
 describe('/import', () => {
-  it('lists the four imports, explains an unknown one, and has a no-plan state', async () => {
+  it('lists the five imports, explains an unknown one, and has a no-plan state', async () => {
     renderAt('/import');
-    expect(await screen.findByRole('link', { name: /Roster photo/ })).toHaveAttribute('href', '/import/roster');
+    expect(await screen.findByRole('link', { name: /Course outline/ })).toHaveAttribute('href', '/import/syllabus');
+    expect(screen.getByRole('link', { name: /Roster photo/ })).toHaveAttribute('href', '/import/roster');
     expect(screen.getByRole('link', { name: /Job posting/ })).toHaveAttribute('href', '/import/posting');
     expect(screen.getByRole('link', { name: /D2L calendar/ })).toHaveAttribute('href', '/import/d2l');
     expect(screen.getByRole('link', { name: /^Email/ })).toHaveAttribute('href', '/import/email');
     expect(screen.getByText(/Juggle reads only the email you paste\. Nothing else from your inbox\./)).toBeInTheDocument();
+    cleanup();
+
+    renderAt('/import/syllabus');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Course outline' })).toBeInTheDocument();
     cleanup();
 
     renderAt('/import/banana');
