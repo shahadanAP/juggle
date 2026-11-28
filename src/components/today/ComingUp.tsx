@@ -50,7 +50,7 @@ export function ComingUp({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-ink">{detail.title}</span>
-                  <span className="block truncate text-xs text-ink-muted">
+                  <span className="block text-xs text-ink-muted">
                     {detail.course?.code ?? detail.typeLabel}
                     {detail.exam ? ' · Exam' : ''}
                     {detail.plannedHours > 0 ? ` · ${formatHours(detail.plannedHours)} planned` : ''}

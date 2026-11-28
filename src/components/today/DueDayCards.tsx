@@ -27,15 +27,14 @@ export function DueDayCards({ details, tz, onOpen, focus }: { details: DueDetail
               <span className="mt-2 line-clamp-2 font-display text-base leading-snug font-extrabold text-ink">{d.title}</span>
               <span className="text-[13px] text-ink-muted">{d.course?.code ?? 'Application'}</span>
               {focus ? (
-                <span className="mt-3">
+                <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <Countdown due={d.due.due} tone={d.exam ? 'exam' : 'brand'} size="lg" />
+                  <span className="nums text-lg font-extrabold whitespace-nowrap text-ink">due {formatTime(d.due.due, tz)}</span>
                 </span>
               ) : null}
               <span className="nums mt-auto flex items-end justify-between gap-2 pt-3">
-                <span className="text-lg font-extrabold whitespace-nowrap text-ink sm:text-xl">
-                  {formatTime(d.due.due, tz)}
-                                  </span>
-                <span className="text-xs font-semibold text-ink-muted">{d.plannedHours > 0 ? `${formatHours(d.plannedHours)} planned` : 'No prep left'}</span>
+                {focus ? null : <span className="text-lg font-extrabold whitespace-nowrap text-ink sm:text-xl">{formatTime(d.due.due, tz)}</span>}
+                <span className="text-xs font-semibold text-ink-muted">{d.plannedHours > 0 ? `${formatHours(d.plannedHours)} of prep planned` : 'No prep left'}</span>
               </span>
             </button>
           </li>
