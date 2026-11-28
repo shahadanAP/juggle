@@ -3,12 +3,14 @@ import { useApp } from '../../lib/appState';
 import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import type { Course } from '../../types';
 import { mergeIntoCourses, removeAdded } from '../imports/d2lModel';
+import { ChoiceCard } from '../flow/ChoiceCard';
 import { Banner, Button, Card, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CourseEditor } from './CourseEditor';
+import { D2lCourses } from './D2lCourses';
 import { D2lSetup } from './D2lSetup';
 import { courseIssuesForEditor, issuesAt, issuesWithin, sortBySeverity } from './issues';
-import { blankCourse, closeEditing, courseFromDraft, dayLabel, draftFromCourse, formatHHMM, termHint } from './model';
+import { blankCourse, closeEditing, courseFromDraft, dayLabel, draftFromCourse, formatHHMM, termHint, type CourseDraft } from './model';
 import { OutlineList } from './OutlineList';
 import { useOutlines } from './outlineQueue';
 import { SyllabusImport } from './SyllabusImport';
@@ -32,6 +34,8 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
   const outlines = useOutlines();
   const [removed, setRemoved] = useState<{ course: Course; index: number } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  /** The way the student chose to add their first courses. */
+  const [how, setHow] = useState<'d2l' | 'syllabus' | null>(null);
   const tz = draft.profile.timezone;
   const editing = draft.editing;
   const pending = draft.pending ?? [];
@@ -52,6 +56,19 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
     setSaved(null);
     setEditing(blankCourse());
     focusEditor();
+  }
+
+  /** Courses made from a D2L calendar: each opens no table, since the student ticked them already. */
+  function addFromCalendar(drafts: CourseDraft[]) {
+    update((d) => {
+      const courses = [...d.courses];
+      for (const cd of drafts) courses.push(courseFromDraft(cd, courses, tz));
+      return { ...d, courses };
+    });
+    const items = drafts.reduce((n, cd) => n + cd.rows.length, 0);
+    setSaved(`Added ${drafts.length} ${drafts.length === 1 ? 'course' : 'courses'} with ${items} due ${items === 1 ? 'date' : 'dates'}. Weights start at 0: tap Edit on a course to fill them in from its outline.`);
+    setRemoved(null);
+    setHow(null);
   }
 
   function save() {
@@ -103,6 +120,44 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
   const context = [fromJob ? `From ${fromJob.name}` : null, pending.length > 0 ? `${pending.length} more to check after this one` : null]
     .filter(Boolean)
     .join(' · ');
+
+  const signedIn = mode === 'signedIn' && !!user;
+  // Before any course exists: one question, three cards. The rest of the step comes after the answer.
+  if (draft.courses.length === 0 && !editing && pending.length === 0 && how !== 'syllabus') {
+    return (
+      <div className="space-y-4">
+        <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
+        {how === 'd2l' ? (
+          <D2lCourses term={draft.term} tz={tz} signedIn={signedIn} scope={user?.id ?? null} have={draft.courses} onAdd={addFromCalendar} onBack={() => setHow(null)} />
+        ) : (
+          <section aria-labelledby="courses-how">
+            <h3 id="courses-how" className="text-lg leading-snug font-semibold text-ink">
+              How do you want to add your courses?
+            </h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <ChoiceCard
+                icon="calendar"
+                title="Set up from D2L"
+                badge="Fastest"
+                description={signedIn ? 'Paste your calendar link. Every course and due date comes in together.' : 'Open your D2L calendar file. Every course and due date comes in together.'}
+                onClick={() => setHow('d2l')}
+              />
+              <ChoiceCard icon="upload" title="Upload syllabi" description="Juggle reads each one and fills in a table for you to check." onClick={() => setHow('syllabus')} />
+              <ChoiceCard
+                icon="plus"
+                title="Add by hand"
+                description="Type one course at a time."
+                onClick={() => {
+                  setHow('syllabus');
+                  startManual();
+                }}
+              />
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -229,7 +284,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
         <D2lSetup
           courses={draft.courses}
           tz={tz}
-          signedIn={mode === 'signedIn' && !!user}
+          signedIn={signedIn}
           locked={!!editing}
           onAdd={(rows) => {
             const merged = mergeIntoCourses(draft.courses, rows, tz);
