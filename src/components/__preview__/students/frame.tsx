@@ -12,6 +12,7 @@ import { Home } from '../../../pages/Home';
 import { ImportHub } from '../../../pages/ImportHub';
 import { More } from '../../../pages/More';
 import { NotFound } from '../../../pages/NotFound';
+import { Meet } from '../../../pages/Meet';
 import { Pipeline } from '../../../pages/Pipeline';
 import { Pricing } from '../../../pages/Pricing';
 import { Privacy } from '../../../pages/Privacy';
@@ -61,6 +62,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Home />} />
             <Route path="/today" element={<Today />} />
             <Route path="/radar" element={<Radar />} />
+            <Route path="/meet" element={<Meet />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/week" element={<Week />} />
             <Route path="/study" element={<Study />} />

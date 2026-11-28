@@ -105,3 +105,20 @@ export function commonTimes(shares: FreeShare[], minMin = 60): Meeting[] {
     .map((c) => ({ ...c, hours: (c.endMs - c.startMs) / 3_600_000 }))
     .sort((a, b) => b.hours - a.hours || a.startMs - b.startMs);
 }
+
+/** Whole free hours of one day (the hour each starts at, 0 to 23) as windows, joining hours that touch. */
+export function windowsFromHours(hours: number[]): Window[] {
+  const sorted = [...new Set(hours)].filter((h) => Number.isInteger(h) && h >= 0 && h < 24).sort((a, b) => a - b);
+  const out: Window[] = [];
+  for (const h of sorted) {
+    const last = out[out.length - 1];
+    if (last && last[1] === h * 60) last[1] = (h + 1) * 60;
+    else out.push([h * 60, (h + 1) * 60]);
+  }
+  return out;
+}
+
+/** Someone who doesn't use Juggle: their free hours for each of the seven days, as told to us. */
+export function manualShare(name: string, tz: string, weekStart: ISODate, freeHours: number[][]): FreeShare {
+  return { v: 1, name: name.trim().slice(0, 40) || 'Teammate', tz, weekStart: mondayOf(weekStart), days: Array.from({ length: 7 }, (_, i) => windowsFromHours(freeHours[i] ?? [])) };
+}

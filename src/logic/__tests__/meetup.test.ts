@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { student } from './fixtures';
-import { commonTimes, freeShare, readShareCode, shareCode, type FreeShare } from '../meetup';
+import { commonTimes, freeShare, manualShare, windowsFromHours, readShareCode, shareCode, type FreeShare } from '../meetup';
 
 const share = (name: string, mon: [number, number][], tz = 'America/Edmonton'): FreeShare => ({
   v: 1,
@@ -54,5 +54,23 @@ describe('freeShare', () => {
     expect(monday.every(([s, e]) => e - s >= 60 && s >= 480 && e <= 1320)).toBe(true);
     expect(monday.some(([s, e]) => s < 540 && e > 540)).toBe(false); // nothing runs across the 9 am class
     expect(JSON.stringify(mine)).not.toMatch(/FNCE|Cafe|class/i);
+  });
+});
+
+describe('manual teammates', () => {
+  it('joins touching hours into windows and ignores junk', () => {
+    expect(windowsFromHours([10, 9, 11, 14, 14, 25, -1])).toEqual([
+      [540, 720],
+      [840, 900],
+    ]);
+    expect(windowsFromHours([])).toEqual([]);
+  });
+  it('makes a share that lines up with everyone else', () => {
+    const them = manualShare(' Jo ', 'America/Edmonton', '2026-10-21', [[9, 10, 11]]);
+    expect(them).toMatchObject({ name: 'Jo', weekStart: '2026-10-19' });
+    expect(them.days).toHaveLength(7);
+    const me = { v: 1 as const, name: 'Me', tz: 'America/Edmonton', weekStart: '2026-10-19' as const, days: [[[600, 780]], [], [], [], [], [], []] as [number, number][][] };
+    expect(commonTimes([me, them], 60)).toHaveLength(1);
+    expect(commonTimes([me, them], 60)[0].hours).toBe(2);
   });
 });

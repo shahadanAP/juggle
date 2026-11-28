@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { DateTime } from 'luxon';
-import { commonTimes, freeShare, readShareCode, shareCode, type FreeShare } from '../../logic/meetup';
+import { commonTimes, freeShare, manualShare, type FreeShare } from '../../logic/meetup';
 import { mondayOf } from '../../logic/time';
 import { todayIso } from '../../lib/format';
 import type { UserState } from '../../types';
@@ -8,7 +8,8 @@ import { AnswerButtons } from '../flow/AnswerButtons';
 import { ChoiceCard } from '../flow/ChoiceCard';
 import { Banner, Button, Icon, TextInput } from '../ui';
 import { tzOf } from '../week/weekModel';
-import { downloadPdf, sharePdf } from './sharePdf';
+import { FreeGrid, hoursByDay } from './FreeGrid';
+import { downloadPdf, meetingPdf, readSharePdf, sharePdf } from './sharePdf';
 
 type Mode = 'share' | 'find' | null;
 const MINUTES = [
@@ -30,9 +31,9 @@ export function MeetScreen({ state }: { state: UserState }) {
   const [mode, setMode] = useState<Mode>(null);
   const [next, setNext] = useState<0 | 1>(0);
   const [name, setName] = useState('');
-  const [copied, setCopied] = useState(false);
   const [minutes, setMinutes] = useState<30 | 60 | 120>(60);
-  const [pasted, setPasted] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [entering, setEntering] = useState<{ name: string; cells: ReadonlySet<string> } | null>(null);
   const [friends, setFriends] = useState<FreeShare[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -43,13 +44,26 @@ export function MeetScreen({ state }: { state: UserState }) {
   const meetings = useMemo(() => commonTimes(group, minutes).slice(0, 8), [group, minutes]);
   const at = (ms: number) => DateTime.fromMillis(ms, { zone: tz });
 
-  function add() {
-    const found = readShareCode(pasted);
-    if (!found) return setProblem('That doesn’t look like a Juggle code. Paste the whole line your friend sent.');
-    if (friends[0] && friends[0].weekStart !== found.weekStart) return setProblem('That code is for a different week than the others.');
+  function addFriend(found: FreeShare) {
+    if (friends[0] && friends[0].weekStart !== found.weekStart) return setProblem('Those times are for a different week than the others.');
     setFriends((f) => [...f.filter((x) => !(x.name === found.name && x.tz === found.tz)), found]);
-    setPasted('');
     setProblem(null);
+  }
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const found = readSharePdf(new Uint8Array(await file.arrayBuffer()));
+    if (!found) return setProblem('That PDF wasn’t made by Juggle. Tap “Enter their free times” and fill it in for them.');
+    addFriend(found);
+  }
+
+  function saveEntered() {
+    if (!entering) return;
+    if (entering.cells.size === 0) return setProblem('Tap at least one hour they are free.');
+    addFriend(manualShare(entering.name, tz, findWeek, hoursByDay(entering.cells)));
+    setEntering(null);
   }
 
   const back = (
@@ -107,18 +121,8 @@ export function MeetScreen({ state }: { state: UserState }) {
             <Button icon={<Icon name="download" size={16} />} onClick={() => downloadPdf(sharePdf(mine), `free-times-${weekStart}.pdf`)}>
               Download PDF
             </Button>
-            <Button
-              variant="secondary"
-              icon={<Icon name="copy" size={16} />}
-              onClick={() => {
-                void navigator.clipboard?.writeText(shareCode(mine)).then(() => setCopied(true));
-                setTimeout(() => setCopied(false), 2500);
-              }}
-            >
-              {copied ? 'Copied' : 'Copy code'}
-            </Button>
           </div>
-          <p className="text-xs text-ink-muted">Times are 8 am to 10 pm in {tz.replace(/_/g, ' ')}, rounded to 15 minutes. Classes, shifts and personal time all look the same: not free.</p>
+          <p className="text-xs text-ink-muted">Send the PDF in a message or email. Anyone can open it, with or without Juggle. Times are 8 am to 10 pm in {tz.replace(/_/g, ' ')}. Classes, shifts and personal time all look the same: not free.</p>
         </section>
       ) : null}
 
@@ -129,14 +133,32 @@ export function MeetScreen({ state }: { state: UserState }) {
             {back}
           </div>
           <AnswerButtons label="How long a meeting?" options={MINUTES} value={minutes} onAnswer={setMinutes} />
-          <div>
-            <label htmlFor="codes" className="block text-sm font-semibold text-ink">Paste a teammate’s code</label>
-            <textarea id="codes" rows={2} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="JGL1.…" className="mt-1 w-full rounded-control border-2 border-line-strong bg-paper-raised p-3 font-mono text-xs text-ink focus:outline-none focus-visible:border-brand-700" />
-            <Button size="sm" className="mt-2" disabled={pasted.trim() === ''} icon={<Icon name="plus" size={16} />} onClick={add}>
-              Add them
-            </Button>
-            {problem ? <p role="alert" className="mt-2 text-sm font-medium text-over">{problem}</p> : null}
-          </div>
+          {entering ? (
+            <div className="space-y-3 rounded-card border border-line p-3">
+              <TextInput label="Their name" value={entering.name} maxLength={40} placeholder="e.g. Jo" onChange={(e) => setEntering({ ...entering, name: e.target.value })} />
+              <p className="text-sm text-ink-soft">Tap the hours they are free this week (ask them, or read it off their calendar).</p>
+              <FreeGrid weekStart={findWeek} cells={entering.cells} onChange={(cells) => { setEntering({ ...entering, cells }); setProblem(null); }} />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={saveEntered} icon={<Icon name="check" size={16} />}>Add them</Button>
+                <Button size="sm" variant="ghost" onClick={() => { setEntering(null); setProblem(null); }}>Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <p className="text-sm font-semibold text-ink">Add a teammate</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" icon={<Icon name="plus" size={16} />} onClick={() => { setEntering({ name: '', cells: new Set() }); setProblem(null); }}>
+                  Enter their free times
+                </Button>
+                <Button size="sm" variant="secondary" icon={<Icon name="upload" size={16} />} onClick={() => fileInput.current?.click()}>
+                  Upload their Juggle PDF
+                </Button>
+                <input ref={fileInput} type="file" accept="application/pdf" aria-label="Upload a Juggle PDF" className="sr-only" tabIndex={-1} onChange={(e) => void onFile(e)} />
+              </div>
+              <p className="mt-1.5 text-xs text-ink-muted">They don&apos;t need Juggle: enter their free hours yourself. If they do use it, upload the PDF they made.</p>
+            </div>
+          )}
+          {problem ? <p role="alert" className="text-sm font-medium text-over">{problem}</p> : null}
           <ul aria-label="People in the group" className="flex flex-wrap gap-2">
             <li className="rounded-full bg-brand-100 px-3 py-1 text-sm font-bold text-brand-900">You</li>
             {friends.map((f) => (
@@ -149,7 +171,7 @@ export function MeetScreen({ state }: { state: UserState }) {
             ))}
           </ul>
           {friends.length === 0 ? (
-            <Banner tone="info" title="Add at least one teammate">They open “Share my free times” in Juggle and send you the code.</Banner>
+            <Banner tone="info" title="Add at least one teammate">Enter their free hours, or upload the PDF they made in Juggle.</Banner>
           ) : meetings.length === 0 ? (
             <Banner tone="warning" title="No time works for everyone">Try a shorter meeting, or ask someone to share a different week.</Banner>
           ) : (
@@ -165,6 +187,11 @@ export function MeetScreen({ state }: { state: UserState }) {
               ))}
             </ul>
           )}
+          {friends.length > 0 ? (
+            <Button variant="secondary" icon={<Icon name="download" size={16} />} onClick={() => downloadPdf(meetingPdf(group, meetings, tz, minutes), `times-we-can-meet-${findWeek}.pdf`)}>
+              Download times as PDF
+            </Button>
+          ) : null}
         </section>
       ) : null}
     </div>
