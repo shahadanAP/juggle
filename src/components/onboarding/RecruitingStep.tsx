@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ChoiceCard } from '../flow/ChoiceCard';
 import { Button, Card, Icon } from '../ui';
 import { CellInput, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
@@ -12,7 +14,9 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
   const setApps = (fn: (a: ApplicationRow[]) => ApplicationRow[]) => update((d) => ({ ...d, applications: fn(d.applications) }));
   const setApp = (i: number, patch: Partial<ApplicationRow>) => setApps((as) => as.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const careerGoal = draft.goals.find((g) => g.type === 'career');
-
+  // Asked first; applications already added settle it.
+  const [applying, setApplying] = useState<boolean | null>(apps.length > 0 ? true : null);
+  const asking = apps.length === 0 && applying !== true;
 
   function add() {
     const row = blankApplication();
@@ -20,17 +24,49 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
     setTimeout(() => document.getElementById(`${row.id}-company`)?.focus(), 0);
   }
 
+  if (asking) {
+    return (
+      <section aria-labelledby="apply-q" className="space-y-3">
+        <h3 id="apply-q" className="text-lg leading-snug font-semibold text-ink">
+          Are you applying for internships?
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ChoiceCard
+            icon="briefcase"
+            title="Yes, add what I know"
+            description={
+              careerGoal
+                ? `For your goal "${careerGoal.title}", Juggle adds placeholders for the rest, spread out until the goal date.`
+                : 'Add applications you already have in mind.'
+            }
+            selected={false}
+            onClick={() => {
+              setApplying(true);
+              add();
+            }}
+          />
+          <ChoiceCard
+            icon="check-circle"
+            title="Not right now"
+            description="You can add applications any time from Applications."
+            selected={applying === false}
+            onClick={() => setApplying(false)}
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <p className="text-ink-soft">
-        Add applications you already have in mind. You can skip this and add them later.
         {careerGoal ? (
           <>
-            {' '}
-            For your goal &ldquo;{careerGoal.title}&rdquo;, Juggle adds placeholder applications for the rest, spread out until{' '}
-            the goal date.
+            For your goal &ldquo;{careerGoal.title}&rdquo;, Juggle adds placeholder applications for the rest, spread out until the goal date.
           </>
-        ) : null}
+        ) : (
+          'Add applications you already have in mind.'
+        )}
       </p>
       <IssueNotes issues={sortBySeverity(issuesAt(issues, 'applications'))} />
 

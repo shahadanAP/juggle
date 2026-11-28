@@ -142,6 +142,73 @@ describe('Start (onboarding)', () => {
     expect(stepHeading()).toHaveTextContent('Your work');
   });
 
+  it('answers the Life questions with one tap each, and still takes exact times', () => {
+    seedDraft({ goals: [GPA_GOAL], step: 3, visited: 3 });
+    renderStart();
+    const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
+    const tap = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+    // Sleep: the typical night is already picked; one tap changes it.
+    expect(screen.getByRole('button', { name: /Typical/ })).toHaveAttribute('aria-pressed', 'true');
+    tap(/Night owl/);
+    expect(draft().profile).toMatchObject({ sleepStart: '01:00', sleepEnd: '09:00' });
+    tap(/Pick exact times/);
+    fireEvent.change(screen.getByLabelText('Bedtime'), { target: { value: '23:30' } });
+    expect(screen.getByRole('button', { name: /Night owl/ })).toHaveAttribute('aria-pressed', 'false'); // not one of the cards now
+    nextScreen();
+
+    tap(/Mornings/);
+    expect(draft().profile).toMatchObject({ preferredStudyStart: '07:00', preferredStudyEnd: '15:00' });
+    nextScreen();
+
+    tap(/^Sunday family time/);
+    expect(draft().protectedBlocks).toMatchObject([{ label: 'Sunday family time', day: 'SUN', start: '14:00', end: '18:00' }]);
+    tap(/^Sunday family time/);
+    expect(draft().protectedBlocks).toEqual([]);
+    nextScreen();
+
+    tap(/^Yes/);
+    expect(draft().profile.intlWorkCap).toBe(true);
+    expect(screen.getByRole('button', { name: /^No/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('asks about the term, work and applications with cards before showing any form', () => {
+    const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
+    const tap = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+    // The usual term is one card; the date pickers wait behind "Change the dates".
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Is this your term?' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Last day of the term')).not.toBeInTheDocument();
+    tap(/Change the dates/);
+    expect(screen.getByLabelText('Last day of the term')).toBeInTheDocument();
+    cleanup();
+    localStorage.clear();
+
+    // Work: no shift form until the answer is yes.
+    seedDraft({ goals: [GPA_GOAL], step: 2, visited: 2 });
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Do you work this term?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
+    tap(/Yes, I have shifts/);
+    expect(screen.getByRole('button', { name: 'Add a shift' })).toBeInTheDocument();
+    tap(/No, I don't work/);
+    expect(draft().noWork).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
+    cleanup();
+    localStorage.clear();
+
+    // Applications: asked first, and "not right now" asks for nothing more.
+    seedDraft({ goals: [GPA_GOAL], noWork: true, step: 4, visited: 4 });
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'Are you applying for internships?' })).toBeInTheDocument();
+    tap(/Not right now/);
+    expect(screen.queryByRole('button', { name: /Add an application/ })).not.toBeInTheDocument();
+    tap(/Yes, add what I know/);
+    expect(draft().applications).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Add another application/ })).toBeInTheDocument();
+  });
+
   it('keeps the draft through a refresh and clears it with Start over', () => {
     const { unmount } = renderStart();
     nextScreen();
@@ -189,7 +256,9 @@ describe('Start (onboarding)', () => {
     renderStart();
     expect(stepHeading()).toHaveTextContent('Your courses');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add manually' }));
+    // One question first, three cards: adding by hand opens the table straight away.
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add by hand/ }));
     fireEvent.click(screen.getByRole('button', { name: /Confirm & save/ }));
     expect(screen.getByText(/fields need a fix before saving/)).toBeInTheDocument();
     expect(screen.getByText(/No courses yet/)).toBeInTheDocument();
@@ -232,6 +301,7 @@ describe('Start (onboarding)', () => {
     seedDraft({ goals: [GPA_GOAL], step: 1, visited: 1 });
     renderStart();
 
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }));
     fireEvent.change(screen.getByLabelText('Syllabus text'), {
       target: { value: 'FNCE 341 Corporate Finance. Midterm Oct 21 30%. Final exam TBA 55%. Tuesdays 10:00.' },
@@ -265,6 +335,7 @@ describe('Start (onboarding)', () => {
     vi.mocked(extractSyllabus).mockRejectedValue(new ApiError('not found', { code: 'not_found', status: 404, endpoint: '/api/ai/syllabus' }));
     seedDraft({ goals: [GPA_GOAL], step: 1, visited: 1 });
     renderStart();
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }));
     fireEvent.change(screen.getByLabelText('Syllabus text'), { target: { value: 'x'.repeat(60) } });
     fireEvent.click(screen.getByRole('button', { name: /Read syllabus/ }));

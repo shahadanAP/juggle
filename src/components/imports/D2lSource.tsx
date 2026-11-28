@@ -5,7 +5,7 @@ import { track } from '../../lib/store';
 import type { Course } from '../../types';
 import type { LocalScope } from '../../lib/localData';
 import { Banner, Button, Icon, TextInput, Toggle } from '../ui';
-import { MAX_ICS_BYTES, eventsFromIcsText, eventsFromResponse, readCalendar, type D2lRead, type ReadCalendarOptions } from './d2lModel';
+import { MAX_ICS_BYTES, eventsFromIcsText, eventsFromResponse, readCalendar, type CalendarEvent, type D2lRead, type ReadCalendarOptions } from './d2lModel';
 import { readFailure, type Failure } from './failure';
 import { FailureBanner, FileField } from './ImportParts';
 import { normaliseFeedUrl } from './links';
@@ -40,6 +40,11 @@ export interface D2lSourceProps {
    * be no account yet (setup): then nothing is ever kept.
    */
   rememberScope?: LocalScope;
+  /**
+   * Hands over the calendar's events as they are, for a screen that makes courses from them. When
+   * given, they aren't matched to existing courses here.
+   */
+  onEvents?: (source: D2lSourceKind, events: CalendarEvent[]) => void;
   onRead: (source: D2lSourceKind, read: D2lRead) => void;
 }
 
@@ -62,6 +67,7 @@ export function D2lSource({
   trackProps,
   readVariant = 'primary',
   rememberScope = null,
+  onEvents,
   onRead,
 }: D2lSourceProps) {
   const ids = useId();
@@ -84,6 +90,11 @@ export function D2lSource({
     }
     if (events.length === 0) {
       setFailure({ title: 'That calendar is empty', message: `Juggle found no events in it. Check that you copied the feed for all your courses. ${manual}` });
+      return;
+    }
+    if (onEvents) {
+      void track('d2l_imported', { source, events: events.length, ...trackProps });
+      onEvents(source, events);
       return;
     }
     try {

@@ -6,6 +6,9 @@ import { formatDate, localToUtcIso, toLocalDate } from '../../lib/format';
 import type { Course, Deliverable, DeliverableType, ISODate, PlannerInput } from '../../types';
 import { isValidDate, isValidTime, newKey } from '../onboarding/model';
 
+/** An event from the calendar. `location` is where D2L names the course; the link endpoint sends it too. */
+export type CalendarEvent = ImportedIcsEvent & { location?: string };
+
 export interface D2lRow {
   key: string;
   /** Deliverable id from the calendar event, or '' for a row typed by hand. */
@@ -32,7 +35,7 @@ export interface D2lRead {
 export const MAX_ICS_BYTES = 2 * 1024 * 1024;
 
 /** The events in a downloaded `.ics` file, read on this device. Throws when the text isn't a calendar. */
-export function eventsFromIcsText(text: string): ImportedIcsEvent[] {
+export function eventsFromIcsText(text: string): CalendarEvent[] {
   if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
   return parseICS(text);
 }
@@ -43,10 +46,10 @@ export interface ReadCalendarOptions {
 }
 
 /** The endpoint's events, whether it returns the list itself or wraps it. Null when it's neither. */
-export function eventsFromResponse(body: unknown): ImportedIcsEvent[] | null {
+export function eventsFromResponse(body: unknown): CalendarEvent[] | null {
   const list = Array.isArray(body) ? body : (body as { events?: unknown } | null)?.events;
   if (!Array.isArray(list)) return null;
-  return list.flatMap((e: Partial<ImportedIcsEvent> | null): ImportedIcsEvent[] => {
+  return list.flatMap((e: Partial<CalendarEvent> | null): CalendarEvent[] => {
     if (!e || typeof e.title !== 'string' || typeof e.start !== 'string') return [];
     // D2L names the course in the event's location: matching needs it.
     const location = 'location' in e && typeof e.location === 'string' && e.location ? { location: e.location } : {};

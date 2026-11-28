@@ -134,6 +134,7 @@ describe('several syllabi at once', () => {
     seedDraft({});
     renderStart();
     expect(stepHeading()).toHaveTextContent('Your courses and due dates');
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ })); // the first question: how to add courses
 
     fireEvent.change(screen.getByLabelText('Syllabus PDFs'), {
       target: { files: [pdf('ACCT 217.pdf'), pdf('Huge.pdf', 4 * 1024 * 1024), pdf('Broken.pdf'), pdf('FNCE 341.pdf')] },
@@ -209,6 +210,7 @@ describe('several syllabi at once', () => {
   it('keeps a read course waiting for the table through a refresh', async () => {
     seedDraft({});
     const { unmount } = renderStart();
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ })); // the first question: how to add courses
     vi.mocked(extractSyllabus).mockResolvedValueOnce(syllabus('ACCT 217', 'Financial Accounting')).mockResolvedValueOnce(syllabus('FNCE 341', 'Corporate Finance'));
     fireEvent.change(screen.getByLabelText('Syllabus PDFs'), { target: { files: [pdf('a.pdf'), pdf('b.pdf')] } });
     fireEvent.click(screen.getByRole('button', { name: 'Read 2 syllabi' }));
@@ -369,5 +371,68 @@ describe('D2L due dates during setup', () => {
     expect(await screen.findByText("Juggle couldn't open that calendar")).toBeInTheDocument();
     expect(screen.getByText(/You can open the calendar file instead/)).toBeInTheDocument();
     expect(savedDraft().courses[0].deliverables).toHaveLength(2);
+  });
+});
+
+describe('Set up from D2L', () => {
+  const event = (uid: string, title: string, location: string, end: string) =>
+    ['BEGIN:VEVENT', `UID:${uid}`, `SUMMARY:${title}`, `LOCATION:${location}`, `DTSTART:${end}`, `DTEND:${end}`, 'END:VEVENT'].join('\r\n');
+  // D2L-shaped: the course is in the location, titles end in " - Due", and one course is last term's.
+  const ICS = [
+    'BEGIN:VCALENDAR',
+    event('q1', 'Quiz 1 - Due', 'ABCD 511 L01 - (Fall 2026) - Project Work', '20261016T223000Z'),
+    event('q1a', 'Quiz 1 - Available', 'ABCD 511 L01 - (Fall 2026) - Project Work', '20261009T150000Z'),
+    event('a1', 'Assignment 1 - Due', 'ABCD 511 L01 - (Fall 2026) - Project Work', '20261030T055900Z'),
+    event('h1', 'Homework 1 - Due', 'WXYZ 399.07 F26 – The Command Line', '20261023T055900Z'),
+    event('old', 'Essay - Due', 'OLDC 101 L01 - (Winter 2026) - Last term', '20260410T055900Z'),
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const icsFile = () => {
+    const file = new File([ICS], 'calendar.ics', { type: 'text/calendar' });
+    file.text = async () => ICS;
+    return file;
+  };
+
+  it('asks how to add courses first, then makes the ticked ones from a calendar file', async () => {
+    seedDraft({});
+    renderStart();
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+    expect(screen.queryByText('Saved courses')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Set up from D2L/ }));
+    fireEvent.change(screen.getByLabelText('D2L calendar file (.ics)'), { target: { files: [icsFile()] } });
+    expect(await screen.findByText('2 courses')).toBeInTheDocument();
+    expect(screen.queryByText('OLDC 101')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /ABCD 511.*Project Work.*2 due dates/ })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /WXYZ 399.07/ })); // not mine
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 course' }));
+    expect(screen.getByText(/Added 1 course with 2 due dates/)).toBeInTheDocument();
+
+    const [course] = savedDraft().courses;
+    expect(savedDraft().courses).toHaveLength(1);
+    expect(course).toMatchObject({ code: 'ABCD 511', name: 'Project Work', credits: 3 });
+    expect(course.deliverables.map((d) => [d.title, d.type, d.weightPct])).toEqual([
+      ['Quiz 1', 'quiz', 0],
+      ['Assignment 1', 'assignment', 0],
+    ]);
+    // Weights aren't in a calendar: the course asks for them.
+    expect(screen.getByText('2 items have no weight yet. Tap Edit to fill in weights from the outline.')).toBeInTheDocument();
+  });
+
+  it('offers the link when signed in, and can go back to the other ways', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'u1' };
+    // The endpoint sends the location too; the shared type doesn't list it.
+    const events = [{ uid: 'a1', title: 'Assignment 1 - Due', start: '2026-10-30T05:59:00Z', end: '2026-10-30T05:59:00Z', location: 'ABCD 511 L01 - (Fall 2026) - Project Work' }];
+    vi.mocked(importIcs).mockResolvedValue(events);
+    seedDraft({});
+    renderStart();
+    fireEvent.click(screen.getByRole('button', { name: /Set up from D2L/ }));
+    fireEvent.change(screen.getByLabelText('D2L calendar link'), { target: { value: 'https://d2l.example.ca/feed.ics?token=x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read calendar' }));
+    expect(await screen.findByText('1 course')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Other ways to add courses' }));
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
   });
 });

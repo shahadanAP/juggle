@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import type { Weekday } from '../../types';
-import { Button, Card, Icon, Toggle } from '../ui';
+import { useState } from 'react';
+import { ChoiceCard } from '../flow/ChoiceCard';
+import { Button, Icon } from '../ui';
 import { CellInput, CellSelect, CheckRow, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
 import { WEEKDAYS, blankShift, durationHours, type ShiftRow } from './model';
@@ -21,6 +23,8 @@ function round1(n: number): number {
 /** Step 3: the student's usual week of shifts (several jobs), or "I don't work this term". */
 export function WorkStep({ draft, update, issues }: StepProps) {
   const listId = useId();
+  // Not answered until the student taps a card (or already has shifts from an earlier visit).
+  const [works, setWorks] = useState<boolean | null>(draft.noWork ? false : draft.shifts.length > 0 ? true : null);
   const rows = draft.shifts;
   const setRows = (fn: (rows: ShiftRow[]) => ShiftRow[]) => update((d) => ({ ...d, shifts: fn(d.shifts) }));
   const setRow = (i: number, patch: Partial<ShiftRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -44,16 +48,35 @@ export function WorkStep({ draft, update, issues }: StepProps) {
 
   return (
     <div className="space-y-6">
-      <Card tone="quiet">
-        <Toggle
-          label="I don't work this term"
-          description="Juggle will plan around classes, goals and applications only."
-          checked={draft.noWork}
-          onChange={(noWork) => update((d) => ({ ...d, noWork }))}
-        />
-      </Card>
+      <section aria-labelledby="work-q" className="space-y-3">
+        <h3 id="work-q" className="text-lg leading-snug font-semibold text-ink">
+          Do you work this term?
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ChoiceCard
+            icon="briefcase"
+            title="Yes, I have shifts"
+            description="Add your usual week. Real rosters can be confirmed week by week later."
+            selected={works === true}
+            onClick={() => {
+              setWorks(true);
+              update((d) => ({ ...d, noWork: false }));
+            }}
+          />
+          <ChoiceCard
+            icon="check-circle"
+            title="No, I don't work"
+            description="Juggle plans around classes, goals and applications only."
+            selected={works === false}
+            onClick={() => {
+              setWorks(false);
+              update((d) => ({ ...d, noWork: true }));
+            }}
+          />
+        </div>
+      </section>
 
-      {draft.noWork ? null : (
+      {works !== true ? null : (
         <section aria-labelledby="shifts-title">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
