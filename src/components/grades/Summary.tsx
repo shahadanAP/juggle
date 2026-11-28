@@ -48,7 +48,9 @@ export function Summary({
           <Icon name="info" size={18} />
           {band} is out of reach
         </p>
-        {whatIf ? null : lower ? (
+        {whatIf ? (
+          <p className="text-xs text-ink-muted">with these tries</p>
+        ) : lower ? (
           <Button size="sm" variant="secondary" className="mt-1" disabled={paused} onClick={() => onSwitch(lower.b)}>
             Switch to {lower.b} (needs {pctNeeded(Math.max(0, lower.need ?? 0))})
           </Button>
@@ -62,13 +64,18 @@ export function Summary({
       <div>
         <p className="flex items-center gap-1.5 font-display text-xl leading-tight font-extrabold text-ink">
           <Icon name="check-circle" size={18} />
-          {band} secured
+          {band} {whatIf ? 'covered' : 'secured'}
         </p>
-        <p className="nums text-xs text-ink-muted">Your marks already reach {pct(target)}</p>
+        <p className="nums text-xs text-ink-muted">{whatIf ? 'Nothing more needed with these tries' : `Your marks already reach ${pct(target)}`}</p>
       </div>
     );
   } else {
-    middle = <Stat label={whatIf ? 'Need on the others' : 'Need on the rest'} value={pctNeeded(neededPct ?? 0)} caption={`average, for your ${band}`} big />;
+    const caption = (
+      <>
+        <span className="max-sm:hidden">average on each open item, </span>for your {band}
+      </>
+    );
+    middle = <Stat label={whatIf ? 'Need on the others' : 'Need on the rest'} value={pctNeeded(neededPct ?? 0)} caption={caption} big />;
   }
 
   return (
@@ -93,7 +100,7 @@ export function Summary({
   );
 }
 
-function Stat({ label, value, caption, big = false }: { label: string; value: ReactNode; caption: string; big?: boolean }) {
+function Stat({ label, value, caption, big = false }: { label: string; value: ReactNode; caption: ReactNode; big?: boolean }) {
   return (
     <dl className="min-w-0">
       <dt className="text-xs font-semibold text-ink-muted">{label}</dt>
