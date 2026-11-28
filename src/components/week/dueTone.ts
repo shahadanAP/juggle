@@ -40,8 +40,8 @@ export const DUE_CHIP: Record<DueTone, string> = {
 export const DUE_DOT: Record<DueTone, string> = {
   now: 'bg-due-now',
   today: 'bg-due-now',
-  tomorrow: 'bg-due-next shadow-[inset_0_0_0_1px_var(--color-load-work-edge)]',
-  later: 'bg-load-work-edge',
+  tomorrow: 'bg-due-next shadow-[inset_0_0_0_1px_var(--color-ink-muted)]',
+  later: 'bg-ink-muted',
   past: 'bg-line-strong',
 };
 

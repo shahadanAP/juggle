@@ -152,7 +152,7 @@ export function GridDay(props: GridDayProps) {
           const urgent = tone === 'now' || tone === 'today';
           return (
             <div key={d.due.key} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[250] h-0" style={{ top: Math.min((at - first) * hourPx, height - 1) }}>
-              <span className={`absolute inset-x-0 -top-px border-t-[1.5px] border-dashed ${urgent ? 'border-due-now' : 'border-load-work-edge'}`} />
+              <span className={`absolute inset-x-0 -top-px border-t-[1.5px] border-dashed ${urgent ? 'border-due-now' : 'border-ink-muted'}`} />
               {props.wide ? null : (
                 <span className={`nums absolute right-8 -top-2 max-w-[45%] truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold shadow-card ${DUE_CHIP[tone]}`}>
                   {formatTime(d.due.due, tz)} {d.title}
@@ -164,7 +164,7 @@ export function GridDay(props: GridDayProps) {
                 onClick={() => props.onOpenDue(d)}
                 className="pointer-events-auto absolute right-0 grid size-8 -translate-y-1/2 place-items-center"
               >
-                <span className={`grid size-4 place-items-center rounded-[4px] text-white ring-2 ring-paper-raised ${urgent ? 'bg-due-now' : 'bg-load-work-edge'}`}>
+                <span className={`grid size-4 place-items-center rounded-[4px] text-white ring-2 ring-paper-raised ${urgent ? 'bg-due-now' : 'bg-ink-muted'}`}>
                   <Icon name="flag" size={10} />
                 </span>
               </button>
