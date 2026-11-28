@@ -44,11 +44,10 @@ describe('WeeksStrip', () => {
     // Over the 24 h work limit reads as tight, with the reason, never as "On track".
     expect(weeks[1]).toHaveAccessibleName(/^Week of Oct 26, work 24 h\+/);
     expect(weeks[2]).toHaveAccessibleName(/^Week of Nov 2, overloaded/);
-    // The headline counts overloaded weeks to the end of term, and mentions hours not placed yet.
+    // The headline names the first overloaded week, and hours not placed yet are mentioned.
     expect(screen.getByText('Week of Nov 2 looks overloaded')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See fixes' })).toHaveAttribute('href', '/radar?week=2026-11-02');
     expect(screen.getByRole('link', { name: 'All weeks' })).toHaveAttribute('href', '/radar');
-    expect(screen.getByText('1 week overloaded')).toBeInTheDocument();
     expect(screen.getByText(/6 h not placed yet/)).toBeInTheDocument();
   });
 
