@@ -41,6 +41,13 @@ describe('canPlaceAt', () => {
     const check = canPlaceAt(testInput(), schedule, 'b1', '2027-01-05T03:00:00Z', '2027-01-05T04:00:00Z');
     expect(check.ok).toBe(false);
   });
+
+  it('accepts a move to a different day entirely, same free hour of day', () => {
+    // Mon Oct 19 9-10pm Denver -> Wed Oct 21 9-10pm Denver: a real cross-day move, not just a
+    // same-day time change. Free on both days per the fixture (classes/shifts don't land there).
+    const check = canPlaceAt(testInput(), schedule, 'b1', '2026-10-22T03:00:00Z', '2026-10-22T04:00:00Z');
+    expect(check.ok).toBe(true);
+  });
 });
 
 describe('moveBlock', () => {

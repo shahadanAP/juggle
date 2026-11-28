@@ -12,9 +12,10 @@ import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detail' | 'peek' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
   /** `undefined` disables dragging for the whole day (phones). A block decides on its own whether it
-   * personally qualifies (single, undone, non-buffer) — see GridBlock. */
-  onMoveBlock?: (blockId: string, deltaMinutes: number) => { ok: boolean; reason?: string };
-  onDropBlock?: (blockId: string, deltaMinutes: number) => void;
+   * personally qualifies (single, undone, non-buffer) — see GridBlock. `date` is the day the pointer
+   * is over right now, which may be a different day than the block started on. */
+  onMoveBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => { ok: boolean; reason?: string };
+  onDropBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => void;
   date: ISODate;
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
@@ -49,7 +50,11 @@ export function GridDay(props: GridDayProps) {
   const nowY = nowHour !== null && nowHour > first && nowHour < last ? (nowHour - first) * hourPx : null;
   const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last);
   return (
-    <section aria-labelledby={headId} className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : isToday ? 'lg:bg-brand-50/40' : ''}`}>
+    <section
+      aria-labelledby={headId}
+      data-date={date}
+      className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : isToday ? 'lg:bg-brand-50/40' : ''}`}
+    >
       <h3 id={headId} className="hidden h-11 lg:block">
         <button type="button" aria-pressed={focused} onClick={props.onFocus} title={focused ? 'Back to the whole week' : 'Widen this day'} className="flex size-full items-center justify-center gap-1.5 transition-colors hover:bg-paper-sunk">
           <span className="text-xs font-semibold text-ink-muted">{day.toFormat('ccc', { locale: 'en-US' })}</span>
@@ -92,8 +97,8 @@ export function GridDay(props: GridDayProps) {
                 drag={
                   props.onMoveBlock && props.onDropBlock
                     ? {
-                        check: (deltaMinutes) => props.onMoveBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes),
-                        onDrop: (deltaMinutes) => props.onDropBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes),
+                        check: (deltaMinutes, dropDate) => props.onMoveBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
+                        onDrop: (deltaMinutes, dropDate) => props.onDropBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
                       }
                     : undefined
                 }

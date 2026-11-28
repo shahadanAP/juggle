@@ -88,24 +88,28 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   }
 
   // Drag-to-reschedule: desktop only (a packed phone timetable is too easy to mis-drag). Checked live
-  // against the real schedule as the block moves, and committed the same way on drop.
-  function moveTarget(blockId: string, deltaMinutes: number): { start: ISODateTime; end: ISODateTime } | null {
+  // against the real schedule as the block moves, and committed the same way on drop. `date` is the
+  // day under the pointer right now — same day as the block's own, or a different one.
+  function moveTarget(blockId: string, deltaMinutes: number, date: ISODate): { start: ISODateTime; end: ISODateTime } | null {
     const block = schedule?.blocks.find((b) => b.id === blockId);
     if (!block) return null;
-    const shift = (iso: ISODateTime) => new Date(Date.parse(iso) + deltaMinutes * 60_000).toISOString() as ISODateTime;
+    // Move to the target day first (keeping wall-clock time, so DST shifts are handled the way
+    // Luxon handles any other local-time arithmetic), then apply the vertical (same-day) offset.
+    const shiftDay = (iso: ISODateTime) => DateTime.fromISO(iso, { zone: tz }).set({ year: DateTime.fromISO(date).year, month: DateTime.fromISO(date).month, day: DateTime.fromISO(date).day });
+    const shift = (iso: ISODateTime) => (shiftDay(iso).plus({ minutes: deltaMinutes }).toUTC().toISO() as ISODateTime);
     return { start: shift(block.start), end: shift(block.end) };
   }
   const canDrag = wide && editing && !!onMoveBlock && !!schedule;
   const onCheckMove = canDrag
-    ? (blockId: string, deltaMinutes: number) => {
-        const target = moveTarget(blockId, deltaMinutes);
+    ? (blockId: string, deltaMinutes: number, date: ISODate) => {
+        const target = moveTarget(blockId, deltaMinutes, date);
         if (!target) return { ok: false, reason: "Can't move this." };
         return canPlaceAt(input, schedule!, blockId, target.start, target.end);
       }
     : undefined;
   const onDropMove = canDrag
-    ? (blockId: string, deltaMinutes: number) => {
-        const target = moveTarget(blockId, deltaMinutes);
+    ? (blockId: string, deltaMinutes: number, date: ISODate) => {
+        const target = moveTarget(blockId, deltaMinutes, date);
         if (target) onMoveBlock!(blockId, target.start, target.end);
       }
     : undefined;

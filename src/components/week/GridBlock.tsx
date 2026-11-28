@@ -1,8 +1,8 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { motion, type PanInfo } from 'motion/react';
 import { DateTime } from 'luxon';
 import { formatTimeRange } from '../../lib/format';
-import type { Course, ISODateTime } from '../../types';
+import type { Course, ISODate, ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
@@ -31,12 +31,14 @@ export interface GridBlockProps {
   onOpen: (item: WeekItem) => void;
   /** For naming: a course code plus a short title. */
   courses: Course[];
-  /** Drag-to-reschedule, desktop only: a live check as the block is dragged, and the drop itself.
-   * Undefined when this run can't be dragged (more than one item, a class/shift/protected item, done). */
+  /** Drag-to-reschedule, desktop only, same day or a different one: a live check as the block is
+   * dragged, and the drop itself. Undefined when this run can't be dragged (more than one item, a
+   * class/shift/protected item, done). */
   drag?: {
-    /** Minutes of vertical offset from the block's current start; returns whether that drop is valid. */
-    check: (deltaMinutes: number) => { ok: boolean; reason?: string };
-    onDrop: (deltaMinutes: number) => void;
+    /** Minutes of vertical offset from the block's current start, and the day under the pointer
+     * right now; returns whether that drop is valid. */
+    check: (deltaMinutes: number, date: ISODate) => { ok: boolean; reason?: string };
+    onDrop: (deltaMinutes: number, date: ISODate) => void;
   };
 }
 
@@ -46,9 +48,11 @@ const HOUR = 3_600_000;
 /** A run's blocks sit this far apart, so each reads as its own piece. */
 const GAP = 1;
 
-/** An ISO instant, shifted by a whole number of minutes (never a fraction of a millisecond off). */
-function shiftIso(iso: string, minutes: number): string {
-  return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+/** An ISO instant, moved to `date` (keeping wall-clock time) and shifted by whole minutes. */
+function shiftIso(iso: string, minutes: number, date: ISODate, tz: string): string {
+  const onDate = DateTime.fromISO(iso, { zone: tz });
+  const d = DateTime.fromISO(date, { zone: tz });
+  return (onDate.set({ year: d.year, month: d.month, day: d.day }).plus({ minutes }).toUTC().toISO() as string);
 }
 
 /** Stacking order: later starts sit on top, and classes and shifts always above flexible time. */
@@ -68,7 +72,10 @@ const SNAP_MIN = 15;
 
 export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
-  const [dragState, setDragState] = useState<{ deltaMinutes: number; ok: boolean; reason?: string } | null>(null);
+  const [dragState, setDragState] = useState<{ deltaMinutes: number; date: ISODate; ok: boolean; reason?: string } | null>(null);
+  // True only while a real drag (not a plain click) is in progress or just finished: the click
+  // handlers below check this so a small drag-then-release never also opens the details sheet.
+  const dragHappened = useRef(false);
   const { run, top, height, depth, col, cols } = placed;
   const first = run.items[0];
   const category = categoryOf(first);
@@ -87,7 +94,13 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     added ? <span key="new" className="rounded-[4px] bg-brand-700 px-1 text-white">New</span> : null,
     dragState ? (
       <span key="drag" className={`rounded-[4px] px-1 text-white ${dragState.ok ? 'bg-brand-700' : 'bg-over'}`}>
-        {dragState.ok ? formatTimeRange(shiftIso(first.start, dragState.deltaMinutes), shiftIso(first.end, dragState.deltaMinutes), tz) : (dragState.reason ?? "Can't drop here")}
+        {dragState.ok
+          ? `${dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate() ? `${DateTime.fromISO(dragState.date).toFormat('ccc')} ` : ''}${formatTimeRange(
+              shiftIso(first.start, dragState.deltaMinutes, dragState.date, tz),
+              shiftIso(first.end, dragState.deltaMinutes, dragState.date, tz),
+              tz,
+            )}`
+          : (dragState.reason ?? "Can't drop here")}
       </span>
     ) : null,
   ].filter(Boolean);
@@ -100,25 +113,47 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     zIndex: peeking || dragState ? 400 : stackOrder(first, tz),
   };
 
-  function onPan(_: unknown, info: PanInfo) {
+  /** The day under the pointer right now, from the real DOM rather than any width math — robust to
+   * the focused-day column being a different width, or mid-resize. Reads every day column's own
+   * rect directly (not `elementFromPoint`, which would just hit the dragged block itself, since it
+   * visually follows the pointer). Falls back to this block's own day if the point isn't over any
+   * column (e.g. briefly over the hour-label gutter). */
+  function dayUnderPointer(event: unknown): ISODate {
+    const native = (event as { clientX?: number; clientY?: number } | undefined) ?? {};
+    if (typeof native.clientX === 'number' && typeof native.clientY === 'number') {
+      const columns = document.querySelectorAll<HTMLElement>('[data-date]');
+      for (const col of columns) {
+        const rect = col.getBoundingClientRect();
+        if (native.clientX >= rect.left && native.clientX < rect.right && col.dataset.date) return col.dataset.date as ISODate;
+      }
+    }
+    return DateTime.fromISO(first.start, { zone: tz }).toISODate() as ISODate;
+  }
+
+  function onPan(event: unknown, info: PanInfo) {
     if (!draggable) return;
+    dragHappened.current = true;
     const rawMinutes = (info.offset.y / hourPx) * 60;
     const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
-    const check = draggable.check(deltaMinutes);
-    setDragState({ deltaMinutes, ok: check.ok, reason: check.reason });
+    const date = dayUnderPointer(event);
+    const check = draggable.check(deltaMinutes, date);
+    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason });
   }
 
   function onPanEnd() {
     if (!draggable || !dragState) return setDragState(null);
-    if (dragState.ok && dragState.deltaMinutes !== 0) draggable.onDrop(dragState.deltaMinutes);
+    const movedDay = dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate();
+    if (dragState.ok && (dragState.deltaMinutes !== 0 || movedDay)) draggable.onDrop(dragState.deltaMinutes, dragState.date);
     setDragState(null);
+    // The click handlers check this on the very next tick; clear it after so a later plain click works.
+    setTimeout(() => { dragHappened.current = false; }, 0);
   }
 
   return (
     <motion.li
       className="absolute touch-none"
       style={style}
-      drag={draggable ? 'y' : false}
+      drag={draggable ? true : false}
       dragElastic={0}
       dragMomentum={false}
       dragSnapToOrigin
@@ -156,7 +191,11 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
             <div key={item.id} className={`absolute inset-x-0 ${i > 0 ? 'border-t border-dashed border-current/25' : ''}`} style={{ top: offset + (i > 0 ? GAP : 0), height: Math.max(end - offset - (i > 0 ? GAP : 0), 12) }}>
               <button
                 type="button"
-                onClick={() => onOpen(item)}
+                onClick={() => {
+                  // A real drag (not a plain click) just happened: don't also open the sheet.
+                  if (dragHappened.current) return;
+                  onOpen(item);
+                }}
                 aria-haspopup="dialog"
                 aria-label={`${item.title}, ${time}: details`}
                 className="absolute inset-0 rounded-[6px] focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset"
@@ -166,7 +205,10 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
                   {block.pinned ? <span className="sr-only">Pinned — Juggle won&apos;t move this</span> : null}
                   <button
                     type="button"
-                    onClick={() => onTogglePin(block.id)}
+                    onClick={() => {
+                      if (dragHappened.current) return;
+                      onTogglePin(block.id);
+                    }}
                     disabled={pinDisabled}
                     aria-label={`${block.pinned ? 'Unpin' : 'Pin'} ${block.title}, ${time}`}
                     title={pinDisabled ? 'Accept or undo the change first' : block.pinned ? "Pinned: Juggle won't move this" : 'Pin it so Juggle never moves it'}
