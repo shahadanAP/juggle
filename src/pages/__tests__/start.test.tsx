@@ -189,7 +189,9 @@ describe('Start (onboarding)', () => {
     renderStart();
     expect(stepHeading()).toHaveTextContent('Your courses');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add manually' }));
+    // One question first, three cards: adding by hand opens the table straight away.
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add by hand/ }));
     fireEvent.click(screen.getByRole('button', { name: /Confirm & save/ }));
     expect(screen.getByText(/fields need a fix before saving/)).toBeInTheDocument();
     expect(screen.getByText(/No courses yet/)).toBeInTheDocument();
@@ -232,6 +234,7 @@ describe('Start (onboarding)', () => {
     seedDraft({ goals: [GPA_GOAL], step: 1, visited: 1 });
     renderStart();
 
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }));
     fireEvent.change(screen.getByLabelText('Syllabus text'), {
       target: { value: 'FNCE 341 Corporate Finance. Midterm Oct 21 30%. Final exam TBA 55%. Tuesdays 10:00.' },
@@ -265,6 +268,7 @@ describe('Start (onboarding)', () => {
     vi.mocked(extractSyllabus).mockRejectedValue(new ApiError('not found', { code: 'not_found', status: 404, endpoint: '/api/ai/syllabus' }));
     seedDraft({ goals: [GPA_GOAL], step: 1, visited: 1 });
     renderStart();
+    fireEvent.click(screen.getByRole('button', { name: /Upload syllabi/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Paste text' }));
     fireEvent.change(screen.getByLabelText('Syllabus text'), { target: { value: 'x'.repeat(60) } });
     fireEvent.click(screen.getByRole('button', { name: /Read syllabus/ }));
