@@ -52,7 +52,7 @@ export function CourseTabs({
             id={`${panelId}-${t.id}`}
             aria-selected={on}
             aria-controls={panelId}
-            tabIndex={on ? 0 : -1}
+            tabIndex={on || (at < 0 && i === 0) ? 0 : -1}
             onClick={() => onSelect(t.id)}
             className={`pressable min-w-28 shrink-0 snap-start rounded-card border-2 px-3 py-2 text-left sm:min-w-0 ${
               on ? 'border-brand-700 bg-brand-700 text-white shadow-card' : 'border-line bg-paper-raised text-ink hover:border-brand-300'
