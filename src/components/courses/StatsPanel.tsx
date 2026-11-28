@@ -1,114 +1,177 @@
-import { dayAdherence, projectCapacity, projectSemester, termAdherence, termIsOver } from '../../logic';
+import { projectByCourse, projectCapacity, projectSemester, termAdherence, termIsOver } from '../../logic';
 import { formatHours, formatPercent } from '../../lib/format';
 import type { PlannerInput, ScheduleResult } from '../../types';
 import { EmptyState, Icon, type IconName } from '../ui';
-import { shortDay } from '../radar/chartText';
+import { DayStrip } from './DayStrip';
 
-function Stat({ label, hours, icon }: { label: string; hours: number; icon: IconName }) {
+type Slice = { key: string; label: string; hours: number; icon: IconName };
+
+// A single sequential ramp, darkest = biggest, so the same step always means the same rank whether
+// there are 2 slices or 6 — nothing flattens into one leftover gray past the third.
+const RAMP = ['bg-brand-800', 'bg-brand-600', 'bg-brand-500', 'bg-brand-300', 'bg-brand-200', 'bg-line-strong'];
+const toneFor = (rank: number) => RAMP[Math.min(rank, RAMP.length - 1)];
+
+/** Thin segmented bar: one whole split into parts, read beside the list of figures that names them —
+ * so the bar shows the shape at a glance and the numbers sit right next to it, not inside it. */
+function SegmentedBar({ slices, total }: { slices: Slice[]; total: number }) {
+  if (total <= 0) return null;
   return (
-    <div className="rounded-control bg-paper-sunk px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-        <Icon name={icon} size={14} />
-        {label}
-      </p>
-      <p className="nums mt-0.5 font-display text-xl leading-none font-extrabold text-ink">{formatHours(hours)}</p>
+    <div aria-hidden="true" className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
+      {slices.map((s, i) =>
+        s.hours > 0 ? <span key={s.key} className={`h-full ${toneFor(i)}`} style={{ width: `${(s.hours / total) * 100}%` }} /> : null,
+      )}
     </div>
   );
 }
 
-/** A quiet strip of the last tracked days: a bar per day, taller for more planned hours, filled by how
- * much of it counted as done. Nothing invented — days with no plan are simply not shown. */
-function DayStrip({ input, schedule, now }: { input: PlannerInput; schedule: ScheduleResult | null; now: string }) {
-  const days = dayAdherence(input, schedule, now).slice(-14);
-  if (days.length === 0) return null;
-  const maxH = Math.max(1, ...days.map((d) => d.plannedH));
+function SliceRow({ s, total, rank }: { s: Slice; total: number; rank: number }) {
+  const tone = toneFor(rank);
+  return (
+    <li className="flex items-center gap-2.5 py-1 text-sm">
+      <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${tone}`} />
+      <Icon name={s.icon} size={14} className="shrink-0 text-ink-muted" />
+      <span className="min-w-0 flex-1 truncate text-ink-soft">{s.label}</span>
+      <span className="nums shrink-0 font-semibold text-ink">{formatHours(s.hours)}</span>
+      {total > 0 ? <span className="nums w-10 shrink-0 text-right text-xs text-ink-muted">{formatPercent(s.hours / total)}</span> : null}
+    </li>
+  );
+}
+
+/** Meter list: one named row per course, a bar and a figure, all aligned — so the course that asks
+ * the most work is visibly the longest bar, not just the top of a sorted list. */
+function CourseMeters({ byCourse }: { byCourse: ReturnType<typeof projectByCourse> }) {
+  if (byCourse.length === 0 || byCourse.every((c) => c.total <= 0)) return null;
+  const max = Math.max(1, ...byCourse.map((c) => c.total));
   return (
     <div>
-      <p className="text-sm font-semibold text-ink">Your last {days.length} tracked day{days.length === 1 ? '' : 's'}</p>
-      <ul aria-label="Planned hours and how much counted as done, by day" className="mt-2 flex items-end gap-1.5">
-        {days.map((d) => {
-          const h = Math.max(6, Math.round((d.plannedH / maxH) * 56));
-          const filled = d.pct === null ? 0 : Math.round(d.pct * 100);
-          return (
-            <li key={d.date} className="flex flex-1 flex-col items-center gap-1">
-              <div aria-hidden="true" className="relative w-full overflow-hidden rounded-t-[3px] bg-paper-sunk" style={{ height: h }}>
-                <div className="absolute bottom-0 w-full bg-brand-600" style={{ height: `${filled}%` }} />
-              </div>
-              <span className="text-[10px] text-ink-muted">{shortDay(d.date, 'ccc')}</span>
-            </li>
-          );
-        })}
+      <p className="text-sm font-semibold text-ink">By course</p>
+      <ul className="mt-2 space-y-2">
+        {byCourse.map((c) => (
+          <li key={c.course.id} className="flex items-center gap-3">
+            <span className="w-20 shrink-0 truncate text-xs font-bold text-ink" title={c.course.code}>
+              {c.course.code}
+            </span>
+            <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-paper-sunk">
+              <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max((c.total / max) * 100, c.total > 0 ? 3 : 0)}%` }} />
+            </div>
+            <span className="nums w-16 shrink-0 text-right text-xs font-semibold text-ink-soft">{formatHours(c.total)}</span>
+          </li>
+        ))}
       </ul>
     </div>
   );
 }
 
 /**
- * Stats: what the whole term adds up to (a projection from the real plan, not a guess), how the term
- * has gone so far, and the last two weeks day by day. Shown from day one, so it reads as "here is what
- * this semester asks of you", not a scoreboard that starts empty and judges.
+ * Stats: one headline number first — how closely the plan is being followed — then the shape of the
+ * term's workload (one bar, not eight equal tiles), which course asks the most, and the recent days.
+ * Everything below the headline is a supporting visual, not another thing to read word by word.
  */
 export function StatsPanel({ input, schedule, now }: { input: PlannerInput; schedule: ScheduleResult | null; now: string }) {
   const projection = projectSemester(input);
   const capacity = projectCapacity(input);
+  const byCourse = projectByCourse(input);
   const term = termAdherence(input, schedule, now);
   const over = termIsOver(input, now);
   const fit = capacity > 0 ? Math.min(1, projection.totalWorkH / capacity) : 0;
 
+  // Biggest first, in both the bar and the list below it, so the longest/darkest segment always
+  // matches the top row — a reader never has to cross-reference color against an unordered list.
+  const bySize = (a: Slice, b: Slice) => b.hours - a.hours;
+
+  const workSlices: Slice[] = (
+    [
+      { key: 'prep', label: 'Assignments & exams', hours: projection.prep, icon: 'tight' },
+      { key: 'upkeep', label: 'Weekly course work', hours: projection.upkeep, icon: 'calendar' },
+      { key: 'application', label: 'Applications', hours: projection.application, icon: 'briefcase' },
+      { key: 'buffer', label: 'Catch-up buffer', hours: projection.buffer, icon: 'refresh' },
+    ] satisfies Slice[]
+  )
+    .filter((s) => s.hours > 0)
+    .sort(bySize);
+
+  const lifeSlices: Slice[] = (
+    [
+      { key: 'sleep', label: 'Sleep', hours: projection.personal.sleep, icon: 'clock' },
+      { key: 'living', label: 'Meals & chores', hours: projection.personal.living, icon: 'home' },
+      { key: 'gym', label: 'Gym', hours: projection.personal.gym, icon: 'bolt' },
+      { key: 'social', label: 'Free time kept clear', hours: projection.personal.social, icon: 'sparkle' },
+      { key: 'commute', label: 'Commute', hours: projection.personal.commute, icon: 'arrow-right' },
+      { key: 'other', label: 'Other protected time', hours: projection.personal.other, icon: 'heart' },
+    ] satisfies Slice[]
+  )
+    .filter((s) => s.hours > 0)
+    .sort(bySize);
+
   return (
     <div className="space-y-4">
-      <section aria-labelledby="stats-term" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
-        <h2 id="stats-term" className="font-display text-lg font-extrabold text-ink">
-          {over ? 'How the semester went' : 'What this semester adds up to'}
-        </h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          From your actual plan: every course, shift and application already in it, spread across the whole term. Not a guess — it changes if your plan does.
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="Assignments & exams" hours={projection.prep} icon="tight" />
-          <Stat label="Weekly course work" hours={projection.upkeep} icon="calendar" />
-          <Stat label="Applications" hours={projection.application} icon="briefcase" />
-          <Stat label="Catch-up buffer" hours={projection.buffer} icon="refresh" />
-          <Stat label="Sleep" hours={projection.personal.sleep} icon="clock" />
-          <Stat label="Meals & chores" hours={projection.personal.living} icon="home" />
-          <Stat label="Free time kept clear" hours={projection.personal.social} icon="sparkle" />
-          <Stat label="Commute" hours={projection.personal.commute} icon="arrow-right" />
-        </div>
-        <div className="mt-4">
-          <p className="flex items-baseline justify-between text-sm">
-            <span className="font-semibold text-ink">{formatHours(projection.totalWorkH)} of study, course work and applications</span>
-            <span className="nums text-ink-soft">against {formatHours(capacity)} free over the term</span>
-          </p>
-          <div aria-hidden="true" className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-paper-sunk">
-            <div className={`h-full rounded-full ${fit >= 0.95 ? 'bg-over' : 'bg-brand-600'}`} style={{ width: `${Math.max(fit * 100, 3)}%` }} />
-          </div>
-          {projection.applicationCount > 0 ? (
-            <p className="mt-2 text-xs text-ink-muted">Counts {projection.applicationCount} application{projection.applicationCount === 1 ? '' : 's'} currently in your plan — add more any time on Jobs.</p>
-          ) : null}
-        </div>
-      </section>
-
-      <section aria-labelledby="stats-pace" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
-        <h2 id="stats-pace" className="font-display text-lg font-extrabold text-ink">
+      {/* The one number this screen leads with: how closely the plan is actually being followed. */}
+      <section aria-labelledby="stats-pace" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+        <h2 id="stats-pace" className="meta text-ink-muted">
           {over ? 'How closely you followed the plan' : 'How closely you’re following the plan'}
         </h2>
         {term.pct === null ? (
           <EmptyState icon="chart" title="Nothing to show yet" description="Once a planned study block's day has passed, how much of it you did shows up here." />
         ) : (
           <>
-            <p className="mt-1 text-sm text-ink-soft">
-              Added up over every day with a plan so far, not a day-by-day average — one heavy day doesn't hide a light one.
+            <p className="nums mt-1 font-display text-5xl leading-none font-extrabold text-ink sm:text-6xl">{formatPercent(term.pct)}</p>
+            <p className="mt-2 text-sm text-ink-soft">
+              {formatHours(term.countedH)} of {formatHours(term.plannedH)} planned hours counted done, over {term.daysTracked} day{term.daysTracked === 1 ? '' : 's'} so far.
             </p>
-            <p className="nums mt-3 font-display text-3xl leading-none font-extrabold text-ink">{formatPercent(term.pct)}</p>
-            <p className="mt-1 text-sm text-ink-soft">
-              {formatHours(term.countedH)} counted done of {formatHours(term.plannedH)} planned, over {term.daysTracked} day{term.daysTracked === 1 ? '' : 's'}.
-            </p>
-            <div className="mt-4">
+            <div className="mt-4 border-t border-line pt-4">
               <DayStrip input={input} schedule={schedule} now={now} />
             </div>
           </>
         )}
       </section>
+
+      {/* The shape of the term's workload: one bar, then the figures beside it, not eight equal tiles. */}
+      <section aria-labelledby="stats-term" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+        <h2 id="stats-term" className="meta text-ink-muted">
+          {over ? 'How the semester broke down' : 'What this semester adds up to'}
+        </h2>
+        <p className="nums mt-1 font-display text-3xl leading-none font-extrabold text-ink">{formatHours(projection.totalWorkH)} <span className="font-display text-base font-semibold text-ink-soft">of study, course work and applications</span></p>
+
+        <div className="mt-4">
+          <SegmentedBar slices={workSlices} total={projection.totalWorkH} />
+          <ul className="mt-2">
+            {workSlices.map((s, i) => (
+              <SliceRow key={s.key} s={s} total={projection.totalWorkH} rank={i} />
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
+          <span>against {formatHours(capacity)} free over the term</span>
+          <span className={`nums font-bold ${fit >= 0.95 ? 'text-over' : 'text-ink-soft'}`}>{formatPercent(fit)} full</span>
+        </div>
+        {projection.applicationCount > 0 ? (
+          <p className="mt-1 text-xs text-ink-muted">Counts {projection.applicationCount} application{projection.applicationCount === 1 ? '' : 's'} currently in your plan.</p>
+        ) : null}
+
+        {byCourse.length > 1 ? (
+          <div className="mt-5 border-t border-line pt-4">
+            <CourseMeters byCourse={byCourse} />
+          </div>
+        ) : null}
+      </section>
+
+      {/* Life outside study: shown so the plan reads as a whole week, not just the workload. */}
+      {lifeSlices.length > 0 ? (
+        <section aria-labelledby="stats-life" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+          <h2 id="stats-life" className="meta text-ink-muted">
+            Life, over the term
+          </h2>
+          <div className="mt-3">
+            <SegmentedBar slices={lifeSlices} total={lifeSlices.reduce((s, x) => s + x.hours, 0)} />
+            <ul className="mt-2">
+              {lifeSlices.map((s, i) => (
+                <SliceRow key={s.key} s={s} total={lifeSlices.reduce((sum, x) => sum + x.hours, 0)} rank={i} />
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -14,11 +14,13 @@ export { makeRoom, type Room, type RoomCost, type RoomPlan } from './room.js';
 export { DEFAULT_FLEXIBILITY, flexibilityOf, roomOf, withRoom, type Flexibility, type PlanChange, type RoomSettings } from './settings.js';
 export {
   dayAdherence,
+  projectByCourse,
   projectCapacity,
   projectSemester,
   termAdherence,
   termIsOver,
   type DayAdherence,
+  type CourseProjection,
   type PersonalHours,
   type SemesterProjection,
   type TermAdherence,

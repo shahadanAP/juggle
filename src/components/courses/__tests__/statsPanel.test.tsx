@@ -33,6 +33,17 @@ describe('StatsPanel', () => {
     };
     render(<MemoryRouter><StatsPanel input={input} schedule={schedule} now="2026-10-21T18:00:00Z" /></MemoryRouter>);
     expect(screen.getByText('100%')).toBeInTheDocument();
-    expect(screen.getByText(/2 h counted done of 2 h planned/)).toBeInTheDocument();
+    expect(screen.getByText(/2 h of 2 h planned hours counted done/)).toBeInTheDocument();
+  });
+
+  it('shows the by-course breakdown, biggest course first, once there is more than one course', () => {
+    const input = testInput();
+    input.courses = [
+      { id: 'c1', code: 'FNCE 341', name: 'Corporate Finance', credits: 3, difficulty: 'hard', targetBand: 'A', classMeetings: [], deliverables: [] },
+      { id: 'c2', code: 'ACCT 323', name: 'Intermediate Accounting', credits: 3, difficulty: 'easy', targetBand: 'B', classMeetings: [], deliverables: [] },
+    ];
+    render(<MemoryRouter><StatsPanel input={input} schedule={null} now="2026-10-21T18:00:00Z" /></MemoryRouter>);
+    const codes = screen.getAllByText(/FNCE 341|ACCT 323/).map((el) => el.textContent);
+    expect(codes[0]).toBe('FNCE 341'); // harder course needs more upkeep hours, so it leads
   });
 });

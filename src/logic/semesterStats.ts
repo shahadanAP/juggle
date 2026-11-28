@@ -3,9 +3,10 @@
 // (buildWorkItems, weeklyCapacity, countedShare) — nothing is a guess or a round "nice" figure.
 import { weeklyCapacity } from './capacity.js';
 import { buildWorkItems, type WorkKind } from './demand.js';
+import { GYM_ID } from './habits.js';
 import { countedShare } from './progress.js';
-import { addDays, clockHours, elapsedHours, instantMs, localDateOf, roundH, termWeeks, toIso, zoneOf } from './time.js';
-import type { PlanBlock, PlannerInput, ScheduleResult } from '../types/index.js';
+import { addDays, clockHours, elapsedHours, instantMs, localDateOf, occursInWeek, roundH, termWeeks, toIso, weekNumberOf, zoneOf } from './time.js';
+import type { Course, PlanBlock, PlannerInput, ScheduleResult } from '../types/index.js';
 
 const NIGHTS_PER_WEEK = 7;
 
@@ -15,6 +16,8 @@ export interface PersonalHours {
   living: number;   // meals, chores, getting ready
   social: number;    // kept clear as free time
   commute: number;
+  gym: number;       // protected blocks added from "Set a routine" (habit:gym)
+  other: number;     // any other protected block (family time, clubs, …)
 }
 
 /** Projected hours over the whole semester, split by what kind of work it is. */
@@ -42,14 +45,24 @@ export function projectSemester(input: PlannerInput): SemesterProjection {
   const weeks = termWeeks(input);
   const { profile } = input;
   const sleepPerWeek = NIGHTS_PER_WEEK * clockHours(profile.sleepStart, profile.sleepEnd);
+  const gymBlocks = input.protectedBlocks.filter((p) => p.id.startsWith(GYM_ID));
+  const otherBlocks = input.protectedBlocks.filter((p) => !p.id.startsWith(GYM_ID));
+  const blockHoursPerWeek = (blocks: typeof input.protectedBlocks, weekNumber: number) =>
+    blocks.filter((p) => occursInWeek(p, weekNumber)).reduce((s, p) => s + clockHours(p.start, p.end), 0);
+
   const personal = weeks.reduce(
-    (sum) => ({
-      sleep: sum.sleep + sleepPerWeek,
-      living: sum.living + profile.livingTimeH,
-      social: sum.social + profile.socialReserveH,
-      commute: sum.commute + profile.commuteH,
-    }),
-    { sleep: 0, living: 0, social: 0, commute: 0 },
+    (sum, week) => {
+      const n = weekNumberOf(input, week);
+      return {
+        sleep: sum.sleep + sleepPerWeek,
+        living: sum.living + profile.livingTimeH,
+        social: sum.social + profile.socialReserveH,
+        commute: sum.commute + profile.commuteH,
+        gym: sum.gym + blockHoursPerWeek(gymBlocks, n),
+        other: sum.other + blockHoursPerWeek(otherBlocks, n),
+      };
+    },
+    { sleep: 0, living: 0, social: 0, commute: 0, gym: 0, other: 0 },
   );
 
   const applicationCount = new Set(items.filter((i) => i.kind === 'application').map((i) => i.taskId)).size;
@@ -58,7 +71,14 @@ export function projectSemester(input: PlannerInput): SemesterProjection {
     upkeep: roundH(byKind.upkeep),
     application: roundH(byKind.application),
     buffer: roundH(byKind.buffer),
-    personal: { sleep: roundH(personal.sleep), living: roundH(personal.living), social: roundH(personal.social), commute: roundH(personal.commute) },
+    personal: {
+      sleep: roundH(personal.sleep),
+      living: roundH(personal.living),
+      social: roundH(personal.social),
+      commute: roundH(personal.commute),
+      gym: roundH(personal.gym),
+      other: roundH(personal.other),
+    },
     totalWorkH: roundH(byKind.prep + byKind.upkeep + byKind.application + byKind.buffer),
     applicationCount,
   };
@@ -68,6 +88,41 @@ export function projectSemester(input: PlannerInput): SemesterProjection {
  * being asked to fit into. */
 export function projectCapacity(input: PlannerInput): number {
   return roundH(termWeeks(input).reduce((sum, w) => sum + weeklyCapacity(input, w), 0));
+}
+
+export interface CourseProjection {
+  course: Course;
+  /** Assignment/exam prep, over the whole term. */
+  prep: number;
+  /** Weekly reading and review, over the whole term. */
+  upkeep: number;
+  total: number;
+  /** Share of all prep + upkeep hours in the plan (0..1), for a quick "which course asks the most". */
+  share: number;
+}
+
+/** Every course's share of the term's workload, most demanding first — the per-course breakdown
+ * behind the single "Assignments & exams" / "Weekly course work" totals above. */
+export function projectByCourse(input: PlannerInput): CourseProjection[] {
+  const items = buildWorkItems(input);
+  const byCourse = new Map<string, { prep: number; upkeep: number }>();
+  for (const item of items) {
+    if (item.kind !== 'prep' && item.kind !== 'upkeep') continue;
+    const courseId = item.taskId.startsWith('upkeep:') ? item.taskId.split(':')[1] : input.courses.find((c) => c.deliverables.some((d) => `prep:${d.id}` === item.taskId))?.id;
+    if (!courseId) continue;
+    const entry = byCourse.get(courseId) ?? { prep: 0, upkeep: 0 };
+    if (item.kind === 'prep') entry.prep += item.hours;
+    else entry.upkeep += item.hours;
+    byCourse.set(courseId, entry);
+  }
+  const grandTotal = [...byCourse.values()].reduce((s, v) => s + v.prep + v.upkeep, 0);
+  return input.courses
+    .map((course): CourseProjection => {
+      const { prep, upkeep } = byCourse.get(course.id) ?? { prep: 0, upkeep: 0 };
+      const total = prep + upkeep;
+      return { course, prep: roundH(prep), upkeep: roundH(upkeep), total: roundH(total), share: grandTotal > 0 ? total / grandTotal : 0 };
+    })
+    .sort((a, b) => b.total - a.total || a.course.code.localeCompare(b.course.code));
 }
 
 export interface DayAdherence {

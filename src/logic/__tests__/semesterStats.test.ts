@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { dayAdherence, projectCapacity, projectSemester, termAdherence, termIsOver } from '../semesterStats.js';
+import { dayAdherence, projectByCourse, projectCapacity, projectSemester, termAdherence, termIsOver } from '../semesterStats.js';
 import { testInput } from '../../components/week/__tests__/weekFixture.js';
+import { GYM_ID } from '../habits.js';
+import { termWeeks } from '../time.js';
 
 describe('projectSemester', () => {
   it('adds every item once, by kind, and never invents a number', () => {
@@ -29,6 +31,49 @@ describe('projectSemester', () => {
     const projection = projectSemester(input);
     expect(projection.application).toBe(0);
     expect(projection.applicationCount).toBe(0);
+  });
+
+  it('splits protected time into gym (from the routine) and other, over the whole term', () => {
+    const input = testInput();
+    input.protectedBlocks = [
+      { id: `${GYM_ID}:MON`, day: 'MON', start: '07:00', end: '08:00', label: 'Gym' },
+      { id: `${GYM_ID}:WED`, day: 'WED', start: '07:00', end: '08:00', label: 'Gym' },
+      { id: 'p1', day: 'SUN', start: '16:00', end: '20:00', label: 'Sunday family time' },
+    ];
+    const projection = projectSemester(input);
+    const weeks = termWeeks(input).length;
+    expect(projection.personal.gym).toBeCloseTo(2 * weeks, 0);
+    expect(projection.personal.other).toBeCloseTo(4 * weeks, 0);
+  });
+
+  it('has no gym hours when the routine has none set', () => {
+    const input = testInput();
+    input.protectedBlocks = [{ id: 'p1', day: 'SUN', start: '16:00', end: '20:00', label: 'Sunday family time' }];
+    expect(projectSemester(input).personal.gym).toBe(0);
+  });
+});
+
+describe('projectByCourse', () => {
+  it('splits the term’s prep and upkeep hours by course, most demanding first', () => {
+    const input = testInput();
+    input.courses[0].deliverables = [
+      { id: 'mid', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-22T18:00:00Z', weightPct: 30, status: 'scheduled' },
+    ];
+    const byCourse = projectByCourse(input);
+    expect(byCourse).toHaveLength(1);
+    expect(byCourse[0].course.id).toBe('c1');
+    expect(byCourse[0].prep).toBeGreaterThan(0);
+    expect(byCourse[0].upkeep).toBeGreaterThan(0);
+    expect(byCourse[0].total).toBeCloseTo(byCourse[0].prep + byCourse[0].upkeep, 5);
+    expect(byCourse[0].share).toBeCloseTo(1, 5);
+  });
+
+  it('still lists a course with nothing due, at zero prep', () => {
+    const input = testInput();
+    input.courses[0].deliverables = [];
+    const byCourse = projectByCourse(input);
+    expect(byCourse[0].prep).toBe(0);
+    expect(byCourse[0].upkeep).toBeGreaterThan(0);
   });
 });
 
