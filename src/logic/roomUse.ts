@@ -1,5 +1,6 @@
 // What a plan actually uses beyond the student's usual limits, week by week.
 import type { ISODate, PlanBlock, PlannerInput } from '../types/index.js';
+import { lifeBlocks } from './day.js';
 import { protectedIn } from './limits.js';
 import { studySlots } from './slots.js';
 import { dayInWeek, elapsedHours, instantAt, instantMs, localDateOf, mondayOf, weekBounds, zoneOf } from './time.js';
@@ -15,7 +16,7 @@ export interface WeekUse {
   extraH: number; // study above the usual daily limit
   outsideH: number; // study earlier or later than the usual hours
   freeH: number; // waking time left with nothing in it
-  share: number; // how much of the week is still ahead, 0..1
+  takenFreeH: number; // study sitting where the week's free time was meant to be
 }
 
 /** Waking hours from `fromMs` to the end of the week with nothing booked. */
@@ -44,9 +45,10 @@ export function weekUse(base: PlannerInput, changed: PlannerInput, blocks: PlanB
     outsideH += hoursOf(block) - inside;
   }
   const extraH = [...days.values()].reduce((sum, h) => sum + Math.max(0, h - cap), 0);
-  const { startMs, endMs } = weekBounds(week, zone);
-  const share = Math.max(0, Math.min(1, (endMs - fromMs) / (endMs - startMs)));
-  return { weekStart: week, extraH, outsideH, freeH: freeHours(changed, blocks, week, fromMs), share };
+  const free = lifeBlocks(base, week).filter((x) => x.kind === 'free');
+  const overlap = (b: PlanBlock, x: { startMs: number; endMs: number }) => Math.max(0, Math.min(instantMs(b.end), x.endMs) - Math.max(instantMs(b.start), x.startMs));
+  const takenFreeH = ahead(blocks, week, fromMs, zone).reduce((sum, b) => sum + free.reduce((q, x) => q + overlap(b, x), 0), 0) / HOUR_MS;
+  return { weekStart: week, extraH, outsideH, takenFreeH, freeH: freeHours(changed, blocks, week, fromMs) };
 }
 
 /** True when study now sits where this protected block used to be that week. */

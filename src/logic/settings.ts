@@ -7,7 +7,7 @@ import type { DayRules } from './rules.js';
 export interface Flexibility {
   extraDayHours: number; // study hours above maxFlexHoursPerDay on a busy day
   extraWindowH: number; // hours earlier and later than the preferred study hours
-  useFreeTime: boolean; // true = suggestions may go below the weekly free-time reserve
+  useFreeTime: boolean; // true = suggestions may shrink free time, down to the floor in rules.ts
 }
 
 /** A change for one week, applied by the student from a suggestion. */
@@ -27,7 +27,7 @@ export interface RoomSettings {
 
 export type PlannerInputWithRoom = PlannerInput & { room?: RoomSettings };
 
-export const DEFAULT_FLEXIBILITY: Flexibility = { extraDayHours: 2, extraWindowH: 1, useFreeTime: false };
+export const DEFAULT_FLEXIBILITY: Flexibility = { extraDayHours: 2, extraWindowH: 1, useFreeTime: true };
 
 export const roomOf = (input: PlannerInput): RoomSettings => (input as PlannerInputWithRoom).room ?? {};
 
