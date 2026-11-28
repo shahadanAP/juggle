@@ -3,18 +3,20 @@
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types/index.js';
 import type { Interval } from './busy.js';
 import { carryTasks } from './carryover.js';
+import { usefulUntil, weekIsFull } from './catchUp.js';
 import { chunkSizes, GRID_MIN, gridMinutes } from './chunks.js';
 import { finishBy } from './collisions.js';
 import { dayLimit } from './limits.js';
 import { crowdsGroup, nameSessions, type StudyRules } from './methods.js';
-import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, newGrid, reserve, type Grid } from './grid.js';
+import { blocksOfTaskOn, freeRun, lowerBound, needsBreak, needsLongBreak, newGrid, reserve, type Grid, type LongBreak } from './grid.js';
 import { rankedOptions } from './options.js';
+import { rulesOf } from './rules.js';
 import { handledHours } from './progress.js';
 import { bySlack, chunksFor, type Chunk } from './slack.js';
 import { studySlots } from './slots.js';
 import { byDeadline, schedulerTasks, type SchedulerTask } from './tasks.js';
-import { deadlineText, instantMs, localDateOf, plusDays, toIso, zoneOf } from './time.js';
-import { CATCH_UP_DAYS, isFlexible, tierOf } from './weights.js';
+import { deadlineText, instantMs, localDateOf, toIso, zoneOf } from './time.js';
+import { isFlexible, tierOf } from './weights.js';
 
 const MAX_PER_TASK_PER_DAY = 2;
 /** Ends the title of a block placed after its work was due. */
@@ -28,6 +30,7 @@ export interface Rules {
   spread: boolean; // at most a few blocks of one task per day
   perDay?: number; // how many "a few" is (default 2)
   avoid?: (span: Interval) => boolean; // places to pass over while there is room elsewhere
+  longBreak?: LongBreak;
 }
 
 /** The earliest place for a block that keeps every rule, or null. */
@@ -40,7 +43,8 @@ export function findSpot(grid: Grid, chunk: Chunk, rules: Rules): { date: ISODat
     if (grid.taken[i] || (grid.dayHours.get(date) ?? 0) + hours > rules.maxDayHours(date) + EPS) continue;
     if (rules.spread && blocksOfTaskOn(grid, chunk.task.id, date) >= (rules.perDay ?? MAX_PER_TASK_PER_DAY)) continue;
     const span = freeRun(grid, i, cells);
-    if (span && span.endMs <= rules.dueMs && !needsBreak(grid.spans, span) && !rules.avoid?.(span)) return { date, span };
+    if (!span || span.endMs > rules.dueMs || needsBreak(grid.spans, span) || rules.avoid?.(span)) continue;
+    if (!rules.longBreak || !needsLongBreak(grid.spans, span, rules.longBreak)) return { date, span };
   }
   return null;
 }
@@ -53,8 +57,8 @@ export interface Draft {
 }
 
 /** Sets up the grid with the locked blocks already on it, exactly as they are. */
-export function startDraft(input: PlannerInput, fromMs: number, untilMs: number, locked: PlanBlock[]): Draft {
-  const draft: Draft = { grid: newGrid(studySlots(input, fromMs, untilMs, GRID_MIN)), blocks: [], ids: new Set() };
+export function startDraft(input: PlannerInput, fromMs: number, untilMs: number, locked: PlanBlock[], realistic = false): Draft {
+  const draft: Draft = { grid: newGrid(studySlots(input, fromMs, untilMs, GRID_MIN, realistic)), blocks: [], ids: new Set() };
   for (const block of locked) {
     if (draft.ids.has(block.id)) continue;
     draft.ids.add(block.id);
@@ -142,19 +146,26 @@ const byStart = (a: PlanBlock, b: PlanBlock) =>
 
 export function buildSchedule(
   input: PlannerInput,
-  /** `catchUp`: weekly reading and recruiting time may finish up to a week late rather than go unplaced. */
-  opts: { from: ISODateTime; locked?: PlanBlock[]; method?: StudyRules; catchUp?: boolean },
+  /**
+   * `catchUp`: reading and recruiting time may move later, while still useful, rather than go unplaced.
+   * `realistic`: study keeps out of travel, rest, meals and free time, with a long break after a long stretch.
+   */
+  opts: { from: ISODateTime; locked?: PlanBlock[]; method?: StudyRules; catchUp?: boolean; realistic?: boolean },
 ): ScheduleResult {
   const method = opts.method ?? {};
+  const catchUp = opts.catchUp ?? method.catchUp ?? false;
+  const realistic = opts.realistic ?? method.realistic ?? false;
   const fromMs = instantMs(opts.from);
   const locked = opts.locked ?? [];
   const carry = carryTasks(input, locked, fromMs);
   const tasks = [...tasksFrom(input, fromMs), ...carry.tasks.filter((t) => t.dueMs > fromMs)].sort(byDeadline);
   const zone = zoneOf(input);
-  // When flexible work may run late, its latest end is a week after it was due.
-  const lastEnd = new Map(tasks.map((t) => [t.id, opts.catchUp && isFlexible(t.id) ? plusDays(t.dueMs, CATCH_UP_DAYS, zone) : t.dueMs]));
+  // When flexible work may run late, it has until it stops being useful.
+  const lastEnd = new Map(tasks.map((t) => [t.id, catchUp ? usefulUntil(input, t) : t.dueMs]));
   const untilMs = Math.max(fromMs, ...lastEnd.values());
-  const draft = startDraft(input, fromMs, untilMs, locked);
+  const draft = startDraft(input, fromMs, untilMs, locked, realistic);
+  const day = rulesOf(input);
+  const longBreak = realistic ? { maxMs: day.longRunH * 3_600_000, breakMs: day.longBreakMin * 60_000 } : undefined;
   const kept = new Set(draft.ids);
   const maxDayHours = dayLimit(input);
   const ends = finishBy(input, tasks);
@@ -165,23 +176,30 @@ export function buildSchedule(
     spread,
     perDay: method.perTaskPerDay,
     avoid: mix ? (span: Interval) => crowdsGroup(input, draft.blocks, t.id, span) : undefined,
+    longBreak,
   });
   const window = (t: SchedulerTask) => (method.startEarly ? t.extendedStartMs : t.windowStartMs);
   // No room in the window: pull forward up to two lead windows, then allow more than two blocks of a
   // task a day, then use a crowded due day itself rather than leave hours unplaced. A method's own
   // preference (mixing courses) is tried first and given up before any hour is left out.
-  // Least slack, counting the extra week flexible work has; ties go to deadline work.
-  const slackEnds = new Map(tasks.map((t) => [t.id, opts.catchUp && isFlexible(t.id) ? (lastEnd.get(t.id) as number) : (ends.get(t.id) ?? t.dueMs)]));
+  // Least slack, counting the longer time flexible work has; ties go to deadline work.
+  const slackEnds = new Map(tasks.map((t) => [t.id, catchUp && isFlexible(t.id) ? (lastEnd.get(t.id) as number) : (ends.get(t.id) ?? t.dueMs)]));
   const chunks = chunksToPlace(input, draft, tasks, opts.from, carry.carried, method.chunkMin, slackEnds);
-  if (opts.catchUp) chunks.sort((a, b) => a.latestStartMs - b.latestStartMs || tierOf(a.task.id) - tierOf(b.task.id) || bySlack(a, b));
-  const later = (t: SchedulerTask) => ({ ...rules(false, (x) => x.extendedStartMs)(t), dueMs: lastEnd.get(t.id) as number });
+  if (catchUp) chunks.sort((a, b) => a.latestStartMs - b.latestStartMs || tierOf(a.task.id) - tierOf(b.task.id) || bySlack(a, b));
+  const dueOf = new Map(tasks.map((t) => [t.id, t.dueMs]));
+  // Catching up never loads a week with more than one extra week of a course's reading.
+  const later = (t: SchedulerTask) => ({
+    ...rules(false, (x) => x.extendedStartMs)(t),
+    dueMs: lastEnd.get(t.id) as number,
+    avoid: (span: Interval) => weekIsFull(input, draft.blocks, dueOf, t, span.startMs, (span.endMs - span.startMs) / 3_600_000),
+  });
   const left = placeAll(draft, chunks, [
     ...(method.interleave ? [rules(true, window, true, true)] : []),
     rules(true, window),
     rules(true, (t) => t.extendedStartMs),
     rules(false, (t) => t.extendedStartMs),
     rules(false, (t) => t.extendedStartMs, false),
-    ...(opts.catchUp ? [later] : []),
+    ...(catchUp ? [later] : []),
   ]);
   markCatchUp(draft.blocks, kept, tasks);
   const unplaced = unplacedFrom(left, tasks, zone);
