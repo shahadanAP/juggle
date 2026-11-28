@@ -5,7 +5,7 @@ import type { Course, ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
-import { CATEGORY, ESTIMATED_BLOCK, ESTIMATED_HATCH, PROTECTED_HATCH, categoryOf } from './category';
+import { CATEGORY, ESTIMATED_BLOCK, PROTECTED_HATCH, categoryOf } from './category';
 import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
 import type { WeekItem } from './weekModel';
@@ -48,14 +48,13 @@ function stackOrder(item: WeekItem, tz: string): number {
  * shows only what it is (the course code, or its name); pointing at it shows the rest, and clicking
  * opens everything. Each block in a run keeps its own tap target and pin.
  */
-export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses }: GridBlockProps) {
+export function GridBlock({ placed, hourPx, tz, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
   const { run, top, height, depth, col, cols } = placed;
   const first = run.items[0];
   const category = categoryOf(first);
   const box = cascadeBox(depth, col, cols);
   const px = Math.max(14, height * hourPx - 2);
-  const past = Date.parse(run.end) <= Date.parse(now);
   const label = itemLabel(first, courses);
   const estimated = first.kind === 'shift' && first.projected;
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
@@ -85,8 +84,8 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         data-kind={first.kind}
         className={`group relative h-full overflow-clip rounded-[6px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
-        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dimmed ? 'opacity-20' : past ? 'saturate-[.3]' : ''}`}
-        style={estimated ? { backgroundImage: ESTIMATED_HATCH } : first.kind === 'protected' ? { backgroundImage: PROTECTED_HATCH } : undefined}
+        } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${dimmed ? 'opacity-20' : ''}`}
+        style={first.kind === 'protected' ? { backgroundImage: PROTECTED_HATCH } : undefined}
       >
         <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} />
         {run.items.map((item, i) => {

@@ -48,11 +48,10 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
 };
 
 /**
- * Shifts that are only estimates (no roster yet): the work colour as a light hatch with a dashed
- * edge, so a real shift reads as solid and a guessed one doesn't.
+ * Shifts that are only estimates (no roster yet): the same work colour as the legend, with a dashed
+ * white edge inside and the "est." word, so a guessed shift reads apart without changing colour.
  */
-export const ESTIMATED_BLOCK = 'bg-load-work-soft text-load-work-ink outline-2 -outline-offset-2 outline-dashed outline-load-work';
-export const ESTIMATED_HATCH = 'repeating-linear-gradient(135deg, rgb(194 65 12 / 0.16) 0 5px, transparent 5px 11px)';
+export const ESTIMATED_BLOCK = 'bg-load-work text-load-work-on outline-2 -outline-offset-[4px] outline-dashed outline-white/75';
 
 /** Protected time: a faint hatch over its lilac, so it reads as kept, not booked. */
 export const PROTECTED_HATCH = 'repeating-linear-gradient(135deg, rgb(58 55 96 / 0.08) 0 6px, transparent 6px 12px)';
