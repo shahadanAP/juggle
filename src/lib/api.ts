@@ -169,8 +169,9 @@ export async function request<T>(
 
     if (!res.ok) {
       const code = codeForStatus(res.status);
-      // Show the server's own plain message for 4xx (endpoints return calm, specific text).
-      const serverMsg = res.status < 500 ? await readServerMessage(res) : null;
+      // Show the server's own plain message for 4xx and 503 (endpoints return calm, specific text,
+      // e.g. "Google Calendar sync isn't switched on"); other 5xx get the general message.
+      const serverMsg = res.status < 500 || res.status === 503 ? await readServerMessage(res) : null;
       throw new ApiError(serverMsg ?? MESSAGES[code], { code, status: res.status, endpoint });
     }
     if (res.status === 204) return undefined as T;
