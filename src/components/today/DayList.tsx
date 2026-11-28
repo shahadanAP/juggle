@@ -28,7 +28,7 @@ export function DayList({ runs, now, tz, courses, selected, onSelect }: { runs: 
                 onClick={() => onSelect(i)}
                 className={`flex min-h-14 w-full items-center gap-3 border-l-4 px-3 py-2 text-left hover:bg-paper-sunk ${style.stripe} ${selected === i ? 'bg-brand-50' : ''} ${over ? 'opacity-60' : ''}`}
               >
-                <span className="nums w-[7.25rem] shrink-0 text-sm font-semibold whitespace-nowrap text-ink-soft">{t.time}</span>
+                <span className="nums w-[5.75rem] shrink-0 text-sm font-semibold text-ink-soft sm:w-[7.25rem] sm:whitespace-nowrap">{t.time}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-ink">{[t.code, t.title].filter(Boolean).join(' ')}</span>
                   <span className="flex items-center gap-1 text-xs text-ink-muted">

@@ -39,12 +39,13 @@ describe('DueToday', () => {
   it("shows today's deadlines as tiles with the time left and the prep planned, and nothing from later days", async () => {
     const input = inputDue('2026-10-20T21:00:00Z', '2026-10-23T21:00:00Z');
     renderWithPlan(<Screen />, input, withPrep());
-    expect(await screen.findByRole('heading', { name: '1 due · 2 still to come' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '1 due today · 2 sessions left today' })).toBeInTheDocument();
     const tiles = screen.getByRole('list', { name: 'Due today' });
     for (const part of ['Quiz 0', 'FNCE 341', '3 pm', 'in 7 h', '0 / 1 h prep']) expect(tiles).toHaveTextContent(part);
     expect(within(tiles).getByRole('button', { name: /0 of 1 h prep done$/ })).toBeInTheDocument();
     expect(tiles).not.toHaveTextContent('Quiz 1');
-    expect(screen.getByRole('region', { name: 'Coming up' })).toHaveTextContent('Quiz 1');
+    // Later deadlines live on Home and the Radar; Today is today only.
+    expect(screen.queryByRole('region', { name: 'Coming up' })).not.toBeInTheDocument();
   });
 
   it('lays the day out as a ribbon and focuses what comes next', async () => {
@@ -142,7 +143,7 @@ describe('DueToday', () => {
   it('says so calmly when nothing is due today', async () => {
     const input = inputDue();
     renderWithPlan(<Screen />, input, null);
-    expect(await screen.findByRole('heading', { name: 'Nothing due · 1 still to come' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nothing due today · 1 session left today' })).toBeInTheDocument();
     expect(screen.getByText('Nothing is due today.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Due today' })).not.toBeInTheDocument();
   });

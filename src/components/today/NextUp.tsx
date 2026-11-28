@@ -1,32 +1,26 @@
 import type { Course } from '../../types';
-import { formatTime, formatTimeRange } from '../../lib/format';
+import { formatTime } from '../../lib/format';
 import type { WeekItem } from '../week/weekModel';
 import { mergeRuns } from './dayPlan';
 import { whenText } from './nextUpText';
 import { runText } from './runText';
 
 /**
- * What's on now, or next today, inside Home's slim top band: enough to glance at, without competing
- * with the weeks ahead.
+ * What's on now, or next today, as the end of Home's one-line date row ("· Next: ACCT 323 class in
+ * 30 min"): enough to glance at, without competing with what's due.
  */
 export function NextUp({ item, now, tz, courses }: { item: WeekItem | undefined; now: string; tz: string; courses: Course[] }) {
-  if (!item) {
-    return (
-      <p className="mt-0.5 font-display text-lg font-extrabold tracking-[-0.02em]">You&apos;re done for today</p>
-    );
-  }
-  // The same words as the Today screen: a class by its name, study by its task; the kind and course underneath.
+  if (!item) return <span> · You&apos;re done for today</span>;
+  // The same words as the Today screen: a class by its name, study by its task.
   const text = runText(mergeRuns([item])[0], courses, tz);
   const onNow = Date.parse(item.start) <= Date.parse(now);
-  const code = text.code && text.code !== text.title ? text.code : null;
-  const sub = [code, text.kind, onNow ? `until ${formatTime(item.end, tz)}` : formatTimeRange(item.start, item.end, tz)].filter(Boolean).join(' · ');
+  const code = text.code && !text.title.startsWith(text.code) ? `${text.code} ` : '';
+  const kind = text.kind.toLowerCase() === 'class' ? ' class' : '';
+  const name = `${code}${text.title}${kind}`;
   return (
-    <div className="mt-0.5" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span className="rounded-full bg-highlight px-2.5 py-0.5 text-xs font-bold text-ink">{whenText(item, now, tz)}</span>
-        <p className="min-w-0 font-display text-lg font-extrabold tracking-[-0.02em] break-words">{text.title}</p>
-      </div>
-      <p className="nums truncate text-[13px] text-brand-100">{sub}</p>
-    </div>
+    <span aria-live="polite">
+      {' · '}
+      {onNow ? `Now: ${name} until ${formatTime(item.end, tz)}` : `Next: ${name} ${whenText(item, now, tz).toLowerCase()}`}
+    </span>
   );
 }

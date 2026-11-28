@@ -26,7 +26,7 @@ export function DueSummary({ input, schedule, blocks, today, now, tz }: { input:
   const open = [...due, ...(nextDetail ? [nextDetail] : [])].find((d) => d.due.key === openKey);
 
   return (
-    <section aria-labelledby="due-today-title" className={`rounded-panel border bg-paper-raised p-4 sm:p-5 ${due.length > 0 ? 'border-2 border-brand-600 shadow-float ring-4 ring-brand-100' : 'border-line shadow-card'}`}>
+    <section aria-labelledby="due-today-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {due.length > 0 ? (
@@ -38,7 +38,7 @@ export function DueSummary({ input, schedule, blocks, today, now, tz }: { input:
             {due.length === 0 ? 'Nothing due today' : (<><span className="sr-only">{`${due.length} due today`}</span><span aria-hidden="true">due today</span></>)}
           </h2>
         </div>
-        {study > 0 ? (
+        {study > 0 && input.courses.length > 0 ? (
           <ButtonLink to="/today" size="sm" variant="ghost" className="-mr-2 shrink-0">
             <span className="nums">{formatHours(study)} study</span>
             <Icon name="arrow-right" size={14} className="ml-1 inline" />
