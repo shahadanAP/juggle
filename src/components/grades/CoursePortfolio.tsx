@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { todayIso, toLocalDate } from '../../lib/format';
 import { cutoffsFor, gradeOutlook, hasGoal, type Band, type Cutoffs } from '../../logic/gradePlan';
 import type { Course, Deliverable, PlannerInput } from '../../types';
 import { ComponentCard } from './ComponentCard';
 import { pct } from './gradeText';
+import { MarkQuestions } from './MarkQuestions';
 import { Outlook } from './Outlook';
 import { TargetPicker } from './TargetPicker';
 import { WeightStrip } from './WeightStrip';
@@ -24,6 +26,7 @@ export function CoursePortfolio({
   onTarget: (band: Band, cutoffs: Cutoffs) => void;
 }) {
   const [changing, setChanging] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
   const [tried, setTried] = useState<Record<string, number>>({});
   const cutoffs = cutoffsFor(input, course.id);
@@ -31,6 +34,12 @@ export function CoursePortfolio({
   if (course.deliverables.length === 0) {
     return <p className="py-8 text-center text-ink-soft">No graded items yet. Add them from the course outline to track this course.</p>;
   }
+  const marks = new Map(input.grades.map((g) => [g.deliverableId, g.scorePct]));
+  // Due today or earlier and still without a mark: the ones worth asking about.
+  const today = todayIso(tz);
+  const awaiting = course.deliverables
+    .filter((d) => d.weightPct > 0 && !marks.has(d.id) && d.due !== null && toLocalDate(d.due, tz) <= today)
+    .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? ''));
   if (!hasGoal(input, course.id) || changing) {
     return (
       <TargetPicker
@@ -38,6 +47,8 @@ export function CoursePortfolio({
         cutoffs={cutoffs}
         paused={paused}
         onSave={(band, next) => {
+          // The first time, carry straight on to any marks that may already be back.
+          if (!changing) setAsking(awaiting.length > 0);
           setChanging(false);
           onTarget(band, next);
         }}
@@ -46,7 +57,10 @@ export function CoursePortfolio({
     );
   }
 
-  const marks = new Map(input.grades.map((g) => [g.deliverableId, g.scorePct]));
+  if (asking && awaiting.length > 0) {
+    return <MarkQuestions items={awaiting} tz={tz} paused={paused} onMark={onMark} onDone={() => setAsking(false)} />;
+  }
+
   const shown = whatIf ? Object.fromEntries(Object.entries(tried).filter(([id]) => !marks.has(id))) : {};
   const numbers = gradeOutlook(course, input.grades, cutoffs[course.targetBand], shown);
   const anyOpen = course.deliverables.some((d) => !marks.has(d.id));
@@ -62,6 +76,11 @@ export function CoursePortfolio({
             {pct(numbers.gradedWeight)} of the course graded
             {numbers.currentPct !== null ? ` · average so far ${pct(numbers.currentPct)}` : ''}
           </p>
+          {awaiting.length > 0 ? (
+            <button type="button" disabled={paused} onClick={() => setAsking(true)} className="min-h-9 rounded-full border-2 border-brand-700 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50">
+              Add marks ({awaiting.length})
+            </button>
+          ) : null}
           {anyOpen ? (
             <div role="group" aria-label="Marks shown" className="flex rounded-full bg-paper-sunk p-1">
               {[false, true].map((mode) => (
