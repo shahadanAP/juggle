@@ -40,17 +40,26 @@ export function hourOn(date: ISODate, value: string, tz: string): number {
   return days * 24 + at.hour + at.minute / 60;
 }
 
-/** The hours the timetable covers: at least 8 am to 8 pm, wider when something falls outside. */
+/** The fewest hours drawn, so a quiet week's blocks don't become huge. */
+const MIN_HOURS = 10;
+
+/**
+ * The hours the timetable covers: from the first thing in the week to the last (at least ten hours),
+ * so every hour shown earns its space and the week fits the screen.
+ */
 export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: string): [number, number] {
-  let first = 8;
-  let last = 20;
+  let first = 24;
+  let last = 0;
   for (const day of days) {
     for (const item of day.items) {
       first = Math.min(first, Math.floor(hourOn(day.date, item.start, tz)));
       last = Math.max(last, Math.min(24, Math.ceil(hourOn(day.date, item.end, tz))));
     }
   }
-  return [Math.max(0, first), last];
+  if (first >= last) [first, last] = [9, 17];
+  // Pad later first, then earlier when the day is already near midnight.
+  last = Math.max(last, Math.min(24, first + MIN_HOURS));
+  return [Math.max(0, Math.min(first, last - MIN_HOURS)), last];
 }
 
 const MINUTE = 60_000;
