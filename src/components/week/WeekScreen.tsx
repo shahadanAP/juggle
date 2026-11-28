@@ -218,12 +218,17 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     return { left: rect.left, width: rect.width, top: rect.top + (startMinuteOfDay / 60) * hourPx, height: Math.max((minutes / 60) * hourPx, 14) };
   }
 
-  function onDraftDrag(id: string, info: PanInfo) {
+  function onDraftDrag(id: string, info: PanInfo, event: unknown) {
     const draft = drafts.find((d) => d.id === id);
     if (!draft) return;
-    const date = dayAtX(info.point.x);
-    const target = draftTarget(draft, info.point.x, info.point.y);
-    if (!target || !date) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day', x: info.point.x, y: info.point.y });
+    // The native event's clientX/Y is always viewport-relative; info.point can be page-relative
+    // (includes scroll), which would misplace both the drop target and the floating tooltip.
+    const native = (event as { clientX?: number; clientY?: number } | undefined) ?? {};
+    const x = typeof native.clientX === 'number' ? native.clientX : info.point.x;
+    const y = typeof native.clientY === 'number' ? native.clientY : info.point.y;
+    const date = dayAtX(x);
+    const target = draftTarget(draft, x, y);
+    if (!target || !date) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day', x, y });
     const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
     const [first] = hourRange(days, tz);
     const startMinuteOfDay = DateTime.fromISO(target.start, { zone: tz }).diff(DateTime.fromISO(date, { zone: tz }).set({ hour: first }), 'minutes').minutes;
@@ -231,21 +236,23 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       id,
       ok: check.ok,
       reason: check.ok ? undefined : check.reason,
-      x: info.point.x,
-      y: info.point.y,
+      x,
+      y,
       start: target.start,
       end: target.end,
       shadow: draftShadowRect(date, startMinuteOfDay, draft.minutes),
     });
   }
 
-  function onDraftDragEnd(id: string, info: PanInfo) {
+  function onDraftDragEnd(id: string) {
     const draft = drafts.find((d) => d.id === id);
     const drop = draftDrop;
     setDraftDrop(null);
-    if (!draft || !drop || drop.id !== id || !drop.ok) return;
-    const target = draftTarget(draft, info.point.x, info.point.y);
-    if (!target) return;
+    // Reuse the target already resolved (with the correct viewport-relative coordinates) on the
+    // last onDraftDrag, rather than re-resolving from this event (onDragEnd's own info.point has
+    // the same page-vs-viewport ambiguity, and the drop's own state is already known-good).
+    if (!draft || !drop || drop.id !== id || !drop.ok || !drop.start || !drop.end) return;
+    const target = { start: drop.start, end: drop.end };
     const block = newAdhocBlock(draft.title, target.start, target.end);
     setSchedule({ ...schedule, blocks: [...schedule.blocks, block] });
     removeDraft(id);

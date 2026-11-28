@@ -142,7 +142,12 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
     const date = dayUnderPointer(event);
     const check = draggable.check(deltaMinutes, date);
-    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason, x: info.point.x, y: info.point.y, shadow: shadowRect(date, deltaMinutes) });
+    // The native event's clientX/Y is always viewport-relative; info.point can be page-relative
+    // (includes scroll), which would float the fixed-position tooltip away from the real cursor.
+    const native = (event as { clientX?: number; clientY?: number } | undefined) ?? {};
+    const x = typeof native.clientX === 'number' ? native.clientX : info.point.x;
+    const y = typeof native.clientY === 'number' ? native.clientY : info.point.y;
+    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason, x, y, shadow: shadowRect(date, deltaMinutes) });
   }
 
   function onPanEnd() {
@@ -159,12 +164,12 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       className="absolute touch-none select-none"
       style={style}
       drag={draggable ? true : false}
-      dragElastic={0}
+      dragElastic={0.06}
       dragMomentum={false}
       dragSnapToOrigin
-      dragTransition={{ bounceStiffness: 500, bounceDamping: 40 }}
-      transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-      whileDrag={{ scale: 1.035, boxShadow: '0 12px 28px rgb(15 16 19 / 0.22)' }}
+      dragTransition={{ bounceStiffness: 420, bounceDamping: 28 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+      whileDrag={{ scale: 1.045, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } }}
       onDrag={onPan}
       onDragEnd={onPanEnd}
       onMouseEnter={() => setPeeking(true)}
@@ -234,7 +239,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
           );
         })}
       </div>
-      {peeking && peek ? <BlockPeek run={run} tz={tz} movedFrom={moved} side={peek} up={top + height / 2 > hours * 0.65} /> : null}
+      {peeking && peek && !dragState ? <BlockPeek run={run} tz={tz} movedFrom={moved} side={peek} up={top + height / 2 > hours * 0.65} /> : null}
       {dragState ? (
         <DropGhost
           x={dragState.x}

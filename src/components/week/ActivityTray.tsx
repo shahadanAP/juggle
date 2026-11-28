@@ -41,21 +41,21 @@ function DurationStepper({ minutes, onChange }: { minutes: number; onChange: (mi
 }
 
 /** One not-yet-placed activity: drag it onto a day to schedule it. */
-function DraftChip({ draft, onDrag, onDragEnd }: { draft: ActivityDraft; onDrag: (id: string, info: PanInfo) => void; onDragEnd: (id: string, info: PanInfo) => void }) {
+function DraftChip({ draft, onDrag, onDragEnd }: { draft: ActivityDraft; onDrag: (id: string, info: PanInfo, event: unknown) => void; onDragEnd: (id: string) => void }) {
   return (
     <motion.div
       role="button"
       tabIndex={0}
       aria-label={`${draft.title}, ${formatHours(draft.minutes / 60)}: drag onto a day to schedule it`}
       drag
-      dragElastic={0}
+      dragElastic={0.1}
       dragMomentum={false}
       dragSnapToOrigin
-      dragTransition={{ bounceStiffness: 500, bounceDamping: 40 }}
-      transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-      whileDrag={{ scale: 1.05, boxShadow: '0 12px 28px rgb(15 16 19 / 0.22)' }}
-      onDrag={(_event, info) => onDrag(draft.id, info)}
-      onDragEnd={(_event, info) => onDragEnd(draft.id, info)}
+      dragTransition={{ bounceStiffness: 420, bounceDamping: 28 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+      whileDrag={{ scale: 1.06, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } }}
+      onDrag={(event, info) => onDrag(draft.id, info, event)}
+      onDragEnd={() => onDragEnd(draft.id)}
       className="cursor-grab touch-none rounded-card border border-dashed border-brand-600/60 bg-brand-50 px-3 py-2 select-none active:cursor-grabbing"
     >
       <p className="truncate text-sm font-bold text-ink">{draft.title}</p>
@@ -79,8 +79,8 @@ export function ActivityTray({
   drafts: ActivityDraft[];
   onAdd: (title: string, minutes: number) => void;
   onRemove: (id: string) => void;
-  onDrag: (id: string, info: PanInfo) => void;
-  onDragEnd: (id: string, info: PanInfo) => void;
+  onDrag: (id: string, info: PanInfo, event: unknown) => void;
+  onDragEnd: (id: string) => void;
 }) {
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState(60);

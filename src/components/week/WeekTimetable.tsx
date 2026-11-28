@@ -125,7 +125,9 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e) => e.key === 'Escape' && setFocus(null)}
         style={{ gridTemplateColumns: columns }}
-        className="relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none"
+        // select-none while dragging is possible: a drag gesture started on one block otherwise
+        // still reads as a text-selection drag everywhere else in the grid (headers, dates, labels).
+        className={`relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none ${canDrag ? 'select-none' : ''}`}
       >
         <div aria-hidden="true" className="nums flex flex-col text-right text-[11px] text-ink-muted">
           <div className="hidden h-11 lg:block" />
