@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useApp } from '../../lib/appState';
 import { isNotImplemented } from '../../lib/engine';
 import { formatDate, formatHours, formatTimeRange, todayIso, weekStartOf } from '../../lib/format';
@@ -39,8 +39,8 @@ export function ReviewForm({ state, schedule, weekStart, onSaved }: { state: Use
   const { input } = state;
   const tz = tzOf(input);
   const today = todayIso(tz);
-  const blocks = useMemo(() => blocksInWeek(schedule, weekStart, tz), [schedule, weekStart, tz]);
-  const groups = useMemo(() => taskGroups(blocks), [blocks]);
+  const blocks = blocksInWeek(schedule, weekStart, tz);
+  const groups = taskGroups(blocks);
   const cards = courseGroups(input, groups);
   const [answers, setAnswers] = useState<Record<string, ReviewAnswer | undefined>>(() => prefillAnswers(input, blocks));
   /** Only what the student typed; until then a task's hours follow its done and partial blocks. */
