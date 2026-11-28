@@ -5,10 +5,11 @@ import { HttpError, logError } from './http.js';
 import { MESSAGES } from './messages.js';
 
 /**
- * Used only when GEMINI_MODEL isn't set. Copied from the @google/genai 3.6 SDK examples and the
- * AI Studio models page (listed as Stable); set GEMINI_MODEL to override without a code change.
+ * Used only when GEMINI_MODEL isn't set; set it to override without a code change.
+ * Timed on the free tier (Nov 27, 2026) with a short made-up syllabus: gemini-3.5-flash answered
+ * in about 1 s with low thinking, while gemini-3.8-flash took 53-80 s and blew every time limit.
  */
-export const DEFAULT_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash';
 
 /** Wait before the single retry on a 429 or 5xx. */
 export const RETRY_DELAY_MS = 2_000;
