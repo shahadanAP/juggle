@@ -9,7 +9,20 @@ const wholeHours = (h: number) => `${Math.round(h)} h`;
  * kind to pick it out on the timetable. Protected personal time isn't booked work, so it stays out
  * of the total.
  */
-export function WeekSummary({ items, only, onOnly }: { items: WeekItem[]; only: Category | null; onOnly: (c: Category | null) => void }) {
+export function WeekSummary({
+  items,
+  only,
+  onOnly,
+  life,
+  onLife,
+}: {
+  items: WeekItem[];
+  only: Category | null;
+  onOnly: (c: Category | null) => void;
+  /** Whether travel, meals and free time are drawn. */
+  life: boolean;
+  onLife: (show: boolean) => void;
+}) {
   const totals = categoryHours(items);
   const kinds = CATEGORIES.filter((c) => totals[c] > 0);
   if (kinds.length === 0) return null;
@@ -32,6 +45,16 @@ export function WeekSummary({ items, only, onOnly }: { items: WeekItem[]; only: 
             {c === 'personal' ? 'Protected' : CATEGORY[c].label} <span className="nums text-ink-muted">{wholeHours(totals[c])}</span>
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={life}
+          onClick={() => onLife(!life)}
+          title="Travel, meals, rest, chores and free time. Study is never planned over them."
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition-colors ${life ? 'bg-paper-sunk text-ink' : 'text-ink-muted hover:bg-paper-sunk'}`}
+        >
+          <span aria-hidden="true" className="size-2.5 rounded-[3px] border border-dashed border-ink-muted" />
+          Daily life
+        </button>
       </div>
     </section>
   );

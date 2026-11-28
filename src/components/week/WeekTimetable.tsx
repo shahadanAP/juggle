@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { DateTime } from 'luxon';
+import { lifeBlocks } from '../../logic/day';
 import { formatTime, nowIso, toLocalDate } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
 import { dueDetail, type DueDetail } from '../today/dueDetails';
@@ -44,6 +45,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const now = useNow();
   const wide = useWide();
   const [only, setOnly] = useState<Category | null>(null);
+  const [showLife, setShowLife] = useState(true);
   const [picked, setPicked] = useState<ISODate | null>(null);
   const [focus, setFocus] = useState<ISODate | null>(null);
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const dates = days.map((d) => d.date);
+  const life = showLife ? lifeBlocks(input, dates[0]) : [];
   // The day shown on phones: the one chosen, else today, else the first with something on it.
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;
@@ -81,7 +84,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
 
   return (
     <div className="space-y-2">
-      <WeekSummary items={items} only={only} onOnly={setOnly} />
+      <WeekSummary items={items} only={only} onOnly={setOnly} life={showLife} onLife={setShowLife} />
       <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} />
       {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
@@ -109,6 +112,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             date={day.date}
             items={day.items}
             sittings={examSittingsOn(input, day.date)}
+            life={life.filter((b) => toLocalDate(new Date(b.startMs).toISOString(), tz) === day.date)}
             courses={input.courses}
             due={due.get(day.date) ?? []}
             dueRow={dueRow}
