@@ -59,8 +59,7 @@ Need a new npm package? Don't install it. Ask Shahadan; he owns `package.json`.
 ## Commands
 
 - `npm install` — install
-- `npm run dev` — run the front end (Vite)
-- `vercel dev` — run the front end plus the `api/` functions
+- `npm run dev` — run the front end plus the `api/` functions on http://localhost:5173 (uses `.env`)
 - `npm test` — run every test (Vitest)
 - `npm run typecheck` — TypeScript check (`tsc --noEmit`)
 
