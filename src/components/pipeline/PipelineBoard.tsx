@@ -202,10 +202,9 @@ export function PipelineBoard({ state }: { state: UserState }) {
         {followUps.ids.size > 0 ? (
           <p className="inline-flex items-center gap-2 text-sm text-ink-soft">
             <Icon name="bell" size={16} className="text-tight" />
-            <span className="highlight nums font-semibold text-ink">
-              {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`}
-            </span>{' '}
-            in Applied
+            <span className="nums">
+              {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`} in Applied
+            </span>
           </p>
         ) : null}
 
