@@ -1,17 +1,22 @@
 // Free study slots on a fixed grid (1 hour or 30 minutes), inside preferred study hours, outside all busy time.
 import type { ISODate, PlannerInput } from '../types/index.js';
 import { busyTimes, mergeBusy, type Interval } from './busy.js';
+import { extraWindowMs } from './limits.js';
 import { addDays, instantAt, localDateOf, localMinuteOf, toIso, zoneOf } from './time.js';
 
 export interface StudySlot extends Interval {
   date: ISODate; // local date
 }
 
-/** Preferred study hours on one date. An end at or before the start (e.g. '00:00') means midnight. */
+/**
+ * Preferred study hours on one date, widened if the student asked for it that week. An end at or
+ * before the start (e.g. '00:00') means midnight. Sleep stays busy whatever the window.
+ */
 function preferredHours(input: PlannerInput, date: ISODate, zone: string): Interval {
   const { preferredStudyStart: start, preferredStudyEnd: end } = input.profile;
   const endMs = end > start ? instantAt(date, end, zone) : instantAt(addDays(date, 1), '00:00', zone);
-  return { startMs: instantAt(date, start, zone), endMs };
+  const wider = extraWindowMs(input, date);
+  return { startMs: instantAt(date, start, zone) - wider, endMs: Math.min(endMs + wider, instantAt(addDays(date, 1), '00:00', zone)) };
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');

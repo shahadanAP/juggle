@@ -2,6 +2,7 @@
 import type { ISODate, PlannerInput, WeeklySlot } from '../types/index.js';
 import { shiftsInWeek } from './capacity.js';
 import { examSittings } from './exams.js';
+import { protectedIn } from './limits.js';
 import {
   addDays,
   dayInWeek,
@@ -31,7 +32,7 @@ function rangeOn(date: ISODate, slot: { start: string; end: string }, zone: stri
 function repeatingInWeek(input: PlannerInput, week: ISODate): Interval[] {
   const n = weekNumberOf(input, week);
   const inTerm = week >= mondayOf(input.semesterStart) && week <= mondayOf(input.semesterEnd);
-  const slots: WeeklySlot[] = [...input.protectedBlocks];
+  const slots: WeeklySlot[] = protectedIn(input, week);
   if (inTerm && !isBreakWeek(input, week)) slots.push(...input.courses.flatMap((c) => c.classMeetings));
   // The usual shifts stand in until the real roster for the week is confirmed.
   if (!shiftsInWeek(input, week).confirmed) slots.push(...input.shiftPatterns);
