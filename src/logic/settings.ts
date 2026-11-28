@@ -2,6 +2,7 @@
 // the rest of the plan input under `room`. Kept in src/logic for now: a proposal for src/types once
 // the group agrees.
 import type { HHMM, ISODate, PlannerInput, Weekday } from '../types/index.js';
+import type { DayRules } from './rules.js';
 
 export interface Flexibility {
   extraDayHours: number; // study hours above maxFlexHoursPerDay on a busy day
@@ -12,13 +13,16 @@ export interface Flexibility {
 /** A change for one week, applied by the student from a suggestion. */
 export type PlanChange =
   | { type: 'more_study'; weekStart: ISODate; extraDayHours: number; extraWindowH: number }
-  | { type: 'move_protected'; weekStart: ISODate; blockId: string; day: Weekday; start: HHMM; end: HHMM };
+  | { type: 'move_protected'; weekStart: ISODate; blockId: string; day: Weekday; start: HHMM; end: HHMM }
+  | { type: 'less_free'; weekStart: ISODate; share: number }; // keep only this share of the week's free time
 
 export interface RoomSettings {
   flexibility?: Partial<Flexibility>;
   /** Ids of protected blocks the student marked "Can move". Everything else stays locked. */
   movable?: string[];
   changes?: PlanChange[];
+  /** The student's own values for the daily rules (see rules.ts). */
+  rules?: Partial<DayRules>;
 }
 
 export type PlannerInputWithRoom = PlannerInput & { room?: RoomSettings };
