@@ -14,7 +14,7 @@ function withApp(over: Partial<ApplicationTask> = {}) {
     id: 'atb',
     company: 'ATB Financial',
     role: 'Summer analyst',
-    deadline: '2026-11-21T06:59:00Z', // Nov 20, 11:59 pm
+    deadline: '2026-11-21T05:00:00Z', // Nov 20, 10 or 11 pm (Alberta is UTC-6 from Nov 2026 in newer time-zone data)
     hours: 3,
     stage: 'researching',
     submittedAt: null,
@@ -54,7 +54,7 @@ describe('apply-by day', () => {
     const plan = buildSchedule(withApp({ applyBy: '2026-10-05' }), { from: FROM });
     const blocks = appBlocks(plan.blocks);
     expect(hours(blocks)).toBeCloseTo(3);
-    expect(blocks.every((b) => instantMs(b.start) >= instantMs(FROM) && b.end <= '2026-11-21T06:59:00Z')).toBe(true);
+    expect(blocks.every((b) => instantMs(b.start) >= instantMs(FROM) && b.end <= '2026-11-21T05:00:00Z')).toBe(true);
     expect(plan.unplaced).toEqual([]);
   });
 
