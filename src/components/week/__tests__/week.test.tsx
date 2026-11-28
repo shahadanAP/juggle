@@ -75,7 +75,7 @@ describe('This week', () => {
     expect(within(tue).getByText('est.')).toBeInTheDocument();
     expect(within(tue).getByText('5 – 9 pm')).toBeInTheDocument();
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
-    expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
+    expect(within(day(/^Sun/)).getByText('Sunday family time').closest('p')!.querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
     expect(within(thu).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();
@@ -140,8 +140,7 @@ describe('This week', () => {
     const thu = await screen.findByRole('region', { name: /^Thu/ });
     expect(within(thu).getByText('Midterm prep')).toBeInTheDocument(); // the title once, for the run
     expect(within(thu).getByText('12:30 – 3 pm')).toBeInTheDocument(); // the run's whole span
-    expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
-    expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
+    expect(thu).toHaveTextContent('2 h 15 min in 2 blocks'); // its total
     expect(within(thu).getByRole('button', { name: 'FNCE 341 midterm prep, 2 – 3 pm: details' })).toBeInTheDocument();
     const pins = within(thu).getAllByRole('button', { name: /^Pin FNCE 341 midterm prep,/ });
     expect(pins).toHaveLength(2);
