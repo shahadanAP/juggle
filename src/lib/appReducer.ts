@@ -25,7 +25,7 @@ export interface AppStoreState {
   saveError: string | null;
   /** Revision of the last accepted rebalance until a save includes it (then Google Calendar can sync), else null. */
   acceptedRevision: number | null;
-  /** In-memory undo for the last rebalance: the input before it (the schedule is in `state.lastRebalance.before`). */
+  /** Undo for the last rebalance: the input before it, in memory (a saved copy is in `state.lastRebalance.beforeInput`). */
   undoInput: PlannerInput | null;
   /** What to go back to when the demo ends. */
   beforeDemo: Pick<AppStoreState, 'mode' | 'state' | 'revision' | 'savedRevision' | 'undoInput' | 'acceptedRevision'> | null;
@@ -185,7 +185,7 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
           ...s.state,
           input: a.input,
           schedule: a.result.schedule,
-          lastRebalance: { before: a.before, result: a.result, explanation: null },
+          lastRebalance: { before: a.before, beforeInput: s.state.input, result: a.result, explanation: null },
         },
         { undoInput: s.state.input },
       );
@@ -199,13 +199,15 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
         { ...s.state, lastRebalance: null },
         { undoInput: null, acceptedRevision: s.mode === 'signedIn' ? s.revision + 1 : null },
       );
-    case 'REBALANCE_UNDONE':
-      if (!canUndo(s) || !s.state?.lastRebalance || !s.undoInput) return s;
+    case 'REBALANCE_UNDONE': {
+      const input = s.undoInput ?? s.state?.lastRebalance?.beforeInput;
+      if (!s.state?.lastRebalance || !input) return s;
       return edited(
         s,
-        { ...s.state, input: s.undoInput, schedule: s.state.lastRebalance.before, lastRebalance: null },
+        { ...s.state, input, schedule: s.state.lastRebalance.before, lastRebalance: null },
         { undoInput: null },
       );
+    }
 
     case 'DATA_DELETED':
       return { ...s, state: null, revision: 0, savedRevision: 0, saveStatus: 'idle', saveError: null, acceptedRevision: null, undoInput: null };
@@ -230,9 +232,12 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
 
 // ---------- selectors ----------
 
-/** Undo is offered only while the pre-rebalance input is in memory (not after a reload). */
+/**
+ * Undo needs the input from before the rebalance: in memory, or saved with the change (so it still
+ * works after a reload). Changes saved before `beforeInput` existed can only be accepted.
+ */
 export function canUndo(s: AppStoreState): boolean {
-  return !!s.state?.lastRebalance && s.undoInput !== null;
+  return !!s.state?.lastRebalance && (s.undoInput !== null || !!s.state.lastRebalance.beforeInput);
 }
 
 /** Whether the provider should save now. Never in demo or anonymous mode. */
