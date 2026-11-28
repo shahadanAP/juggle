@@ -1,11 +1,13 @@
 import { DateTime } from 'luxon';
 import { formatDate } from '../../lib/format';
 import type { Course, ISODate } from '../../types';
+import type { LifeBlock } from '../../logic/day';
 import type { DueDetail } from '../today/dueDetails';
 import { DueCell } from './DueCell';
 import { isSitting, sittingItem, type ExamSitting } from './exams';
 import { GridBlock, type GridBlockProps } from './GridBlock';
 import { placeDay } from './gridModel';
+import { LifeLayer } from './LifeLayer';
 import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detail' | 'peek' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
@@ -13,6 +15,8 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
   sittings: ExamSitting[];
+  /** This day's travel, meals, rest and free time; empty when hidden. */
+  life: LifeBlock[];
   courses: Course[];
   due: DueDetail[];
   /** Whether any day shown has something due, so every column keeps the same rows. */
@@ -61,6 +65,7 @@ export function GridDay(props: GridDayProps) {
           <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line/60" style={{ top: (i + 1) * hourPx }} />
         ))}
         {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
+        {props.life.length > 0 ? <LifeLayer blocks={props.life} date={date} tz={tz} range={props.range} hourPx={hourPx} /> : null}
         {placed.length === 0 ? (
           <p className="absolute inset-x-0 top-6 text-center text-xs text-ink-muted lg:sr-only">Nothing planned</p>
         ) : (
