@@ -3,11 +3,13 @@ import { importIcs } from '../../lib/api';
 import { todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { Course } from '../../types';
-import { Banner, Button, Icon, TextInput } from '../ui';
+import type { LocalScope } from '../../lib/localData';
+import { Banner, Button, Icon, TextInput, Toggle } from '../ui';
 import { MAX_ICS_BYTES, eventsFromIcsText, eventsFromResponse, readCalendar, type D2lRead, type ReadCalendarOptions } from './d2lModel';
 import { readFailure, type Failure } from './failure';
 import { FailureBanner, FileField } from './ImportParts';
 import { normaliseFeedUrl } from './links';
+import { forgetFeedUrl, readSavedFeedUrl, saveFeedUrl } from './savedFeedUrl';
 import { useRead } from './useRead';
 
 export type D2lSourceKind = 'feed' | 'file';
@@ -33,6 +35,11 @@ export interface D2lSourceProps {
   trackProps?: Record<string, unknown>;
   /** 'secondary' when the screen already has its main button. Default 'primary'. */
   readVariant?: 'primary' | 'secondary';
+  /**
+   * The signed-in account, to offer "remember this link on this device". Left out where there may
+   * be no account yet (setup): then nothing is ever kept.
+   */
+  rememberScope?: LocalScope;
   onRead: (source: D2lSourceKind, read: D2lRead) => void;
 }
 
@@ -54,6 +61,7 @@ export function D2lSource({
   readOptions,
   trackProps,
   readVariant = 'primary',
+  rememberScope = null,
   onRead,
 }: D2lSourceProps) {
   const ids = useId();
@@ -62,6 +70,10 @@ export function D2lSource({
   const [inputError, setInputError] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [remember, setRemember] = useState(false);
+  // Read from this device each time, so another account on it has its own link (or none).
+  const [, refresh] = useState(0);
+  const saved = readSavedFeedUrl(rememberScope);
 
   /** Hands over what was read, or explains why not. */
   function showEvents(source: D2lSourceKind, body: unknown) {
@@ -86,10 +98,10 @@ export function D2lSource({
     }
   }
 
-  async function readFeed() {
+  async function readFeed(saved?: string) {
     setFailure(null);
     setFileError(null);
-    const link = normaliseFeedUrl(url);
+    const link = saved ?? normaliseFeedUrl(url);
     setInputError(link ? null : 'Paste the calendar link from D2L. It starts with https:// or webcal://');
     if (!link) {
       document.getElementById(`${ids}-url`)?.focus();
@@ -98,6 +110,11 @@ export function D2lSource({
     const result = await read.run((signal) => importIcs(link, { signal }));
     if (!result) return;
     if (result.ok) {
+      // Remembered only once it has worked, and only if asked.
+      if (!saved && remember && rememberScope) {
+        saveFeedUrl(rememberScope, link);
+        refresh((n) => n + 1);
+      }
       showEvents('feed', result.value);
       return;
     }
@@ -152,12 +169,44 @@ export function D2lSource({
   return (
     <div className="space-y-4">
       <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">{howTo}</div>
-      {linkAvailable ? (
+      {linkAvailable && saved ? (
+        // A remembered link: one tap to fetch the latest, and no field to paste into.
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant={readVariant} onClick={() => void readFeed(saved)} loading={read.loading} loadingText="Syncing D2L…" icon={<Icon name="refresh" size={18} />}>
+              Sync D2L
+            </Button>
+            {read.loading ? (
+              <Button variant="ghost" onClick={read.cancel}>
+                Cancel
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  forgetFeedUrl(rememberScope);
+                  refresh((n) => n + 1);
+                }}
+              >
+                Forget my link
+              </Button>
+            )}
+          </div>
+          <p className="text-sm text-ink-soft">Your D2L link is remembered on this device only. You still check every change before it&apos;s saved.</p>
+          {status}
+          {failureBanner}
+          {fileField}
+        </>
+      ) : linkAvailable ? (
         <>
           <TextInput
             id={`${ids}-url`}
             label="D2L calendar link"
-            hint="It's private to you. Juggle reads it once and doesn't keep it in your plan."
+            hint={
+              rememberScope
+                ? "It's private to you. Juggle can remember it on this device so next time is one tap."
+                : "It's private to you. Juggle reads it once and doesn't keep it in your plan."
+            }
             type="url"
             inputMode="url"
             autoComplete="off"
@@ -167,6 +216,15 @@ export function D2lSource({
             error={inputError ?? undefined}
             onChange={(e) => setUrl(e.target.value)}
           />
+          {rememberScope ? (
+            <Toggle
+              label="Remember this link on this device"
+              description="Kept only in this browser, never in your plan or the export file. You can forget it any time."
+              checked={remember}
+              onChange={setRemember}
+              disabled={read.loading}
+            />
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Button variant={readVariant} onClick={() => void readFeed()} loading={read.loading} loadingText="Reading calendar…" icon={<Icon name="download" size={18} />}>
               Read calendar

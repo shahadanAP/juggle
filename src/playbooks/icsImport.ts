@@ -9,6 +9,8 @@ export interface IcsEvent {
   title: string;
   start: ISODateTime;
   end: ISODateTime;
+  /** D2L puts the course here ("SENG 511 L01 - (Fall 2026) - …"), not in the title. */
+  location?: string;
 }
 
 /** Undoes iCalendar text escaping: \n, \, \; and \\. */
@@ -106,11 +108,13 @@ export function parseICS(text: string): IcsEvent[] {
         ? (end && end.dt > start.dt ? end.dt.minus({ days: 1 }) : start.dt).set({ hour: 23, minute: 59, second: 0 })
         : (end?.dt ?? start.dt);
       const startIso = utcIso(start.dt);
+      const location = unescapeText(ev.LOCATION?.value ?? '');
       out.push({
         uid: ev.UID?.value.trim() || `${startIso}|${ev.SUMMARY?.value ?? ''}`,
         title: unescapeText(ev.SUMMARY?.value ?? '') || 'Untitled event',
         start: startIso,
         end: utcIso(endDt),
+        ...(location ? { location } : {}),
       });
       continue;
     }
@@ -134,15 +138,19 @@ export function guessType(title: string): DeliverableType {
   return 'assignment';
 }
 
-/** "ACCT 217" matches "ACCT 217", "acct217" and "ACCT-217", but not "ACCT 2170". */
+/** "ACCT 217" matches "ACCT 217", "acct217" and "ACCT-217", but not "ACCT 2170". "CPSC 399.07" too. */
 function codePattern(code: string): RegExp | null {
-  const m = /^\s*([A-Za-z]+)\s*[-_ ]?\s*(\d+[A-Za-z]?)\s*$/.exec(code);
+  const m = /^\s*([A-Za-z]+)\s*[-_ ]?\s*(\d+(?:\.\d+)?[A-Za-z]?)\s*$/.exec(code);
   if (!m) return null;
-  return new RegExp(`(^|[^A-Za-z])${m[1]}[\\s_-]*${m[2]}(?![0-9])`, 'i');
+  return new RegExp(`(^|[^A-Za-z])${m[1]}[\\s_-]*${m[2].replace('.', '\\.')}(?![0-9])`, 'i');
 }
 
+/** D2L's "… - Available" marks the day something opens, which isn't a due date. */
+const OPENS = /\s-\s(Available|Availability Starts)$/i;
+
 /**
- * One deliverable per event whose title names a course code. The longest matching code wins
+ * One deliverable per event whose title, or else whose location (D2L), names a course code. D2L's
+ * opening dates are left out and its " - Due" ending is dropped. The longest matching code wins
  * ("ACCT 217" over "ACCT 21"). Due = the event's end. Weight 0: the student fills it in on the
  * confirm table. Ids are `d2l:<uid>`, so importing the same calendar twice gives the same ids.
  */
@@ -153,14 +161,16 @@ export function deliverablesFromCalendar(events: IcsEvent[], courses: Course[]):
     .sort((a, b) => b.course.code.length - a.course.code.length);
 
   return events.flatMap((e): Deliverable[] => {
-    const hit = patterns.find((p) => p.re.test(e.title));
+    const named = (text: string) => patterns.find((p) => p.re.test(text));
+    const hit = named(e.title) ?? (OPENS.test(e.title) ? undefined : named(e.location ?? ''));
     if (!hit) return [];
+    const title = e.title.replace(/\s-\sDue$/i, '');
     return [
       {
         id: `d2l:${e.uid}`,
         courseId: hit.course.id,
-        title: e.title,
-        type: guessType(e.title),
+        title,
+        type: guessType(title),
         due: e.end,
         weightPct: 0,
         status: 'scheduled',
