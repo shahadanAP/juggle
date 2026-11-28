@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanBlock, ScheduleResult } from '../../types';
-import { buildSchedule } from '../full';
-import { crowdsGroup, STUDY_RULES, type StudyMethodId } from '../methods';
-import { instantMs, localDateOf } from '../time';
-import { course, deliverable, student, ZONE } from './fixtures';
+import type { PlanBlock, ScheduleResult } from '../../types/index.js';
+import { buildSchedule } from '../full.js';
+import { crowdsGroup, STUDY_RULES, type StudyMethodId } from '../methods.js';
+import { instantMs, localDateOf } from '../time.js';
+import { course, deliverable, student, ZONE } from './fixtures.js';
 
 const FROM = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00
 const two = student({

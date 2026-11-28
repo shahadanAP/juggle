@@ -1,6 +1,6 @@
 // Work carried over by a check-in (`carry:` tasks) can't be rebuilt from the input yet, so a replan
 // must hold on to it: it is never dropped silently.
-import type { PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
+import type { PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types/index.js';
 import { freeOfBusy } from './fits.js';
 import { elapsedHours, instantMs } from './time.js';
 

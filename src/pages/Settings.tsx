@@ -41,6 +41,7 @@ function AccountStatus({ children }: { children: ReactNode }) {
 
 const NAV = [
   { id: 'account', label: 'Account' },
+  { id: 'study-style', label: 'Study style' },
   ...SETTINGS_SECTIONS.map((s) => ({ id: s.id, label: s.label })),
   { id: 'your-data', label: 'Your data' },
 ];
@@ -154,6 +155,21 @@ export function Settings() {
                 }
               />
             )}
+          </Card>
+
+          <Card
+            id="study-style"
+            className="scroll-mt-24"
+            title={
+              <SectionTitle icon="sparkle" tone="brand">
+                Study style
+              </SectionTitle>
+            }
+            description="How your study blocks are shaped: one long sitting, short sprints, or spaced out over days."
+          >
+            <ButtonLink to="/study" variant="secondary" size="sm">
+              Choose a study style
+            </ButtonLink>
           </Card>
 
           {/* Remount per account (and after "Delete my data"), so nothing held in memory outlives it. */}

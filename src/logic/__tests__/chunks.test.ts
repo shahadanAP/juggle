@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkSizes, gridMinutes } from '../chunks';
+import { chunkSizes, gridMinutes } from '../chunks.js';
 
 describe('gridMinutes', () => {
   it('rounds hours up to the next half hour', () => {

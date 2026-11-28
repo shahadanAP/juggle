@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { formatDate, formatHours, formatWeekRange } from '../../lib/format';
 import type { ISODate } from '../../types';
 import { Button, ButtonLink, Icon, StatusBadge } from '../ui';
@@ -25,11 +24,10 @@ export interface WeekDetailProps {
   onToggleFixes?: () => void;
   fixesOpen: boolean;
   fixPanel?: ReactNode;
-  showMessageLink: boolean;
 }
 
 /** The week picked on the chart: whether it fits, what's due, and what to do about it. */
-export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFixes, fixesOpen, fixPanel, showMessageLink }: WeekDetailProps) {
+export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFixes, fixesOpen, fixPanel }: WeekDetailProps) {
   const headingId = useId();
   const panelId = useId();
   const current = week.timing === 'current';
@@ -75,12 +73,6 @@ export function WeekDetail({ week, tz, dueByDate, onPrevious, onNext, onToggleFi
         <ButtonLink to={current ? '/week' : `/week?week=${week.weekStart}`} variant={onToggleFixes ? 'secondary' : 'primary'} size="sm" icon={<Icon name="calendar" size={16} />}>
           Open week {week.weekNumber}
         </ButtonLink>
-        {showMessageLink ? (
-          <Link to={`/message?week=${week.weekStart}`} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-brand-800 hover:bg-brand-50">
-            <Icon name="message" size={16} />
-            Message your manager
-          </Link>
-        ) : null}
       </div>
       {onToggleFixes ? <div id={panelId}>{fixesOpen ? fixPanel : null}</div> : null}
       {week.due.length > 0 ? (

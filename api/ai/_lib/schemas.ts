@@ -1,7 +1,18 @@
 // zod schemas for api/ai request bodies and for raw model output.
 // Request schemas are typed against src/types so they can't drift from the shared contract.
+import { DateTime } from 'luxon';
 import { z } from 'zod';
-import type { DeliverableType, ExplainRequest, SyllabusRequest, Weekday } from '../../../src/types/index.js';
+import type {
+  DeliverableType,
+  DraftRequest,
+  EmailExtractRequest,
+  ExplainRequest,
+  PostingRequest,
+  RosterRequest,
+  SyllabusRequest,
+  Weekday,
+} from '../../../src/types/index.js';
+import { isValidZone } from './time.js';
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const satisfies readonly Weekday[];
 const DELIVERABLE_TYPES = [
@@ -80,8 +91,12 @@ function stripUnsupported(node: unknown): unknown {
   );
 }
 
-/** The same schema as plain JSON Schema for Gemini's `responseJsonSchema`. */
-export const modelSyllabusJsonSchema = stripUnsupported(z.toJSONSchema(modelSyllabusSchema)) as Record<string, unknown>;
+/** A zod schema as the plain JSON Schema Gemini's `responseJsonSchema` accepts. */
+export function geminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return stripUnsupported(z.toJSONSchema(schema)) as Record<string, unknown>;
+}
+
+export const modelSyllabusJsonSchema = geminiJsonSchema(modelSyllabusSchema);
 
 // ---------- POST /api/ai/explain ----------
 
@@ -155,3 +170,134 @@ export const explainRequestSchema: z.ZodType<ExplainRequest> = z.object({
     )
     .max(50),
 });
+
+// ---------- POST /api/ai/roster ----------
+
+export const rosterRequestSchema: z.ZodType<RosterRequest> = z.object({
+  imageBase64: z.string().min(1),
+  mimeType: z.enum(['image/png', 'image/jpeg']),
+  rosterName: z.string().trim().min(1).max(80),
+  weekStart: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((d) => DateTime.fromISO(d).weekday === 1, 'weekStart must be a Monday'),
+});
+
+/** What we ask Gemini to return. Code turns `day` into a date inside the requested week. */
+export const modelRosterSchema = z.object({
+  name_found: z.boolean().describe('true only if a row or entry for the given name appears on the roster.'),
+  name_exact: z
+    .boolean()
+    .describe('true only if the name on the roster matches the given name exactly, ignoring case and spacing.'),
+  shifts: z
+    .array(
+      z.object({
+        day: z.enum(WEEKDAYS),
+        start: z.string().describe('24-hour local start time, HH:mm'),
+        end: z.string().describe('24-hour local end time, HH:mm (may be earlier than start for an overnight shift)'),
+        confidence: z.number().min(0).max(1).describe('0..1: how sure you are about this shift'),
+      }),
+    )
+    .describe("Only the given person's shifts. Each part of a split shift is its own entry."),
+});
+export type ModelRoster = z.infer<typeof modelRosterSchema>;
+export const modelRosterJsonSchema = geminiJsonSchema(modelRosterSchema);
+
+// ---------- POST /api/ai/posting ----------
+
+/** Pasted text or a link (exactly one). Text length is checked by the handler (413). */
+export const postingRequestSchema: z.ZodType<PostingRequest | { url: string }> = z.union([
+  z.object({ text: z.string().refine((t) => t.trim() !== '') }).strict(),
+  z.object({ url: z.string().min(1).max(2_000) }).strict(),
+]);
+
+/** What we ask Gemini to return. Code converts the deadline and decides the warnings. */
+export const modelPostingSchema = z.object({
+  company: z.string().describe('Hiring company as written. Empty string if not stated.'),
+  role: z.string().describe('Job title as written. Empty string if not stated.'),
+  deadline_local: z
+    .string()
+    .nullable()
+    .describe(
+      'Application deadline as written: "YYYY-MM-DDTHH:mm" (24-hour) when a time is given, "YYYY-MM-DD" when only a date is given, null when there is no deadline.',
+    ),
+  deadline_zone: z
+    .string()
+    .nullable()
+    .describe('IANA time zone of the deadline if the posting states one (e.g. "America/Toronto"), otherwise null.'),
+});
+export type ModelPosting = z.infer<typeof modelPostingSchema>;
+export const modelPostingJsonSchema = geminiJsonSchema(modelPostingSchema);
+
+// ---------- POST /api/ai/draft ----------
+
+export const draftRequestSchema: z.ZodType<DraftRequest> = z.object({
+  kind: z.enum(['application_follow_up']),
+  context: z
+    .record(z.string().max(40), z.string().max(300))
+    .refine((c) => Object.keys(c).length <= 10),
+});
+
+const modelDraftShape = z.object({
+  subject: z.string().describe('Email subject line. Empty string when the message has no subject.'),
+  body: z.string().describe('The message body as plain text with line breaks. No markdown.'),
+  wellbeing: z.boolean().describe('true only if the data suggests the student is in severe distress or danger.'),
+});
+/** Empty or overlong drafts don't count (they're retried once, then the template is used). */
+export const modelDraftSchema = modelDraftShape.refine((d) => d.body.trim() !== '' && d.body.length <= 1_500);
+export type ModelDraft = z.infer<typeof modelDraftSchema>;
+export const modelDraftJsonSchema = geminiJsonSchema(modelDraftShape);
+
+// ---------- POST /api/ai/email ----------
+
+const EMAIL_KINDS = ['deadline', 'event', 'shift'] as const;
+
+/** One pasted email. Text length is checked by the handler (413); a bad zone or sent date is a 400. */
+export const emailRequestSchema: z.ZodType<EmailExtractRequest> = z
+  .object({
+    text: z.string().refine((t) => t.trim() !== ''),
+    sentAt: isoDateTime.refine((t) => DateTime.fromISO(t, { setZone: true }).isValid).nullable().optional(),
+    timezone: z.string().min(1).max(64).refine(isValidZone),
+    courses: z.array(z.object({ code: z.string().max(40), name: z.string().max(200) }).strict()).max(40),
+  })
+  .strict();
+
+/**
+ * What we ask Gemini to return. Times come back as local wall-clock strings; code converts them to
+ * UTC, matches the course and caps the quote. Items whose dates don't parse are dropped.
+ */
+export const modelEmailSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        kind: z
+          .enum(EMAIL_KINDS)
+          .describe(
+            'shift = a work shift the student is asked or scheduled to work; deadline = something due, or a quiz, test or exam for a course; event = an appointment at a set time, such as an interview or a meeting.',
+          ),
+        title: z.string().describe('Short name, e.g. "Cover shift", "Quiz 3", "Interview with ATB Financial".'),
+        course_code: z
+          .string()
+          .nullable()
+          .describe('For a deadline: the matching code from the course list, written exactly as listed. Otherwise null.'),
+        deliverable_type: z.enum(DELIVERABLE_TYPES).nullable().describe('For a deadline: the closest type. Otherwise null.'),
+        start_local: z
+          .string()
+          .describe(
+            'Local start, or the due date for a deadline: "YYYY-MM-DDTHH:mm" (24-hour) when a time is given, "YYYY-MM-DD" when only a date is given.',
+          ),
+        end_local: z
+          .string()
+          .nullable()
+          .describe('Local end "YYYY-MM-DDTHH:mm" for a shift or event when the email gives one (the next day for an overnight shift). Otherwise null.'),
+        zone: z.string().nullable().describe('IANA time zone if the email states one for this time (e.g. "America/Toronto"), otherwise null.'),
+        confidence: z.number().min(0).max(1).describe('0..1: how sure you are about the kind, the date and the time.'),
+        quote: z.string().describe('The words of the email this item comes from, copied exactly. At most 160 characters.'),
+      }),
+    )
+    .describe('Every dated item that changes the plan, one each. Empty when there are none.'),
+  wellbeing: z.boolean().describe('true only if the email suggests the student is in severe distress or danger.'),
+});
+export type ModelEmail = z.infer<typeof modelEmailSchema>;
+export const modelEmailJsonSchema = geminiJsonSchema(modelEmailSchema);
+

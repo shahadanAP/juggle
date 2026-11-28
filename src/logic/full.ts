@@ -1,6 +1,6 @@
 // The full scheduler (PRD Appendix B): a 30-minute grid, least slack first, a break after two blocks
 // in a row, and every hour that doesn't fit reported as unplaced. Locked blocks never move.
-import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
+import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types/index.js';
 import type { Interval } from './busy.js';
 import { carryTasks } from './carryover.js';
 import { usefulUntil, weekIsFull } from './catchUp.js';

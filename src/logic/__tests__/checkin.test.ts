@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckIn, PlanBlock, ScheduleResult } from '../../types';
-import { buildSchedule, rebalance } from '../index';
-import { instantMs, localDateOf } from '../time';
-import { course, deliverable, student, ZONE } from './fixtures';
+import type { CheckIn, PlanBlock, ScheduleResult } from '../../types/index.js';
+import { buildSchedule, rebalance } from '../index.js';
+import { instantMs, localDateOf } from '../time.js';
+import { course, deliverable, student, ZONE } from './fixtures.js';
 
 const input = student({ courses: [course({ credits: 0, deliverables: [deliverable()] })] }); // 8 h midterm, Oct 28
 const plan = buildSchedule(input, { from: '2026-10-12T06:00:00Z' });

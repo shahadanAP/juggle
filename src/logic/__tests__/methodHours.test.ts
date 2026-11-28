@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import priya from '../../../seed/priya.json';
-import type { PlannerInput } from '../../types';
-import { buildSchedule } from '../full';
-import { STUDY_RULES } from '../methods';
+import type { PlannerInput } from '../../types/index.js';
+import { buildSchedule } from '../full.js';
+import { STUDY_RULES } from '../methods.js';
 
 /** Planned plus unplaced hours: the total work, which a study method must never change. */
 function totalWork(input: PlannerInput, method: (typeof STUDY_RULES)[keyof typeof STUDY_RULES]): number {

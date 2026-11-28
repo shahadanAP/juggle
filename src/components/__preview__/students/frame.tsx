@@ -10,8 +10,6 @@ import { nowIso } from '../../../lib/format';
 import { Grades } from '../../../pages/Grades';
 import { Home } from '../../../pages/Home';
 import { ImportHub } from '../../../pages/ImportHub';
-import { Interview } from '../../../pages/Interview';
-import { Message } from '../../../pages/Message';
 import { More } from '../../../pages/More';
 import { NotFound } from '../../../pages/NotFound';
 import { Pipeline } from '../../../pages/Pipeline';
@@ -71,8 +69,6 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/retro" element={<Retro />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/grades" element={<Grades />} />
-            <Route path="/message" element={<Message />} />
-            <Route path="/interview" element={<Interview />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/more" element={<More />} />
             <Route path="/privacy" element={<Privacy />} />

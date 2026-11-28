@@ -1,6 +1,6 @@
 // Auto-Rebalance: apply a change, keep what must not move, replan the rest, report the difference.
 import type { StudyRules } from './methods.js';
-import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types';
+import type { ChangeEvent, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../types/index.js';
 import { carriedWork, isCarried } from './carried.js';
 import { carryTasks } from './carryover.js';
 import { applyChange, markDone } from './changes.js';

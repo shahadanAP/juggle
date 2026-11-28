@@ -1,5 +1,5 @@
 // In-person exam sittings: time the student is writing a midterm or final, so nothing else fits there.
-import type { PlannerInput } from '../types';
+import type { PlannerInput } from '../types/index.js';
 import { instantMs } from './time.js';
 
 /**

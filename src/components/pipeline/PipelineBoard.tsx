@@ -4,7 +4,6 @@ import { useApp } from '../../lib/appState';
 import { followUpsDue, isNotImplemented } from '../../lib/engine';
 import { formatHours, nowIso, todayIso } from '../../lib/format';
 import type { ApplicationTask, PipelineStage, PlannerInput, ScheduleResult, UserState } from '../../types';
-import { PackPicker } from '../packs/PackPicker';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon, PageHeader } from '../ui';
 import { Celebrate } from '../motion';
 import { tzOf } from '../week/weekModel';
@@ -144,11 +143,6 @@ export function PipelineBoard({ state }: { state: UserState }) {
     commit(replaceApp(withFollowUpNote(app, today, tz)), `Marked ${appName(app)} as followed up.`);
   }
 
-  function applyPackInput(next: PlannerInput) {
-    if (paused) return;
-    const added = next.applications.length - apps.length;
-    commit(next, added === 1 ? 'Added 1 application from a pack.' : added > 1 ? `Added ${added} applications from a pack.` : 'Pack applied.');
-  }
 
   const top = undoStack[undoStack.length - 1];
   // Undo only while nothing else has changed since (another screen could have).
@@ -319,10 +313,6 @@ export function PipelineBoard({ state }: { state: UserState }) {
             </div>
           </>
         )}
-
-        <div inert={paused} className={paused ? 'opacity-60' : undefined}>
-          <PackPicker input={input} onApply={applyPackInput} />
-        </div>
 
         <Card tone="quiet">
           <p className="text-sm text-ink-soft">

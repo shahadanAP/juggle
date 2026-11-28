@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __setDbForTests } from '../_lib/db.js';
-import handler from '../health.js';
+import handler from '../_routes/health.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 let db: ReturnType<typeof fakeSupabase>;

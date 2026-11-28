@@ -6,7 +6,7 @@ import type { IconName } from '../ui';
 
 export interface WeekHeadline {
   alarm: boolean; // something needs action
-  /** What the action is for: an overloaded week has fixes; too many work hours means asking to swap a shift. */
+  /** What the action is for: an overloaded week has fixes; too many work hours opens that week. */
   fix?: { kind: 'overload' | 'cap'; weekStart: string };
   icon: IconName;
   title: string;

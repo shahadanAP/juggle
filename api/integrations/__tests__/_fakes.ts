@@ -8,6 +8,10 @@ export function fakeReq(init: { method?: string; headers?: Record<string, string
     headers: init.headers ?? {},
     query: init.query ?? {},
     body: init.body,
+    // Raw-body readers (the Stripe webhook) iterate the request like a Node stream.
+    async *[Symbol.asyncIterator]() {
+      if (init.body !== undefined) yield Buffer.from(typeof init.body === 'string' ? init.body : JSON.stringify(init.body));
+    },
   } as unknown as VercelRequest;
 }
 
@@ -27,6 +31,14 @@ export function fakeRes(): FakeRes {
     },
     json(body: unknown) {
       out.body = body;
+      return res;
+    },
+    send(body: unknown) {
+      out.body = body;
+      return res;
+    },
+    end(body?: unknown) {
+      if (body !== undefined) out.body = body;
       return res;
     },
     setHeader(name: string, value: string) {
@@ -61,7 +73,7 @@ export function fakeSupabase() {
     const call: Call = { table, ops: [] };
     calls.push(call);
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'limit', 'maybeSingle', 'single']) {
+    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'in', 'limit', 'maybeSingle', 'single']) {
       builder[op] = (...args: unknown[]) => {
         call.ops.push({ op, args });
         return builder;
@@ -72,9 +84,16 @@ export function fakeSupabase() {
     return builder;
   };
 
+  const emails = new Map<string, string>();
   const client = {
     from,
-    auth: { getUser: async (_jwt: string) => getUserResult },
+    auth: {
+      getUser: async (_jwt: string) => getUserResult,
+      admin: {
+        getUserById: async (id: string) =>
+          emails.has(id) ? { data: { user: { id, email: emails.get(id) } }, error: null } : { data: { user: null }, error: null },
+      },
+    },
   } as unknown as SupabaseClient;
 
   return {
@@ -82,6 +101,10 @@ export function fakeSupabase() {
     calls,
     queue(...r: Result[]) {
       results.push(...r);
+    },
+    /** What `auth.admin.getUserById` returns for this user. */
+    setEmail(id: string, email: string) {
+      emails.set(id, email);
     },
     setUser(id: string | null) {
       getUserResult = id ? { data: { user: { id } }, error: null } : { data: { user: null }, error: { message: 'invalid' } };

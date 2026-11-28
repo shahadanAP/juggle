@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateInput, workCapMessages } from '..';
-import type { Goal, ShiftPattern } from '../../types';
-import { baseInput, course, deliverable, week } from './fixture';
+import type { Goal, ShiftPattern } from '../../types/index.js';
+import { baseInput, course, deliverable, week } from './fixture.js';
 
 const goal = (id: string, target: string): Goal => ({ id, type: 'career', title: id, target, priority: 1, endDate: '2026-11-30' });
 const shift = (over: Partial<ShiftPattern>): ShiftPattern => ({ day: 'WED', start: '17:00', end: '21:00', jobLabel: 'Cafe', offCampus: true, ...over });

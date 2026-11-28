@@ -11,14 +11,12 @@ import type {
   CohortStats,
   DraftRequest,
   DraftResponse,
+  EmailExtractRequest,
   ExplainRequest,
   ExplainResponse,
+  ExtractedEmail,
   ExtractedRoster,
   ExtractedSyllabus,
-  InterviewQuestionsRequest,
-  InterviewQuestionsResponse,
-  InterviewScore,
-  InterviewScoreRequest,
   ISODateTime,
   PostingRequest,
   RosterRequest,
@@ -202,7 +200,7 @@ export function extractRoster(req: RosterRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<ExtractedRoster>>('POST', '/api/ai/roster', req, { timeoutMs: 60_000, ...opts });
 }
 
-/** Response of POST /api/ai/posting. TODO confirm with Aniruddha (not in the shared contract yet). */
+/** Response of POST /api/ai/posting (api/ai builds it from this type). */
 export interface ExtractedPosting {
   company: string;
   role: string;
@@ -216,20 +214,16 @@ export function extractPosting(req: PostingRequest | { url: string }, opts: Requ
   return request<WithWellbeing<ExtractedPosting>>('POST', '/api/ai/posting', req, { timeoutMs: 30_000, ...opts });
 }
 
-/** POST /api/ai/draft: manager shift-change message or application follow-up. Never sent by the app. */
+/** POST /api/ai/email: the shifts, deadlines and events in one email the student pasted (never an inbox). */
+export function extractEmail(req: EmailExtractRequest, opts: RequestOptions = {}) {
+  return request<WithWellbeing<ExtractedEmail>>('POST', '/api/ai/email', req, { timeoutMs: 30_000, ...opts });
+}
+
+/** POST /api/ai/draft: an application follow-up email. Never sent by the app. */
 export function draftMessage(req: DraftRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<DraftResponse>>('POST', '/api/ai/draft', req, opts);
 }
 
-/** POST /api/ai/interview/questions */
-export function interviewQuestions(req: InterviewQuestionsRequest, opts: RequestOptions = {}) {
-  return request<InterviewQuestionsResponse>('POST', '/api/ai/interview/questions', req, opts);
-}
-
-/** POST /api/ai/interview/score: rubric feedback within about 15 s. */
-export function scoreInterview(req: InterviewScoreRequest, opts: RequestOptions = {}) {
-  return request<WithWellbeing<InterviewScore>>('POST', '/api/ai/interview/score', req, { timeoutMs: 20_000, ...opts });
-}
 
 // ---------- Explanations (FR-07) ----------
 
@@ -417,20 +411,21 @@ export async function explainStream(
 
 // ---------- Integrations (api/integrations, owner: Tristan) ----------
 
-/** TODO confirm with Tristan. */
 export interface HealthResponse {
   ok: boolean;
   db?: 'ok' | 'error';
+  time?: ISODateTime;
 }
 /** GET /api/integrations/health */
 export function checkHealth(opts: RequestOptions = {}) {
   return request<HealthResponse>('GET', '/api/integrations/health', undefined, { timeoutMs: 10_000, ...opts });
 }
 
-/** TODO confirm with Tristan: the .ics feed token and its full subscribe URL. */
+/** The .ics feed token. The server sends `path`; the Settings card builds the full link from the token. */
 export interface CalendarTokenResponse {
   token: string;
-  url: string;
+  path?: string;
+  url?: string;
 }
 /** POST /api/integrations/calendar/token: create or regenerate the private .ics feed link. */
 export function createCalendarToken(opts: RequestOptions = {}) {
@@ -438,9 +433,8 @@ export function createCalendarToken(opts: RequestOptions = {}) {
 }
 
 /**
- * TODO confirm with Tristan. PILOT_UNLOCK is a server setting the browser can't see, so the response
- * may say so: `checkout: true` or `pilotUnlock: false` sends the student to Stripe Checkout (test
- * mode). With neither field the pilot is treated as on.
+ * PILOT_UNLOCK is a server setting the browser can't see, so the response says so: `checkout: true`
+ * (`pilotUnlock: false`) sends the student to Stripe Checkout (test mode).
  */
 export interface UpgradeIntentResponse {
   upgradeIntentAt: ISODateTime;
@@ -450,44 +444,44 @@ export interface UpgradeIntentResponse {
 
 /** POST /api/integrations/upgrade-intent: records that "Upgrade" was tapped (pilot KPI). */
 export function recordUpgradeIntent(opts: RequestOptions = {}) {
-  return request<UpgradeIntentResponse>('POST', '/api/integrations/upgrade-intent', {}, opts); // TODO confirm with Tristan
+  return request<UpgradeIntentResponse>('POST', '/api/integrations/upgrade-intent', {}, opts);
 }
 
-/** POST /api/integrations/stripe/checkout (test mode only) → Stripe Checkout URL. TODO confirm with Tristan. */
+/** POST /api/integrations/stripe/checkout (test mode only) → Stripe Checkout URL. Returns to /pricing?checkout=success|cancelled. */
 export function startCheckout(plan: 'yearly' | 'monthly', opts: RequestOptions = {}) {
   return request<{ url: string }>('POST', '/api/integrations/stripe/checkout', { plan }, opts);
 }
 
 /**
- * Starts Google Calendar connection. TODO confirm with Tristan: a browser redirect can't send the
- * Bearer header, so this expects GET /api/integrations/google/start to return `{ url }` (the Google
- * consent URL) when called with fetch; the UI then sets `window.location.href = url`.
+ * Starts Google Calendar connection. A browser redirect can't send the Bearer header, so
+ * GET /api/integrations/google/start returns `{ url }` (the consent URL) and sets a same-origin state
+ * cookie; the UI then sets `window.location.href = url`. Google returns to /settings?google=connected|denied|error.
  */
 export function googleStart(opts: RequestOptions = {}) {
   return request<{ url: string }>('GET', '/api/integrations/google/start', undefined, opts);
 }
 
-/** POST /api/integrations/google/sync → counts. TODO confirm with Tristan. */
+/** POST /api/integrations/google/sync → counts. A 403 means Google access was revoked: connect again. */
 export function googleSync(opts: RequestOptions = {}) {
-  return request<{ upserted: number; deleted: number }>('POST', '/api/integrations/google/sync', {}, opts);
+  return request<{ upserted: number; deleted: number; unchanged?: number }>('POST', '/api/integrations/google/sync', {}, opts);
 }
 
 /** POST /api/integrations/google/disconnect */
 export function googleDisconnect(opts: RequestOptions = {}) {
-  return request<{ ok: boolean }>('POST', '/api/integrations/google/disconnect', {}, opts); // TODO confirm with Tristan
+  return request<{ ok: boolean }>('POST', '/api/integrations/google/disconnect', {}, opts);
 }
 
-/** POST /api/integrations/cohort/create (advisor). TODO confirm with Tristan. */
+/** POST /api/integrations/cohort/create (advisor). */
 export function createCohort(name: string, opts: RequestOptions = {}) {
-  return request<{ id: string; joinCode: string }>('POST', '/api/integrations/cohort/create', { name }, opts);
+  return request<{ id: string; joinCode: string; name?: string }>('POST', '/api/integrations/cohort/create', { name }, opts);
 }
 
-/** POST /api/integrations/cohort/join: explicit opt-in. TODO confirm with Tristan. */
+/** POST /api/integrations/cohort/join: explicit opt-in. */
 export function joinCohort(joinCode: string, opts: RequestOptions = {}) {
   return request<{ cohortId: string; name?: string }>('POST', '/api/integrations/cohort/join', { joinCode }, opts);
 }
 
-/** POST /api/integrations/cohort/leave. TODO confirm with Tristan. */
+/** POST /api/integrations/cohort/leave. */
 export function leaveCohort(cohortId: string, opts: RequestOptions = {}) {
   return request<{ ok: boolean }>('POST', '/api/integrations/cohort/leave', { cohortId }, opts);
 }
@@ -497,9 +491,9 @@ export function getCohortStats(cohortId: string, opts: RequestOptions = {}) {
   return request<CohortStats>('GET', `/api/integrations/cohort/${encodeURIComponent(cohortId)}/stats`, undefined, opts);
 }
 
-/** POST /api/integrations/buddy/share → a share token + link. TODO confirm with Tristan. */
+/** POST /api/integrations/buddy/share → a share token + link. */
 export function shareWithBuddy(displayName: string, opts: RequestOptions = {}) {
-  return request<{ token: string; url: string }>('POST', '/api/integrations/buddy/share', { displayName }, opts);
+  return request<{ token: string; url: string; displayName?: string }>('POST', '/api/integrations/buddy/share', { displayName }, opts);
 }
 
 /** GET /api/integrations/buddy/:token (public view: name, week, completion % only). */
@@ -507,7 +501,7 @@ export function getBuddyView(token: string, opts: RequestOptions = {}) {
   return request<BuddyView>('GET', `/api/integrations/buddy/${encodeURIComponent(token)}`, undefined, opts);
 }
 
-/** DELETE /api/integrations/buddy/:token: revoke the share link. */
+/** DELETE /api/integrations/buddy/:token: revoke the share link (owner only, 204). */
 export function revokeBuddy(token: string, opts: RequestOptions = {}) {
   return request<void>('DELETE', `/api/integrations/buddy/${encodeURIComponent(token)}`, undefined, opts);
 }
@@ -519,17 +513,17 @@ export interface ImportedIcsEvent {
   start: ISODateTime;
   end: ISODateTime;
 }
-/** POST /api/integrations/ics-import { url }: D2L calendar feed import. TODO confirm response wrapper with Tristan. */
+/** POST /api/integrations/ics-import { url }: D2L calendar feed import. Returns parseICS events; nothing is saved. */
 export function importIcs(url: string, opts: RequestOptions = {}) {
   return request<ImportedIcsEvent[]>('POST', '/api/integrations/ics-import', { url }, opts);
 }
 
-/** POST /api/integrations/mcp/token: personal read-only AI-assistant token. TODO confirm with Tristan. */
+/** POST /api/integrations/mcp/token: personal read-only AI-assistant token. */
 export function createMcpToken(opts: RequestOptions = {}) {
   return request<{ token: string; url: string }>('POST', '/api/integrations/mcp/token', {}, opts);
 }
 
-/** DELETE /api/integrations/mcp/token: turn off the personal AI-assistant token. TODO confirm with Tristan. */
+/** POST /api/integrations/mcp/token { revoke: true }: turn off the personal AI-assistant token (204). */
 export function revokeMcpToken(opts: RequestOptions = {}) {
-  return request<void>('DELETE', '/api/integrations/mcp/token', undefined, opts);
+  return request<void>('POST', '/api/integrations/mcp/token', { revoke: true }, opts);
 }

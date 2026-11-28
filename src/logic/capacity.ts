@@ -3,7 +3,7 @@
 //
 // Repeating slots (sleep, classes, usual shifts, protected time) use wall-clock lengths. Dated items
 // (confirmed shifts, one-off events) use the real time between their start and end.
-import type { ISODate, PlannerInput, Shift, WeeklySlot } from '../types';
+import type { ISODate, PlannerInput, Shift, WeeklySlot } from '../types/index.js';
 import { examSittings } from './exams.js';
 import {
   clockHours,

@@ -260,7 +260,6 @@ export function Radar() {
   const week = list[at];
   const canFix = week.status === 'red' && week.timing !== 'past';
   const open = openWeeks.has(week.weekStart);
-  const hasJob = input.shiftPatterns.length > 0 || input.shifts.length > 0;
 
   return (
     <div>
@@ -288,7 +287,6 @@ export function Radar() {
           onNext={at < list.length - 1 ? () => setPicked(list[at + 1].weekStart) : undefined}
           onToggleFixes={canFix ? () => toggleWeek(week.weekStart) : undefined}
           fixesOpen={open}
-          showMessageLink={canFix && hasJob}
           fixPanel={
             canFix && open ? (
               <FixList

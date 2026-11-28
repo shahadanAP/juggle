@@ -10,7 +10,7 @@ import type {
   ISODateTime,
   PaceKey,
   PlannerInput,
-} from '../types';
+} from '../types/index.js';
 import { addDays, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };

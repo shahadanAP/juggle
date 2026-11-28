@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeRun, needsBreak, newGrid, reserve, runLength } from '../grid';
+import { freeRun, needsBreak, newGrid, reserve, runLength } from '../grid.js';
 
 const M = 60_000;
 const span = (from: number, to: number) => ({ startMs: from * M, endMs: to * M });

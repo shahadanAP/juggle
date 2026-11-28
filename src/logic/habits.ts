@@ -1,7 +1,7 @@
 // A few life habits, turned into the plan's own terms: gym time becomes protected time, the study
 // time of day becomes the study window, and an internship search becomes a career goal (which plans
 // weekly recruiting time). Pure: returns a changed copy of the input.
-import type { Goal, HHMM, PlannerInput, ProtectedBlock, Weekday, WeeklySlot } from '../types';
+import type { Goal, HHMM, PlannerInput, ProtectedBlock, Weekday, WeeklySlot } from '../types/index.js';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening';
 

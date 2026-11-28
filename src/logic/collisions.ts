@@ -1,6 +1,6 @@
 // Same-day deadlines (PRD Appendix A): when two or more graded items are due on one day, at most one
 // of them keeps study time on that day. The others finish by the start of the day.
-import type { PlannerInput } from '../types';
+import type { PlannerInput } from '../types/index.js';
 import type { SchedulerTask } from './tasks.js';
 import { instantAt, zoneOf } from './time.js';
 

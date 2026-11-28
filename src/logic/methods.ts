@@ -1,7 +1,7 @@
 // Study methods: the same work, planned in the shape of a study technique. Each method only changes
 // how sessions are cut, spaced, mixed and named; deadlines, shifts, classes and protected time are
 // treated exactly as before, and no hours are ever dropped.
-import type { PlanBlock, PlannerInput } from '../types';
+import type { PlanBlock, PlannerInput } from '../types/index.js';
 import type { SchedulerTask } from './tasks.js';
 import { instantMs } from './time.js';
 

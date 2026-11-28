@@ -18,8 +18,6 @@ const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Rev
 const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
 const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
 const Grades = lazy(() => import('./pages/Grades').then((m) => ({ default: m.Grades })));
-const Message = lazy(() => import('./pages/Message').then((m) => ({ default: m.Message })));
-const Interview = lazy(() => import('./pages/Interview').then((m) => ({ default: m.Interview })));
 const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
 const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
@@ -51,8 +49,6 @@ export default function App() {
                 <Route path="/retro" element={<Retro />} />
                 <Route path="/pipeline" element={<Pipeline />} />
                 <Route path="/grades" element={<Grades />} />
-                <Route path="/message" element={<Message />} />
-                <Route path="/interview" element={<Interview />} />
                 <Route path="/pricing" element={<Pricing />} />
                 <Route path="/cohort/:id" element={<Cohort />} />
                 <Route path="/buddy/:token" element={<Buddy />} />

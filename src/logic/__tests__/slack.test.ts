@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bySlack, chunksFor } from '../slack';
-import type { SchedulerTask } from '../tasks';
+import { bySlack, chunksFor } from '../slack.js';
+import type { SchedulerTask } from '../tasks.js';
 
 const M = 60_000;
 const cell = (minute: number) => ({ startMs: minute * M, endMs: (minute + 30) * M });

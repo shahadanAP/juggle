@@ -1,7 +1,7 @@
 // Test-only helpers for src/playbooks tests.
 import { DateTime } from 'luxon';
-import type { Course, Deliverable, PlannerInput, WeekLoad } from '../../types';
-import { emptyPlannerInput } from '../setup';
+import type { Course, Deliverable, PlannerInput, WeekLoad } from '../../types/index.js';
+import { emptyPlannerInput } from '../setup.js';
 
 /**
  * An Edmonton wall-clock time ('2026-12-01T12:00') as a UTC ISO string. Tests use this instead of

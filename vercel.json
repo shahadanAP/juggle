@@ -1,4 +1,7 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/api/integrations/:path*", "destination": "/api/integrations/router?path=:path*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
   "crons": [{ "path": "/api/integrations/nightly", "schedule": "0 9 * * *" }]
 }

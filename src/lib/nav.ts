@@ -112,22 +112,6 @@ export const DESTINATIONS: Destination[] = [
     tabLabel: 'Jobs',
   },
   {
-    to: '/interview',
-    label: 'Mock interview',
-    hint: 'Practise answers and get feedback on a rubric',
-    icon: 'mic',
-    group: 'recruiting',
-    keywords: ['practice', 'practise', 'questions', 'behavioural'],
-  },
-  {
-    to: '/message',
-    label: 'Message your manager',
-    hint: 'Draft a shift-change message to copy and send',
-    icon: 'message',
-    group: 'recruiting',
-    keywords: ['manager', 'shift swap', 'work', 'draft', 'email'],
-  },
-  {
     to: '/grades',
     label: 'Grades',
     hint: 'Your marks, and what each course still needs',
@@ -211,6 +195,14 @@ export const QUICK_ACTIONS: QuickAction[] = [
     icon: 'calendar',
     to: '/import/d2l',
     keywords: ['d2l', 'brightspace', 'deadlines', 'calendar'],
+  },
+  {
+    id: 'email',
+    label: 'Add from an email',
+    hint: 'Paste an email from your manager or a professor',
+    icon: 'mail',
+    to: '/import/email',
+    keywords: ['email', 'gmail', 'outlook', 'shift change', 'professor', 'manager', 'quiz moved', 'eml'],
   },
 ];
 

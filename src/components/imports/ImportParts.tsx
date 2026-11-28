@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
+import { explainStream } from '../../lib/api';
 import { useApp } from '../../lib/appState';
+import type { ChangeEvent, ExplainResponse } from '../../types';
 import { Celebrate } from '../motion';
 import { Banner, Button, ButtonLink, Card, Icon, PageHeader, type IconName } from '../ui';
 import { DiffList } from '../week/DiffList';
@@ -200,11 +202,43 @@ export function PendingChangeBanner() {
   );
 }
 
-/** After Confirm: what was added, exactly what moved, and Undo. */
+/**
+ * The AI explanation of a plan change, streamed in like the Rebalance card's. `explainStream`
+ * falls back to a plain template after 8 s or on any error, so this never stays empty.
+ */
+function WhyBox({ explain, change }: { explain: ChangeEvent; change: PlanChange }) {
+  const [streamed, setStreamed] = useState('');
+  const [done, setDone] = useState<ExplainResponse | null>(null);
+
+  // Runs once per panel (the change never changes while it is shown).
+  useEffect(() => {
+    const controller = new AbortController();
+    explainStream({ change: explain, diff: change.diff, goals: change.after.input.goals }, setStreamed, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setDone(res);
+      })
+      .catch(() => {
+        // Aborted (undo or leaving the page): nothing to show.
+      });
+    return () => controller.abort();
+  }, [explain, change]);
+
+  const text = done?.text ?? streamed;
+  return (
+    <div className="mb-4 rounded-control border-l-4 border-highlight bg-highlight-soft/40 px-3 py-2.5" aria-live="polite" aria-busy={!done || undefined}>
+      <p className="mb-1 text-[13px] font-semibold text-ink-soft">Why</p>
+      {text ? <p className="text-ink">{text}</p> : <p className="animate-shimmer text-ink-soft">Writing explanation…</p>}
+      {done?.source === 'template' ? <p className="mt-1.5 text-xs text-ink-muted">Standard explanation</p> : null}
+    </div>
+  );
+}
+
+/** After Confirm: what was added, why the plan changed (when `explain` is given), exactly what moved, and Undo. */
 export function AddedPanel({
   title,
   summary,
   change,
+  explain,
   canUndo,
   onUndo,
   onAgain,
@@ -213,6 +247,8 @@ export function AddedPanel({
   title: string;
   summary: ReactNode;
   change: PlanChange;
+  /** The change event to explain with AI; leave it out for no explanation. */
+  explain?: ChangeEvent | null;
   canUndo: boolean;
   onUndo: () => void;
   onAgain: () => void;
@@ -230,6 +266,7 @@ export function AddedPanel({
       <SuccessHeading title={title} headingRef={heading}>
         {summary}
       </SuccessHeading>
+      {explain ? <WhyBox explain={explain} change={change} /> : null}
       <DiffList lines={lines} unchanged={unchangedLine(change.after.input)} />
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink to="/week">See my week</ButtonLink>

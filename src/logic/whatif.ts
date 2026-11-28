@@ -1,6 +1,6 @@
 // What-if (FR-11): try a change without saving it. Returns the Crunch Radar before and after, and
 // what would move in the plan. Nothing passed in is changed.
-import type { ChangeEvent, ISODateTime, PlannerInput, ScheduleResult, WhatIfResult } from '../types';
+import type { ChangeEvent, ISODateTime, PlannerInput, ScheduleResult, WhatIfResult } from '../types/index.js';
 import { computeWeeklyLoad } from './load.js';
 import { rebalance } from './rebalance.js';
 

@@ -106,21 +106,20 @@ export function WeeksStrip({ input, schedule }: { input: PlannerInput; schedule:
       ) : null}
       <p className="px-4 pt-2 text-xs text-ink-muted sm:px-6">Dashed line: all your free time.</p>
       <div className="flex flex-wrap gap-2 px-4 pt-3 pb-4 sm:px-6 sm:pb-5">
-        {head.fix ? (
+        {head.fix?.kind === 'overload' ? (
           <>
-            {head.fix.kind === 'overload' ? (
-              <Link to={`/radar?week=${head.fix.weekStart}`} className={PRIMARY}>
-                <Icon name="bolt" size={18} />
-                See fixes
-              </Link>
-            ) : (
-              <Link to={`/message?week=${head.fix.weekStart}`} className={PRIMARY}>
-                <Icon name="message" size={18} />
-                Ask for a swap
-              </Link>
-            )}
+            <Link to={`/radar?week=${head.fix.weekStart}`} className={PRIMARY}>
+              <Icon name="bolt" size={18} />
+              See fixes
+            </Link>
             <ButtonLink to="/week" variant="ghost">Open this week</ButtonLink>
           </>
+        ) : head.fix ? (
+          // Over the work limit: the week itself is where the shifts are.
+          <Link to={`/week?week=${head.fix.weekStart}`} className={PRIMARY}>
+            <Icon name="calendar" size={18} />
+            Open that week
+          </Link>
         ) : (
           <ButtonLink to="/week" variant="secondary">Open this week</ButtonLink>
         )}
