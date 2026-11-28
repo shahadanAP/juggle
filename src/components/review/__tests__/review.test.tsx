@@ -67,28 +67,26 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const answer = (name: RegExp, label: string) =>
-  fireEvent.click(within(screen.getByRole('group', { name })).getByRole('radio', { name: label }));
-
+  fireEvent.click(within(screen.getByRole('group', { name })).getByRole('button', { name: label }));
 const card = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
+const asked = () => screen.getByRole('heading', { level: 2 }).textContent;
+const hours = (task: string) => screen.getByRole('textbox', { name: `Hours it took: ${task}` });
 
+/** Done on the midterm prep (3 h), skipped the application, then Save. */
 async function saveReview() {
   expect(await screen.findByLabelText('Week to review')).toHaveValue('2026-10-19');
   answer(/FNCE midterm prep/, 'Done');
-  fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '3' } });
-  card(/Applications/);
+  fireEvent.change(hours('FNCE midterm prep'), { target: { value: '3' } });
+  press('Next');
   answer(/RBC application/, 'Skipped');
-  fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+  press('Save review');
 }
 
 describe('Weekly review', () => {
   it('saves the checklist + hours, explains the new estimates, and replans only what changed', async () => {
     renderWithPlan(<Review />, input(), plan());
-    await screen.findByLabelText('Week to review');
-    card(/Applications/);
-    expect(screen.getByLabelText('Hours it took: RBC application')).toBeDisabled();
-    card(/FNCE 341/);
-    expect(screen.getByLabelText('Hours it took: FNCE midterm prep')).toHaveValue(2); // planned hours, prefilled
     await saveReview();
 
     expect(mockPace.mock.calls[0][1]).toEqual({
@@ -116,7 +114,7 @@ describe('Weekly review', () => {
     expect(app.current!.state!.input).toEqual(input());
     expect(app.current!.state!.schedule).toEqual(plan());
     expect(screen.getByText(/Review undone/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save review' })).toBeInTheDocument();
+    expect(asked()).toBe('FNCE midterm prep'); // back at the first question
   });
 
   it('keeps the plan when the rebuild fails, and everything when learning fails', async () => {
@@ -137,52 +135,60 @@ describe('Weekly review', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Your review wasn't saved");
     expect(app.current!.state!.input).toEqual(input());
     card(/FNCE 341/);
-    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Done' })).toBeChecked();
+    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('a past week can be picked, and hours and answers are validated', async () => {
     renderWithPlan(<Review />, input(), plan());
     fireEvent.change(await screen.findByLabelText('Week to review'), { target: { value: '2026-10-12' } });
-    expect(screen.getByRole('heading', { name: 'Old work' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
-    expect(screen.getByText('Answer at least one block.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark the rest done' }));
-    fireEvent.change(screen.getByLabelText('Hours it took: Old work'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
-    expect(screen.getByText('Enter hours between 0 and 100.')).toBeInTheDocument();
+    expect(asked()).toBe('Old work');
+    press('Leave blank');
+    press('Save review');
+    expect(screen.getByRole('alert')).toHaveTextContent('Answer at least one block.');
+    press('Mark the rest done');
+    press('Back'); // the hours question now exists
+    fireEvent.change(hours('Old work'), { target: { value: '' } });
+    press('Next');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter hours between 0 and 100.');
     expect(mockPace).not.toHaveBeenCalled();
   });
 
-  it('shows one course at a time, keeps answers, and fills only the blanks', async () => {
+  it('asks one question at a time, and asks hours only for work that happened', async () => {
     renderWithPlan(<Review />, input(), plan());
     await screen.findByLabelText('Week to review');
-    expect(screen.getByRole('tab', { name: /FNCE 341 0\/1 answered/ })).toHaveAttribute('aria-selected', 'true');
+    expect(asked()).toBe('FNCE midterm prep');
     expect(screen.queryByRole('group', { name: /RBC application/ })).not.toBeInTheDocument();
     answer(/FNCE midterm prep/, 'Partial');
-    card(/Applications/);
-    fireEvent.click(screen.getByRole('button', { name: 'All done in Applications' }));
-    expect(screen.getByRole('tab', { name: /Applications 1\/1 answered/ })).toBeInTheDocument();
-    card(/FNCE 341/);
-    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Partial' })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark the rest done' }));
-    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('radio', { name: 'Partial' })).toBeChecked();
+    expect(asked()).toBe('How many hours did it take?');
+    expect(hours('FNCE midterm prep')).toHaveValue('2'); // planned hours, prefilled
+    press(/^More: Hours/);
+    expect(hours('FNCE midterm prep')).toHaveValue('2.5');
+    press('Next');
+    answer(/RBC application/, 'Skipped');
+    expect(asked()).toBe('Save this week?');
+    press('Back');
+    expect(within(screen.getByRole('group', { name: /RBC application/ })).getByRole('button', { name: 'Skipped' })).toHaveAttribute('aria-pressed', 'true');
     expect(mockPace).not.toHaveBeenCalled();
   });
 
-  it('jumps to the course whose hours need fixing, and shows a saved course read-only', async () => {
+  it('can finish a course in one tap, jump between courses and show progress on request', async () => {
     renderWithPlan(<Review />, input(), plan());
     await screen.findByLabelText('Week to review');
-    answer(/FNCE midterm prep/, 'Done');
-    fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '' } });
-    card(/Applications/);
-    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
-    expect(screen.getByRole('tab', { name: /FNCE 341/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter hours between 0 and 100.');
-    fireEvent.change(screen.getByLabelText('Hours it took: FNCE midterm prep'), { target: { value: '4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(screen.queryByText('Next due')).not.toBeInTheDocument();
+    press('Show FNCE 341 progress');
+    expect(screen.getByText('Next due')).toBeInTheDocument();
+    press('All FNCE 341 done');
+    expect(screen.getByRole('tab', { name: /Applications/ })).toHaveAttribute('aria-selected', 'true');
     card(/FNCE 341/);
-    expect(screen.getByText(/Took 4 h, planned 2 h/)).toBeInTheDocument();
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows a saved course read-only', async () => {
+    renderWithPlan(<Review />, input(), plan());
+    await saveReview();
+    card(/FNCE 341/);
+    expect(screen.getByText(/Took 3 h, planned 2 h/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /FNCE midterm prep/ })).not.toBeInTheDocument();
   });
 
   it('has empty and no-plan states', async () => {
