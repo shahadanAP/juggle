@@ -3,7 +3,6 @@ import { useApp } from '../../lib/appState';
 import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
-import { HomeDay } from './HomeDay';
 import { WeeksStrip } from '../radar/WeeksStrip';
 import { weeksAhead } from '../radar/weeksAhead';
 import { DueSoon } from './DueSoon';
@@ -110,9 +109,6 @@ function TodayView({ state }: { state: UserState }) {
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
           </Banner>
         ) : null}
-
-        {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
-        <HomeDay input={input} schedule={schedule} items={items} blocks={blocks} answers={answers} date={today} now={now} tz={tz} courses={input.courses} />
 
         {canCheckIn ? <CheckInPrompt titles={ready.map((b) => b.title)} again={checkedIn} onStart={() => openForm()} /> : null}
 
