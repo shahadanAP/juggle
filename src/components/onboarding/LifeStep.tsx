@@ -1,11 +1,30 @@
-import type { Profile, ProtectedBlock, Weekday } from '../../types';
-import { Button, Card, Icon, Toggle } from '../ui';
+import { useState } from 'react';
+import { STUDY_WINDOWS } from '../../logic/habits';
+import type { HHMM, Profile, ProtectedBlock, Weekday } from '../../types';
+import { ChoiceCard } from '../flow/ChoiceCard';
+import { Button, Card, Icon } from '../ui';
 import { CellInput, CellSelect, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
 import { WEEKDAYS, blankProtected, dayLabel, durationHours, formatHHMM, newKey } from './model';
 import { StepPart } from './StepPart';
 import type { StepProps } from './types';
 
+const SLEEP: { id: string; title: string; detail: string; start: HHMM; end: HHMM; icon: 'bell' | 'home' | 'sparkle' }[] = [
+  { id: 'early', title: 'Early bird', detail: '10 pm to 6 am', start: '22:00', end: '06:00', icon: 'bell' },
+  { id: 'typical', title: 'Typical', detail: '11 pm to 7 am', start: '23:00', end: '07:00', icon: 'home' },
+  { id: 'late', title: 'Night owl', detail: '1 am to 9 am', start: '01:00', end: '09:00', icon: 'sparkle' },
+];
+const STUDY: { id: keyof typeof STUDY_WINDOWS; title: string; detail: string; icon: 'bell' | 'calendar' | 'sparkle' | 'check-circle' }[] = [
+  { id: 'morning', title: 'Mornings', detail: '7 am to 3 pm', icon: 'bell' },
+  { id: 'day', title: 'Daytime', detail: '9 am to 6 pm', icon: 'calendar' },
+  { id: 'evening', title: 'Afternoons and evenings', detail: '12 pm to 11 pm', icon: 'sparkle' },
+  { id: 'any', title: 'Any time', detail: '8 am to 10 pm', icon: 'check-circle' },
+];
+/** One-tap protected time. Tapping again takes it away. */
+const PROTECTED: { label: string; day: Weekday; start: HHMM; end: HHMM; detail: string }[] = [
+  { label: 'Sunday family time', day: 'SUN', start: '14:00', end: '18:00', detail: 'Sundays, 2 pm to 6 pm' },
+  { label: 'Faith or community time', day: 'SUN', start: '10:00', end: '12:00', detail: 'Sundays, 10 am to 12 pm' },
+];
 const PROFILE_FIELDS = ['sleepStart', 'sleepEnd', 'preferredStudyStart', 'preferredStudyEnd', 'intlWorkCap'];
 const BLOCK_GRID = 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]';
 
@@ -24,70 +43,124 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
   const studyEnd = at('preferredStudyEnd');
   const otherProfile = sortBySeverity(issuesWithin(issues, 'profile', PROFILE_FIELDS.map((f) => `profile.${f}`)));
   const sleepHours = Math.round(durationHours(p.sleepStart, p.sleepEnd) * 10) / 10;
-  const wantsFamilyTime = draft.goals.some((g) => g.type === 'personal') && blocks.length === 0;
+  const sleepPreset = SLEEP.find((x) => x.start === p.sleepStart && x.end === p.sleepEnd);
+  const studyPreset = STUDY.find((x) => STUDY_WINDOWS[x.id][0] === p.preferredStudyStart && STUDY_WINDOWS[x.id][1] === p.preferredStudyEnd);
+  // Exact times are one tap away, and open by themselves when the times aren't one of the cards.
+  const [exactSleep, setExactSleep] = useState(false);
+  const [exactStudy, setExactStudy] = useState(false);
+  const showSleepFields = exactSleep || !sleepPreset || !!sleepStart.error || !!sleepEnd.error;
+  const showStudyFields = exactStudy || !studyPreset || !!studyStart.error || !!studyEnd.error;
+  const hasBlock = (label: string) => blocks.some((b) => b.label === label);
+  const togglePreset = (x: (typeof PROTECTED)[number]) =>
+    setBlocks((bs) => (bs.some((b) => b.label === x.label) ? bs.filter((b) => b.label !== x.label) : [...bs, { id: newKey('protected'), label: x.label, day: x.day, start: x.start, end: x.end }]));
 
   return (
     <div className="space-y-6">
       <IssueNotes issues={otherProfile} />
 
       <StepPart index={0} part={part}>
-        <Card title="Sleep" headingLevel={3} description="Juggle never plans anything while you sleep.">
-          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-            <CellInput label="Bedtime" type="time" value={p.sleepStart} onChange={(e) => setProfile({ sleepStart: e.target.value })} error={sleepStart.error} />
-            <CellInput label="Wake up" type="time" value={p.sleepEnd} onChange={(e) => setProfile({ sleepEnd: e.target.value })} error={sleepEnd.error} />
+        <section aria-labelledby="life-sleep" className="space-y-3">
+          <h3 id="life-sleep" className="text-lg leading-snug font-semibold text-ink">
+            When do you sleep?
+          </h3>
+          <p className="-mt-2 text-sm text-ink-soft">Juggle never plans anything while you sleep.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SLEEP.map((x) => (
+              <ChoiceCard
+                key={x.id}
+                icon={x.icon}
+                title={x.title}
+                description={x.detail}
+                selected={sleepPreset?.id === x.id && !exactSleep}
+                onClick={() => {
+                  setExactSleep(false);
+                  setProfile({ sleepStart: x.start, sleepEnd: x.end });
+                }}
+              />
+            ))}
           </div>
-          {sleepHours > 0 ? <p className="nums mt-2 text-sm text-ink-soft">About {sleepHours} h of sleep a night.</p> : null}
-          <IssueNotes issues={[...sleepStart.notes, ...sleepEnd.notes]} className="mt-2" />
-        </Card>
+          {showSleepFields ? (
+            <Card tone="quiet">
+              <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                <CellInput label="Bedtime" type="time" value={p.sleepStart} onChange={(e) => setProfile({ sleepStart: e.target.value })} error={sleepStart.error} />
+                <CellInput label="Wake up" type="time" value={p.sleepEnd} onChange={(e) => setProfile({ sleepEnd: e.target.value })} error={sleepEnd.error} />
+              </div>
+              {sleepHours > 0 ? <p className="nums mt-2 text-sm text-ink-soft">About {sleepHours} h of sleep a night.</p> : null}
+              <IssueNotes issues={[...sleepStart.notes, ...sleepEnd.notes]} className="mt-2" />
+            </Card>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setExactSleep(true)}>
+              Pick exact times
+            </Button>
+          )}
+        </section>
       </StepPart>
 
       <StepPart index={1} part={part}>
-        <Card title="When you like to study" headingLevel={3} description="Study blocks stay inside this window when there's room.">
-          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-            <CellInput
-              label="Earliest"
-              type="time"
-              value={p.preferredStudyStart}
-              onChange={(e) => setProfile({ preferredStudyStart: e.target.value })}
-              error={studyStart.error}
-              notes={studyStart.notes}
-            />
-            <CellInput
-              label="Latest"
-              type="time"
-              value={p.preferredStudyEnd}
-              onChange={(e) => setProfile({ preferredStudyEnd: e.target.value })}
-              error={studyEnd.error}
-              notes={studyEnd.notes}
-            />
+        <section aria-labelledby="life-study" className="space-y-3">
+          <h3 id="life-study" className="text-lg leading-snug font-semibold text-ink">
+            When do you study best?
+          </h3>
+          <p className="-mt-2 text-sm text-ink-soft">Study blocks stay inside this window when there&apos;s room.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {STUDY.map((x) => (
+              <ChoiceCard
+                key={x.id}
+                icon={x.icon}
+                title={x.title}
+                description={x.detail}
+                selected={studyPreset?.id === x.id && !exactStudy}
+                onClick={() => {
+                  setExactStudy(false);
+                  setProfile({ preferredStudyStart: STUDY_WINDOWS[x.id][0], preferredStudyEnd: STUDY_WINDOWS[x.id][1] });
+                }}
+              />
+            ))}
           </div>
-        </Card>
+          {showStudyFields ? (
+            <Card tone="quiet">
+              <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                <CellInput
+                  label="Earliest"
+                  type="time"
+                  value={p.preferredStudyStart}
+                  onChange={(e) => setProfile({ preferredStudyStart: e.target.value })}
+                  error={studyStart.error}
+                  notes={studyStart.notes}
+                />
+                <CellInput
+                  label="Latest"
+                  type="time"
+                  value={p.preferredStudyEnd}
+                  onChange={(e) => setProfile({ preferredStudyEnd: e.target.value })}
+                  error={studyEnd.error}
+                  notes={studyEnd.notes}
+                />
+              </div>
+            </Card>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setExactStudy(true)}>
+              Pick exact times
+            </Button>
+          )}
+        </section>
       </StepPart>
 
       <StepPart index={2} part={part}>
-        <Card
-          title={
-            <span className="inline-flex items-center gap-2">
-              <Icon name="lock" size={18} className="shrink-0 text-ink-soft" />
-              Protected time
-            </span>
-          }
-          headingLevel={3}
-          description="Time that's yours: family, faith, sport, rest. Juggle never moves it or plans over it."
-        >
-          <IssueNotes issues={sortBySeverity(issuesAt(issues, 'protectedBlocks'))} className="mb-3" />
-          {wantsFamilyTime ? (
-            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-control bg-paper-sunk px-4 py-2 text-sm text-ink-soft">
-              <span>You picked a personal goal. Protect the time for it here.</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setBlocks((bs) => [...bs, { id: newKey('protected'), label: 'Sunday family time', day: 'SUN', start: '14:00', end: '18:00' }])}
-              >
-                Add Sunday family time
-              </Button>
-            </div>
-          ) : null}
+        <section aria-labelledby="life-protected" className="space-y-3">
+          <h3 id="life-protected" className="flex items-center gap-2 text-lg leading-snug font-semibold text-ink">
+            <Icon name="lock" size={18} className="shrink-0 text-ink-soft" />
+            Is there time Juggle should leave alone?
+          </h3>
+          <p className="-mt-2 text-sm text-ink-soft">Family, faith, sport, rest. Juggle never moves it or plans over it. Skip this if there isn&apos;t any.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PROTECTED.map((x) => (
+              <ChoiceCard key={x.label} icon="lock" title={x.label} description={x.detail} selected={hasBlock(x.label)} onClick={() => togglePreset(x)} />
+            ))}
+            <ChoiceCard icon="plus" title="Something else" description="Name it and pick the day and time." onClick={() => setBlocks((bs) => [...bs, blankProtected()])} />
+          </div>
+          <IssueNotes issues={sortBySeverity(issuesAt(issues, 'protectedBlocks'))} />
+        <div>
           {blocks.length > 0 ? (
             <div aria-hidden="true" className={`hidden gap-3 px-3 text-xs font-medium text-ink-muted lg:grid ${BLOCK_GRID}`}>
               <span>What</span>
@@ -146,22 +219,22 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
               );
             })}
           </ul>
-          <Button variant="secondary" size="sm" className="mt-3" icon={<Icon name="plus" size={16} />} onClick={() => setBlocks((bs) => [...bs, blankProtected()])}>
-            Add protected time
-          </Button>
-        </Card>
+        </div>
+        </section>
       </StepPart>
 
       <StepPart index={3} part={part}>
-        <Card tone="quiet">
-          <Toggle
-            label="I'm an international student (24 h work limit)"
-            description="Juggle warns you when a week has more than 24 h of off-campus work during classes. This is a planning aid, not legal advice."
-            checked={p.intlWorkCap}
-            onChange={(intlWorkCap) => setProfile({ intlWorkCap })}
-          />
-          <IssueNotes issues={issuesAt(issues, 'profile.intlWorkCap')} className="mt-2" />
-        </Card>
+        <section aria-labelledby="life-intl" className="space-y-3">
+          <h3 id="life-intl" className="text-lg leading-snug font-semibold text-ink">
+            Are you an international student?
+          </h3>
+          <p className="-mt-2 text-sm text-ink-soft">Juggle warns you when a week has more than 24 h of off-campus work during classes. It&apos;s a planning aid, not legal advice.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ChoiceCard icon="users" title="Yes" description="Warn me about the 24 h work limit." selected={p.intlWorkCap} onClick={() => setProfile({ intlWorkCap: true })} />
+            <ChoiceCard icon="check-circle" title="No" description="No work limit to watch." selected={!p.intlWorkCap} onClick={() => setProfile({ intlWorkCap: false })} />
+          </div>
+          <IssueNotes issues={issuesAt(issues, 'profile.intlWorkCap')} />
+        </section>
       </StepPart>
     </div>
   );
