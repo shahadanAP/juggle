@@ -166,10 +166,16 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
               </button>
             ) : null}
             {unplaced > 0 ? (
-              <button type="button" aria-haspopup="dialog" onClick={() => setRoomOpen(true)} className={`${NOTE} w-full justify-between lg:w-auto`}>
+              // Louder than the "est." note beside it: unplaced hours are the more urgent of the two.
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setRoomOpen(true)}
+                className="inline-flex min-h-9 w-full shrink-0 items-center justify-between gap-1.5 rounded-full border border-over-line bg-over-bg px-3 text-[13px] font-semibold text-ink transition-colors hover:brightness-95 lg:w-auto"
+              >
                 <Icon name="alert" size={14} className="text-over" />
                 <span className="nums">{formatHours(unplaced)} not placed this term</span>
-            <span className="font-bold text-brand-700">Make room</span>
+                <span className="font-bold text-over">Make room</span>
               </button>
             ) : null}
           </div>
