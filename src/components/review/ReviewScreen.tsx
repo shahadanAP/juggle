@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useApp } from '../../lib/appState';
 import { formatWeekLabel, todayIso } from '../../lib/format';
 import type { ISODate, UserState } from '../../types';
-import { Banner, ButtonLink, EmptyState, Icon } from '../ui';
+import { Banner, Button, ButtonLink, EmptyState, Icon, PageHeader } from '../ui';
 import { tzOf, weekNumberOf } from '../week/weekModel';
 import { ReviewedWeek } from './ReviewedWeek';
 import { ReviewForm } from './ReviewForm';
-import { blocksInWeek, defaultReviewWeek, reviewFor, reviewableWeeks } from './reviewModel';
+import { blocksInWeek, defaultReviewWeek, endedBlocks, reviewFor, reviewableWeeks } from './reviewModel';
 import { savedReviewFor, type SavedReview } from './reviewUndo';
 
 /** Weekly review + learned pace (`/review`, FR-10). Expects a plan; the page handles loading and "no plan yet". */
@@ -44,6 +44,9 @@ export function ReviewScreen({ state }: { state: UserState }) {
   const review = reviewFor(input, weekStart);
   const saved = savedReviewFor(state, weekStart);
   const at = weeks.indexOf(weekStart);
+  // This week's sessions show up once they are over; until then there is nothing to ask.
+  const nothingEnded = !review && endedBlocks(schedule, weekStart, tz, Date.now()).length === 0;
+  const earlier = weeks[at + 1];
 
   function undo(entry: SavedReview) {
     updateState((s) => ({ ...s, ...entry.before }));
@@ -61,7 +64,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
             aria-label="Week to review"
             value={weekStart}
             onChange={(e) => pick(e.target.value)}
-            className="nums min-h-10 max-w-full min-w-0 rounded-control bg-paper-raised px-2 text-sm font-semibold text-ink"
+            className="nums min-h-10 max-w-full min-w-0 rounded-control border border-line-strong bg-paper-raised px-2 text-sm font-semibold text-ink"
           >
             {weeks.map((w) => (
               <option key={w} value={w}>
@@ -77,7 +80,13 @@ export function ReviewScreen({ state }: { state: UserState }) {
           {notice}
         </Banner>
       ) : null}
-      {review ? (
+      {nothingEnded ? (
+        <EmptyState
+          title="Nothing to review yet"
+          description="Sessions show up here once they're over."
+          action={earlier ? <Button onClick={() => pick(earlier)}>Review last week</Button> : <ButtonLink to="/week">Go to This week</ButtonLink>}
+        />
+      ) : review ? (
         <ReviewedWeek
           key={weekStart}
           input={input}
@@ -100,24 +109,14 @@ export function ReviewScreen({ state }: { state: UserState }) {
   );
 }
 
+/** The shared page band; the week picker sits in its actions row. */
 function Header({ children }: { children?: React.ReactNode }) {
-  return (
-    <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-2.5 text-white sm:px-5">
-      <span aria-hidden="true" className="pointer-events-none absolute -top-12 -right-6 size-24 rounded-full bg-highlight" />
-      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-2 pr-14">
-        <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-3">
-          <p className="meta text-brand-100">Weekly review</p>
-          <h1 className="font-display text-lg leading-tight font-extrabold tracking-[-0.02em] sm:text-xl">How did the week go?</h1>
-        </div>
-        {children ? <div className="sm:ml-auto">{children}</div> : null}
-      </div>
-    </header>
-  );
+  return <PageHeader kicker="Weekly review" title="How did the week go?" actions={children} className="mb-0" />;
 }
 
 function Step({ label, icon, to, onPick }: { label: string; icon: 'arrow-left' | 'arrow-right'; to: ISODate | undefined; onPick: (week: ISODate) => void }) {
   return (
-    <button type="button" aria-label={label} disabled={!to} onClick={() => to && onPick(to)} className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-white/15 disabled:opacity-30">
+    <button type="button" aria-label={label} disabled={!to} onClick={() => to && onPick(to)} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-paper-sunk disabled:opacity-30">
       <Icon name={icon} size={18} />
     </button>
   );

@@ -142,7 +142,7 @@ describe('Weekly review', () => {
     renderWithPlan(<Review />, input(), plan());
     fireEvent.change(await screen.findByLabelText('Week to review'), { target: { value: '2026-10-12' } });
     expect(asked()).toBe('Old work');
-    press('Leave blank');
+    press('Skip this question');
     press('Save review');
     expect(screen.getByRole('alert')).toHaveTextContent('Answer at least one block.');
     press('Mark the rest done');
@@ -177,7 +177,7 @@ describe('Weekly review', () => {
     expect(screen.queryByText('Next due')).not.toBeInTheDocument();
     press('Show FNCE 341 progress');
     expect(screen.getByText('Next due')).toBeInTheDocument();
-    press('All FNCE 341 done');
+    press('Mark all FNCE 341 sessions done');
     expect(screen.getByRole('tab', { name: /Applications/ })).toHaveAttribute('aria-selected', 'true');
     card(/FNCE 341/);
     expect(within(screen.getByRole('group', { name: /FNCE midterm prep/ })).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');

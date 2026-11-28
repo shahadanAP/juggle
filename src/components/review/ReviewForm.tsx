@@ -15,10 +15,10 @@ import { CourseProgress } from './CourseProgress';
 import {
   ANSWERS,
   answeredHours,
-  blocksInWeek,
   buildReview,
   countsHours,
   courseGroups,
+  endedBlocks,
   isSunday,
   parseHours,
   prefillAnswers,
@@ -39,7 +39,9 @@ export function ReviewForm({ state, schedule, weekStart, onSaved }: { state: Use
   const { input } = state;
   const tz = tzOf(input);
   const today = todayIso(tz);
-  const blocks = blocksInWeek(schedule, weekStart, tz);
+  // Only sessions that are over: nothing asks how a session went before it has happened.
+  const [now] = useState(() => Date.now());
+  const blocks = endedBlocks(schedule, weekStart, tz, now);
   const groups = taskGroups(blocks);
   const cards = courseGroups(input, groups);
   const [answers, setAnswers] = useState<Record<string, ReviewAnswer | undefined>>(() => prefillAnswers(input, blocks));
@@ -171,10 +173,10 @@ export function ReviewForm({ state, schedule, weekStart, onSaved }: { state: Use
             detail={`${formatDate(step.block.start, tz)} · ${formatTimeRange(step.block.start, step.block.end, tz)}`}
             onBack={index > 0 ? back : undefined}
             onSkip={() => go(after(step.key))}
-            skipLabel={answers[step.block.id] ? 'Next' : 'Leave blank'}
+            skipLabel={answers[step.block.id] ? 'Next' : 'Skip this question'}
             extra={
               <Button size="sm" variant="ghost" onClick={() => restOfCourseDone(step.card)}>
-                All {step.card.code} done
+                Mark all {step.card.code} sessions done
               </Button>
             }
           >

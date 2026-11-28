@@ -32,6 +32,11 @@ export function blocksInWeek(schedule: ScheduleResult | null, weekStart: ISODate
     .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
 }
 
+/** The week's blocks that have ended by `now` (ms): only those can be reviewed. */
+export function endedBlocks(schedule: ScheduleResult | null, weekStart: ISODate, tz: string, now: number): PlanBlock[] {
+  return blocksInWeek(schedule, weekStart, tz).filter((b) => Date.parse(b.end) <= now);
+}
+
 export function taskGroups(blocks: PlanBlock[]): TaskGroup[] {
   const map = new Map<string, TaskGroup>();
   for (const b of blocks) {
