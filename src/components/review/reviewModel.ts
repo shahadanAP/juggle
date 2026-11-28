@@ -3,6 +3,7 @@
  * what changed in the learned pace (in words), and which blocks stay put when the plan is rebuilt.
  */
 import { DateTime } from 'luxon';
+import { applicationName } from '../../lib/applications';
 import { courseIdForTask } from '../../lib/courseColor';
 import { formatPercent, hoursBetween, toLocalDate, weekStartOf } from '../../lib/format';
 import type { CheckIn, Course, ISODate, ISODateTime, PaceKey, PlanBlock, PlannerInput, RebalanceDiff, ScheduleResult, WeeklyReview } from '../../types';
@@ -265,7 +266,7 @@ export function nextDue(input: PlannerInput, group: CourseGroup, today: ISODate)
   const items = group.course
     ? group.course.deliverables.flatMap((d) => (d.due && d.status === 'scheduled' ? [{ title: d.title, at: d.due, weightPct: d.weightPct }] : []))
     : group.id === 'applications'
-      ? input.applications.flatMap((a) => (a.deadline && a.stage === 'researching' && !a.submittedAt ? [{ title: a.company, at: a.deadline }] : []))
+      ? input.applications.flatMap((a) => (a.deadline && a.stage === 'researching' && !a.submittedAt ? [{ title: applicationName(a), at: a.deadline }] : []))
       : [];
   return items.filter((i) => toLocalDate(i.at, tz) >= today).sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
 }
