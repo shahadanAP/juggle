@@ -80,10 +80,10 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/import',
     label: 'Add to your plan',
-    hint: 'A roster photo, a job posting or your D2L calendar',
+    hint: 'A course outline, a roster photo, a job posting or your D2L calendar',
     icon: 'plus',
     group: 'plan',
-    keywords: ['import', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
+    keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
   },
   {
     to: '/what-if',
@@ -108,7 +108,6 @@ export const DESTINATIONS: Destination[] = [
     icon: 'trend',
     group: 'progress',
     keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
-    tab: true,
   },
   {
     to: '/pipeline',
@@ -118,7 +117,7 @@ export const DESTINATIONS: Destination[] = [
     group: 'recruiting',
     keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting'],
     tab: true,
-    tabLabel: 'Jobs',
+    tabLabel: 'Apps',
   },
   {
     to: '/grades',
