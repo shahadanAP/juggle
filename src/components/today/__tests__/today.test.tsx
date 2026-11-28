@@ -280,4 +280,23 @@ describe('Home', () => {
     renderWithPlan(<Progress />, testInput(), plan());
     await waitFor(() => expect(screen.getByRole('link', { name: 'Review this week' })).toHaveAttribute('href', '/review'));
   });
+
+  it('asks once about an application still Researching after its deadline, then never again once answered', async () => {
+    const input = testInput();
+    input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-18T18:00:00Z', hours: 2.5, stage: 'researching' }];
+    renderWithPlan(<TodayCard />, input, plan());
+    expect(await screen.findByText('Did you send this application?')).toBeInTheDocument();
+    expect(screen.getByText(/Acme/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, I sent it' }));
+    await waitFor(() => expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument());
+    expect(app.current?.state?.input.applications[0]).toMatchObject({ stage: 'applied' });
+  });
+
+  it('never asks about a same-day application deadline, or one already answered', async () => {
+    const input = testInput();
+    input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-20T18:00:00Z', hours: 2.5, stage: 'researching' }];
+    renderWithPlan(<TodayCard />, input, plan());
+    await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
+    expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument();
+  });
 });

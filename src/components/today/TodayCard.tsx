@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { applicationStageFor, pendingFollowUps, type ApplicationAnswer } from '../../logic';
 import { useApp } from '../../lib/appState';
 import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
@@ -9,6 +10,7 @@ import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
 import { DueSummary } from './DueSummary';
+import { FollowUpCard } from './FollowUpCard';
 import { NextDays } from './NextDays';
 import { NextUp } from './NextUp';
 import { TodayBoundary } from './TodayBoundary';
@@ -40,7 +42,7 @@ function TodayCardInner() {
 }
 
 function TodayView({ state }: { state: UserState }) {
-  const { mode, user } = useApp();
+  const { mode, user, updateInput } = useApp();
   const { input, schedule } = state;
   const now = useNow();
   const flow = useCheckIn(state, now);
@@ -67,6 +69,28 @@ function TodayView({ state }: { state: UserState }) {
     dismissedRuns.add(runId);
     writeLocal(scope, 'today:reminderOff', missed.runKey);
     refresh((n) => n + 1);
+  }
+
+  // Applications whose deadline passed while still "Researching": the one thing the plan can't know
+  // on its own. Each id, once answered or dismissed here, is never asked about again on this device.
+  const seenFollowUps = useMemo(() => new Set(readLocal<string[]>(scope, 'today:followUpsSeen', [])), [scope]);
+  const followUps = useMemo(
+    () => pendingFollowUps(input, schedule, now, seenFollowUps).filter((a) => a.kind === 'application'),
+    [input, schedule, now, seenFollowUps],
+  );
+
+  function settleFollowUp(id: string) {
+    writeLocal(scope, 'today:followUpsSeen', [...seenFollowUps, id]);
+    refresh((n) => n + 1);
+  }
+
+  function answerFollowUp(id: string, answer: ApplicationAnswer) {
+    const appId = id.replace(/^application:/, '');
+    const stage = applicationStageFor(answer);
+    if (stage) {
+      updateInput((prev) => ({ ...prev, applications: prev.applications.map((a) => (a.id === appId ? { ...a, stage, submittedAt: now } : a)) }));
+    }
+    settleFollowUp(id);
   }
 
   if (ended && blocks.length === 0) {
@@ -107,6 +131,8 @@ function TodayView({ state }: { state: UserState }) {
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
           </Banner>
         ) : null}
+
+        {followUps.length > 0 ? <FollowUpCard asks={followUps} onAnswer={answerFollowUp} onDismiss={settleFollowUp} /> : null}
 
         {canCheckIn ? <CheckInPrompt titles={ready.map((b) => b.title)} again={checkedIn} onStart={() => openForm()} /> : null}
 
