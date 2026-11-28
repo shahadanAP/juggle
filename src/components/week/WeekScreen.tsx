@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { DateTime } from 'luxon';
+import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatHours, formatTimeRange, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
-import { moveBlock } from '../../logic';
+import { canPlaceAt, moveBlock, newAdhocBlock } from '../../logic';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
 import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
 
 const NAV_BUTTON = 'grid min-w-11 place-items-center text-ink-soft transition-colors hover:bg-paper-sunk disabled:cursor-not-allowed disabled:opacity-40 lg:min-w-9';
+import { ActivityTray, type ActivityDraft } from './ActivityTray';
 import { hasForm } from './changeForms';
+import { dayAtX, hoursAtY } from './dragTarget';
+import { hourRange } from './gridModel';
 import { RebalanceCard } from './RebalanceCard';
 import { MakeRoom } from './room/MakeRoom';
 import { changeFor } from './rebalanceChanges';
@@ -88,6 +93,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // On, every block you can drag shows it (a handle and a dashed outline) and can be dragged; off,
   // the timetable is just click-to-open and hover-to-pin, as it always was. Desktop only.
   const [editing, setEditing] = useState(false);
+  // Quick ad-hoc activities created in the tray but not yet placed on the grid (title + duration
+  // only; not saved anywhere until dragged onto a day, same as the plan said up front).
+  const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
+  const [draftDrop, setDraftDrop] = useState<{ id: string; ok: boolean; reason?: string } | null>(null);
   // The plan as it was before the last suggestion was applied, for Undo.
   const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
@@ -161,6 +170,59 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       undo: () => {
         setSchedule({ ...schedule, blocks: schedule.blocks.map((b) => (b.id === blockId ? before : b)) });
         setNotice({ tone: 'info', text: 'Moved back.' });
+      },
+    });
+  }
+
+  function addDraft(title: string, minutes: number) {
+    setDrafts((ds) => [...ds, { id: crypto.randomUUID(), title, minutes }]);
+  }
+  function removeDraft(id: string) {
+    setDrafts((ds) => ds.filter((d) => d.id !== id));
+    setDraftDrop((s) => (s?.id === id ? null : s));
+  }
+
+  /** Where a dragged-in draft would land right now: its day, snapped start/end, and whether that's a
+   * valid drop — reusing the same canPlaceAt every reschedule already goes through. */
+  function draftTarget(draft: ActivityDraft, clientX: number, clientY: number): { start: ISODateTime; end: ISODateTime } | null {
+    const date = dayAtX(clientX);
+    if (!date) return null;
+    const [first] = hourRange(days, tz);
+    const hours = hoursAtY(clientY, date, hourRange(days, tz)[1] - first);
+    if (hours === null) return null;
+    const snapped = Math.round((hours * 60) / 15) * 15; // minutes after the grid's first shown hour, snapped to 15 min
+    const start = DateTime.fromISO(date, { zone: tz }).set({ hour: first }).plus({ minutes: snapped }).toUTC().toISO() as ISODateTime;
+    const end = DateTime.fromISO(start, { zone: 'utc' }).plus({ minutes: draft.minutes }).toISO() as ISODateTime;
+    return { start, end };
+  }
+
+  function onDraftDrag(id: string, info: PanInfo) {
+    const draft = drafts.find((d) => d.id === id);
+    if (!draft) return;
+    const target = draftTarget(draft, info.point.x, info.point.y);
+    if (!target) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day' });
+    const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
+    setDraftDrop({ id, ok: check.ok, reason: check.ok ? undefined : check.reason });
+  }
+
+  function onDraftDragEnd(id: string, info: PanInfo) {
+    const draft = drafts.find((d) => d.id === id);
+    const drop = draftDrop;
+    setDraftDrop(null);
+    if (!draft || !drop || drop.id !== id || !drop.ok) return;
+    const target = draftTarget(draft, info.point.x, info.point.y);
+    if (!target) return;
+    const block = newAdhocBlock(draft.title, target.start, target.end);
+    setSchedule({ ...schedule, blocks: [...schedule.blocks, block] });
+    removeDraft(id);
+    void track('block_moved', { kind: block.kind });
+    setNotice({
+      tone: 'success',
+      text: `Added ${draft.title}, ${formatTimeRange(target.start, target.end, tz)}.`,
+      undo: () => {
+        setSchedule({ ...schedule, blocks: schedule.blocks.filter((b) => b.id !== block.id) });
+        setDrafts((ds) => [...ds, draft]);
+        setNotice({ tone: 'info', text: 'Removed. Back in your tray.' });
       },
     });
   }
@@ -325,19 +387,26 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </p>
       ) : null}
 
-      <WeekTimetable
-        input={input}
-        schedule={schedule}
-        days={days}
-        tz={tz}
-        today={today}
-        movedFrom={movedFrom}
-        addedIds={addedIds}
-        pinDisabled={!!pending}
-        onTogglePin={togglePin}
-        editing={editing}
-        onMoveBlock={pending ? undefined : onMoveBlock}
-      />
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <WeekTimetable
+            input={input}
+            schedule={schedule}
+            days={days}
+            tz={tz}
+            today={today}
+            movedFrom={movedFrom}
+            addedIds={addedIds}
+            pinDisabled={!!pending}
+            onTogglePin={togglePin}
+            editing={editing}
+            onMoveBlock={pending ? undefined : onMoveBlock}
+          />
+        </div>
+        {editing && !pending ? (
+          <ActivityTray drafts={drafts} onAdd={addDraft} onRemove={removeDraft} onDrag={onDraftDrag} onDragEnd={onDraftDragEnd} />
+        ) : null}
+      </div>
 
       {roomOpen ? (
         <MakeRoom

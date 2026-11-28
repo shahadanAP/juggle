@@ -474,4 +474,14 @@ describe('Rebalance card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Rearrange' })).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('the new-activity tray only shows up while Rearrange is on', async () => {
+    renderWeek();
+    await screen.findByRole('button', { name: 'Rearrange' });
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rearrange' }));
+    expect(screen.getByPlaceholderText('Read Chapter 4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
+  });
 });

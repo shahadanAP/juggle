@@ -36,3 +36,12 @@ export function moveBlock(schedule: ScheduleResult, blockId: string, newStart: I
     blocks: schedule.blocks.map((b): PlanBlock => (b.id === blockId ? { ...b, start: newStart, end: newEnd, pinned: true } : b)),
   };
 }
+
+/** A brand-new, hand-placed activity: not tied to any course or application, so it gets its own
+ * `adhoc:` taskId (the one prefix every taskId-prefix consumer in src/logic already falls through
+ * safely on, the same way `app:`/`buffer:` do). Always pinned, the same reasoning as a manual move:
+ * nothing placed by hand should be silently moved again by the next rebalance. Validate with
+ * `canPlaceAt` before adding it to `schedule.blocks`, exactly as for a reschedule. */
+export function newAdhocBlock(title: string, start: ISODateTime, end: ISODateTime): PlanBlock {
+  return { id: crypto.randomUUID(), taskId: `adhoc:${crypto.randomUUID()}`, title, kind: 'study', start, end, pinned: true, done: false };
+}

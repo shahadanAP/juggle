@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canPlaceAt, moveBlock } from '../moveBlock.js';
+import { canPlaceAt, moveBlock, newAdhocBlock } from '../moveBlock.js';
 import { testInput } from '../../components/week/__tests__/weekFixture.js';
 import type { PlanBlock, ScheduleResult } from '../../types/index.js';
 
@@ -58,5 +58,31 @@ describe('moveBlock', () => {
     expect(moved.end).toBe('2026-10-20T04:00:00Z');
     expect(moved.pinned).toBe(true);
     expect(next).not.toBe(schedule);
+  });
+});
+
+describe('newAdhocBlock', () => {
+  it('builds a pinned study block with its own adhoc taskId, not tied to any course', () => {
+    const block = newAdhocBlock('Read Chapter 4', '2026-10-20T03:00:00Z', '2026-10-20T04:30:00Z');
+    expect(block.title).toBe('Read Chapter 4');
+    expect(block.start).toBe('2026-10-20T03:00:00Z');
+    expect(block.end).toBe('2026-10-20T04:30:00Z');
+    expect(block.kind).toBe('study');
+    expect(block.pinned).toBe(true);
+    expect(block.done).toBe(false);
+    expect(block.taskId.startsWith('adhoc:')).toBe(true);
+  });
+
+  it('gives two blocks different ids and taskIds', () => {
+    const a = newAdhocBlock('A', '2026-10-20T03:00:00Z', '2026-10-20T04:00:00Z');
+    const b = newAdhocBlock('B', '2026-10-20T03:00:00Z', '2026-10-20T04:00:00Z');
+    expect(a.id).not.toBe(b.id);
+    expect(a.taskId).not.toBe(b.taskId);
+  });
+
+  it('can be validated with the same canPlaceAt used for a reschedule', () => {
+    const draft = newAdhocBlock('Read Chapter 4', '2026-10-20T03:00:00Z', '2026-10-20T04:00:00Z');
+    const check = canPlaceAt(testInput(), schedule, draft.id, draft.start, draft.end);
+    expect(check.ok).toBe(true);
   });
 });

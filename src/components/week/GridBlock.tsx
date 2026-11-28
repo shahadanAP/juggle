@@ -7,6 +7,7 @@ import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
 import { CATEGORY, categoryOf } from './category';
+import { dayAtX } from './dragTarget';
 import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
 import type { WeekItem } from './weekModel';
@@ -113,19 +114,13 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     zIndex: peeking || dragState ? 400 : stackOrder(first, tz),
   };
 
-  /** The day under the pointer right now, from the real DOM rather than any width math — robust to
-   * the focused-day column being a different width, or mid-resize. Reads every day column's own
-   * rect directly (not `elementFromPoint`, which would just hit the dragged block itself, since it
-   * visually follows the pointer). Falls back to this block's own day if the point isn't over any
-   * column (e.g. briefly over the hour-label gutter). */
+  /** The day under the pointer right now. Falls back to this block's own day if the point isn't
+   * over any column (e.g. briefly over the hour-label gutter). */
   function dayUnderPointer(event: unknown): ISODate {
-    const native = (event as { clientX?: number; clientY?: number } | undefined) ?? {};
-    if (typeof native.clientX === 'number' && typeof native.clientY === 'number') {
-      const columns = document.querySelectorAll<HTMLElement>('[data-date]');
-      for (const col of columns) {
-        const rect = col.getBoundingClientRect();
-        if (native.clientX >= rect.left && native.clientX < rect.right && col.dataset.date) return col.dataset.date as ISODate;
-      }
+    const native = (event as { clientX?: number } | undefined) ?? {};
+    if (typeof native.clientX === 'number') {
+      const date = dayAtX(native.clientX);
+      if (date) return date;
     }
     return DateTime.fromISO(first.start, { zone: tz }).toISODate() as ISODate;
   }

@@ -69,7 +69,7 @@ export function GridDay(props: GridDayProps) {
           <DueCell due={due} detail={props.detail} today={today} now={now} tz={tz} onOpen={props.onOpenDue} onOpenMany={props.onOpenManyDue} />
         </div>
       ) : null}
-      <div className="relative isolate border-t border-line has-[[data-testid=peek]]:z-20" style={{ height: (last - first) * hourPx }}>
+      <div data-grid-body className="relative isolate border-t border-line has-[[data-testid=peek]]:z-20" style={{ height: (last - first) * hourPx }}>
         {Array.from({ length: last - first - 1 }, (_, i) => (
           <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line/60" style={{ top: (i + 1) * hourPx }} />
         ))}
