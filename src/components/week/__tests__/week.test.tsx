@@ -210,6 +210,26 @@ describe('Something came up', () => {
     });
   });
 
+  it('Tell Juggle opens the form filled in from a sentence, and applies it only when asked', async () => {
+    renderWeek();
+    fireEvent.change(await screen.findByLabelText('Tell Juggle what came up'), { target: { value: 'Dentist tomorrow at 3pm for an hour' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByDisplayValue('Dentist')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Start')).toHaveValue('15:00');
+    expect(mockRebalance).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replan my week' }));
+    expect(mockRebalance.mock.calls[0][2]).toMatchObject({ type: 'add_event', event: { title: 'Dentist', start: '2026-10-21T21:00:00Z' } });
+  });
+
+  it('Tell Juggle says what it could not read', async () => {
+    renderWeek();
+    fireEvent.change(await screen.findByLabelText('Tell Juggle what came up'), { target: { value: 'dentist tomorrow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('What time?');
+    expect(mockRebalance).not.toHaveBeenCalled();
+  });
+
   it('validates inline and keeps the panel open', async () => {
     renderWeek();
     const dialog = await openSheet();
