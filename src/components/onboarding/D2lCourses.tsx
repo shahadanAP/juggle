@@ -1,5 +1,4 @@
 import { useId, useState } from 'react';
-import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
 import type { LocalScope } from '../../lib/localData';
 import type { Course } from '../../types';
 import { coursesFromCalendar, type FoundCourses } from '../imports/d2lCourses';
@@ -70,7 +69,7 @@ export function D2lCourses({
                       label={
                         <span className="flex flex-col py-1.5" id={`${ids}-${i}`}>
                           <span className="flex flex-wrap items-center gap-x-2">
-                            <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${COURSE_CLASSES[courseColor(d.code, found.drafts.map((x) => ({ id: x.code })))].chip}`}>{d.code}</span>
+                            <span className="rounded-md bg-brand-50 px-2 py-0.5 text-sm font-semibold text-brand-800">{d.code}</span>
                             <span className="font-normal text-ink-soft">{d.name}</span>
                           </span>
                           <span className="nums text-xs font-normal text-ink-muted">{plural(found.courses[i].due, 'due date')}</span>
