@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { CourseCardGrid } from '../components/courses/CourseCardGrid';
 import { CourseDetail } from '../components/courses/CourseDetail';
 import { PlanGate } from '../components/pipeline/PlanGate';
-import { useNow } from '../components/today/useNow';
 import { PageHeader } from '../components/ui';
 import type { UserState } from '../types';
 
 function CoursesView({ state }: { state: UserState }) {
   const { input, schedule } = state;
-  const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = input.courses.find((c) => c.id === openId);
 
@@ -18,7 +16,7 @@ function CoursesView({ state }: { state: UserState }) {
       {open ? (
         <CourseDetail input={input} schedule={schedule} course={open} onClose={() => setOpenId(null)} />
       ) : (
-        <CourseCardGrid input={input} schedule={schedule} now={now} onOpen={setOpenId} />
+        <CourseCardGrid input={input} schedule={schedule} onOpen={setOpenId} />
       )}
     </div>
   );

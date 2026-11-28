@@ -1,14 +1,24 @@
-import { courseWork, type CourseWork } from '../../logic/courseLoad';
-import { formatHours } from '../../lib/format';
-import type { PlannerInput, ScheduleResult } from '../../types';
-import { EmptyState, Icon } from '../ui';
+import { groupOf } from '../../logic/methods';
+import { projectByCourse } from '../../logic/semesterStats';
+import { formatPercent } from '../../lib/format';
+import type { Course, PlannerInput, ScheduleResult } from '../../types';
+import { EmptyState } from '../ui';
 
-/** One course, as a card: its mark, whether that mark is on track, and the one reason (if any) it
- * needs attention right now. Click opens every deliverable for the term. */
-function Card({ row, rank, onOpen }: { row: CourseWork; rank: number; onOpen: () => void }) {
-  const { course } = row;
-  const struggling = row.neededPct !== null && row.neededPct > 100;
-  const needsWork = rank === 0 && row.score > 0;
+/** Hours already done, by course, from the schedule's own blocks — never a guess. */
+function doneHoursByCourse(input: PlannerInput, schedule: ScheduleResult | null): Map<string, number> {
+  const done = new Map<string, number>();
+  for (const b of schedule?.blocks ?? []) {
+    if (!b.done || b.kind === 'buffer') continue;
+    const courseId = groupOf(input, b.taskId);
+    const hours = (Date.parse(b.end) - Date.parse(b.start)) / 3_600_000;
+    done.set(courseId, (done.get(courseId) ?? 0) + hours);
+  }
+  return done;
+}
+
+/** One course, as a plain card: its code, and how much of its term study time is already behind it.
+ * Nothing else competes for attention here — the detail view is where the rest lives. */
+function Card({ course, pct, onOpen }: { course: Course; pct: number | null; onOpen: () => void }) {
   return (
     <li>
       <button
@@ -16,63 +26,35 @@ function Card({ row, rank, onOpen }: { row: CourseWork; rank: number; onOpen: ()
         onClick={onOpen}
         className="pressable w-full rounded-card border border-line bg-paper-raised p-4 text-left shadow-card transition-colors hover:border-brand-300"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="font-display text-lg leading-tight font-extrabold text-ink">{course.code}</h3>
-            <p className="truncate text-xs text-ink-muted">{course.name}</p>
+        <h3 className="truncate font-display text-lg leading-tight font-extrabold text-ink">{course.code}</h3>
+        <p className="truncate text-xs text-ink-muted">{course.name}</p>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-paper-sunk">
+            <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max((pct ?? 0) * 100, pct && pct > 0 ? 3 : 0)}%` }} />
           </div>
-          <span className="shrink-0 text-right">
-            <span className="nums block font-display text-2xl leading-none font-extrabold text-ink">
-              {row.markPct === null ? '–' : `${Math.round(row.markPct)}%`}
-            </span>
-            <span className="block text-[11px] text-ink-muted">{row.markPct === null ? 'no marks yet' : 'so far'}</span>
-          </span>
+          <span className="nums shrink-0 text-sm font-bold text-ink">{pct === null ? '–' : formatPercent(pct)}</span>
         </div>
-
-        {/* At most one badge: the stronger signal (doing badly) wins over the softer one (needs work). */}
-        {struggling ? (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-over-bg px-2.5 py-1 text-xs font-bold text-over">
-            <Icon name="alert" size={13} />
-            Target out of reach
-          </p>
-        ) : needsWork ? (
-          <p className="mt-2 inline-block rounded-full bg-highlight-soft px-2.5 py-1 text-xs font-bold text-ink">Needs the most work</p>
-        ) : null}
-
-        <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-control bg-paper-sunk px-3 py-2">
-            <dt className="text-xs font-semibold text-ink-muted">Next due</dt>
-            <dd className="truncate font-bold text-ink">{row.next ? row.next.title : 'Nothing dated'}</dd>
-            {row.next ? <dd className="nums text-xs text-ink-soft">{row.next.daysLeft === 0 ? 'today' : `in ${row.next.daysLeft} day${row.next.daysLeft === 1 ? '' : 's'}`}</dd> : null}
-          </div>
-          <div className="rounded-control bg-paper-sunk px-3 py-2">
-            <dt className="text-xs font-semibold text-ink-muted">Planned study</dt>
-            <dd className="nums font-bold text-ink">{formatHours(row.plannedH)}</dd>
-            <dd className="text-xs text-ink-soft">next 3 weeks</dd>
-          </div>
-        </dl>
-        {row.unplacedH > 0 ? (
-          <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-over">
-            <Icon name="alert" size={13} />
-            {formatHours(row.unplacedH)} can&apos;t fit yet
-          </p>
-        ) : null}
+        <p className="mt-1 text-[11px] text-ink-muted">of this course&apos;s study time done</p>
       </button>
     </li>
   );
 }
 
-/** Every course as a card, most in need of work first. Click a card for every deliverable this term. */
-export function CourseCardGrid({ input, schedule, now, onOpen }: { input: PlannerInput; schedule: ScheduleResult | null; now: string; onOpen: (courseId: string) => void }) {
-  const rows = courseWork(input, schedule, Date.parse(now));
-  if (rows.length === 0) {
+/** Every course as a plain card: just its name and how much of its term study time is behind it.
+ * Click a card for marks, outlook, and every deliverable this term. */
+export function CourseCardGrid({ input, schedule, onOpen }: { input: PlannerInput; schedule: ScheduleResult | null; onOpen: (courseId: string) => void }) {
+  if (input.courses.length === 0) {
     return <EmptyState icon="chart" title="No courses yet" description="Add your courses and their graded items to see each one's workload here." />;
   }
+  const done = doneHoursByCourse(input, schedule);
+  const planned = new Map(projectByCourse(input).map((p) => [p.course.id, p.total]));
   return (
-    <ul aria-label="Courses, most work first" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map((row, i) => (
-        <Card key={row.course.id} row={row} rank={i} onOpen={() => onOpen(row.course.id)} />
-      ))}
+    <ul aria-label="Courses" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {input.courses.map((course) => {
+        const total = planned.get(course.id) ?? 0;
+        const pct = total > 0 ? Math.min(1, (done.get(course.id) ?? 0) / total) : null;
+        return <Card key={course.id} course={course} pct={pct} onOpen={() => onOpen(course.id)} />;
+      })}
     </ul>
   );
 }
