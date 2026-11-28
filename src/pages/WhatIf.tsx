@@ -39,21 +39,27 @@ export function WhatIf() {
 /** Two ways to try something first: a change to the week, or a course you haven't enrolled in yet. */
 function WhatIfTabs({ state }: { state: UserState }) {
   const [view, setView] = useState<'week' | 'course'>('week');
-  return (
+  const tabs = (
+    <div role="group" aria-label="What to try" className="mb-4 flex w-fit rounded-full bg-paper-sunk p-1">
+      {(
+        [
+          ['week', 'Change my week'],
+          ['course', 'Try a course'],
+        ] as const
+      ).map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  return view === 'week' ? (
+    <WhatIfScreen state={state} tabs={tabs} />
+  ) : (
     <div>
-      <div role="group" aria-label="What to try" className="mx-auto mb-4 flex w-fit rounded-full bg-paper-sunk p-1">
-        {(
-          [
-            ['week', 'Change my week'],
-            ['course', 'Try a course'],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {view === 'week' ? <WhatIfScreen state={state} /> : <TrialCourse input={state.input} />}
+      <PageHeader kicker="What if" icon="compare" title="Try a course first" lead="See how a course you haven't enrolled in yet would change your weeks. Nothing is saved." />
+      {tabs}
+      <TrialCourse input={state.input} />
     </div>
   );
 }

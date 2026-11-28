@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented, whatIf } from '../../lib/engine';
 import { formatDate, formatTimeRange, formatWeekLabel, nowIso, todayIso } from '../../lib/format';
@@ -64,7 +64,7 @@ const HEADER = (
 );
 
 /** What-if simulator (`/what-if`, FR-11). Nothing is saved unless the student applies the change. */
-export function WhatIfScreen({ state }: { state: UserState }) {
+export function WhatIfScreen({ state, tabs }: { state: UserState; tabs?: ReactNode }) {
   const { applyRebalance, acceptRebalance, undoRebalance, canUndo } = useApp();
   const { input } = state;
   const tz = tzOf(input);
@@ -87,6 +87,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
     return (
       <div>
         {HEADER}
+        {tabs}
         <EmptyState
           icon="compare"
           title="No weeks ahead to compare"
@@ -188,6 +189,7 @@ export function WhatIfScreen({ state }: { state: UserState }) {
   return (
     <div className="space-y-6">
       {HEADER}
+      {tabs}
 
       {waiting && applied ? (
         <AppliedCard
