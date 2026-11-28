@@ -41,12 +41,13 @@ describe('InsightsCard', () => {
     expect(screen.queryByText('If you do every planned session')).not.toBeInTheDocument();
   });
 
-  it('shows nothing without check-ins, tests or an application goal', () => {
+  it('says there is nothing to show yet, and where to start, without check-ins, tests or an application goal', () => {
     const input = testInput();
     input.checkins = [];
     input.goals = [];
     input.courses.forEach((c) => (c.deliverables = []));
     const { container } = render(<MemoryRouter><InsightsCard input={input} schedule={null} now="2026-10-21T18:00:00Z" tz="America/Edmonton" /></MemoryRouter>);
-    expect(container).toBeEmptyDOMElement();
+    expect(container).toHaveTextContent('Nothing to show yet');
+    expect(container.querySelector('a[href="/today"]')).not.toBeNull();
   });
 });

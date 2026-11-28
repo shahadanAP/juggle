@@ -77,7 +77,16 @@ export function InsightsCard({
   offerFixes?: boolean;
 }) {
   const { days, courses, follow, slip, projection, applications } = insights(input, schedule, now, tz);
-  if (!follow && !projection && !applications) return null;
+  if (!follow && !projection && !applications) {
+    return (
+      <SectionCard id="insights-title" title="How you're doing" icon="chart">
+        <p className="text-ink-soft">Nothing to show yet. After a study session, check in on Today and your weeks will start to show here.</p>
+        <ButtonLink to="/today" size="sm" variant="secondary" className="mt-3">
+          Open Today
+        </ButtonLink>
+      </SectionCard>
+    );
+  }
   const fixes = offerFixes && projection && projection.missingHours > 0 && !projection.lastDay;
   return (
     <SectionCard id="insights-title" title="How you're doing" icon="chart">
@@ -94,7 +103,7 @@ export function InsightsCard({
         </Panel>
 
         {courses.length > 1 ? (
-          <Panel title="By course">
+          <Panel title="Sessions done, by course">
             <CourseBars courses={courses} weakest={slip?.course.id} />
             {slip ? <SlipNote slip={slip} /> : null}
           </Panel>
