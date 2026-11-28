@@ -1,28 +1,23 @@
-import type { ISODate, PlanBlock, PlannerInput } from '../../types';
+import type { ISODate, PlannerInput } from '../../types';
 import { capFirst } from '../today/nextUpText';
 import { tzOf } from '../week/weekModel';
 import { CourseProgress } from './CourseProgress';
-import type { CourseGroup, ReviewAnswer, TaskGroup } from './reviewModel';
-import { TaskLane, type HoursField } from './TaskLane';
+import type { CourseGroup, ReviewAnswer } from './reviewModel';
+import { TaskLane } from './TaskLane';
 
-/** The picked course: its facts, then one lane per task with that week's sessions. */
+/** A saved review for one course: its facts, then one lane per task with that week's sessions. */
 export function CoursePanel({
   input,
   card,
   today,
   answers,
-  onAnswer,
-  hoursFor,
   savedHours,
 }: {
   input: PlannerInput;
   card: CourseGroup;
   today: ISODate;
   answers: Record<string, ReviewAnswer | undefined>;
-  /** Absent, with `hoursFor`, for a saved review. */
-  onAnswer?: (block: PlanBlock, value: ReviewAnswer) => void;
-  hoursFor?: (group: TaskGroup) => HoursField;
-  savedHours?: Record<string, number>;
+  savedHours: Record<string, number>;
 }) {
   const code = card.course ? `${card.course.code} ` : '';
   /** The card already says which course it is, so its tasks drop the code. */
@@ -38,16 +33,7 @@ export function CoursePanel({
       ) : (
         <div className="grid items-start gap-2 md:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
           {card.groups.map((g) => (
-            <TaskLane
-              key={g.taskId}
-              group={g}
-              heading={short(g.title)}
-              tz={tzOf(input)}
-              answers={answers}
-              onAnswer={onAnswer}
-              hours={hoursFor?.(g)}
-              loggedH={savedHours?.[g.taskId]}
-            />
+            <TaskLane key={g.taskId} group={g} heading={short(g.title)} tz={tzOf(input)} answers={answers} loggedH={savedHours[g.taskId]} />
           ))}
         </div>
       )}
