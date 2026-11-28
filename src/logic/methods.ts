@@ -13,14 +13,19 @@ export interface StudyRules {
   startEarly?: boolean; // open each task's window twice as early
   interleave?: boolean; // avoid back-to-back sessions of the same course while there is room
   names?: 'practice' | 'pomodoro'; // how sessions are named
+  catchUp?: boolean; // reading and recruiting time may move later, while still useful
+  realistic?: boolean; // keep out of travel, rest, meals and free time (see day.ts)
 }
 
+/** What every plan made in the app asks for: a day a student can really live. */
+export const REAL_DAY: StudyRules = { catchUp: true, realistic: true };
+
 export const STUDY_RULES: Record<StudyMethodId, StudyRules> = {
-  balanced: {},
-  spaced: { perTaskPerDay: 1, startEarly: true },
-  retrieval: { startEarly: true, names: 'practice' },
-  interleaved: { interleave: true, perTaskPerDay: 1 },
-  pomodoro: { chunkMin: 60, names: 'pomodoro' },
+  balanced: REAL_DAY,
+  spaced: { ...REAL_DAY, perTaskPerDay: 1, startEarly: true },
+  retrieval: { ...REAL_DAY, startEarly: true, names: 'practice' },
+  interleaved: { ...REAL_DAY, interleave: true, perTaskPerDay: 1 },
+  pomodoro: { ...REAL_DAY, chunkMin: 60, names: 'pomodoro' },
 };
 
 /** What a task belongs to: its course, or the task itself for applications and the like. */
