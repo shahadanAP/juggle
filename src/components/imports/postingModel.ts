@@ -1,7 +1,7 @@
 /** Job posting import: the editable confirm form and how it becomes an ApplicationTask. Pure. */
 import { DateTime } from 'luxon';
 import type { ExtractedPosting } from '../../lib/api';
-import { localToUtcIso, todayIso } from '../../lib/format';
+import { localToUtcIso, toLocalDate, todayIso } from '../../lib/format';
 import type { ApplicationTask, ISODate, PlannerInput } from '../../types';
 import { isValidDate, isValidTime, newKey } from '../onboarding/model';
 import { normaliseWebUrl } from './links';
@@ -97,9 +97,28 @@ export function applicationFromDraft(d: PostingDraft, tz: string): ApplicationTa
   return app;
 }
 
-/** An application already in the plan for the same company and role. */
-export function sameApplication(input: PlannerInput, company: string, role: string): ApplicationTask | null {
-  const key = (c: string, r: string) => `${c.trim().toLowerCase()}|${r.trim().toLowerCase()}`;
-  if (!company.trim() || !role.trim()) return null;
-  return input.applications.find((a) => key(a.company, a.role) === key(company, role)) ?? null;
+/**
+ * An application already in the plan for the same company that looks like the same job: the same
+ * role, one role inside the other ("Business Analyst Intern" and "Summer 2027 Business Analyst
+ * Intern"), or the same deadline day.
+ */
+export function sameApplication(
+  input: PlannerInput,
+  company: string,
+  role: string,
+  deadlineDate?: string,
+  tz?: string,
+): ApplicationTask | null {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+  const c = norm(company);
+  const r = norm(role);
+  if (!c || !r) return null;
+  return (
+    input.applications.find((a) => {
+      if (norm(a.company) !== c) return false;
+      const ar = norm(a.role);
+      if (ar && (ar === r || ar.includes(r) || r.includes(ar))) return true;
+      return !!deadlineDate && !!a.deadline && toLocalDate(a.deadline, tz) === deadlineDate;
+    }) ?? null
+  );
 }

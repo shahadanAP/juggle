@@ -3,7 +3,7 @@ import { useApp } from '../../lib/appState';
 import { extractPosting } from '../../lib/api';
 import { formatDate, formatDateTime, formatHours, nowIso, toLocalDate, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
-import type { UserState } from '../../types';
+import type { ApplicationTask, UserState } from '../../types';
 import { CellInput } from '../onboarding/cells';
 import { controlClass } from '../onboarding/styles';
 import { isValidDate } from '../onboarding/model';
@@ -161,7 +161,7 @@ export function PostingImport({ state }: { state: UserState }) {
             key={draft.id}
             draft={draft}
             tz={tz}
-            duplicate={sameApplication(input, draft.company, draft.role) !== null}
+            duplicate={sameApplication(input, draft.company, draft.role, draft.deadlineDate, tz)}
             busy={!!state.lastRebalance}
             error={plan.error}
             onChange={setDraft}
@@ -284,7 +284,7 @@ function PostingForm({
 }: {
   draft: PostingDraft;
   tz: string;
-  duplicate: boolean;
+  duplicate: ApplicationTask | null;
   busy: boolean;
   error: string | null;
   onChange: (next: PostingDraft) => void;
@@ -313,7 +313,7 @@ function PostingForm({
           ) : null}
           {duplicate ? (
             <Banner tone="warning" title="This may already be in your plan">
-              You have an application with the same company and role. Confirming adds a second one.
+              You already have {duplicate.company.trim()}, {duplicate.role.trim() || 'an application'}, due {formatDate(duplicate.deadline, tz, { weekday: false })}. Confirming adds a second one.
             </Banner>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
