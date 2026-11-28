@@ -31,14 +31,6 @@ const course: Course = {
 const fresh = (): PlannerInput => ({ ...testInput(), courses: [structuredClone(course)], grades: [] });
 /** A course whose target the student has already saved. */
 const input = (): PlannerInput => withGoal(fresh(), 'c1', DEFAULT_CUTOFFS);
-const headline = (text: string) => screen.getByText((_, el) => el?.tagName === 'P' && spoken(el) === text);
-/** Text a screen reader gets: aria-hidden parts (the animated count) left out. */
-function spoken(el: Element): string {
-  const copy = el.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
-  return copy.textContent ?? '';
-}
-const mark = (name: RegExp) => screen.getByRole('textbox', { name });
 const grades = () => app.current?.state?.input.grades;
 
 beforeEach(() => {
@@ -54,78 +46,130 @@ afterEach(() => {
 });
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const asked = () => screen.queryByRole('heading', { level: 3 })?.textContent;
-/** Opens every item, then one of them. */
-function openItem(title: string) {
-  if (screen.queryByRole('button', { name: /^See all/ })) press(/^See all/);
-  press(new RegExp(`^${title}`));
+const field = () => screen.getByRole('textbox', { name: /^Mark for/ });
+const editing = () => screen.queryByRole('textbox', { name: /^Mark for/ })?.getAttribute('aria-label') ?? null;
+const row = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, `) });
+/** Types into the open row and presses Enter. */
+function enter(value: string) {
+  fireEvent.change(field(), { target: { value } });
+  fireEvent.submit(field().closest('form') as HTMLFormElement);
 }
-/** Answers the question on screen. */
-function save(title: RegExp, value: string) {
-  fireEvent.change(mark(title), { target: { value } });
-  press('Save mark');
-}
+const figure = (label: string) => screen.getByText(label).closest('dl')?.textContent;
 
 describe('Grades', () => {
-  it('shows one number and one missing mark, saves it, moves on, and undoes', async () => {
+  it('shows the figures and every item at once, with no field open', async () => {
     renderPage(<Grades />, '/grades', input());
-    expect(await screen.findByText('No marks yet')).toBeInTheDocument();
-    expect(screen.getByText('An average of 75% across the course reaches your B target.')).toBeInTheDocument();
-    expect(asked()).toBe('What did you get on Problem set 1?');
-    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(await screen.findByText('2 marks to add')).toBeInTheDocument();
+    expect(figure('So far')).toContain('No marks yet');
+    expect(figure('Need on the rest')).toContain('75%');
+    expect(row('Problem set 1')).toHaveAccessibleName(/needs 75%, Add mark$/);
+    expect(row('Final exam')).toHaveAccessibleName(/date TBA.*No date$/);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
 
-    save(/Problem set 1/, '63');
-    // (75 - 12.6) / 80 = 78%. Screen readers hear the sentence once, with the final figure.
-    expect(headline('You need 78% on the rest to hit your B target')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /FNCE 341 78% needed/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('heading', { name: 'What did you get on Midterm?' })).toHaveFocus();
-    expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 63 }]);
-
+  it('enters marks one row after another with Enter, and undoes', async () => {
+    renderPage(<Grades />, '/grades', input());
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    expect(field()).toHaveFocus();
+    enter('63');
+    // (75 - 12.6) / 80 = 78%; the next waiting row is open and focused.
+    expect(editing()).toBe('Mark for Midterm');
+    expect(field()).toHaveFocus();
+    expect(figure('So far')).toContain('63%');
+    expect(figure('Need on the rest')).toContain('78%');
+    expect(figure('Can end')).toContain('between 12.6% and 92.6%');
+    expect(row('Problem set 1')).toHaveAccessibleName(/63%$/);
     press('Undo');
     expect(grades()).toEqual([]);
-    expect(asked()).toBe('What did you get on Problem set 1?');
   });
 
-  it('moves past a mark that is not back yet, and says when nothing is waiting', async () => {
+  it('never saves on Cancel, Escape or "Not back yet", and moves with the arrows', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet');
-    fireEvent.change(mark(/Problem set 1/), { target: { value: '50' } });
-    press('Not back yet'); // what was typed is dropped
-    expect(asked()).toBe('What did you get on Midterm?');
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    fireEvent.change(field(), { target: { value: '50' } });
+    press('Cancel');
+    expect(row('Problem set 1')).toHaveFocus();
+    press(/^Problem set 1, /);
+    fireEvent.change(field(), { target: { value: '50' } });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    press('Add marks');
+    fireEvent.change(field(), { target: { value: '50' } });
     press('Not back yet');
-    expect(screen.getByText(/No marks waiting/)).toBeInTheDocument();
+    expect(editing()).toBe('Mark for Midterm');
     expect(grades()).toEqual([]);
+    expect(row('Problem set 1')).toHaveAccessibleName(/Not back yet$/);
+    fireEvent.change(field(), { target: { value: '70' } });
+    fireEvent.keyDown(field(), { key: 'ArrowDown' });
+    expect(editing()).toBe('Mark for Final exam');
+    expect(grades()).toEqual([{ deliverableId: 'd2', scorePct: 70 }]);
   });
 
-  it('lists every item on request, to enter, correct or clear a mark', async () => {
+  it('rejects bad marks, corrects and clears one', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet');
-    press('See all 3 items');
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    openItem('Midterm');
-    save(/Midterm/, '120');
-    expect(screen.getByText('Enter a mark from 0 to 100.')).toBeInTheDocument();
-    expect(mark(/Midterm/)).toHaveAttribute('aria-invalid', 'true');
+    await screen.findByText('2 marks to add');
+    press(/^Midterm, /);
+    enter('120');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a mark from 0 to 100.');
+    expect(field()).toHaveAttribute('aria-invalid', 'true');
     expect(grades()).toEqual([]);
-    save(/Midterm/, '0');
+    enter('0');
     expect(grades()).toEqual([{ deliverableId: 'd2', scorePct: 0 }]);
-    openItem('Midterm');
+    press(/^Midterm, /);
     press('Clear mark');
     expect(grades()).toEqual([]);
   });
 
-  it('is calm when a target is out of reach, and when everything is graded', async () => {
+  it('keeps a typed mark when another row is opened', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet');
-    save(/Problem set 1/, '40');
-    save(/Midterm/, '50');
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    fireEvent.change(field(), { target: { value: '81' } });
+    press(/^Final exam, /);
+    expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 81 }]);
+    expect(editing()).toBe('Mark for Final exam'); // stays where the student went
+  });
+
+  it('is calm when a target is out of reach, offers the next one, and sums up when all is graded', async () => {
+    renderPage(<Grades />, '/grades', input());
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    enter('40');
+    enter('50');
     // B needs (75-23)/50 = 104%; C needs 84%
-    expect(screen.getByText("Your B target isn't reachable with what's left")).toBeInTheDocument();
-    expect(screen.getByText(/One option is a C target: you'd need 84% on the rest/)).toBeInTheDocument();
-    openItem('Final exam');
-    save(/Final exam/, '90');
-    press('Back to summary');
-    expect(screen.getByText(/Everything is graded, and your marks come in below your B target/)).toBeInTheDocument();
+    expect(screen.getByText('B is out of reach')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch to C (needs 84%)' })).toBeInTheDocument();
+    expect(screen.getByText('All marks that were due are in.')).toBeInTheDocument();
+    press(/^Final exam, /);
+    enter('90');
+    expect(screen.getByText(/Your marks total/).textContent).toContain('Your marks total 68%, which is below your B.');
+  });
+
+  it('moves on to the next course with marks waiting', async () => {
+    const two = input();
+    two.courses.push({
+      ...structuredClone(course),
+      id: 'c2',
+      code: 'ACCT 323',
+      deliverables: [{ id: 'q1', courseId: 'c2', title: 'Quiz 1', type: 'quiz', due: '2026-10-01T18:00:00Z', weightPct: 10, status: 'scheduled' }],
+    });
+    renderPage(<Grades />, '/grades', two);
+    await screen.findByText('2 marks to add');
+    expect(screen.getByRole('tab', { name: /ACCT 323.*No target.*1 to add/ })).toBeInTheDocument();
+    press('Add marks');
+    enter('63');
+    enter(''); // the midterm isn't back
+    const next = screen.getByRole('button', { name: /Next: ACCT 323, 1 to add/ });
+    expect(next).toHaveFocus();
+    fireEvent.click(next);
+    expect(editing()).toBe('Mark for Quiz 1');
+    enter('88');
+    expect(grades()).toEqual([
+      { deliverableId: 'd1', scorePct: 63 },
+      { deliverableId: 'q1', scorePct: 88 },
+    ]);
+    expect(screen.getByRole('tab', { name: /ACCT 323/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('changes the target and replans only that course, undoably', async () => {
@@ -137,10 +181,9 @@ describe('Grades', () => {
       b.end = b.end.replace('2026', '2099');
     });
     renderPage(<Grades />, '/grades', input(), sched);
-    await screen.findByText('No marks yet');
-    press('Change target for FNCE 341');
-    fireEvent.click(screen.getByRole('radio', { name: /^C/ }));
-    press('Save target');
+    await screen.findByText('2 marks to add');
+    press(/change target for FNCE 341/);
+    press('C 65%+');
     expect(app.current?.state?.input.courses[0].targetBand).toBe('C');
     expect(vi.mocked(buildPlanSchedule).mock.calls[0][1].locked?.map((b) => b.taskId)).toEqual(['app:rbc']);
     press('Undo');
@@ -148,72 +191,49 @@ describe('Grades', () => {
     expect(app.current?.state?.schedule).toEqual(sched);
   });
 
-  it('asks for the target first, with a cut-off the student can correct', async () => {
+  it('asks for the target in one tap, with cut-offs the student can correct, without blocking marks', async () => {
     renderPage(<Grades />, '/grades', fresh());
     expect(await screen.findByRole('group', { name: /What are you aiming for/ })).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /Mark for/ })).not.toBeInTheDocument();
-    const cutoff = (band: string) => screen.getByRole('textbox', { name: new RegExp(`Percentage for ${band}`) });
+    expect(screen.getByRole('button', { name: 'B 75%+' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Add marks' })).toBeEnabled();
+    press('Edit percentages');
+    const cutoff = (band: string) => screen.getByRole('textbox', { name: `Percentage for ${band}` });
     fireEvent.change(cutoff('B'), { target: { value: '90' } });
     press('Save target');
     expect(screen.getByRole('alert')).toHaveTextContent('A needs to be higher than B');
     fireEvent.change(cutoff('B'), { target: { value: '80' } });
     press('Save target');
-    expect(screen.getByText('An average of 80% across the course reaches your B target.')).toBeInTheDocument();
-    expect(asked()).toBe('What did you get on Problem set 1?');
+    expect(figure('Need on the rest')).toContain('80%');
     press('Undo');
     expect(app.current?.state?.input).toEqual(fresh());
     expect(screen.getByRole('group', { name: /What are you aiming for/ })).toBeInTheDocument();
   });
 
-  it('catches up on every missing mark across courses, one at a time', async () => {
-    const two = input();
-    two.courses.push({
-      ...structuredClone(course),
-      id: 'c2',
-      code: 'ACCT 323',
-      deliverables: [{ id: 'q1', courseId: 'c2', title: 'Quiz 1', type: 'quiz', due: '2026-10-01T18:00:00Z', weightPct: 10, status: 'scheduled' }],
-    });
-    renderPage(<Grades />, '/grades', two);
-    await screen.findByText('No marks yet');
-    press('Add all 3 missing marks');
-    expect(screen.getByText('1 of 3')).toBeInTheDocument();
-    save(/Problem set 1/, '63');
-    press('Not back yet'); // the midterm
-    expect(asked()).toBe('What did you get on Quiz 1?');
-    expect(screen.getByRole('tab', { name: /ACCT 323/ })).toHaveAttribute('aria-selected', 'true');
-    save(/Quiz 1/, '88');
-    expect(grades()).toEqual([
-      { deliverableId: 'd1', scorePct: 63 },
-      { deliverableId: 'q1', scorePct: 88 },
-    ]);
-    expect(screen.queryByText('1 of 3')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /missing marks/ })).not.toBeInTheDocument();
-  });
-
-  it('tries marks without saving them', async () => {
+  it('tries marks in the same rows without saving them', async () => {
     renderPage(<Grades />, '/grades', input());
-    await screen.findByText('No marks yet');
+    await screen.findByText('2 marks to add');
     press('What if');
-    press('Final exam');
-    fireEvent.change(screen.getByRole('slider', { name: /Final exam/ }), { target: { value: '90' } });
+    expect(screen.getByText(/What if · not saved/)).toBeInTheDocument();
+    expect(editing()).toBe('Mark for Final exam'); // the heaviest open item
+    fireEvent.change(field(), { target: { value: '90' } });
     // (75 - 45) / 50 = 60% on the other two
-    expect(screen.getByText('60%')).toBeInTheDocument();
-    expect(screen.getByText('needed on the rest for your target')).toBeInTheDocument();
+    expect(figure('Need on the others')).toContain('60%');
+    press(/^Midterm, /);
+    expect(row('Final exam')).toHaveAccessibleName(/try 90%$/);
+    press('Exit what if');
+    expect(figure('Need on the rest')).toContain('75%');
     expect(grades()).toEqual([]);
-    press('Back to summary');
-    expect(screen.getByText('No marks yet')).toBeInTheDocument();
   });
 
   it('shows one course at a time', async () => {
     const two = input();
     two.courses.push({ ...structuredClone(course), id: 'c2', code: 'ACCT 323', deliverables: [] });
     renderPage(<Grades />, '/grades', two);
-    await screen.findByText('No marks yet');
+    await screen.findByText('2 marks to add');
     fireEvent.click(screen.getByRole('tab', { name: /ACCT 323/ }));
     expect(screen.getByText(/No graded items yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /Midterm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Midterm/ })).not.toBeInTheDocument();
   });
-
 
   it('saves a typed mark when leaving the page', async () => {
     function Leavable() {
@@ -228,8 +248,9 @@ describe('Grades', () => {
       );
     }
     renderPage(<Leavable />, '/grades', input());
-    await screen.findByText('No marks yet');
-    fireEvent.change(mark(/Problem set 1/), { target: { value: '71.5' } });
+    await screen.findByText('2 marks to add');
+    press('Add marks');
+    fireEvent.change(field(), { target: { value: '71.5' } });
     expect(grades()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     expect(grades()).toEqual([{ deliverableId: 'd1', scorePct: 71.5 }]);
