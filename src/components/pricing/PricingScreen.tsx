@@ -72,7 +72,7 @@ export function PricingScreen() {
       />
       <CheckoutReturn />
       {/* The three plans arrive one after another; Pro, the one we're asking about, is in pen blue. */}
-      <div className="grid items-start gap-4 md:grid-cols-3">
+      <div className="grid items-stretch gap-4 md:grid-cols-3">
         <Reveal className="h-full">
           <PlanCard
             name="Free"
