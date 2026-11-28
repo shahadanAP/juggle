@@ -1,11 +1,10 @@
 import { Fragment } from 'react';
 import { ErrorState, LoadingState } from '../components/ui';
-import { SundayReviewLink } from '../components/review/SundayReviewLink';
 import { TodayCard } from '../components/today/TodayCard';
 import { useApp, usePlanKey } from '../lib/appState';
 import { Landing } from './Landing';
 
-/** `/`: the landing page when there's no plan, otherwise today at a glance. The full radar is `/radar`. */
+/** `/`: the landing page when there's no plan, otherwise a summary. Details live on their own tabs. */
 export function Home() {
   const { ready, stateLoading, loadError, reloadState, state } = useApp();
   const planKey = usePlanKey();
@@ -17,7 +16,6 @@ export function Home() {
   return (
     <Fragment key={planKey}>
       <TodayCard />
-      <SundayReviewLink />
     </Fragment>
   );
 }
