@@ -6,7 +6,7 @@ import { STUDY_RULES, type StudyMethodId } from '../../logic';
 import type { ScheduleResult, UserState } from '../../types';
 import { PlanChangeNotice } from '../pipeline/PlanGate';
 import { rebuildPlan } from '../pipeline/planRebuild';
-import { Banner, Button, ButtonLink, Card } from '../ui';
+import { Banner, Button, ButtonLink, Card, PageHeader } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { MethodPicker } from './MethodPicker';
 import { MethodPreview } from './MethodPreview';
@@ -62,13 +62,7 @@ export function StudyScreen({ state }: { state: UserState }) {
 
   return (
     <div className="space-y-4">
-      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-2.5 text-white sm:px-5">
-        <span aria-hidden="true" className="pointer-events-none absolute -top-12 -right-6 size-24 rounded-full bg-highlight" />
-        <div className="relative flex flex-col pr-14 sm:flex-row sm:items-baseline sm:gap-3">
-          <p className="meta text-brand-100">Study style</p>
-          <h1 className="font-display text-lg leading-tight font-extrabold tracking-[-0.02em] sm:text-xl">Study your way</h1>
-        </div>
-      </header>
+      <PageHeader kicker="Study style" title="Study your way" className="mb-0" />
       <div role="group" aria-label="What to set up" className="mx-auto flex w-fit rounded-full bg-paper-sunk p-1">
         {(
           [

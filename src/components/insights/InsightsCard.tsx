@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { formatHours } from '../../lib/format';
 import type { PlannerInput, ScheduleResult } from '../../types';
 import { ButtonLink, Icon } from '../ui';
-import { SectionCard } from '../ui/SectionCard';
 import { CourseBars } from './CourseBars';
 import { DayStrip } from './DayStrip';
 import { ExamReadiness } from './ExamReadiness';
@@ -21,7 +20,7 @@ const count = (rate: number, n: number) => {
 function Panel({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className={`rounded-card border border-line bg-paper-raised p-4 ${wide ? 'lg:col-span-2' : ''}`}>
-      <p className="mb-3 text-[13px] font-extrabold tracking-wide text-brand-800 uppercase">{title}</p>
+      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
       {children}
     </div>
   );
@@ -79,17 +78,20 @@ export function InsightsCard({
   const { days, courses, follow, slip, projection, applications } = insights(input, schedule, now, tz);
   if (!follow && !projection && !applications) {
     return (
-      <SectionCard id="insights-title" title="How you're doing" icon="chart">
+      <section aria-labelledby="insights-title" className="rounded-card border border-line bg-paper-raised p-4 shadow-card">
+        <h2 id="insights-title" className="sr-only">How you&apos;re doing</h2>
         <p className="text-ink-soft">Nothing to show yet. After a study session, check in on Today and your weeks will start to show here.</p>
         <ButtonLink to="/today" size="sm" variant="secondary" className="mt-3">
           Open Today
         </ButtonLink>
-      </SectionCard>
+      </section>
     );
   }
   const fixes = offerFixes && projection && projection.missingHours > 0 && !projection.lastDay;
   return (
-    <SectionCard id="insights-title" title="How you're doing" icon="chart">
+    // The page header already says what this is: the stat cards sit straight under it.
+    <section aria-labelledby="insights-title">
+      <h2 id="insights-title" className="sr-only">How you&apos;re doing</h2>
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title="Sessions done" wide={courses.length <= 1}>
           {follow ? (
@@ -103,7 +105,7 @@ export function InsightsCard({
         </Panel>
 
         {courses.length > 1 ? (
-          <Panel title="Sessions done, by course">
+          <Panel title="By course">
             <CourseBars courses={courses} weakest={slip?.course.id} />
             {slip ? <SlipNote slip={slip} /> : null}
           </Panel>
@@ -138,6 +140,6 @@ export function InsightsCard({
           </Panel>
         ) : null}
       </div>
-    </SectionCard>
+    </section>
   );
 }
