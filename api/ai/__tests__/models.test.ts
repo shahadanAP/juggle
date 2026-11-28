@@ -1,0 +1,69 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_MODEL,
+  FALLBACK_MODELS,
+  QUOTA_REST_MS,
+  __resetModelsForTests,
+  modelId,
+  switchModelIfQuota,
+  withRetry,
+} from '../_lib/gemini.js';
+
+const apiError = (status: number, message: string) => Object.assign(new Error(message), { status });
+
+beforeEach(() => {
+  __resetModelsForTests();
+  vi.stubEnv('GEMINI_MODEL', '');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  __resetModelsForTests();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('model fallback on a used-up quota', () => {
+  it('starts on the default model, or GEMINI_MODEL when set', () => {
+    expect(modelId()).toBe(DEFAULT_MODEL);
+    vi.stubEnv('GEMINI_MODEL', 'gemini-custom');
+    expect(modelId()).toBe('gemini-custom');
+  });
+
+  it('moves down the chain on each 429 and stops at the last model', () => {
+    const now = 1_000_000;
+    expect(switchModelIfQuota(apiError(429, 'quota'), now)).toBe(true);
+    expect(modelId(now)).toBe(FALLBACK_MODELS[0]);
+    expect(switchModelIfQuota(apiError(429, 'quota'), now)).toBe(true);
+    expect(modelId(now)).toBe(FALLBACK_MODELS[1]);
+    expect(switchModelIfQuota(apiError(429, 'quota'), now)).toBe(false);
+    expect(modelId(now)).toBe(FALLBACK_MODELS[1]);
+  });
+
+  it('ignores errors that are not 429s', () => {
+    expect(switchModelIfQuota(apiError(500, 'busy'))).toBe(false);
+    expect(switchModelIfQuota(apiError(400, 'bad request'))).toBe(false);
+    expect(modelId()).toBe(DEFAULT_MODEL);
+  });
+
+  it('tries a rested model again after the rest period', () => {
+    const now = 1_000_000;
+    switchModelIfQuota(apiError(429, 'quota'), now);
+    expect(modelId(now + QUOTA_REST_MS - 1)).toBe(FALLBACK_MODELS[0]);
+    expect(modelId(now + QUOTA_REST_MS)).toBe(DEFAULT_MODEL);
+  });
+
+  it('withRetry retries at once on the next model, without the 2 s wait', async () => {
+    const seen: string[] = [];
+    const fn = vi.fn(async () => {
+      const model = modelId();
+      seen.push(model);
+      if (model === DEFAULT_MODEL) throw apiError(429, 'Quota exceeded');
+      return 'ok';
+    });
+    const started = Date.now();
+    await expect(withRetry(fn)).resolves.toBe('ok');
+    expect(seen).toEqual([DEFAULT_MODEL, FALLBACK_MODELS[0]]);
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
