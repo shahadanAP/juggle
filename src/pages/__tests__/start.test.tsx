@@ -142,6 +142,36 @@ describe('Start (onboarding)', () => {
     expect(stepHeading()).toHaveTextContent('Your work');
   });
 
+  it('answers the Life questions with one tap each, and still takes exact times', () => {
+    seedDraft({ goals: [GPA_GOAL], step: 3, visited: 3 });
+    renderStart();
+    const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
+    const tap = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+    // Sleep: the typical night is already picked; one tap changes it.
+    expect(screen.getByRole('button', { name: /Typical/ })).toHaveAttribute('aria-pressed', 'true');
+    tap(/Night owl/);
+    expect(draft().profile).toMatchObject({ sleepStart: '01:00', sleepEnd: '09:00' });
+    tap(/Pick exact times/);
+    fireEvent.change(screen.getByLabelText('Bedtime'), { target: { value: '23:30' } });
+    expect(screen.getByRole('button', { name: /Night owl/ })).toHaveAttribute('aria-pressed', 'false'); // not one of the cards now
+    nextScreen();
+
+    tap(/Mornings/);
+    expect(draft().profile).toMatchObject({ preferredStudyStart: '07:00', preferredStudyEnd: '15:00' });
+    nextScreen();
+
+    tap(/^Sunday family time/);
+    expect(draft().protectedBlocks).toMatchObject([{ label: 'Sunday family time', day: 'SUN', start: '14:00', end: '18:00' }]);
+    tap(/^Sunday family time/);
+    expect(draft().protectedBlocks).toEqual([]);
+    nextScreen();
+
+    tap(/^Yes/);
+    expect(draft().profile.intlWorkCap).toBe(true);
+    expect(screen.getByRole('button', { name: /^No/ })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('keeps the draft through a refresh and clears it with Start over', () => {
     const { unmount } = renderStart();
     nextScreen();

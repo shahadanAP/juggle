@@ -423,7 +423,9 @@ describe('Set up from D2L', () => {
   it('offers the link when signed in, and can go back to the other ways', async () => {
     app.mode = 'signedIn';
     app.user = { id: 'u1' };
-    vi.mocked(importIcs).mockResolvedValue([{ uid: 'a1', title: 'Assignment 1 - Due', start: '2026-10-30T05:59:00Z', end: '2026-10-30T05:59:00Z', location: 'ABCD 511 L01 - (Fall 2026) - Project Work' }]);
+    // The endpoint sends the location too; the shared type doesn't list it.
+    const events = [{ uid: 'a1', title: 'Assignment 1 - Due', start: '2026-10-30T05:59:00Z', end: '2026-10-30T05:59:00Z', location: 'ABCD 511 L01 - (Fall 2026) - Project Work' }];
+    vi.mocked(importIcs).mockResolvedValue(events);
     seedDraft({});
     renderStart();
     fireEvent.click(screen.getByRole('button', { name: /Set up from D2L/ }));
