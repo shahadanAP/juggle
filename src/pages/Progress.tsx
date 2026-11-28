@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CourseWorkload } from '../components/courses/CourseWorkload';
+import { StatsPanel } from '../components/courses/StatsPanel';
 import { InsightsCard } from '../components/insights/InsightsCard';
 import { PlanGate } from '../components/pipeline/PlanGate';
 import { SundayReviewLink } from '../components/review/SundayReviewLink';
@@ -11,7 +12,7 @@ function ProgressView({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const now = useNow();
   const tz = tzOf(input);
-  const [view, setView] = useState<'overview' | 'courses'>('overview');
+  const [view, setView] = useState<'overview' | 'courses' | 'stats'>('overview');
   return (
     <div>
       <header className="on-brand planner-rule-blue relative mb-5 overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:px-6 sm:py-4">
@@ -24,6 +25,7 @@ function ProgressView({ state }: { state: UserState }) {
           [
             ['overview', 'Overview'],
             ['courses', 'By course'],
+            ['stats', 'Stats'],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'}`}>
@@ -37,8 +39,10 @@ function ProgressView({ state }: { state: UserState }) {
             <SundayReviewLink />
             <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
           </>
-        ) : (
+        ) : view === 'courses' ? (
           <CourseWorkload input={input} schedule={schedule} now={now} />
+        ) : (
+          <StatsPanel input={input} schedule={schedule} now={now} />
         )}
       </div>
     </div>
