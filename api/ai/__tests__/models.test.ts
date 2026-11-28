@@ -6,6 +6,7 @@ import {
   BUSY_REST_MS,
   QUOTA_REST_MS,
   __resetModelsForTests,
+  attemptWithLimit,
   modelId,
   switchModelIfQuota,
   withRetry,
@@ -75,5 +76,46 @@ describe('model fallback on a used-up quota', () => {
     await expect(withRetry(fn)).resolves.toBe('ok');
     expect(seen).toEqual([DEFAULT_MODEL, FALLBACK_MODELS[0]]);
     expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe('a model that never answers', () => {
+  it('gives up after the limit with a 503, aborting the call, and withRetry moves to the next model', async () => {
+    const seen: string[] = [];
+    const aborted: boolean[] = [];
+    const outer = new AbortController();
+    const result = await withRetry(
+      () =>
+        attemptWithLimit(
+          (signal) => {
+            const model = modelId();
+            seen.push(model);
+            if (model !== DEFAULT_MODEL) return Promise.resolve('read');
+            return new Promise<string>((_, reject) => {
+              signal.addEventListener('abort', () => {
+                aborted.push(true);
+                reject(new Error('aborted'));
+              });
+            });
+          },
+          outer.signal,
+          30,
+        ),
+      outer.signal,
+    );
+    expect(result).toBe('read');
+    expect(seen).toEqual([DEFAULT_MODEL, FALLBACK_MODELS[0]]);
+    expect(aborted).toEqual([true]);
+  });
+
+  it('stops at once when the caller aborts', async () => {
+    const outer = new AbortController();
+    const run = attemptWithLimit(
+      (signal) => new Promise<string>((_, reject) => signal.addEventListener('abort', () => reject(new Error('stopped')))),
+      outer.signal,
+      10_000,
+    );
+    outer.abort();
+    await expect(run).rejects.toThrow('stopped');
   });
 });

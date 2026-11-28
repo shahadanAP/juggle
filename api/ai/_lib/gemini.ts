@@ -136,6 +136,52 @@ export function isRetryable(err: unknown): boolean {
   return typeof status === 'number' && (status === 429 || status >= 500);
 }
 
+/**
+ * One model gets this long to answer a structured read. Normally they take 1-5 s, but on Nov 28,
+ * 2026 gemini-3.5-flash sometimes hung for minutes without answering, which used up the whole
+ * time limit. After this long the model counts as busy and the next one in the chain is tried.
+ */
+export const ATTEMPT_TIMEOUT_MS = 15_000;
+
+/**
+ * A model that didn't answer within ATTEMPT_TIMEOUT_MS. Its 503 status moves withRetry on to the
+ * next model; if it is the last error, endpoints treat it like any other time-out (504).
+ */
+export class ModelBusyError extends TimeoutError {
+  readonly status = 503;
+  constructor(ms: number) {
+    super();
+    this.message = `No answer within ${ms} ms`;
+  }
+}
+
+/** Runs one Gemini call, aborting it after `ms` with a ModelBusyError. */
+export function attemptWithLimit<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+  outer: AbortSignal,
+  ms: number = ATTEMPT_TIMEOUT_MS,
+): Promise<T> {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (outer.aborted) controller.abort();
+  else outer.addEventListener('abort', onAbort);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      // Reject first, so the race ends with this "busy" error and not the aborted call's error.
+      reject(new ModelBusyError(ms));
+      controller.abort();
+    }, ms);
+  });
+  const work = run(controller.signal);
+  // Once the limit wins the race, the aborted call still rejects; nothing is waiting for it.
+  work.catch(() => {});
+  return Promise.race([work, limit]).finally(() => {
+    clearTimeout(timer);
+    outer.removeEventListener('abort', onAbort);
+  });
+}
+
 /** Calls to Gemini when the output doesn't match the schema (first try + one retry). */
 const SCHEMA_ATTEMPTS = 2;
 
@@ -156,17 +202,21 @@ export async function generateStructured<T>(opts: {
   for (let attempt = 1; attempt <= SCHEMA_ATTEMPTS; attempt++) {
     const response = await withRetry(
       () =>
-        gemini.models.generateContent({
-          model: modelId(),
-          contents: [{ role: 'user', parts: opts.parts }],
-          config: {
-            systemInstruction: opts.system,
-            responseMimeType: 'application/json',
-            responseJsonSchema: opts.jsonSchema,
-            thinkingConfig: thinkingConfig(),
-            abortSignal: opts.signal,
-          },
-        }),
+        attemptWithLimit(
+          (signal) =>
+            gemini.models.generateContent({
+              model: modelId(),
+              contents: [{ role: 'user', parts: opts.parts }],
+              config: {
+                systemInstruction: opts.system,
+                responseMimeType: 'application/json',
+                responseJsonSchema: opts.jsonSchema,
+                thinkingConfig: thinkingConfig(),
+                abortSignal: signal,
+              },
+            }),
+          opts.signal,
+        ),
       opts.signal,
     );
     const parsed = opts.schema.safeParse(parseJson(response.text));
