@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY, pastStyle } from '../week/category';
+import { CATEGORIES, CATEGORY, pastStyle } from '../week/category';
 import { isSitting } from '../week/exams';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
@@ -16,12 +16,13 @@ export interface RibbonPin {
   name: string;
 }
 
-/** Text that reads on each solid fill (yellow and grey take ink). */
+/** Text that reads on each solid fill (the light ones take ink). */
 const ON_SOLID: Record<Run['category'], string> = {
   class: 'text-white',
-  study: 'text-white',
+  study: 'text-ink',
   work: 'text-ink',
-  apply: 'text-white',
+  apply: 'text-ink',
+  exam: 'text-white',
   event: 'text-white',
   personal: 'text-ink',
 };
@@ -201,7 +202,7 @@ export function DayRibbon({
           const past = Date.parse(run.end) <= at;
           const look = past ? pastStyle(run.category) : null;
           const fill = look ? `${look.solid} ${look.fade}` : CATEGORY[run.category].solid;
-          const ink = past && run.category === 'class' ? 'text-brand-900' : ON_SOLID[run.category];
+          const ink = past && run.category === 'class' ? 'text-load-class-ink' : ON_SOLID[run.category];
           const exam = isSitting(run.items[0]);
           return (
             <div
@@ -246,6 +247,18 @@ export function DayRibbon({
           );
         })}
       </div>
+
+      {/* Which colour is which. The blocks' own names already say their kind. */}
+      {runs.length > 0 ? (
+        <ul aria-hidden="true" className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-soft">
+          {CATEGORIES.filter((c) => runs.some((run) => run.category === c)).map((c) => (
+            <li key={c} className="inline-flex items-center gap-1.5">
+              <span className={`size-3 rounded-[4px] ${CATEGORY[c].solid}`} />
+              {CATEGORY[c].label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

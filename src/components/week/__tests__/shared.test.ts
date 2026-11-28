@@ -7,10 +7,10 @@ import type { WeekItem } from '../weekModel';
 import { BLOCK_FRI, BLOCK_THU, testInput } from './weekFixture';
 
 describe('shared week helpers', () => {
-  it('styles past classes as light indigo and fades everything else', () => {
-    expect(pastStyle('class')).toEqual({ block: 'bg-brand-200 text-brand-900 border-l-load-class', solid: 'bg-brand-200', fade: '' });
+  it('styles past classes as light blue and fades everything else', () => {
+    expect(pastStyle('class')).toEqual({ solid: 'bg-load-class-soft', fade: '' });
     expect(pastStyle('study').fade).toBe('opacity-60');
-    expect(pastStyle('work').block).toContain('bg-highlight-soft');
+    expect(pastStyle('work').solid).toBe('bg-load-work');
   });
 
   it('turns scheduled midterms and finals into sittings, and nothing else', () => {

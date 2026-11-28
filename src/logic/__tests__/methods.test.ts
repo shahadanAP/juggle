@@ -24,8 +24,8 @@ const mostPerDay = (blocks: PlanBlock[]) => {
 };
 
 describe('study methods', () => {
-  it('balanced is the same as planning without a method', () => {
-    expect(plan('balanced')).toEqual(buildSchedule(two, { from: FROM }));
+  it('balanced is a realistic day with catch-up, and nothing else', () => {
+    expect(plan('balanced')).toEqual(buildSchedule(two, { from: FROM, catchUp: true, realistic: true }));
   });
 
   it('never plans fewer hours than the balanced plan, whatever the method', () => {

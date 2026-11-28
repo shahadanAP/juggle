@@ -14,7 +14,6 @@ import { duePrep } from './duePrep';
 import { DuePicker } from './DuePicker';
 import { DueSheet } from './DueSheet';
 import { DueTiles } from './DueTiles';
-import { NextLater } from './NextLater';
 import { NowCard } from './NowCard';
 import { TodayBanner } from './TodayBanner';
 import { dueOn, dueWithin, itemsOn } from './todayModel';
@@ -29,7 +28,7 @@ function headline(due: number, left: number, planned: number, allDone: boolean):
 
 /**
  * The Today screen: the whole day as one ribbon (tap or drag to look at any part of it), the one
- * thing in focus, what's next, and today's deadlines as tiles. Two columns on a desktop.
+ * thing in focus, and today's deadlines as tiles. Two columns on a desktop.
  */
 export function DueToday({ state }: { state: UserState }) {
   const { input, schedule } = state;
@@ -142,17 +141,6 @@ export function DueToday({ state }: { state: UserState }) {
           ) : (
             <DayDone planned={runs.length > 0} allDone={progress.total > 0 && progress.fraction >= 1} toCheckIn={toCheckIn} onCheckIn={checkIn} />
           )}
-          {anchor !== null ? (
-            <NextLater
-              next={runs[anchor + 1] ?? null}
-              later={runs.slice(anchor + 2)}
-              runs={runs}
-              tz={tz}
-              courses={input.courses}
-              onPick={pick}
-              label={Date.parse(runs[anchor].start) > Date.parse(now) ? 'After that' : 'Next'}
-            />
-          ) : null}
         </div>
         <div className="space-y-5">
           {details.length > 0 ? (

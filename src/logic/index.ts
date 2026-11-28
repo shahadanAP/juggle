@@ -8,5 +8,7 @@ export { updatePace } from './pace.js';
 export { whatIf } from './whatif.js';
 export { buildScheduleSimple } from './simple.js';
 export { rebalance } from './rebalance.js';
-export { STUDY_RULES, type StudyMethodId, type StudyRules } from './methods.js';
+export { REAL_DAY, STUDY_RULES, type StudyMethodId, type StudyRules } from './methods.js';
 export { applyRoutine, gymBlocks, readRoutine, type Routine, type TimeOfDay } from './habits.js';
+export { makeRoom, type Room, type RoomCost, type RoomPlan } from './room.js';
+export { DEFAULT_FLEXIBILITY, flexibilityOf, roomOf, withRoom, type Flexibility, type PlanChange, type RoomSettings } from './settings.js';

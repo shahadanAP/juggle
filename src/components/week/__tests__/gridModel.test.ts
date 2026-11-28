@@ -9,9 +9,11 @@ const event = (id: string, from: string, to: string): WeekItem => ({
 });
 
 describe('week grid model', () => {
-  it('covers at least 8 am to 8 pm and widens for early or late items', () => {
-    expect(hourRange([{ date, items: [] }], tz)).toEqual([8, 20]);
-    expect(hourRange([{ date, items: [event('a', '12:00', '13:00')] }], tz)).toEqual([6, 20]);
+  it('covers the hours the week uses, and never fewer than ten', () => {
+    expect(hourRange([{ date, items: [] }], tz)).toEqual([9, 19]);
+    expect(hourRange([{ date, items: [event('a', '12:00', '13:00')] }], tz)).toEqual([6, 16]);
+    expect(hourRange([{ date, items: [event('a', '14:00', '15:00'), event('b', '23:00', '23:59')] }], tz)).toEqual([8, 18]);
+    expect(hourRange([{ date, items: [event('a', '12:00', '13:00'), { ...event('b', '23:00', '23:59'), end: '2026-10-21T05:00:00Z' }] }], tz)).toEqual([6, 23]);
   });
 
   it('shares the width between overlapping items and gives it back afterwards', () => {

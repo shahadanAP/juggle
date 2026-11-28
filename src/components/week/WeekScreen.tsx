@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
-import { formatWeekRange, nowIso, todayIso } from '../../lib/format';
+import { formatHours, formatWeekRange, nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
-import { Banner, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
+import { Banner, Button, ErrorState, Icon, LoadingState, PageHeader } from '../ui';
 
 const NAV_BUTTON = 'grid min-w-11 place-items-center text-ink-soft transition-colors hover:bg-paper-sunk disabled:cursor-not-allowed disabled:opacity-40 lg:min-w-9';
 import { hasForm } from './changeForms';
 import { RebalanceCard } from './RebalanceCard';
+import { MakeRoom } from './room/MakeRoom';
 import { changeFor } from './rebalanceChanges';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
 import { UnplacedCard } from './UnplacedCard';
@@ -27,6 +28,8 @@ import {
 } from './weekModel';
 
 type Notice = { tone: 'success' | 'info'; text: string };
+
+const NOTE = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-paper-sunk';
 
 /**
  * This week (`/week`): the week's plan with classes, shifts and protected time, pinning,
@@ -78,7 +81,10 @@ export function WeekScreen({ state }: { state: UserState }) {
 }
 
 function WeekView({ state, input, schedule }: { state: UserState; input: PlannerInput; schedule: ScheduleResult }) {
-  const { setSchedule, canUndo, acceptRebalance, undoRebalance, setRebalanceExplanation } = useApp();
+  const { setSchedule, updateInput, updateState, canUndo, acceptRebalance, undoRebalance, setRebalanceExplanation } = useApp();
+  const [roomOpen, setRoomOpen] = useState(false);
+  // The plan as it was before the last suggestion was applied, for Undo.
+  const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
   const today = todayIso(tz);
   const weeks = semesterWeeks(input);
@@ -88,6 +94,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const unplaced = schedule.unplaced.reduce((sum, u) => sum + u.hours, 0);
   const [params, setParams] = useSearchParams();
   // The week shown lives in the URL (/week?week=2026-10-26), so a link can open any week.
   const weekStart = weekFromParam(params.get('week'), weeks, current);
@@ -137,14 +144,33 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    <div className="space-y-6 max-lg:pb-20">
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+    <div className="space-y-3 max-lg:pb-20 lg:-mt-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="mr-auto min-w-0">
           <p className="meta text-brand-700">
             {weekStart === current ? 'This week · ' : ''}Week {weekNumber}
           </p>
           <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
         </div>
+        {/* Two quiet notes, only when they apply: one row under the title on a phone. */}
+        {estimated || unplaced > 0 ? (
+          <div className="order-last flex w-full gap-2 overflow-x-auto [scrollbar-width:none] lg:order-none lg:w-auto">
+            {estimated ? (
+              <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE}`}>
+                <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
+                <span>Shifts are estimates</span>
+                <span className="font-bold text-brand-700">Confirm</span>
+              </button>
+            ) : null}
+            {unplaced > 0 ? (
+              <button type="button" aria-haspopup="dialog" onClick={() => setRoomOpen(true)} className={`${NOTE}`}>
+                <Icon name="alert" size={14} className="text-over" />
+                <span className="nums">{formatHours(unplaced)} not placed</span>
+            <span className="font-bold text-brand-700">Make room</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
           <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
             <Icon name="chevron-right" size={18} className="rotate-180" />
@@ -174,6 +200,27 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         buttonLabel={<span className="sr-only">Something came up</span>}
         className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 size-14 rounded-full! p-0! shadow-float lg:hidden"
       />
+
+      {/* Undo stays offered only while the plan is still exactly the one applied. */}
+      {beforeRoom && schedule === beforeRoom.after ? (
+        <Banner
+          tone="success"
+          title="Room made. Your plan is updated."
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                updateState((s) => ({ ...s, input: beforeRoom.input, schedule: beforeRoom.schedule }));
+                setBeforeRoom(null);
+                setNotice({ tone: 'info', text: 'Back to your previous plan.' });
+              }}
+            >
+              Undo
+            </Button>
+          }
+        />
+      ) : null}
 
       {notice ? (
         <div ref={noticeRef} tabIndex={-1} className="relative focus:outline-none">
@@ -238,27 +285,26 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         addedIds={addedIds}
         pinDisabled={!!pending}
         onTogglePin={togglePin}
-        note={
-          estimated ? (
-            <div className="flex min-h-11 items-center gap-2 rounded-control bg-paper-sunk py-0.5 pr-1 pl-3 text-sm text-ink-soft sm:gap-3">
-              <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
-              <p className="min-w-0 flex-1 truncate">
-                <span className="font-semibold text-ink">Shifts are estimates</span>
-                <span className="max-sm:hidden"> from your usual week.</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => sheet.current?.openKind('confirm_week_shifts')}
-                className="min-h-10 shrink-0 rounded-control px-2.5 text-sm font-semibold text-brand-700 hover:bg-paper"
-              >
-                Confirm<span className="max-sm:hidden"> roster</span>
-              </button>
-            </div>
-          ) : null
-        }
       />
 
-      <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
+      {roomOpen ? (
+        <MakeRoom
+          input={input}
+          schedule={schedule}
+          paused={!!pending}
+          onLocks={(next) => updateInput(() => next)}
+          onApply={(plan) => {
+            setBeforeRoom({ input, schedule, after: plan.schedule });
+            updateState((s) => ({ ...s, input: plan.input, schedule: plan.schedule }));
+            setRoomOpen(false);
+          }}
+          onClose={() => setRoomOpen(false)}
+        />
+      ) : null}
+
+      <div className="empty:hidden">
+        <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
+      </div>
     </div>
   );
 }

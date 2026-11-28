@@ -31,20 +31,30 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* Day overview chart, from the theme: deep indigo, indigo, Juggle yellow and grey (checked for
-     colour-blind separation). Work is always outlined, as yellow alone is too faint on white. */
-  --color-load-class: var(--color-brand-900);
-  --color-load-study: var(--color-brand-500);
-  --color-load-work: var(--color-highlight);
-  --color-load-work-edge: #a88400;
+  /* One colour per kind of time, the same on every screen: blue class, violet study, terracotta work,
+     green-teal applications, berry exams, slate events, grey personal. Boxes are filled with the soft
+     tint and edged with the full colour. The five main ones pass the colour-blind separation check;
+     every use also has a word or icon. */
+  --color-load-class: #2d5fbe;
+  --color-load-class-soft: #d5e2fb;
+  --color-load-class-ink: #16356f;
+  --color-load-study: #b39ae3;
+  --color-load-study-soft: #e9e0fa;
+  --color-load-study-ink: #432a7c;
+  --color-load-work: #d9805f;
+  --color-load-work-soft: #fbe0d3;
+  --color-load-work-ink: #7a3418;
+  --color-load-work-edge: #b4654a;
+  --color-load-apply: #35ad90;
+  --color-load-apply-soft: #d2efe7;
+  --color-load-apply-ink: #0f5446;
+  --color-load-exam: #a8475c;
+  --color-load-exam-soft: #f6d5dd;
+  --color-load-exam-ink: #7c2339;
+  --color-load-event: #64748b;
+  --color-load-event-soft: #e0e6ee;
+  --color-load-event-ink: #334155;
   --color-load-personal: var(--color-line-strong);
-  /* Applications and events: teal and plum, chosen to stay apart for colour-blind readers. */
-  --color-load-apply: #12a594;
-  --color-load-apply-soft: #d7f3ef;
-  --color-load-apply-ink: #0b5f55;
-  --color-load-event: #9d174d;
-  --color-load-event-soft: #fbe4ee;
-  --color-load-event-ink: #8a1546;
 
   /* Highlighter: the signature swipe and the logo */
   --color-highlight: #fde047;
@@ -81,6 +91,8 @@
   --color-due-next-ink: #2b2b2b;
   --color-due-soon: #fef6c3;
   --color-due-soon-ink: #2b2b2b;
+  /* Today's marker on Home's calendar: the Juggle yellow, kept even where Home calms other colours. */
+  --color-today: #fde047;
 
   /* Status: OK / Tight / Overloaded (always with icon + word) */
   --color-ok: #2f7d55;
@@ -259,6 +271,30 @@ html.lenis body {
 }
 
 /* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */
+/* Home keeps one focal point. Below it, status and course colours are quiet and red is the only alert;
+   the schedule keeps its one colour per kind of time, so a day still reads at a glance. */
+.calm {
+  --color-ok: var(--color-ink-muted);
+  --color-ok-bg: var(--color-paper-sunk);
+  --color-ok-line: var(--color-line-strong);
+  --color-tight: var(--color-ink-soft);
+  --color-tight-bg: var(--color-paper-sunk);
+  --color-tight-line: var(--color-line-strong);
+  --color-highlight: var(--color-brand-100);
+  --color-highlight-soft: var(--color-brand-50);
+  --color-due-now: var(--color-ink);
+  --color-course-sky: var(--color-paper-sunk);
+  --color-course-sky-fg: var(--color-ink-soft);
+  --color-course-coral: var(--color-paper-sunk);
+  --color-course-coral-fg: var(--color-ink-soft);
+  --color-course-lilac: var(--color-paper-sunk);
+  --color-course-lilac-fg: var(--color-ink-soft);
+  --color-course-teal: var(--color-paper-sunk);
+  --color-course-teal-fg: var(--color-ink-soft);
+  --color-course-rose: var(--color-paper-sunk);
+  --color-course-rose-fg: var(--color-ink-soft);
+}
+
 .on-brand :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-color: var(--color-highlight);
 }

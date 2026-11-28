@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { LoadingState } from './components/ui';
@@ -8,6 +8,7 @@ import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Settings } from './pages/Settings';
 import { Start } from './pages/Start';
+import { Today } from './pages/Today';
 import { Week } from './pages/Week';
 
 // Later screens load on demand, so the first screen stays fast on a phone.
@@ -20,6 +21,7 @@ const Grades = lazy(() => import('./pages/Grades').then((m) => ({ default: m.Gra
 const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
 const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
+const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
 const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
 const More = lazy(() => import('./pages/More').then((m) => ({ default: m.More })));
 const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })));
@@ -35,8 +37,9 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/start" element={<Start />} />
-                <Route path="/today" element={<Navigate to="/" replace />} />
+                <Route path="/today" element={<Today />} />
                 <Route path="/week" element={<Week />} />
+                <Route path="/radar" element={<Radar />} />
                 <Route path="/study" element={<Study />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/import" element={<ImportHub />} />

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { formatHours, formatPercent, formatWeekLabel } from '../../lib/format';
 import type { WeekLoad } from '../../types';
 import { LoadBar } from '../radar/LoadBar';
-import { EstBadge } from '../radar/WeekRow';
+import { EstBadge } from '../radar/EstBadge';
 import { plural } from '../radar/radarUtils';
 import { Button, Icon, StatusBadge } from '../ui';
 import { pairWeeks, type WeekPair } from './whatIfModel';
