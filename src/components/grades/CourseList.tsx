@@ -5,7 +5,7 @@ import { awaitingMarks } from './awaiting';
 import { pct, pctNeeded } from './gradeText';
 
 /** Where a course stands, in a few words. */
-export function courseLine(input: PlannerInput, course: Course): string {
+function courseLine(input: PlannerInput, course: Course): string {
   if (course.deliverables.length === 0) return 'No graded items';
   if (!hasGoal(input, course.id)) return 'No target';
   const numbers = gradeOutlook(course, input.grades, cutoffsFor(input, course.id)[course.targetBand]);
@@ -67,10 +67,10 @@ export function CourseList({
           >
             <span className="flex items-baseline justify-between gap-2">
               <span className="truncate text-sm font-extrabold text-ink">{c.code}</span>{' '}
-              <span className="nums font-display text-lg leading-tight font-extrabold text-ink">{average === null ? '–' : pct(average)}</span>
+              <span className={`nums font-display text-lg leading-tight ${average === null ? 'font-medium text-ink-muted' : 'font-extrabold text-ink'}`}>{average === null ? '–' : pct(average)}</span>
             </span>{' '}
             <span className="nums block truncate text-xs text-ink-soft">{courseLine(input, c)}</span>{' '}
-            <span className="nums block text-xs font-semibold text-brand-700">{toAdd > 0 ? `${toAdd} to add` : ' '}</span>
+            <span className="nums block text-xs font-semibold text-brand-700">{toAdd > 0 ? `${toAdd} to add` : '\u00a0'}</span>
           </button>
         );
       })}
