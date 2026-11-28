@@ -37,8 +37,9 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
         <h2 id="next-days-title" className="font-display text-lg font-extrabold tracking-[-0.02em] text-ink">
           Coming up
         </h2>
-        <p className="nums text-sm font-semibold text-ink-muted">{total} due in the next 7 days</p>
+        <p className="nums text-sm font-semibold text-ink-muted">{total === 0 ? 'Nothing in the next 7 days' : `${total} due in the next 7 days`}</p>
       </div>
+      {total > 0 ? (
       <ul className="grid grid-cols-7 gap-1 sm:gap-2">
         {days.map(({ date, due }) => {
           const exam = due.some((d) => d.exam);
@@ -67,7 +68,8 @@ export function NextDays({ input, schedule, today, now, tz }: { input: PlannerIn
           );
         })}
       </ul>
-      <div className="mt-4">
+      ) : null}
+      <div className={total > 0 ? 'mt-4' : ''}>
         <ComingUp items={ahead} tz={tz} onOpen={setOpenKey} title="Next deadlines" id="next-deadlines-title" />
       </div>
       {openDay ? (

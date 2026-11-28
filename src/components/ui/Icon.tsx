@@ -3,6 +3,7 @@ import type { ReactNode, SVGProps } from 'react';
 /** Names of the inline icons available to every screen. */
 export type IconName =
   | 'check'
+  | 'clock'
   | 'check-circle'
   | 'tight'
   | 'alert'
@@ -109,6 +110,7 @@ const PATHS: Record<IconName, ReactNode> = {
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
   sparkle: <path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   bolt: <path d="M13 3L5.5 13.5H12L11 21l7.5-10.5H12z" />,
   camera: <><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   upload: <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />,
