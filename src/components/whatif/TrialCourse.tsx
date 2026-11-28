@@ -21,6 +21,7 @@ export function TrialCourse({ input }: { input: PlannerInput }) {
   const [added, setAdded] = useState<Candidate[]>([]);
   const [draft, setDraft] = useState<Candidate>({ code: '', credits: 3, difficulty: 'normal' });
   const [step, setStep] = useState<Step>('code');
+  const [everyWeek, setEveryWeek] = useState(false);
   const trial = useMemo(() => (step === 'result' ? tryCourses(input, added) : null), [step, input, added]);
 
   function submitCode(e: FormEvent) {
@@ -66,6 +67,10 @@ export function TrialCourse({ input }: { input: PlannerInput }) {
   }
 
   const t = trial!;
+  // A new course touches every week, so start with the weeks that get worse in a way that matters.
+  const worse = new Set(t.after.filter((w, i) => w.status === 'red' || w.status !== t.before[i].status).map((w) => w.weekStart));
+  const shownBefore = everyWeek || worse.size === 0 ? t.before : t.before.filter((w) => worse.has(w.weekStart));
+  const shownAfter = everyWeek || worse.size === 0 ? t.after : t.after.filter((w) => worse.has(w.weekStart));
   const names = added.map((c) => c.code.trim().toUpperCase() || 'this course').join(' and ');
   const delta = t.overloadedAfter - t.overloadedBefore;
   return (
@@ -82,7 +87,13 @@ export function TrialCourse({ input }: { input: PlannerInput }) {
         <p className="mt-3 text-xs text-ink-muted">Estimated with a typical term: three assignments, a midterm and a final, and class on Tuesday and Thursday afternoons. Nothing is saved to your plan.</p>
       </QuestionCard>
       <section aria-label="Weeks before and after" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
-        <CompareRadar before={t.before} after={t.after} />
+        <p className="mb-3 text-sm text-ink-soft">{everyWeek || worse.size === 0 ? 'Every week of the term.' : `${worse.size} week${worse.size === 1 ? '' : 's'} that ${worse.size === 1 ? 'is' : 'are'} overloaded or get tighter.`}</p>
+        <CompareRadar before={shownBefore} after={shownAfter} />
+        {worse.size > 0 ? (
+          <Button variant="ghost" size="sm" className="mt-2 -ml-3.5" aria-expanded={everyWeek} onClick={() => setEveryWeek((v) => !v)}>
+            {everyWeek ? 'Show only the tighter weeks' : 'Show every week'}
+          </Button>
+        ) : null}
       </section>
     </div>
   );
