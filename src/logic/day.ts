@@ -4,10 +4,10 @@
 import type { ISODate, PlannerInput } from '../types/index.js';
 import { busyTimes, type Interval } from './busy.js';
 import { gapsIn, lengthOf } from './free.js';
-import { protectedIn } from './limits.js';
+import { extraWindowMs, protectedIn } from './limits.js';
 import { outingsIn, type Outing } from './outings.js';
 import { rulesOf, type DayRules } from './rules.js';
-import { changesIn } from './settings.js';
+import { changesIn, roomOf } from './settings.js';
 import { addDays, dayInWeek, instantAt, mondayOf, occursInWeek, weekNumberOf, zoneOf } from './time.js';
 
 export type LifeKind = 'travel' | 'rest' | 'getting_ready' | 'meal' | 'wind_down' | 'chores' | 'free';
@@ -59,7 +59,10 @@ function around(outing: Outing, tripMs: number, rules: DayRules): LifeBlock[] {
   ];
 }
 
-/** Each meal as close to the middle of its window as the day allows; none if the window is full. */
+/**
+ * Each meal inside its window, next to something already there when possible (so the day's open
+ * time stays in useful pieces), as near the middle of the window as that allows. None if it's full.
+ */
 function meals(day: Day, dayMs: number, taken: Interval[], rules: DayRules): LifeBlock[] {
   const out: LifeBlock[] = [];
   for (const meal of rules.meals) {
@@ -70,9 +73,13 @@ function meals(day: Day, dayMs: number, taken: Interval[], rules: DayRules): Lif
     const ideal = (window.startMs + window.endMs - length) / 2;
     const places = gapsIn(window, [...taken, ...out])
       .filter((g) => g.endMs - g.startMs >= length)
-      .map((g) => Math.min(Math.max(ideal, g.startMs), g.endMs - length))
-      .sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal) || a - b);
-    if (places.length > 0) out.push({ kind: 'meal', label: meal.name, startMs: places[0], endMs: places[0] + length });
+      .flatMap((g) => {
+        // Against either end of the gap; only an end that is a real edge, not the window's own.
+        const edges = [...(g.startMs > window.startMs ? [g.startMs] : []), ...(g.endMs < window.endMs ? [g.endMs - length] : [])];
+        return edges.length > 0 ? edges.map((at) => ({ at, loose: 0 })) : [{ at: Math.min(Math.max(ideal, g.startMs), g.endMs - length), loose: 1 }];
+      })
+      .sort((a, b) => a.loose - b.loose || Math.abs(a.at - ideal) - Math.abs(b.at - ideal) || a.at - b.at);
+    if (places.length > 0) out.push({ kind: 'meal', label: meal.name, startMs: places[0].at, endMs: places[0].at + length });
   }
   return out;
 }
@@ -80,12 +87,15 @@ function meals(day: Day, dayMs: number, taken: Interval[], rules: DayRules): Lif
 /**
  * Shares `totalMs` over the week in blocks, each time on the day with the most open time left, so
  * busy days get less. `late` takes the end of the day (free time); otherwise the start of a gap.
+ * Time in `keep` (the student's study hours) is used only when there is nowhere else.
  */
-function spread(days: Day[], taken: LifeBlock[], blockedBy: Interval[], totalMs: number, kind: 'chores' | 'free', maxBlock: number, late: boolean): void {
+function spread(days: Day[], taken: LifeBlock[], blockedBy: Interval[], totalMs: number, kind: 'chores' | 'free', maxBlock: number, late: boolean, keep: Interval[] = []): void {
   const label = kind === 'free' ? 'Free time' : 'Chores';
   let left = Math.round(totalMs / STEP) * STEP;
   while (left >= STEP) {
-    const open = days.map((day) => ({ day, gaps: gapsIn(day.awake, [...blockedBy, ...taken]).filter((g) => g.endMs - g.startMs >= Math.min(MIN_BLOCK, left)) }));
+    const fitting = (day: Day, more: Interval[]) => gapsIn(day.awake, [...blockedBy, ...taken, ...more]).filter((g) => g.endMs - g.startMs >= Math.min(MIN_BLOCK, left));
+    const outside = days.map((day) => ({ day, gaps: fitting(day, keep) }));
+    const open = outside.some((o) => o.gaps.length > 0) ? outside : days.map((day) => ({ day, gaps: fitting(day, []) }));
     const already = (day: Day) => lengthOf(taken.filter((b) => b.kind === kind && b.startMs >= day.awake.startMs && b.startMs < day.awake.endMs));
     const best = open.filter((o) => o.gaps.length > 0).sort((a, b) => lengthOf(b.gaps) - already(b.day) - (lengthOf(a.gaps) - already(a.day)) || a.day.date.localeCompare(b.day.date))[0];
     if (!best) return;
@@ -98,9 +108,33 @@ function spread(days: Day[], taken: LifeBlock[], blockedBy: Interval[], totalMs:
   }
 }
 
+/**
+ * Weeks already worked out. A week depends only on the plan data and that week's applied changes,
+ * so trying many sets of changes doesn't work the other weeks out again. A planner input is never
+ * changed in place; remembering changes nothing but the time it takes.
+ */
+const known = new Map<string, LifeBlock[]>();
+const described = new WeakMap<PlannerInput, string>();
+
+function describe(input: PlannerInput): string {
+  let text = described.get(input);
+  if (text === undefined) described.set(input, (text = JSON.stringify({ ...input, room: { ...roomOf(input), changes: undefined } })));
+  return text;
+}
+
 /** Everything in one week's life besides commitments, sleep and study, in time order. */
 export function lifeBlocks(input: PlannerInput, week: ISODate): LifeBlock[] {
   const monday = mondayOf(week);
+  const key = `${monday}|${JSON.stringify(changesIn(input, monday))}|${describe(input)}`;
+  let blocks = known.get(key);
+  if (!blocks) {
+    if (known.size > 2000) known.clear();
+    known.set(key, (blocks = buildWeek(input, monday)));
+  }
+  return blocks;
+}
+
+function buildWeek(input: PlannerInput, monday: ISODate): LifeBlock[] {
   const rules = rulesOf(input);
   const days = daysOf(input, monday);
   const fixed = busyTimes(input, monday, addDays(monday, 6));
@@ -119,7 +153,14 @@ export function lifeBlocks(input: PlannerInput, week: ISODate): LifeBlock[] {
   const share = changesIn(input, monday).reduce((least, c) => (c.type === 'less_free' ? Math.min(least, c.share) : least), 1);
   spread(days, blocks, fixed, input.profile.socialReserveH * 60 * MIN * share, 'free', MAX_FREE_BLOCK, true);
   const chores = Math.max(0, living - mealMs - rules.wakeUpMin * MIN) * 7;
-  spread(days, blocks, fixed, chores, 'chores', MAX_CHORE_BLOCK, false);
+  const zone = zoneOf(input);
+  const { preferredStudyStart: from, preferredStudyEnd: to } = input.profile;
+  // Chores keep clear of the study hours, including any extra the student asked for that week.
+  const studyHours = days.map(({ date }) => ({
+    startMs: instantAt(date, from, zone) - extraWindowMs(input, date),
+    endMs: instantAt(to > from ? date : addDays(date, 1), to > from ? to : '00:00', zone) + extraWindowMs(input, date),
+  }));
+  spread(days, blocks, fixed, chores, 'chores', MAX_CHORE_BLOCK, false, studyHours);
   return blocks.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
 }
 
