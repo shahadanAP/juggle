@@ -2,6 +2,7 @@ import { courseWork, HORIZON_WEEKS, type CourseWork } from '../../logic/courseLo
 import { formatHours } from '../../lib/format';
 import type { PlannerInput, ScheduleResult } from '../../types';
 import { ButtonLink, Icon } from '../ui';
+import { MarksInsight } from './MarksInsight';
 import { shortDay } from '../radar/chartText';
 
 const due = (n: CourseWork['next']) => (n ? `${n.title}, ${shortDay(n.date, 'ccc LLL d')}` : null);
@@ -85,6 +86,7 @@ export function CourseWorkload({ input, schedule, now }: { input: PlannerInput; 
           <p className="mt-1 font-display text-xl font-extrabold text-ink">Nothing is piling up right now</p>
         )}
       </div>
+      <MarksInsight input={input} schedule={schedule} now={now} />
       <ol aria-label="Courses, most work first" className="space-y-3">
         {rows.map((r, i) => (
           <Card key={r.course.id} row={r} rank={i + 1} most={most} />
