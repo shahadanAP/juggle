@@ -1,7 +1,7 @@
 // Everything worth knowing about one deadline, worked out from the plan.
-import { gradeMessage } from '../grades/gradeText';
-import { gradeStatus } from '../../lib/engine';
+import { courseStatus, gradeMessage } from '../grades/gradeText';
 import { hoursBetween } from '../../lib/format';
+import { cutoffsFor } from '../../logic/gradePlan';
 import type { ApplicationTask, Course, DeliverableType, PlanBlock, PlannerInput, ScheduleResult } from '../../types';
 import type { IconName } from '../ui';
 import type { Category } from '../week/category';
@@ -39,13 +39,10 @@ export interface DueDetail {
   exam: boolean;
 }
 
-/** What the marks so far mean for the course target, if grade advice is available in this build. */
-export function gradeNote(course: Course, input: PlannerInput): { title: string; detail?: string } | undefined {
-  try {
-    return gradeMessage(course, gradeStatus(course, input.grades), input.grades);
-  } catch {
-    return undefined;
-  }
+/** What the marks so far mean for the course target, using the student's own cut-offs. */
+export function gradeNote(course: Course, input: PlannerInput): { title: string; detail?: string } {
+  const cutoffs = cutoffsFor(input, course.id);
+  return gradeMessage(course, courseStatus(course, input.grades, cutoffs[course.targetBand]), input.grades, cutoffs);
 }
 
 const bare = (taskId: string) => taskId.replace(/^(carry:)+/, '').split('#')[0];

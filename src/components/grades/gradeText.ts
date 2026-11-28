@@ -1,8 +1,8 @@
 /**
- * Wording and input helpers for the grade tracker. The maths is `gradeStatus` (src/playbooks);
- * this only turns its numbers into calm sentences. It never predicts a grade.
+ * Wording and input helpers for the grade tracker. The maths is `gradeOutlook` (src/logic); this
+ * only turns its numbers into calm sentences. It never predicts a grade.
  */
-import { gradeStatus } from '../../lib/engine';
+import { DEFAULT_CUTOFFS, gradeOutlook, type Cutoffs } from '../../logic/gradePlan';
 import type { Course, GradeEntry, GradeStatus } from '../../types';
 
 const LOWER_BANDS: Record<Course['targetBand'], Course['targetBand'][]> = { A: ['B', 'C'], B: ['C'], C: [] };
@@ -36,6 +36,18 @@ export function withMark(grades: GradeEntry[], deliverableId: string, value: num
     : [...grades, { deliverableId, scorePct: value }];
 }
 
+/** Where a course stands against the student's cut-off, in the shared shape. */
+export function courseStatus(course: Course, grades: GradeEntry[], target: number): GradeStatus {
+  const o = gradeOutlook(course, grades, target);
+  return {
+    courseId: course.id,
+    currentPct: o.currentPct,
+    weightDonePct: o.gradedWeight,
+    neededOnRemainingPct: o.neededPct,
+    onTrack: o.currentPct === null || o.currentPct >= target - 1e-9,
+  };
+}
+
 export interface GradeMessage {
   kind: 'none' | 'needed' | 'reached' | 'unreachable' | 'complete' | 'empty';
   /** A short line, no trailing period. */
@@ -46,19 +58,15 @@ export interface GradeMessage {
 }
 
 /** The highest lower band that needs at most 100% on the rest, or null. */
-function reachableBand(course: Course, grades: GradeEntry[]): { band: Course['targetBand']; needed: number } | null {
+function reachableBand(course: Course, grades: GradeEntry[], cutoffs: Cutoffs): { band: Course['targetBand']; needed: number } | null {
   for (const band of LOWER_BANDS[course.targetBand]) {
-    try {
-      const needed = gradeStatus({ ...course, targetBand: band }, grades).neededOnRemainingPct;
-      if (needed !== null && needed <= 100) return { band, needed };
-    } catch {
-      return null;
-    }
+    const needed = gradeOutlook(course, grades, cutoffs[band]).neededPct;
+    if (needed !== null && needed <= 100) return { band, needed };
   }
   return null;
 }
 
-export function gradeMessage(course: Course, status: GradeStatus, grades: GradeEntry[]): GradeMessage {
+export function gradeMessage(course: Course, status: GradeStatus, grades: GradeEntry[], cutoffs: Cutoffs = DEFAULT_CUTOFFS): GradeMessage {
   const band = `${course.targetBand} target`;
   const needed = status.neededOnRemainingPct;
   if (course.deliverables.every((d) => d.weightPct <= 0)) {
@@ -85,12 +93,12 @@ export function gradeMessage(course: Course, status: GradeStatus, grades: GradeE
     return { kind: 'reached', title: `The marks you have already reach your ${band}`, detail: 'Nothing more is needed from the rest for it.' };
   }
   if (needed > 100) {
-    const option = reachableBand(course, grades);
+    const option = reachableBand(course, grades, cutoffs);
     return {
       kind: 'unreachable',
       title: `Your ${band} isn't reachable with what's left`,
       detail: option
-        ? `One option is a ${option.band} target: you'd need ${pctNeeded(Math.max(0, option.needed))} on the rest. You can change the target below.`
+        ? `One option is a ${option.band} target: you'd need ${pctNeeded(Math.max(0, option.needed))} on the rest. You can change your target in Grades.`
         : 'Your instructor or an academic advisor can talk through your options with you.',
     };
   }
