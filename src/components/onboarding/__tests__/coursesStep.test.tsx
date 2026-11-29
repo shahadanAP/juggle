@@ -439,3 +439,31 @@ describe('Set up from D2L', () => {
     expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
   });
 });
+
+describe('First, connect D2L', () => {
+  it('shows once for a signed-in student starting fresh, with the download, and can be skipped', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'user-new' };
+    const first = renderStart();
+    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download Juggle for D2L' })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
+    expect(screen.getByLabelText('Connect Juggle to D2L (1 min)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith('get_started_done', { connected: false });
+    first.unmount();
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+  });
+
+  it('is skipped for anonymous setup and for a setup already under way', () => {
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    cleanup();
+    app.mode = 'signedIn';
+    app.user = { id: 'user-2' };
+    seedDraft({}); // a setup on step 2
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+  });
+});

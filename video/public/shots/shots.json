@@ -1,0 +1,101 @@
+{
+ "email": "juggle.video.1795923857@example.com",
+ "boxes": {
+  "signup.create": {
+   "x": 753,
+   "y": 477,
+   "width": 350,
+   "height": 44
+  },
+  "getstarted.download": {
+   "x": 727,
+   "y": 266,
+   "width": 376,
+   "height": 44
+  },
+  "getstarted.status": {
+   "x": 727,
+   "y": 374,
+   "width": 376,
+   "height": 152
+  },
+  "getstarted.setup": {
+   "x": 727,
+   "y": 560,
+   "width": 207,
+   "height": 44
+  },
+  "term.card": {
+   "x": 152,
+   "y": 319,
+   "width": 976,
+   "height": 25
+  },
+  "d2l_panel.read": {
+   "x": 339,
+   "y": 356,
+   "width": 171,
+   "height": 44
+  },
+  "lessons_pick.read": {
+   "x": 321,
+   "y": 638,
+   "width": 160,
+   "height": 44
+  },
+  "lessons_pick.first": {
+   "x": 321,
+   "y": 316,
+   "width": 894,
+   "height": 159
+  },
+  "home_row.review": {
+   "x": 1144,
+   "y": 346,
+   "width": 79,
+   "height": 44
+  },
+  "home_row.row": {
+   "x": 343,
+   "y": 358,
+   "width": 789,
+   "height": 20
+  },
+  "home_open.markall": {
+   "x": 348,
+   "y": 504,
+   "width": 151,
+   "height": 44
+  },
+  "home_done.banner": {
+   "x": 348,
+   "y": 374,
+   "width": 756,
+   "height": 23
+  },
+  "checkin_prompt.start": {
+   "x": 1137,
+   "y": 441,
+   "width": 88,
+   "height": 44
+  },
+  "checkin_classes.missed": {
+   "x": 684,
+   "y": 571,
+   "width": 167,
+   "height": 68
+  },
+  "checkin_classes.next": {
+   "x": 971,
+   "y": 768,
+   "width": 60,
+   "height": 44
+  },
+  "checkin_end.save": {
+   "x": 685,
+   "y": 314,
+   "width": 167,
+   "height": 44
+  }
+ }
+}

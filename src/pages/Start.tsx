@@ -1,7 +1,12 @@
+import { useState } from 'react';
 import { LogoMark } from '../components/brand/Logo';
+import { GetStarted } from '../components/onboarding/GetStarted';
+import { loadDraft } from '../components/onboarding/model';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
 import { ErrorState, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
+import { readLocal, writeLocal } from '../lib/localData';
+import { track } from '../lib/store';
 
 /** A slim welcome, so the question being asked is on screen. */
 function WelcomeHeader() {
@@ -16,9 +21,21 @@ function WelcomeHeader() {
   );
 }
 
-/** Onboarding `/start` (Task 2): goals → courses → work → life → recruiting → Build my plan. */
+const INTRO_KEY = 'start:getStartedDone';
+
+/**
+ * Onboarding `/start`: for a signed-in student's first visit, "First, connect D2L" (video, download,
+ * live status); then goals → courses → work → life → recruiting → Build my plan.
+ */
 export function Start() {
-  const { ready, stateLoading, loadError, reloadState } = useApp();
+  const { ready, stateLoading, loadError, reloadState, mode, user } = useApp();
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  // Read each render: the account can arrive after the first one.
+  const [dismissed, setDismissed] = useState(false);
+  // Only for a fresh setup: a student coming back to a setup in progress goes straight on.
+  const draft = loadDraft();
+  const started = !!draft && (draft.step > 0 || draft.courses.length > 0);
+  const showIntro = mode === 'signedIn' && !!scope && !dismissed && !started && !readLocal<boolean>(scope, INTRO_KEY, false);
 
   return (
     <div>
@@ -27,6 +44,14 @@ export function Start() {
         <LoadingState label="Getting setup ready…" rows={3} />
       ) : loadError ? (
         <ErrorState title="Your saved plan didn't load" message={loadError} onRetry={() => void reloadState()} />
+      ) : showIntro ? (
+        <GetStarted
+          onDone={(connected) => {
+            writeLocal(scope, INTRO_KEY, true);
+            setDismissed(true);
+            void track('get_started_done', { connected });
+          }}
+        />
       ) : (
         <OnboardingWizard />
       )}

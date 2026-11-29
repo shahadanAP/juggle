@@ -11,6 +11,7 @@ import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
 import { DueSummary } from './DueSummary';
+import { WeeklyTutorialRow } from '../tutorials/WeeklyTutorialRow';
 import { D2lTrackRow } from './D2lTrackRow';
 import { FollowUpRow } from './FollowUpCard';
 import { NextDays } from './NextDays';
@@ -161,6 +162,8 @@ function TodayView({ state }: { state: UserState }) {
         {followUps.length > 0 ? <FollowUpRow asks={followUps} onAnswer={answerFollowUp} onDismiss={settleFollowUp} /> : null}
 
         <D2lTrackRow state={state} now={Date.parse(now)} />
+
+        <WeeklyTutorialRow />
 
         {canCheckIn ? (
           <CheckInPrompt
