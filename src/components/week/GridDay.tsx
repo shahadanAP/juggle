@@ -16,6 +16,9 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
    * is over right now, which may be a different day than the block started on. */
   onMoveBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => { ok: boolean; reason?: string };
   onDropBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => void;
+  /** Dropped on the delete zone: remove the block entirely. Only offered alongside onMoveBlock. */
+  onDeleteBlock?: (blockId: string) => void;
+  onDragStateChange?: (state: { dragging: boolean; armed: boolean }) => void;
   date: ISODate;
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
@@ -99,9 +102,11 @@ export function GridDay(props: GridDayProps) {
                     ? {
                         check: (deltaMinutes, dropDate) => props.onMoveBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
                         onDrop: (deltaMinutes, dropDate) => props.onDropBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
+                        onDelete: props.onDeleteBlock ? () => props.onDeleteBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '') : undefined,
                       }
                     : undefined
                 }
+                onDragStateChange={props.onDragStateChange}
                 onOpen={(item) => {
                   const sitting = isSitting(item) ? props.sittings.find((x) => x.id === item.id) : undefined;
                   const detail = sitting && due.find((d) => d.due.key === sitting.dueKey);

@@ -184,6 +184,21 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     });
   }
 
+  function onDeleteBlock(blockId: string) {
+    const before = schedule.blocks.find((b) => b.id === blockId);
+    if (!before) return;
+    setSchedule({ ...schedule, blocks: schedule.blocks.filter((b) => b.id !== blockId) });
+    void track('block_moved', { kind: before.kind });
+    setNotice({
+      tone: 'info',
+      text: `Removed ${before.title}.`,
+      undo: () => {
+        setSchedule({ ...schedule, blocks: [...schedule.blocks.filter((b) => b.id !== blockId), before] });
+        setNotice({ tone: 'info', text: 'Brought back.' });
+      },
+    });
+  }
+
   function addDraft(title: string, minutes: number) {
     setDrafts((ds) => [...ds, { id: crypto.randomUUID(), title, minutes }]);
   }
@@ -442,6 +457,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             onTogglePin={togglePin}
             editing={editing}
             onMoveBlock={pending ? undefined : onMoveBlock}
+            onDeleteBlock={pending ? undefined : onDeleteBlock}
           />
         </div>
         {editing && !pending ? (

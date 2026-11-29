@@ -11,6 +11,7 @@ import { dueOn } from '../today/todayModel';
 import { useNow } from '../today/useNow';
 import { categoryOf, type Category } from './category';
 import { DayPicker } from './DayPicker';
+import { DeleteZone } from './DeleteZone';
 import { examSittingsOn } from './exams';
 import { GridDay } from './GridDay';
 import { hourOn, hourRange } from './gridModel';
@@ -34,6 +35,8 @@ export interface WeekTimetableProps {
   editing: boolean;
   /** Drag-to-reschedule on desktop, same-day only: moving a block always pins it afterwards. */
   onMoveBlock?: (blockId: string, newStart: ISODateTime, newEnd: ISODateTime) => void;
+  /** Dropped on the delete zone: remove the block from the plan entirely. */
+  onDeleteBlock?: (blockId: string) => void;
 }
 
 const SWIPE_PX = 48;
@@ -46,13 +49,15 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock }: WeekTimetableProps) {
   const now = useNow();
   const wide = useWide();
   const [only, setOnly] = useState<Category | null>(null);
   const [showLife, setShowLife] = useState(true);
   const [picked, setPicked] = useState<ISODate | null>(null);
   const [focus, setFocus] = useState<ISODate | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [openDue, setOpenDue] = useState<DueDetail | null>(null);
   const [choosing, setChoosing] = useState<DueDetail[] | null>(null);
@@ -113,6 +118,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         if (target) onMoveBlock!(blockId, target.start, target.end);
       }
     : undefined;
+  const onDeleteDrop = canDrag && onDeleteBlock ? (blockId: string) => onDeleteBlock(blockId) : undefined;
 
   return (
     <div className="space-y-2">
@@ -169,12 +175,18 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             onTogglePin={onTogglePin}
             onMoveBlock={onCheckMove}
             onDropBlock={onDropMove}
+            onDeleteBlock={onDeleteDrop}
+            onDragStateChange={({ dragging: d, armed }) => {
+              setDragging(d);
+              setDeleteArmed(armed);
+            }}
             onOpenItem={(item) => setOpenItem(item.id)}
             onOpenDue={setOpenDue}
             onOpenManyDue={setChoosing}
           />
         ))}
       </div>
+      {onDeleteBlock ? <DeleteZone active={dragging} armed={deleteArmed} /> : null}
       {open ? <ItemSheet item={open} tz={tz} courses={input.courses} pinDisabled={pinDisabled} onTogglePin={onTogglePin} onClose={() => setOpenItem(null)} /> : null}
       {openDue ? <DueSheet detail={openDue} input={input} now={now} tz={tz} onClose={() => setOpenDue(null)} /> : null}
       {choosing ? (

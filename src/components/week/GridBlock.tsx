@@ -41,7 +41,14 @@ export interface GridBlockProps {
      * right now; returns whether that drop is valid. */
     check: (deltaMinutes: number, date: ISODate) => { ok: boolean; reason?: string };
     onDrop: (deltaMinutes: number, date: ISODate) => void;
+    /** Dropped on the delete zone instead of a day: removes the block. Omitted entirely disables
+     * drag-out-to-delete for this block (none today — every draggable block can be deleted this way). */
+    onDelete?: () => void;
   };
+  /** Whether any block anywhere is mid-drag right now, and whether it's currently poised over the
+   * delete zone, so the (single, shared) delete zone can show and react without every idle block
+   * rendering its own copy. */
+  onDragStateChange?: (state: { dragging: boolean; armed: boolean }) => void;
 }
 
 /** Protected time: a faint hatch, so it stays quiet next to real work. */
@@ -72,7 +79,7 @@ function stackOrder(item: WeekItem, tz: string): number {
 /** Snap drag offsets to this many minutes, so a drop always lands on a clean time. */
 const SNAP_MIN = 15;
 
-export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag }: GridBlockProps) {
+export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag, onDragStateChange }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
   const [dragState, setDragState] = useState<{
     deltaMinutes: number;
@@ -82,6 +89,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     x: number;
     y: number;
     shadow?: { left: number; width: number; top: number; height: number };
+    deleting: boolean;
   } | null>(null);
   // True only while a real drag (not a plain click) is in progress or just finished: the click
   // handlers below check this so a small drag-then-release never also opens the details sheet.
@@ -135,25 +143,45 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     return { left: rect.left, width: rect.width, top: rect.top + top * hourPx + deltaPx, height: px };
   }
 
+  /** True once the pointer is over the delete zone itself — read fresh from its own rect each
+   * frame, the same way dayAtX reads a day column's rect, no shared state needed. */
+  function overDeleteZone(x: number, y: number): boolean {
+    const zone = document.querySelector<HTMLElement>('[data-delete-zone]');
+    if (!zone) return false;
+    const rect = zone.getBoundingClientRect();
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  }
+
   function onPan(event: unknown, info: PanInfo) {
     if (!draggable) return;
     dragHappened.current = true;
-    const rawMinutes = (info.offset.y / hourPx) * 60;
-    const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
-    const date = dayUnderPointer(event);
-    const check = draggable.check(deltaMinutes, date);
     // The native event's clientX/Y is always viewport-relative; info.point can be page-relative
     // (includes scroll), which would float the fixed-position tooltip away from the real cursor.
     const native = (event as { clientX?: number; clientY?: number } | undefined) ?? {};
     const x = typeof native.clientX === 'number' ? native.clientX : info.point.x;
     const y = typeof native.clientY === 'number' ? native.clientY : info.point.y;
-    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason, x, y, shadow: shadowRect(date, deltaMinutes) });
+    if (draggable.onDelete && overDeleteZone(x, y)) {
+      onDragStateChange?.({ dragging: true, armed: true });
+      setDragState({ deltaMinutes: 0, date: DateTime.fromISO(first.start, { zone: tz }).toISODate() as ISODate, ok: false, x, y, deleting: true });
+      return;
+    }
+    onDragStateChange?.({ dragging: true, armed: false });
+    const rawMinutes = (info.offset.y / hourPx) * 60;
+    const deltaMinutes = Math.round(rawMinutes / SNAP_MIN) * SNAP_MIN;
+    const date = dayUnderPointer(event);
+    const check = draggable.check(deltaMinutes, date);
+    setDragState({ deltaMinutes, date, ok: check.ok, reason: check.reason, x, y, shadow: shadowRect(date, deltaMinutes), deleting: false });
   }
 
   function onPanEnd() {
+    onDragStateChange?.({ dragging: false, armed: false });
     if (!draggable || !dragState) return setDragState(null);
-    const movedDay = dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate();
-    if (dragState.ok && (dragState.deltaMinutes !== 0 || movedDay)) draggable.onDrop(dragState.deltaMinutes, dragState.date);
+    if (dragState.deleting) {
+      draggable.onDelete?.();
+    } else {
+      const movedDay = dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate();
+      if (dragState.ok && (dragState.deltaMinutes !== 0 || movedDay)) draggable.onDrop(dragState.deltaMinutes, dragState.date);
+    }
     setDragState(null);
     // The click handlers check this on the very next tick; clear it after so a later plain click works.
     setTimeout(() => { dragHappened.current = false; }, 0);
@@ -169,7 +197,8 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       dragSnapToOrigin
       dragTransition={{ bounceStiffness: 420, bounceDamping: 28 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
-      whileDrag={{ scale: 1.045, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } }}
+      animate={dragState?.deleting ? { scale: 0.88, opacity: 0.6 } : { scale: 1, opacity: 1 }}
+      whileDrag={!dragState?.deleting ? { scale: 1.045, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } } : undefined}
       onDrag={onPan}
       onDragEnd={onPanEnd}
       onMouseEnter={() => setPeeking(true)}
@@ -240,7 +269,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
         })}
       </div>
       {peeking && peek && !dragState ? <BlockPeek run={run} tz={tz} movedFrom={moved} side={peek} up={top + height / 2 > hours * 0.65} /> : null}
-      {dragState ? (
+      {dragState && !dragState.deleting ? (
         <DropGhost
           x={dragState.x}
           y={dragState.y}
