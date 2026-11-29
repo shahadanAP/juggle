@@ -1,6 +1,7 @@
 // The Juggle engine: pure, deterministic TypeScript (no clock, network or randomness).
 // Owner: Abdul (src/logic/). Contract: docs/tasks/abdul.md.
 export { weeklyCapacity } from './capacity.js';
+export { classesOn, classKey, missedClasses, type ClassOccurrence, type MissedClass } from './classes.js';
 export { computeWeeklyLoad } from './load.js';
 export { buildSchedule } from './full.js';
 export { suggestFixes } from './fixes.js';

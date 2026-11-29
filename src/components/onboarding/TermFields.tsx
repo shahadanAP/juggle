@@ -4,6 +4,7 @@ import { ChoiceCard } from '../flow/ChoiceCard';
 import { Button, Card, Icon } from '../ui';
 import { CellInput, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
+import { officialTerm } from '../../lib/academicCalendar';
 import { knownTermLabel, suggestedTerm } from './model';
 import type { StepProps } from './types';
 
@@ -18,6 +19,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
   const setTerm = (patch: Partial<typeof term>) => update((d) => ({ ...d, term: { ...d.term, ...patch } }));
   const [changing, setChanging] = useState(false);
   const usual = knownTermLabel(term);
+  const official = officialTerm({ ...term, breakWeeks: term.breakWeeks.filter(Boolean) });
   const wrong = !!start.error || !!end.error || issues.some((i) => i.field === 'breakWeeks' || i.field.startsWith('breakWeeks['));
 
   // The coming term's usual dates are filled in: one card to accept, and the dates only if they're wrong.
@@ -31,7 +33,17 @@ export function TermFields({ draft, update, issues }: StepProps) {
         <ChoiceCard
           icon="calendar"
           title={`${day(term.start)} to ${day(term.end)}`}
-          description={term.breakWeeks.length > 0 ? `No classes the week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}.` : 'No break weeks.'}
+          description={
+            <>
+              {term.breakWeeks.length > 0 ? `Term break the week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}.` : 'No break weeks.'}
+              {official ? (
+                <span className="mt-1 block">
+                  No classes on {official.closures.map((c) => `${c.label} (${day(c.date)})`).join(', ')}, or after {day(official.lastClass)}: final exams run{' '}
+                  {day(official.exams.start)} to {day(official.exams.end)}. From the UCalgary registrar.
+                </span>
+              ) : null}
+            </>
+          }
           badge={usual ?? undefined}
           selected
           onClick={() => {}}

@@ -12,7 +12,8 @@ import type {
   PaceKey,
   PlannerInput,
 } from '../types/index.js';
-import { addDays, daysBetween, isBreakWeek, localDateOf, termWeeks, zoneOf } from './time.js';
+import { missedClasses } from './classes.js';
+import { addDays, daysBetween, isBreakWeek, localDateOf, mondayOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
 const TARGET: Record<Course['targetBand'], number> = { A: 1.2, B: 1.0, C: 0.8 };
@@ -170,6 +171,32 @@ function upkeepItems(input: PlannerInput): WorkItem[] {
   );
 }
 
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * Catch-up for each class the student said they missed: about the class's length, spread from the
+ * day after it to the course's next class (at least 3 days). Named after that week's lecture when
+ * Juggle has it. The id starts `upkeep:<courseId>:` so it counts as that course's weekly work.
+ */
+function catchUpItems(input: PlannerInput): WorkItem[] {
+  return missedClasses(input).map((m): WorkItem => {
+    const lesson = (input.lessons ?? []).find((l) => l.courseId === m.course.id && l.week === mondayOf(m.date));
+    const day = WEEKDAY_NAMES[daysBetween(mondayOf(m.date), m.date)] ?? '';
+    const hours = Math.round(m.hours * paceFor(input, 'upkeep') * 4) / 4;
+    const lead = Math.max(1, daysBetween(m.date, m.dueDate));
+    return {
+      taskId: `upkeep:${m.course.id}:catchup-${m.date}-${m.slot.start.replace(':', '')}`,
+      kind: 'upkeep',
+      label: `${m.course.code} catch-up: ${lesson ? lesson.title : `${day} class`}`,
+      hours,
+      dueDate: m.dueDate,
+      dueAt: null,
+      leadDays: lead,
+      days: rampDays(m.dueDate, lead, hours).map((d) => ({ ...d, date: inTerm(input, d.date) })),
+    };
+  });
+}
+
 /**
  * "ATB Financial application", or for a goal placeholder (company "TBD" until the student names one)
  * "Internship application 3 of 10", so study blocks never read "TBD application".
@@ -236,5 +263,5 @@ function bufferItems(input: PlannerInput): WorkItem[] {
 
 /** Every piece of work in the semester. Hours carried over from check-ins arrive with Task 5. */
 export function buildWorkItems(input: PlannerInput): WorkItem[] {
-  return [...prepItems(input), ...upkeepItems(input), ...applicationItems(input), ...bufferItems(input)];
+  return [...prepItems(input), ...upkeepItems(input), ...catchUpItems(input), ...applicationItems(input), ...bufferItems(input)];
 }

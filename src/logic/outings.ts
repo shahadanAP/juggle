@@ -2,9 +2,10 @@
 // one outing; the weekly travel time the student gave is shared out over the trips that really happen.
 import type { ISODate, PlannerInput } from '../types/index.js';
 import type { Interval } from './busy.js';
+import { classesInWeek } from './classes.js';
 import { examSittings } from './exams.js';
 import type { DayRules } from './rules.js';
-import { addDays, dayInWeek, instantAt, instantMs, isBreakWeek, localDateOf, mondayOf, occursInWeek, toIso, weekBounds, weekNumberOf, zoneOf } from './time.js';
+import { addDays, dayInWeek, instantAt, instantMs, localDateOf, mondayOf, occursInWeek, toIso, weekBounds, weekNumberOf, zoneOf } from './time.js';
 
 export type Place = 'campus' | 'work' | 'away';
 
@@ -31,8 +32,8 @@ export function visitsIn(input: PlannerInput, week: ISODate): Visit[] {
     const endDate = s.end < s.start ? addDays(date, 1) : date;
     return { place, startMs: instantAt(date, s.start, zone), endMs: instantAt(endDate, s.end, zone) };
   };
-  const inTerm = week >= mondayOf(input.semesterStart) && week <= mondayOf(input.semesterEnd);
-  const classes = inTerm && !isBreakWeek(input, week) ? input.courses.flatMap((c) => c.classMeetings) : [];
+  // Classes that actually happen this week: none in breaks, on no-class days or when cancelled.
+  const classes = classesInWeek(input, week).map((o) => o.slot);
   const thisWeek = (iso: string) => mondayOf(localDateOf(iso, zone)) === week;
   const listed = input.shifts.filter((s) => thisWeek(s.start));
   const usual = listed.some((s) => s.confirmed) ? [] : input.shiftPatterns;

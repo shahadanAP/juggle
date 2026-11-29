@@ -314,7 +314,7 @@ describe('Start (onboarding)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check what Juggle read' })).toBeInTheDocument();
     expect(extractSyllabus).toHaveBeenCalledWith(
-      expect.objectContaining({ text: expect.stringContaining('FNCE 341'), termHint: expect.stringMatching(/^Fall 2026, starts 2026-09-07/) }),
+      expect.objectContaining({ text: expect.stringContaining('FNCE 341'), termHint: expect.stringMatching(/^Fall 2026, starts 2026-08-31/) }),
       expect.anything(),
     );
     expect(track).toHaveBeenCalledWith('syllabus_extracted', { ok: true, source: 'text' });
@@ -403,7 +403,8 @@ describe('Start (onboarding)', () => {
     expect(await screen.findByText('Crunch Radar home')).toBeInTheDocument();
     expect(app.createPlan).toHaveBeenCalledTimes(1);
     const [input, schedule] = app.createPlan.mock.calls[0] as [PlannerInput, unknown];
-    expect(input.semesterStart).toBe('2026-09-07');
+    expect(input.semesterStart).toBe('2026-08-31');
+    expect(input.noClassDays?.map((d) => d.label)).toContain('Thanksgiving Day');
     expect(input.courses).toHaveLength(1);
     expect(input.goals[0]).toMatchObject({ priority: 1, target: '5 applications' });
     expect(input.applications).toHaveLength(5); // placeholders from applyPlaybooks

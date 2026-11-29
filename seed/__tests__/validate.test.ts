@@ -143,6 +143,7 @@ const plannerInputSchema = z.strictObject({
   checkins: z.array(z.strictObject({
     date: isoDate,
     results: z.record(z.string(), z.enum(['done', 'partly', 'not_done'])),
+    classes: z.record(z.string(), z.enum(['went', 'missed', 'cancelled'])).optional(),
   })),
   weeklyReviews: z.array(z.strictObject({
     weekStart: isoDate,
@@ -172,6 +173,7 @@ const plannerInputSchema = z.strictObject({
       }),
     )
     .optional(),
+  noClassDays: z.array(z.strictObject({ date: isoDate, label: z.string().min(1) })).optional(),
 });
 
 // Compile-time proof that the schema and the shared type are the same shape, in both directions.

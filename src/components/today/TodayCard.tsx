@@ -162,7 +162,13 @@ function TodayView({ state }: { state: UserState }) {
 
         <D2lTrackRow state={state} now={Date.parse(now)} />
 
-        {canCheckIn ? <CheckInPrompt titles={ready.map((b) => b.title)} again={checkedIn} onStart={() => openForm()} /> : null}
+        {canCheckIn ? (
+          <CheckInPrompt
+            titles={ready.length > 0 ? ready.map((b) => b.title) : flow.classesOpen.map((c) => `${c.code} class`)}
+            again={checkedIn}
+            onStart={() => openForm()}
+          />
+        ) : null}
 
         {pendingCheckin && pending ? (
           <CheckInResult
@@ -181,6 +187,8 @@ function TodayView({ state }: { state: UserState }) {
         {showForm ? (
           <CheckInForm
             blocks={open}
+            classes={flow.classes}
+            initialClasses={flow.classAnswers}
             tz={tz}
             now={now}
             initial={form?.initial}

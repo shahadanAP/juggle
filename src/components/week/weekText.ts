@@ -85,8 +85,16 @@ export function describeChange(change: ChangeEvent, input: PlannerInput): string
       return `You confirmed your roster for the week of ${formatDate(change.weekStart, tz, { weekday: false })} (${change.shifts.length} ${
         change.shifts.length === 1 ? 'shift' : 'shifts'
       }).`;
-    case 'checkin':
-      return 'You checked in on today’s plan.';
+    case 'checkin': {
+      const answers = Object.values(change.checkin.classes ?? {});
+      const missed = answers.filter((a) => a === 'missed').length;
+      const cancelled = answers.filter((a) => a === 'cancelled').length;
+      const extra = [
+        missed > 0 ? `missed ${missed === 1 ? 'a class' : `${missed} classes`}, so Juggle planned catch-up time` : '',
+        cancelled > 0 ? `had ${cancelled === 1 ? 'a class' : `${cancelled} classes`} cancelled` : '',
+      ].filter(Boolean);
+      return extra.length > 0 ? `You checked in on today’s plan and ${extra.join(' and ')}.` : 'You checked in on today’s plan.';
+    }
     case 'edit_deliverable':
       return `You updated ${change.deliverable.title}.`;
   }

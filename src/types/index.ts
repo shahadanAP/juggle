@@ -139,7 +139,20 @@ export interface PlannerInput {
   grades: GradeEntry[];        // marks entered so far (FR-13)
   /** Lecture notes and readings the student added, each with its own study plan. Optional: older plans have none. */
   lessons?: Lesson[];
+  /**
+   * Days with no classes inside the term: university closures (Thanksgiving…), the days before the
+   * first class and after the last one (exams). Filled from the official calendar. Optional.
+   */
+  noClassDays?: NoClassDay[];
 }
+
+export interface NoClassDay {
+  date: ISODate;
+  label: string;               // e.g. 'Thanksgiving Day'
+}
+
+/** How a class went, from the daily check-in. Not answering counts as 'went'. */
+export type ClassAnswer = 'went' | 'missed' | 'cancelled';
 
 /** One step of studying a lesson, e.g. "Work through the slides and write notes", 40 min. */
 export interface LessonSession {
@@ -174,6 +187,11 @@ export type PaceKey = DeliverableType | 'upkeep' | 'application';
 export interface CheckIn {
   date: ISODate;
   results: Record<string, 'done' | 'partly' | 'not_done'>; // key = PlanBlock id
+  /**
+   * Classes that day, key = '<courseId>@<HH:MM start>'. A missed class gets catch-up time before the
+   * course meets again; a cancelled one frees its time. Optional: older check-ins have none.
+   */
+  classes?: Record<string, ClassAnswer>;
 }
 
 export interface WeeklyReview {

@@ -60,7 +60,7 @@ describe('the term filled in at setup', () => {
     expect(suggestedTerm('2026-08-15').label).toBe('Fall 2026');
     expect(suggestedTerm('2026-11-20').label).toBe('Fall 2026');
     expect(suggestedTerm('2026-11-28').label).toBe('Winter 2027');
-    expect(defaultTerm('2026-11-28')).toEqual({ start: '2027-01-11', end: '2027-04-28', breakWeeks: ['2027-02-15'] });
+    expect(defaultTerm('2026-11-28')).toEqual({ start: '2027-01-11', end: '2027-04-27', breakWeeks: ['2027-02-15'] });
     expect(suggestedTerm('2027-09-01').label).toBe('Winter 2027'); // past every known term: the last one
   });
 
@@ -72,9 +72,9 @@ describe('the term filled in at setup', () => {
   it('keeps a "by Nov 30" goal inside a Winter term and says the real date', () => {
     const winter = defaultTerm('2026-11-28');
     const title = '10 internship applications by Nov 30';
-    expect(defaultGoalEndDate(title, winter)).toBe('2027-04-28');
-    expect(goalTextForTerm(title, title, winter)).toBe('10 internship applications by Apr 28');
-    expect(goalTextForTerm('Slots spread out before Nov 30.', title, winter)).toBe('Slots spread out before Apr 28.');
+    expect(defaultGoalEndDate(title, winter)).toBe('2027-04-27');
+    expect(goalTextForTerm(title, title, winter)).toBe('10 internship applications by Apr 27');
+    expect(goalTextForTerm('Slots spread out before Nov 30.', title, winter)).toBe('Slots spread out before Apr 27.');
     const fall = defaultTerm('2026-09-10');
     expect(goalTextForTerm(title, title, fall)).toBe(title);
     expect(goalTextForTerm('3.7+ GPA this term', '3.7+ GPA this term', winter)).toBe('3.7+ GPA this term');
@@ -155,7 +155,7 @@ describe('confirm table ↔ course', () => {
 describe('draft', () => {
   it('starts with Fall 2026 and the default profile', () => {
     const d = createDraft();
-    expect(d.term).toEqual({ start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] });
+    expect(d.term).toEqual({ start: '2026-08-31', end: '2026-12-18', breakWeeks: ['2026-11-09'] });
     expect(d.profile.sleepStart).toBe('23:00');
   });
 
@@ -200,7 +200,8 @@ describe('draft', () => {
   it('reads "by Nov 30" from a goal title and builds a term hint', () => {
     expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term)).toBe('2026-11-30');
     expect(defaultGoalEndDate('3.7+ GPA this term', createDraft().term)).toBe('2026-12-18');
-    expect(termHint(createDraft().term, TZ)).toMatch(/^Fall 2026, starts 2026-09-07/);
+    expect(termHint(createDraft().term, TZ)).toMatch(/^Fall 2026, starts 2026-08-31/);
+    expect(termHint({ start: '2027-08-30', end: '2027-12-17', breakWeeks: [] }, TZ)).toMatch(/^Fall 2027/);
   });
 });
 
