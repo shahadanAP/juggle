@@ -27,7 +27,7 @@ export function TierSummary({ weeks, selected, onSelect }: { weeks: SemesterWeek
                 </p>
               </div>
               {g.overloaded > 0 ? (
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${high ? 'bg-highlight text-ink' : 'bg-over-bg text-over'}`}>{g.overloaded} over capacity</span>
+                <span className="flex items-center gap-1.5 rounded-full bg-today px-2.5 py-1 text-xs font-bold text-ink"><span aria-hidden="true" className="size-3 rounded-[3px] bg-caution" />{g.overloaded} over capacity</span>
               ) : null}
             </div>
             <p className={`nums mt-1.5 text-xs ${muted}`}>
@@ -52,8 +52,8 @@ export function TierSummary({ weeks, selected, onSelect }: { weeks: SemesterWeek
                             ? 'bg-highlight text-ink'
                             : 'bg-brand-700 text-white'
                           : high
-                            ? `bg-white/15 text-white hover:bg-white/25 ${w.load > 1 ? 'ring-2 ring-highlight/80' : ''}`
-                            : `bg-paper-raised text-ink shadow-[0_1px_2px_rgb(15_16_19/0.06)] hover:bg-white ${w.load > 1 ? 'ring-2 ring-over' : ''}`
+                            ? `bg-white/15 text-white hover:bg-white/25 ${w.load > 1 ? 'ring-2 ring-caution' : ''}`
+                            : `bg-paper-raised text-ink shadow-[0_1px_2px_rgb(15_16_19/0.06)] hover:bg-white ${w.load > 1 ? 'ring-2 ring-caution' : ''}`
                       } ${past && !on ? 'opacity-45' : ''}`}
                     >
                       {w.weekNumber}

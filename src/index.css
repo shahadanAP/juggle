@@ -119,6 +119,8 @@
   --color-tight: #8a4b06;
   --color-tight-bg: #fdf1dc;
   --color-tight-line: #ebc27e;
+  /* Over capacity in the workload views: Juggle yellow, kept even where Home calms other colours. */
+  --color-caution: #fde047;
   --color-over: #c0392b;
   --color-over-bg: #fdecea;
   --color-over-line: #e7aaa3;
@@ -286,6 +288,13 @@ html.lenis body {
 }
 .reveal[data-reveal='pending'] .fill-on-reveal {
   transform: scaleX(0);
+}
+
+/* Over capacity: yellow with ink hatching, a caution stripe that reads without colour too. */
+@utility bg-caution {
+  background-color: var(--color-caution);
+  background-image: repeating-linear-gradient(135deg, rgb(22 21 31 / 0.8) 0 2px, transparent 2px 7px);
+  box-shadow: inset 0 0 0 1.5px rgb(22 21 31 / 0.8);
 }
 
 /* ---------- Focus on blue bands: a yellow ring stays visible on pen blue ---------- */

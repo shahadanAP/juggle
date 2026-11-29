@@ -49,7 +49,7 @@ export function WeekDetail({ week, tz, onPrevious, onNext, onToggleFixes, fixesO
         {week.confidence === 'estimated' ? <EstBadge /> : null}
       </div>
       {week.overWorkCap ? (
-        <p className="nums mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-over">
+        <p className="nums mx-auto mt-2 flex w-fit items-center gap-1.5 rounded-full border border-ink bg-highlight-soft px-3 py-1 text-sm font-semibold text-ink">
           <Icon name="alert" size={15} />
           {formatHours(week.offCampusH)} of off-campus work (limit 24 h)
         </p>
