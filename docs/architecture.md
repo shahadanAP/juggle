@@ -1,5 +1,7 @@
 # Architecture
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 This describes the code on `main` at commit `57bd91a`, not a guarantee about a particular deployment. Integrations need configuration and some planned endpoints are not present.
 
 ```mermaid

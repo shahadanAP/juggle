@@ -1,5 +1,7 @@
 # AI in Juggle
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 The checked-in server code has four AI endpoints: syllabus extraction, roster extraction, job-posting extraction and explanations of plan changes. Each uses Gemini through server-side code. Syllabus and explanation support a demo caller; roster and posting require a signed-in user. Imports should be checked by the user before saving.
 
 Scheduling, workload calculations and notification rules are deterministic TypeScript in `src/logic` and `src/playbooks`, rather than decisions made by the model. The explanation endpoint can fall back to a template when AI is slow, unavailable or over a usage limit; it can stream a response.

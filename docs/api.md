@@ -1,5 +1,7 @@
 # API reference
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 Inventory of endpoint files on `main` at `57bd91a`. Serverless endpoints require their respective environment variables; presence of a file does not establish a deployed or functional service. Underscore-prefixed folders contain helpers, not routes. Request and response types are defined in `src/types/index.ts` and validation schemas in `api/ai/_lib/schemas.ts`.
 
 | Method and endpoint | Input | Output | Authentication |

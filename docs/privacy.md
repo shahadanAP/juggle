@@ -1,5 +1,7 @@
 # Privacy at Juggle
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 Juggle is a student project and its privacy features are still being checked. Use the demo and sample data for evaluation. Avoid uploading real student documents or other people's information to the demo.
 
 ## What the app handles

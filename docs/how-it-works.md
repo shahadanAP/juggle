@@ -1,5 +1,7 @@
 # How Juggle plans a semester
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 The planner compares how much work a week needs with how much time is available. These are estimates, not predictions of academic or job outcomes.
 
 ## Capacity and demand

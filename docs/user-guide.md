@@ -1,5 +1,7 @@
 # User guide
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 This guide follows the checked-in routes at `57bd91a`. Screens and integrations may change; the latest live demo must be checked and screenshots added before submission.
 
 1. Open [Juggle](https://juggle-delta.vercel.app/) on a computer or phone. Choose the demo to explore with sample information, or sign in when an account is configured.

@@ -1,5 +1,7 @@
 # Feature status
 
+> Draft based on repository commit `57bd91a` (November 27). The project has changed since then; verify all details against the latest implementation before relying on this page.
+
 Status is based on the checked-in files at `57bd91a` and the November 26 QA round, not verification of the current deployment. “In progress” includes code or a screen without verified end-to-end behavior. Requirement IDs refer to `PROJECT.md`; the final PRD has not yet been supplied.
 
 | Requirement | Area | Status and evidence |
