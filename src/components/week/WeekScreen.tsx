@@ -192,14 +192,32 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       },
       { replace: true },
     );
-  /** A day picked from Month/Year: jump into Week on that day's week. */
+  /** A day picked from Month or Year: open it in Day view. One URL update for both the week and the
+   * view: two back-to-back updates would each start from the same old URL, and the second would
+   * undo the first. */
   function openDay(date: ISODate) {
-    setWeekStart(weekStartOf(date, tz));
-    setView('week');
+    const week = weekStartOf(date, tz);
+    setDayPick(date);
+    setParams(
+      (p) => {
+        if (week === current) p.delete('week');
+        else p.set('week', week);
+        p.set('view', 'day');
+        return p;
+      },
+      { replace: true },
+    );
   }
+  /** A month picked from Year: one URL update for both, for the same reason as openDay. */
   function openMonth(month: ISODate) {
-    setMonthStart(month);
-    setView('month');
+    setParams(
+      (p) => {
+        p.set('month', month);
+        p.set('view', 'month');
+        return p;
+      },
+      { replace: true },
+    );
   }
 
   // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
@@ -511,7 +529,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       {view === 'month' ? (
         <MonthView input={input} schedule={schedule} monthStart={monthStart} today={today} tz={tz} onOpenDay={openDay} />
       ) : view === 'year' ? (
-        <YearView input={input} schedule={schedule} year={year} today={today} tz={tz} onOpenMonth={openMonth} />
+        <YearView input={input} schedule={schedule} year={year} today={today} tz={tz} onOpenMonth={openMonth} onOpenDay={openDay} />
       ) : (
         <>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
