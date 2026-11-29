@@ -4,10 +4,10 @@ import { d2lConnected, markD2lConnected } from '../../lib/connectD2l';
 import { plural } from '../imports/rows';
 import { useD2lExtension } from '../imports/useD2lExtension';
 import { TutorialVideo } from '../tutorials/TutorialVideo';
+import { EXTENSION_ZIP } from '../tutorials/links';
 import { CONNECT_D2L } from '../tutorials/tutorials';
 import { Button, Card, Icon, buttonClasses } from '../ui';
 
-export const EXTENSION_ZIP = '/downloads/juggle-for-d2l.zip';
 
 /** Desktop Chrome or Edge, where the extension can be added. */
 function canInstall(): boolean {

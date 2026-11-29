@@ -474,7 +474,7 @@ Call options, put options and put-call parity C = S - K`);
   it('without the extension, explains it and still reads a PDF from this computer', async () => {
     vi.mocked(getExtensionStatus).mockResolvedValue(null);
     renderAt('/import/lessons');
-    expect(await screen.findByRole('link', { name: 'How to install it' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Download Juggle for D2L' })).toBeInTheDocument();
     const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'Week 9 reading.pdf', { type: 'application/pdf' });
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Or open a PDF from this computer'), { target: { files: [pdf] } });

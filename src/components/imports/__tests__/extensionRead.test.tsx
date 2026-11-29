@@ -70,7 +70,7 @@ describe('Read from D2L (the Chrome extension)', () => {
 
     setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
     show();
-    expect(await screen.findByRole('link', { name: 'How to install it' }, { timeout: 5000 })).toHaveAttribute('href', expect.stringContaining('/extension'));
+    expect(await screen.findByRole('link', { name: 'Download Juggle for D2L' }, { timeout: 5000 })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
     expect(screen.queryByRole('button', { name: 'Read from D2L' })).not.toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { EXT_INSTALL_URL } from '../../lib/d2l/extension';
 import type { D2lSnapshot } from '../../types';
+import { ConnectHelp } from '../tutorials/ConnectHelp';
 import { Button, Icon } from '../ui';
 import { ago, snapshotCounts } from './d2lSnapshot';
 import { plural } from './rows';
@@ -52,17 +52,11 @@ export function ExtensionRead({
 
   if (ext.kind === 'checking') return null;
   if (ext.kind === 'absent') {
-    if (!canInstall()) return null;
-    return (
-      <p className="flex items-start gap-1.5 text-sm text-ink-soft">
-        <Icon name="bolt" size={16} className="mt-0.5 shrink-0 text-brand-600" />
-        <span>
-          On Chrome or Edge, the Juggle extension reads your D2L due dates in one tap, with no link to copy.{' '}
-          <a href={EXT_INSTALL_URL} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
-            How to install it
-          </a>
-        </span>
-      </p>
+    // Not added yet: the video and the download, right where D2L is read.
+    return canInstall() ? (
+      <ConnectHelp open note="Add Juggle for D2L once and it reads your courses and due dates in one tap, with no link to copy." />
+    ) : (
+      <ConnectHelp note="Juggle for D2L works in Chrome or Edge on a computer. Here, use the calendar link or file below." />
     );
   }
 
@@ -124,6 +118,7 @@ export function ExtensionRead({
         ) : null}
       </div>
       <p className="text-xs text-ink-muted">Your D2L sign-in stays in your browser. You check every due date before it&apos;s saved.</p>
+      <ConnectHelp />
     </section>
   );
 }

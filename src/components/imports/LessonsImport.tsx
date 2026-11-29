@@ -1,12 +1,13 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { lessonNotes } from '../../lib/api';
 import { useApp } from '../../lib/appState';
-import { EXT_INSTALL_URL, FILES_VERSION, atLeast, getCourseFile, type FileError } from '../../lib/d2l/extension';
+import { FILES_VERSION, atLeast, getCourseFile, type FileError } from '../../lib/d2l/extension';
 import { formatDate, formatHours, todayIso } from '../../lib/format';
 import { pdfText } from '../../lib/lessons/pdfText';
 import { track } from '../../lib/store';
 import type { Course, Lesson, UserState } from '../../types';
 import { LessonFacts, LevelBadge, StudySteps, TopicChips } from '../lessons/LessonParts';
+import { ConnectHelp } from '../tutorials/ConnectHelp';
 import { CellInput, CellSelect, CheckRow } from '../onboarding/cells';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon, LoadingState } from '../ui';
 import { tzOf } from '../week/weekModel';
@@ -342,12 +343,8 @@ export function LessonsImport({ state }: { state: UserState }) {
   else if (ext.kind === 'absent') {
     body = (
       <div className="space-y-4">
-        <p className="text-ink-soft">
-          Juggle reads your lecture PDFs through the Juggle extension for Chrome or Edge, in your own signed-in D2L tab.{' '}
-          <a href={EXT_INSTALL_URL} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline underline-offset-2">
-            How to install it
-          </a>
-        </p>
+        <p className="text-ink-soft">Juggle reads your lecture PDFs through the Juggle extension for Chrome or Edge, in your own signed-in D2L tab.</p>
+        <ConnectHelp open />
         {upload}
       </div>
     );

@@ -5,6 +5,7 @@ import { coursesFromCalendar, type FoundCourses } from '../imports/d2lCourses';
 import { D2lSource } from '../imports/D2lSource';
 import { plural } from '../imports/rows';
 import { Banner, Button, Card, Icon } from '../ui';
+import { ConnectHelp } from '../tutorials/ConnectHelp';
 import { CheckRow } from './cells';
 import type { CourseDraft, TermDraft } from './model';
 
@@ -113,6 +114,7 @@ export function D2lCourses({
             onRead={() => {}}
           />
         )}
+        {found ? <ConnectHelp /> : null}
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
           {found && found.courses.length > 0 ? (
             <Button onClick={() => onAdd(chosen)} disabled={chosen.length === 0} icon={<Icon name="plus" size={18} />}>
