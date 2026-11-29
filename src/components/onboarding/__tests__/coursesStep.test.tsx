@@ -444,8 +444,7 @@ describe('Set up from D2L', () => {
     vi.mocked(importIcs).mockResolvedValue(events);
     seedDraft({});
     renderStart();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add courses another way' }));
-    fireEvent.click(screen.getByRole('button', { name: /D2L calendar link/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /D2L calendar link/ }));
     fireEvent.change(screen.getByLabelText('D2L calendar link'), { target: { value: 'https://d2l.example.ca/feed.ics?token=x' } });
     fireEvent.click(screen.getByRole('button', { name: 'Read calendar' }));
     expect(await screen.findByText('1 course')).toBeInTheDocument();
@@ -475,18 +474,28 @@ describe('Connect D2L in setup', () => {
     skipped: [],
   });
 
-  it('asks a signed-in student to connect D2L in the Courses step, with the video and download, and offers the other ways', async () => {
+  it('asks a new student to connect D2L first, with the video and download, and can be skipped until the next sign-in', async () => {
     app.mode = 'signedIn';
     app.user = { id: 'user-new' };
-    seedDraft({});
-    renderStart();
-    expect(await screen.findByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+    const first = renderStart();
+    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download Juggle for D2L' })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
     expect(screen.getByLabelText('Connect Juggle to D2L (1 min)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add courses another way' }));
+    fireEvent.click(screen.getByRole('button', { name: /Skip, I'll fill it in by hand/ }));
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    expect(stepHeading()).toHaveTextContent('Your term and goals');
+    expect(track).toHaveBeenCalledWith('get_started_done', { connected: false });
+    first.unmount();
+
+    // Skipped: Courses opens on the other ways, with Connect D2L one tap back.
+    seedDraft({});
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Connect D2L' }));
     expect(screen.getByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add courses another way' }));
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
   });
 
   it('never asks anonymous setup to connect', () => {
@@ -517,17 +526,18 @@ describe('Connect D2L in setup', () => {
     expect(screen.getByText('Saved courses')).toBeInTheDocument();
   });
 
-  it('takes the courses as soon as D2L is read in the Courses step', async () => {
+  it('carries on into setup by itself once D2L is read, with the term and courses filled in', async () => {
     app.mode = 'signedIn';
     app.user = { id: 'user-4' };
-    seedDraft({});
     renderStart();
-    expect(await screen.findByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
     // The student adds the extension and opens D2L, then checks again.
     ext.status = { version: '0.3.0', snapshot: snapshot(), error: null, reading: false, triedAt: null };
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    expect(await screen.findByText(/D2L is connected\. 2 courses and 2 due dates came in/, {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
-    expect(screen.getByRole('button', { name: 'Next: Work' })).toBeInTheDocument();
+    await waitFor(() => expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']), { timeout: 4000 });
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith('get_started_done', { connected: true });
+    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    expect(savedDraft().term.start).toBe('2026-08-31');
   });
 });

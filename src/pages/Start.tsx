@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { LogoMark } from '../components/brand/Logo';
+import { ConnectD2lPanel } from '../components/onboarding/GetStarted';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
-import { ErrorState, LoadingState } from '../components/ui';
+import { Button, Card, ErrorState, Icon, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
-import { clearFreshSignIn } from '../lib/connectD2l';
+import { clearFreshSignIn, markD2lConnected, shouldAskToConnect, skipUntilNextSignIn } from '../lib/connectD2l';
+import { track } from '../lib/store';
 
 /** A slim welcome, so the question being asked is on screen. */
 function WelcomeHeader() {
@@ -19,12 +21,17 @@ function WelcomeHeader() {
 }
 
 /**
- * Onboarding `/start`: goals → courses → work → life → recruiting → Build my plan. Connecting D2L
- * happens in the Courses step; once D2L has been read, the term and courses come straight in and
- * that step drops out.
+ * Onboarding `/start`. A signed-in student who hasn't connected D2L starts with "First, connect D2L":
+ * once the extension has read D2L, setup opens already knowing the term and every course, and the
+ * Courses step drops out (goals → work → life → recruiting). "Skip" fills things in by hand instead,
+ * and is asked again at the next sign-in.
  */
 export function Start() {
-  const { ready, stateLoading, loadError, reloadState, mode } = useApp();
+  const { ready, stateLoading, loadError, reloadState, mode, user } = useApp();
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  // Read each render: the account can arrive after the first one.
+  const [past, setPast] = useState(false);
+  const askFirst = mode === 'signedIn' && shouldAskToConnect(scope) && !past;
   // Setup has opened once since signing in: Home is the home page from now on.
   useEffect(() => {
     if (mode === 'signedIn') clearFreshSignIn();
@@ -37,6 +44,31 @@ export function Start() {
         <LoadingState label="Getting setup ready…" rows={3} />
       ) : loadError ? (
         <ErrorState title="Your saved plan didn't load" message={loadError} onRetry={() => void reloadState()} />
+      ) : askFirst ? (
+        <Card
+          title="First, connect D2L"
+          description="Juggle reads your term, courses and due dates from D2L, so you don't type them in. Add Juggle for D2L to Chrome (about a minute, the video shows each click), then open D2L. Setup carries on by itself."
+        >
+          <ConnectD2lPanel
+            onSnapshot={() => {
+              markD2lConnected(scope);
+              void track('get_started_done', { connected: true });
+              setPast(true);
+            }}
+          >
+            <Button
+              variant="ghost"
+              icon={<Icon name="arrow-right" size={16} />}
+              onClick={() => {
+                skipUntilNextSignIn(scope);
+                void track('get_started_done', { connected: false });
+                setPast(true);
+              }}
+            >
+              Skip, I&apos;ll fill it in by hand
+            </Button>
+          </ConnectD2lPanel>
+        </Card>
       ) : (
         <OnboardingWizard />
       )}

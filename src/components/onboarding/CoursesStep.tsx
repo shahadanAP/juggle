@@ -9,6 +9,7 @@ import { IssueNotes } from './cells';
 import { CourseEditor } from './CourseEditor';
 import { D2lCourses } from './D2lCourses';
 import { D2lSetup } from './D2lSetup';
+import { skippedThisSignIn } from '../../lib/connectD2l';
 import { withD2lSemester } from './fromD2l';
 import { ConnectD2lPanel } from './GetStarted';
 import { todayIso } from '../../lib/format';
@@ -40,7 +41,8 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
   const [removed, setRemoved] = useState<{ course: Course; index: number } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   /** The way the student chose to add their first courses. */
-  const [how, setHow] = useState<'d2l' | 'syllabus' | 'other' | null>(null);
+  // Skipped "First, connect D2L" at the start: open on the other ways, not on D2L again.
+  const [how, setHow] = useState<'d2l' | 'syllabus' | 'other' | null>(() => (mode === 'signedIn' && skippedThisSignIn(user?.id ?? null) ? 'other' : null));
   /** D2L was read but had no courses for this term. */
   const [noneInD2l, setNoneInD2l] = useState(false);
   const tz = draft.profile.timezone;
