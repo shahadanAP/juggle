@@ -17,6 +17,8 @@ import { hasForm } from './changeForms';
 import { dayAtX, hoursAtY } from './dragTarget';
 import { DropGhost } from './DropGhost';
 import { hourRange } from './gridModel';
+import { MonthView } from './MonthView';
+import { defaultMonth, semesterMonths, semesterYears } from './monthModel';
 import { RebalanceCard } from './RebalanceCard';
 import { MakeRoom } from './room/MakeRoom';
 import { changeFor } from './rebalanceChanges';
@@ -24,6 +26,7 @@ import { TellJuggle } from './TellJuggle';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
 import { UnplacedCard } from './UnplacedCard';
 import { WeekTimetable } from './WeekTimetable';
+import { YearView } from './YearView';
 import {
   defaultWeek,
   itemsByDay,
@@ -34,6 +37,14 @@ import {
   weekHasConfirmedShifts,
   weekNumberOf,
 } from './weekModel';
+
+type View = 'day' | 'week' | 'month' | 'year';
+const VIEWS: [View, string][] = [
+  ['day', 'Day'],
+  ['week', 'Week'],
+  ['month', 'Month'],
+  ['year', 'Year'],
+];
 
 type Notice = { tone: 'success' | 'info'; text: string; undo?: () => void };
 
@@ -133,6 +144,57 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       },
       { replace: true },
     );
+  // Day/Week/Month/Year, in the URL too (/week?view=month), defaulting to Week (today's behaviour).
+  const rawView = params.get('view');
+  const view: View = rawView === 'day' || rawView === 'month' || rawView === 'year' ? rawView : 'week';
+  const setView = (next: View) =>
+    setParams(
+      (p) => {
+        if (next === 'week') p.delete('view');
+        else p.set('view', next);
+        return p;
+      },
+      { replace: true },
+    );
+  const months = useMemo(() => semesterMonths(input), [input]);
+  const monthStart = (() => {
+    const fromParam = params.get('month');
+    if (fromParam && months.includes(fromParam as ISODate)) return fromParam as ISODate;
+    return defaultMonth(input, today, tz);
+  })();
+  const monthIndex = months.indexOf(monthStart);
+  const setMonthStart = (month: ISODate) =>
+    setParams(
+      (p) => {
+        p.set('month', month);
+        return p;
+      },
+      { replace: true },
+    );
+  const years = useMemo(() => semesterYears(input), [input]);
+  const year = (() => {
+    const fromParam = Number(params.get('year'));
+    if (fromParam && years.includes(fromParam)) return fromParam;
+    return years.includes(DateTime.fromISO(today, { zone: tz }).year) ? DateTime.fromISO(today, { zone: tz }).year : (years[0] ?? DateTime.fromISO(today, { zone: tz }).year);
+  })();
+  const yearIndex = years.indexOf(year);
+  const setYear = (y: number) =>
+    setParams(
+      (p) => {
+        p.set('year', String(y));
+        return p;
+      },
+      { replace: true },
+    );
+  /** A day picked from Month/Year: jump into Week on that day's week. */
+  function openDay(date: ISODate) {
+    setWeekStart(weekStartOf(date, tz));
+    setView('week');
+  }
+  function openMonth(month: ISODate) {
+    setMonthStart(month);
+    setView('month');
+  }
 
   // "Something came up" from the sidebar, Home or search lands here as /week?add=1: open the form.
   useEffect(() => {
@@ -287,13 +349,31 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">
-          <p className="meta text-brand-700">
-            {weekStart === thisWeek ? 'This week · ' : ''}Week {weekNumber}
-          </p>
-          <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
+          {view === 'month' ? (
+            <>
+              <p className="meta text-brand-700">Month</p>
+              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">
+                {DateTime.fromISO(monthStart, { zone: tz }).toFormat('LLLL yyyy')}
+              </h1>
+            </>
+          ) : view === 'year' ? (
+            <>
+              <p className="meta text-brand-700">Year</p>
+              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">
+                {year}
+              </h1>
+            </>
+          ) : (
+            <>
+              <p className="meta text-brand-700">
+                {weekStart === thisWeek ? 'This week · ' : ''}Week {weekNumber}
+              </p>
+              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
+            </>
+          )}
         </div>
         {/* Two quiet notes, only when they apply: one row under the title on a phone. */}
-        {estimated || unplaced > 0 ? (
+        {(view === 'week' || view === 'day') && (estimated || unplaced > 0) ? (
           <div className="order-last flex w-full flex-col gap-2 lg:order-none lg:w-auto lg:flex-row">
             {estimated ? (
               <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE} w-full justify-between lg:w-auto`}>
@@ -317,39 +397,85 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             ) : null}
           </div>
         ) : null}
-        <button
-          type="button"
-          aria-pressed={editing}
-          onClick={() => setEditing((e) => !e)}
-          className={`hidden min-h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold transition-colors lg:flex ${
-            editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
-          }`}
-          title={editing ? 'Done rearranging: blocks go back to click-to-open' : 'Drag study blocks to a new time'}
-        >
-          {editing ? <Icon name="check" size={15} /> : <Icon name="compare" size={15} />}
-          {editing ? 'Done' : 'Rearrange'}
-        </button>
-        <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
-          <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
-            <Icon name="chevron-right" size={18} className="rotate-180" />
+        <div role="group" aria-label="View" className="flex h-11 shrink-0 rounded-full bg-paper-sunk p-1 lg:h-9">
+          {VIEWS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+              className={`min-h-9 rounded-full px-3 text-[13px] font-semibold transition-colors lg:min-h-7 lg:px-3 lg:text-xs ${
+                view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === 'week' || view === 'day' ? (
+          <button
+            type="button"
+            aria-pressed={editing}
+            onClick={() => setEditing((e) => !e)}
+            className={`hidden min-h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold transition-colors lg:flex ${
+              editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
+            }`}
+            title={editing ? 'Done rearranging: blocks go back to click-to-open' : 'Drag study blocks to a new time'}
+          >
+            {editing ? <Icon name="check" size={15} /> : <Icon name="compare" size={15} />}
+            {editing ? 'Done' : 'Rearrange'}
           </button>
-          {weekStart === current ? (
-            <span aria-hidden="true" className="w-px bg-line" />
-          ) : (
-            <button type="button" onClick={() => {
-                setWeekStart(current);
-                // The button goes away on the current week: keep focus on the page, not <body>.
-                titleRef.current?.focus();
-              }}
-              className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
+        ) : null}
+        {view === 'week' || view === 'day' ? (
+          <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
+            <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} className="rotate-180" />
+            </button>
+            {weekStart === current ? (
+              <span aria-hidden="true" className="w-px bg-line" />
+            ) : (
+              <button type="button" onClick={() => {
+                  setWeekStart(current);
+                  // The button goes away on the current week: keep focus on the page, not <body>.
+                  titleRef.current?.focus();
+                }}
+                className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
+                Today
+              </button>
+            )}
+            <button type="button" aria-label="Next week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => setWeekStart(weeks[index + 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} />
+            </button>
+          </nav>
+        ) : view === 'month' ? (
+          <nav aria-label="Months" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
+            <button type="button" aria-label="Previous month" disabled={monthIndex <= 0} onClick={() => setMonthStart(months[monthIndex - 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} className="rotate-180" />
+            </button>
+            <button type="button" onClick={() => setMonthStart(defaultMonth(input, today, tz))} className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
               Today
             </button>
-          )}
-          <button type="button" aria-label="Next week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => setWeekStart(weeks[index + 1])} className={NAV_BUTTON}>
-            <Icon name="chevron-right" size={18} />
-          </button>
-        </nav>
+            <button type="button" aria-label="Next month" disabled={monthIndex < 0 || monthIndex >= months.length - 1} onClick={() => setMonthStart(months[monthIndex + 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} />
+            </button>
+          </nav>
+        ) : (
+          <nav aria-label="Years" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
+            <button type="button" aria-label="Previous year" disabled={yearIndex <= 0} onClick={() => setYear(years[yearIndex - 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} className="rotate-180" />
+            </button>
+            <button type="button" aria-label="Next year" disabled={yearIndex < 0 || yearIndex >= years.length - 1} onClick={() => setYear(years[yearIndex + 1])} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} />
+            </button>
+          </nav>
+        )}
       </header>
+      {view === 'month' ? (
+        <MonthView input={input} schedule={schedule} monthStart={monthStart} today={today} tz={tz} onOpenDay={openDay} />
+      ) : view === 'year' ? (
+        <YearView input={input} schedule={schedule} year={year} today={today} tz={tz} onOpenMonth={openMonth} />
+      ) : (
+        <>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
       <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
       <SomethingCameUp
@@ -458,6 +584,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             editing={editing}
             onMoveBlock={pending ? undefined : onMoveBlock}
             onDeleteBlock={pending ? undefined : onDeleteBlock}
+            forceDay={view === 'day'}
           />
         </div>
         {editing && !pending ? (
@@ -479,6 +606,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           shadow={draftDrop.shadow}
         />
       ) : null}
+        </>
+      )}
 
       {roomOpen ? (
         <MakeRoom

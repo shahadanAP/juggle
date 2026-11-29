@@ -37,6 +37,8 @@ export interface WeekTimetableProps {
   onMoveBlock?: (blockId: string, newStart: ISODateTime, newEnd: ISODateTime) => void;
   /** Dropped on the delete zone: remove the block from the plan entirely. */
   onDeleteBlock?: (blockId: string) => void;
+  /** Day view: show one column even on desktop, same narrow layout phones already use. */
+  forceDay?: boolean;
 }
 
 const SWIPE_PX = 48;
@@ -49,9 +51,12 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay }: WeekTimetableProps) {
   const now = useNow();
-  const wide = useWide();
+  const reallyWide = useWide();
+  // Day view reuses the same narrow, single-column layout phones already get; drag still works
+  // (it only ever needed desktop, not a 7-wide grid), so pass the real width through for that.
+  const wide = reallyWide && !forceDay;
   const [only, setOnly] = useState<Category | null>(null);
   const [showLife, setShowLife] = useState(true);
   const [picked, setPicked] = useState<ISODate | null>(null);
@@ -104,7 +109,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     const shift = (iso: ISODateTime) => (shiftDay(iso).plus({ minutes: deltaMinutes }).toUTC().toISO() as ISODateTime);
     return { start: shift(block.start), end: shift(block.end) };
   }
-  const canDrag = wide && editing && !!onMoveBlock && !!schedule;
+  const canDrag = reallyWide && editing && !!onMoveBlock && !!schedule;
   const onCheckMove = canDrag
     ? (blockId: string, deltaMinutes: number, date: ISODate) => {
         const target = moveTarget(blockId, deltaMinutes, date);
