@@ -414,3 +414,33 @@ export interface RecruitingPack {
   title: string;                 // e.g. 'Calgary accounting recruiting, Fall 2026'
   items: { company: string; role: string; deadline: ISODateTime; sourceUrl: string }[];
 }
+
+/**
+ * What the Juggle Chrome extension reads from D2L in the student's own signed-in tab
+ * (docs/D2L-EXTENSION.md). Read-only, the student's own data; never saved until they confirm.
+ */
+export interface D2lSnapshot {
+  version: 1;
+  host: string;                       // 'd2l.ucalgary.ca'
+  readAt: ISODateTime;
+  api: { lp: string; le: string };
+  courses: { orgUnitId: number; code: string; name: string; start: ISODateTime | null; end: ISODateTime | null }[];
+  items: {
+    orgUnitId: number;
+    source: 'dropbox' | 'quiz' | 'calendar';
+    id: string;                       // `${source}:${d2lId}`; stable, used for dedupe and "already in your plan"
+    title: string;
+    due: ISODateTime | null;
+  }[];
+  /** Only when the student turned marks on. */
+  grades?: {
+    orgUnitId: number;
+    gradeObjectId: number;
+    name: string;
+    pointsNumerator: number | null;
+    pointsDenominator: number | null;
+    weight: number | null;            // from grade items, when readable
+  }[];
+  /** Routes that failed (403/404/429), so the UI can say "quizzes couldn't be read". */
+  skipped: { route: string; status: number }[];
+}

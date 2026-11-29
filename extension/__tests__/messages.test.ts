@@ -1,0 +1,85 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { D2lSnapshot } from '../../src/types';
+import type { Stored } from '../src/shared';
+import { fromJuggle, handleExternal, handleInternal } from '../src/messages';
+
+const SNAP: D2lSnapshot = { version: 1, host: 'd2l.ucalgary.ca', readAt: '2026-11-28T18:00:00.000Z', api: { lp: '1', le: '1' }, courses: [], items: [], skipped: [] };
+const JUGGLE = { origin: 'https://juggle-delta.vercel.app', url: 'https://juggle-delta.vercel.app/import/d2l' };
+const NOW = 1_000_000_000;
+
+function fake(stored: Stored = {}, tabs: { id?: number; url?: string }[] = []) {
+  const store: Stored = { ...stored };
+  const deps = {
+    version: '0.1.0',
+    now: () => NOW,
+    storage: {
+      local: {
+        get: vi.fn(async () => ({ ...store })),
+        set: vi.fn(async (items: Stored) => void Object.assign(store, items)),
+        remove: vi.fn(async () => {}),
+      },
+    },
+    tabs: {
+      query: vi.fn(async () => tabs),
+      sendMessage: vi.fn(async (): Promise<unknown> => ({ ok: true })),
+      create: vi.fn(async (p: { url: string; active?: boolean }) => ({ id: 9, url: p.url })),
+      reload: vi.fn(async () => {}),
+    },
+  };
+  return { deps, store };
+}
+
+describe('messages from the Juggle page', () => {
+  it('ignores other sites and unknown messages', async () => {
+    const { deps } = fake({ snapshot: SNAP });
+    expect(await handleExternal({ type: 'juggle:snapshot' }, { origin: 'https://evil.example' }, deps)).toBeUndefined();
+    expect(await handleExternal({ type: 'juggle:snapshot' }, { url: 'https://juggle-delta.vercel.app.evil.example/' }, deps)).toBeUndefined();
+    expect(await handleExternal({ type: 'juggle:delete-everything' }, JUGGLE, deps)).toBeUndefined();
+    expect(await handleExternal('juggle:hello', JUGGLE, deps)).toBeUndefined();
+    expect(fromJuggle({ url: 'http://localhost:5173/import/d2l' })).toBe(true);
+    expect(fromJuggle({})).toBe(false);
+  });
+
+  it('says hello and hands over the snapshot', async () => {
+    const { deps } = fake({ snapshot: SNAP, error: null, readingSince: NOW - 1000 });
+    expect(await handleExternal({ type: 'juggle:hello' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0' });
+    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0', snapshot: SNAP, error: null, reading: true });
+  });
+
+  it('stops counting a read that started long ago', async () => {
+    const { deps } = fake({ readingSince: NOW - 10 * 60 * 1000 });
+    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toMatchObject({ snapshot: null, reading: false });
+  });
+
+  it('asks an open D2L tab to read, or reloads it when it has no content script yet', async () => {
+    const { deps, store } = fake({}, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home' }]);
+    expect(await handleExternal({ type: 'juggle:refresh' }, JUGGLE, deps)).toEqual({ ok: true, opened: false });
+    expect(deps.tabs.sendMessage).toHaveBeenCalledWith(4, { type: 'juggle:read-now' });
+    expect(store.askedAt).toBe(NOW);
+
+    deps.tabs.sendMessage.mockRejectedValueOnce(new Error('Receiving end does not exist'));
+    await handleExternal({ type: 'juggle:refresh' }, JUGGLE, deps);
+    expect(deps.tabs.reload).toHaveBeenCalledWith(4);
+  });
+
+  it('opens D2L when no tab is open: in front the first time, behind after that', async () => {
+    const first = fake();
+    expect(await handleExternal({ type: 'juggle:refresh' }, JUGGLE, first.deps)).toEqual({ ok: true, opened: true });
+    expect(first.deps.tabs.create).toHaveBeenCalledWith({ url: 'https://d2l.ucalgary.ca/d2l/home', active: true });
+
+    const later = fake({ snapshot: SNAP }, [{ id: 5, url: 'https://d2l.ucalgary.ca/d2l/login' }]);
+    await handleExternal({ type: 'juggle:refresh' }, JUGGLE, later.deps);
+    expect(later.deps.tabs.create).toHaveBeenCalledWith({ url: 'https://d2l.ucalgary.ca/d2l/home', active: false });
+  });
+});
+
+describe('messages from the popup', () => {
+  it('only takes "read now" from the extension itself, not from a tab', async () => {
+    const { deps } = fake();
+    const self = { ...deps, selfId: 'me' };
+    expect(await handleInternal({ type: 'popup:read' }, { id: 'other' }, self)).toBeUndefined();
+    expect(await handleInternal({ type: 'popup:read' }, { id: 'me', tab: { id: 1 } }, self)).toBeUndefined();
+    expect(await handleInternal({ type: 'juggle:hello' }, { id: 'me' }, self)).toBeUndefined();
+    expect(await handleInternal({ type: 'popup:read' }, { id: 'me' }, self)).toEqual({ ok: true, opened: true });
+  });
+});

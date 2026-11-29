@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "build:extension": "node extension/build.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

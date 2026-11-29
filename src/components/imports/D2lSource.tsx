@@ -2,17 +2,19 @@ import { useId, useState, type ReactNode } from 'react';
 import { importIcs } from '../../lib/api';
 import { todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
-import type { Course } from '../../types';
+import type { Course, D2lSnapshot } from '../../types';
 import type { LocalScope } from '../../lib/localData';
 import { Banner, Button, Icon, TextInput, Toggle } from '../ui';
 import { MAX_ICS_BYTES, eventsFromIcsText, eventsFromResponse, readCalendar, type CalendarEvent, type D2lRead, type ReadCalendarOptions } from './d2lModel';
+import { eventsFromSnapshot } from './d2lSnapshot';
+import { ExtensionRead } from './ExtensionRead';
 import { readFailure, type Failure } from './failure';
 import { FailureBanner, FileField } from './ImportParts';
 import { normaliseFeedUrl } from './links';
 import { forgetFeedUrl, readSavedFeedUrl, saveFeedUrl } from './savedFeedUrl';
 import { useRead } from './useRead';
 
-export type D2lSourceKind = 'feed' | 'file';
+export type D2lSourceKind = 'feed' | 'file' | 'extension';
 
 export interface D2lSourceProps {
   courses: Course[];
@@ -49,8 +51,8 @@ export interface D2lSourceProps {
 }
 
 /**
- * Where D2L due dates come from: the calendar link (read by the server, signed in only) or a
- * downloaded `.ics` file (read on this device). Calls `onRead` with the matched rows; nothing is saved.
+ * Where D2L due dates come from: the Juggle Chrome extension (read in the student's D2L tab), the
+ * calendar link (read by the server, signed in only) or a downloaded `.ics` file (read on this device). Calls `onRead` with the matched rows; nothing is saved.
  */
 export function D2lSource({
   courses,
@@ -77,6 +79,9 @@ export function D2lSource({
   const [fileError, setFileError] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [remember, setRemember] = useState(false);
+  // With the extension's read ready, its button is the main one and the link's steps back.
+  const [extReady, setExtReady] = useState(false);
+  const linkVariant = extReady ? 'secondary' : readVariant;
   // Read from this device each time, so another account on it has its own link (or none).
   const [, refresh] = useState(0);
   const saved = readSavedFeedUrl(rememberScope);
@@ -107,6 +112,21 @@ export function D2lSource({
         message: typeIn ? 'You can type the items in instead.' : 'You can add the dates to each course by hand instead.',
       });
     }
+  }
+
+  function readSnapshot(snapshot: D2lSnapshot) {
+    setFailure(null);
+    setInputError(null);
+    setFileError(null);
+    const { events } = eventsFromSnapshot(snapshot);
+    if (events.length === 0) {
+      setFailure({
+        title: 'D2L had no due dates for your courses',
+        message: `The extension read ${snapshot.courses.length === 1 ? '1 course' : `${snapshot.courses.length} courses`} but found nothing with a due date. ${manual}`,
+      });
+      return;
+    }
+    showEvents('extension', events);
   }
 
   async function readFeed(saved?: string) {
@@ -179,12 +199,13 @@ export function D2lSource({
 
   return (
     <div className="space-y-4">
+      <ExtensionRead onSnapshot={readSnapshot} disabled={read.loading} onReady={setExtReady} />
       <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">{howTo}</div>
       {linkAvailable && saved ? (
         // A remembered link: one tap to fetch the latest, and no field to paste into.
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant={readVariant} onClick={() => void readFeed(saved)} loading={read.loading} loadingText="Syncing D2L…" icon={<Icon name="refresh" size={18} />}>
+            <Button variant={linkVariant} onClick={() => void readFeed(saved)} loading={read.loading} loadingText="Syncing D2L…" icon={<Icon name="refresh" size={18} />}>
               Sync D2L
             </Button>
             {read.loading ? (
@@ -237,7 +258,7 @@ export function D2lSource({
             />
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant={readVariant} onClick={() => void readFeed()} loading={read.loading} loadingText="Reading calendar…" icon={<Icon name="download" size={18} />}>
+            <Button variant={linkVariant} onClick={() => void readFeed()} loading={read.loading} loadingText="Reading calendar…" icon={<Icon name="download" size={18} />}>
               Read calendar
             </Button>
             {read.loading ? (

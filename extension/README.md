@@ -1,0 +1,55 @@
+# Juggle for D2L (Chrome extension)
+
+Reads your own D2L courses and due dates so Juggle can add them to your plan. In Juggle, open
+**Add to your plan → D2L calendar** and press **Read from D2L**. You tick what to keep in the usual
+check table, and nothing is saved until you confirm.
+
+- **Read-only.** It only makes GET requests to D2L, from your own signed-in D2L tab, as you. It sees
+  only what you can see.
+- **Your sign-in stays in your browser.** Cookies and tokens never leave the D2L tab. Only the
+  courses and due dates go to the Juggle page, and only when you ask.
+- **No marks yet.** Reading marks will be opt-in and off by default.
+- Works in **Chrome and Edge** on a computer. Firefox, Safari and phones keep the calendar link and
+  file options.
+
+## Install
+
+You need Node 22 and this repo.
+
+1. `npm install`, then `npm run build:extension`. This makes `extension/dist`.
+2. In Chrome, open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
+3. Choose **Load unpacked** and pick the `extension/dist` folder.
+4. Open D2L (https://d2l.ucalgary.ca) and sign in. The extension reads your courses in the background
+   (about 5 seconds; at most every 6 hours unless you ask).
+5. Open Juggle, go to **Add to your plan → D2L calendar**, and press **Read from D2L**.
+
+The extension ID is always `alknekgkhccamkahfkiljemcfhoagkei` (the `key` in `manifest.json` pins it),
+so Juggle can find it. After you change the code, run `npm run build:extension` again and press the
+reload arrow on the extension's card.
+
+## How it works
+
+```
+D2L tab ── content.ts: readD2l() with same-origin GETs ──> chrome.storage.local (the latest snapshot)
+Juggle page ── chrome.runtime.sendMessage(EXT_ID) ──> background.ts ──> replies with the snapshot
+```
+
+| File | What it does |
+|---|---|
+| `src/content.ts` | Runs on D2L pages. Reads with `src/lib/d2l/valence.ts` and stores the snapshot. |
+| `src/background.ts`, `src/messages.ts` | Answers Juggle (`juggle:hello`, `juggle:snapshot`, `juggle:refresh`) and the popup. Ignores every other site. |
+| `src/popup.html`, `src/popup.ts` | Toolbar popup: when D2L was last read, **Read D2L now**, **Open Juggle**. |
+| `src/shared.ts` | The D2L host and the Juggle sites allowed to ask. Keep it in step with `manifest.json`. |
+| `build.mjs` | Builds each part into `dist/` with Vite. |
+
+The D2L reading code (`src/lib/d2l/valence.ts`) is shared with Juggle so a server can reuse it once
+UCalgary approves an official D2L app. See `docs/D2L-EXTENSION.md`.
+
+## If it doesn't read
+
+- **"D2L asked you to sign in"**: sign in to D2L in the same Chrome profile, then press Read again.
+- **"D2L didn't let Juggle read your quizzes"**: some D2L sites hide a part from students. Check D2L
+  for those dates.
+- **Nothing happens on Juggle**: check the extension is on in `chrome://extensions`, then reload Juggle.
+  On a local dev server, use `http://localhost:5173`.
+- Another school's D2L: change `D2L_HOST` in `src/shared.ts` and the URLs in `manifest.json`.

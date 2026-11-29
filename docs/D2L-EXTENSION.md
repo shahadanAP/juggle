@@ -2,6 +2,11 @@
 
 Written Nov 28, 2026. Build plan for a new session. It is roadmap item 6 (see ROADMAP.md).
 
+**Status (Nov 28):** Session 1 is built (`extension/`, `src/lib/d2l/`, "Read from D2L" in the D2L
+screens and onboarding). It was written against Valence's documented shapes before the probe ran, and
+handles missing routes, both list shapes and a non-standard course type. Run the probe anyway and fix any
+field names it shows are different. Install steps: `extension/README.md`.
+
 **How to use this file:** each session below has a prompt to paste after `/clear`. Do the sessions in
 order. Work on main, run the tests and typecheck, then push.
 
