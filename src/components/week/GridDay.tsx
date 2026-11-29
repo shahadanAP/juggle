@@ -56,7 +56,7 @@ export function GridDay(props: GridDayProps) {
   const headId = `day-${date}`;
   const day = DateTime.fromISO(date, { zone: tz });
   // Whole pixels, so hour lines and the now line render as crisp 1px lines, not blurred across two.
-  const nowY = nowHour !== null && nowHour > first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
+  const nowY = nowHour !== null && nowHour >= first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last);
   return (
     <section
@@ -82,7 +82,7 @@ export function GridDay(props: GridDayProps) {
         {Array.from({ length: last - first - 1 }, (_, i) => (
           <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: Math.round((i + 1) * hourPx) }} />
         ))}
-        {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
+        {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/50" style={{ height: nowY }} /> : null}
         {props.onAddHere ? <GridEmptyAdd hourPx={hourPx} hours={last - first} onAdd={props.onAddHere} /> : null}
         {props.life.length > 0 ? <LifeLayer blocks={props.life} date={date} tz={tz} range={props.range} hourPx={hourPx} /> : null}
         {placed.length === 0 ? (

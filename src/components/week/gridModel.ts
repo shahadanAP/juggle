@@ -47,7 +47,7 @@ const MIN_HOURS = 10;
  * The hours the timetable covers: from the first thing in the week to the last (at least ten hours),
  * so every hour shown earns its space and the week fits the screen.
  */
-export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: string): [number, number] {
+export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: string, now?: ISODateTime): [number, number] {
   let first = 24;
   let last = 0;
   for (const day of days) {
@@ -57,6 +57,17 @@ export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: stri
     }
   }
   if (first >= last) [first, last] = [9, 17];
+  // Keep the current-time marker on screen even when the last scheduled item ended earlier today.
+  // The marker and the live-task highlight are useful in a quiet evening too.
+  if (now) {
+    const current = DateTime.fromISO(now, { zone: tz });
+    const currentDate = current.toISODate();
+    if (current.isValid && days.some((day) => day.date === currentDate)) {
+      const currentHour = hourOn(currentDate as ISODate, now, tz);
+      first = Math.min(first, Math.floor(currentHour));
+      last = Math.max(last, Math.min(24, Math.floor(currentHour) + 1));
+    }
+  }
   // Pad later first, then earlier when the day is already near midnight.
   last = Math.max(last, Math.min(24, first + MIN_HOURS));
   return [Math.max(0, Math.min(first, last - MIN_HOURS)), last];

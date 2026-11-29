@@ -211,11 +211,11 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     >
       {live ? (
         // A soft halo in the card's own colour behind it, so the live card floats off the grid.
-        <span aria-hidden="true" className={`pointer-events-none absolute -inset-1.5 -z-10 rounded-[14px] opacity-35 blur-lg ${CATEGORY[category].accent}`} />
+        <span aria-hidden="true" className={`pointer-events-none absolute -inset-2 z-0 rounded-[14px] opacity-45 blur-lg ${CATEGORY[category].accent}`} />
       ) : null}
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[3px] shadow-[0_1px_2px_rgb(15_16_19/0.08),0_8px_16px_-6px_rgb(15_16_19/0.18),0_22px_40px_-14px_currentColor]' : ''} ${
+        className={`group relative z-10 h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[3px] shadow-[0_1px_2px_rgb(15_16_19/0.08),0_8px_16px_-6px_rgb(15_16_19/0.18),0_22px_40px_-14px_currentColor]' : ''} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
           dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
