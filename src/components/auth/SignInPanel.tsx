@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { isValidEmail, sendMagicLink, signInWithGoogle } from '../../lib/auth';
+import { MIN_PASSWORD, isGoogleSignInOn, isValidEmail, passwordProblem, signInWithGoogle, signInWithPassword, signUpWithPassword } from '../../lib/auth';
 import { useApp } from '../../lib/appState';
 import { Banner, Button, Card, Icon, TextInput } from '../ui';
 
@@ -14,16 +14,24 @@ function GoogleGlyph() {
   );
 }
 
+type Mode = 'signIn' | 'signUp';
+
 /**
- * Email magic link + "Continue with Google". Shows calm inline errors, a sent state,
- * and an explanation when this build has no Supabase (sign-in off, demo still works).
+ * Email + password: sign in, or create an account in one step (no confirmation email). "Continue
+ * with Google" shows only once Google is set up. Calm inline errors, and an explanation when this
+ * build has no Supabase (sign-in off, demo still works).
  */
 export function SignInPanel() {
   const { authAvailable } = useApp();
+  const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmSent, setConfirmSent] = useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
 
@@ -37,18 +45,26 @@ export function SignInPanel() {
     );
   }
 
+  function switchTo(next: Mode) {
+    setMode(next);
+    setFormError(null);
+    setPasswordError(null);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!isValidEmail(email)) {
-      setEmailError('Enter an email address like name@ucalgary.ca.');
-      return;
-    }
-    setEmailError(null);
-    setSending(true);
-    const result = await sendMagicLink(email);
-    setSending(false);
-    if (result.ok) setSentTo(email.trim());
-    else setEmailError(result.message);
+    const badEmail = isValidEmail(email) ? null : 'Enter an email address like name@ucalgary.ca.';
+    const badPassword = !password ? 'Enter a password.' : mode === 'signUp' ? passwordProblem(password) : null;
+    setEmailError(badEmail);
+    setPasswordError(badPassword);
+    setFormError(null);
+    if (badEmail || badPassword) return;
+    setBusy(true);
+    const result = mode === 'signUp' ? await signUpWithPassword(email, password) : await signInWithPassword(email, password);
+    setBusy(false);
+    // Signed in: the app moves on by itself when the session arrives.
+    if (!result.ok) setFormError(result.message);
+    else if ('needsConfirm' in result && result.needsConfirm) setConfirmSent(email.trim());
   }
 
   async function onGoogle() {
@@ -62,50 +78,76 @@ export function SignInPanel() {
     }
   }
 
+  const signUp = mode === 'signUp';
   return (
-    <Card title="Sign in" description="Save your plan and use it on any device" headingLevel={2}>
-      {sentTo ? (
-        <div className="space-y-3">
-          <Banner tone="success" title="Check your inbox">
-            We sent a sign-in link to <span className="font-semibold break-all text-ink">{sentTo}</span>. Open it on this
-            device to continue.
-          </Banner>
-          <Button variant="ghost" size="sm" onClick={() => setSentTo(null)}>
-            Use a different email
-          </Button>
-        </div>
+    <Card title={signUp ? 'Create your account' : 'Sign in'} description="Save your plan and use it on any device" headingLevel={2}>
+      {confirmSent ? (
+        <Banner tone="success" title="Check your inbox">
+          We sent a link to <span className="font-semibold break-all text-ink">{confirmSent}</span> to finish creating your account.
+        </Banner>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="space-y-3">
-          <TextInput
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            placeholder="name@ucalgary.ca"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={emailError}
-          />
-          <Button type="submit" fullWidth loading={sending} loadingText="Sending link…" icon={<Icon name="mail" size={18} />}>
-            Email me a sign-in link
-          </Button>
-        </form>
+        <>
+          <form onSubmit={onSubmit} noValidate className="space-y-3">
+            <TextInput
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              placeholder="name@ucalgary.ca"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={emailError}
+            />
+            <TextInput
+              label="Password"
+              type={show ? 'text' : 'password'}
+              name="password"
+              autoComplete={signUp ? 'new-password' : 'current-password'}
+              hint={signUp ? `At least ${MIN_PASSWORD} characters.` : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={passwordError}
+            />
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-soft">
+              <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="size-4 accent-brand-700" />
+              Show password
+            </label>
+            {formError ? (
+              <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-ink">
+                <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-tight" />
+                <span>{formError}</span>
+              </p>
+            ) : null}
+            <Button type="submit" fullWidth loading={busy} loadingText={signUp ? 'Creating account…' : 'Signing in…'} icon={<Icon name={signUp ? 'plus' : 'arrow-right'} size={18} />}>
+              {signUp ? 'Create account' : 'Sign in'}
+            </Button>
+          </form>
+          <p className="mt-3 text-center text-sm text-ink-soft">
+            {signUp ? 'Already have an account? ' : 'New to Juggle? '}
+            <button type="button" className="min-h-11 font-semibold text-brand-700 underline underline-offset-2" onClick={() => switchTo(signUp ? 'signIn' : 'signUp')}>
+              {signUp ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
+        </>
       )}
 
-      <div className="my-4 flex items-center gap-3 text-sm text-ink-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-line" />
-        or
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <Button variant="secondary" fullWidth onClick={onGoogle} loading={googleBusy} loadingText="Opening Google…" icon={<GoogleGlyph />}>
-        Continue with Google
-      </Button>
-      {googleError ? (
-        <p role="alert" className="mt-2 text-sm text-ink-soft">
-          {googleError}
-        </p>
+      {isGoogleSignInOn() ? (
+        <>
+          <div className="my-4 flex items-center gap-3 text-sm text-ink-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button variant="secondary" fullWidth onClick={onGoogle} loading={googleBusy} loadingText="Opening Google…" icon={<GoogleGlyph />}>
+            Continue with Google
+          </Button>
+          {googleError ? (
+            <p role="alert" className="mt-2 text-sm text-ink-soft">
+              {googleError}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </Card>
   );

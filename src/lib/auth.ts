@@ -40,6 +40,68 @@ export async function sendMagicLink(email: string): Promise<AuthResult> {
   }
 }
 
+export const MIN_PASSWORD = 8;
+
+/** Why a password can't be used yet, or null when it's fine. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  return null;
+}
+
+type AuthErrorLike = { status?: number; code?: string; message?: string };
+
+function passwordError(error: AuthErrorLike, mode: 'signIn' | 'signUp'): string {
+  const code = error.code ?? '';
+  const text = (error.message ?? '').toLowerCase();
+  if (error.status === 429 || code === 'over_request_rate_limit') return 'Too many tries just now. Wait a minute, then try again.';
+  if (code === 'user_already_exists' || text.includes('already registered')) return 'That email already has an account. Sign in instead.';
+  if (code === 'weak_password' || text.includes('password should')) return `Pick a longer password: at least ${MIN_PASSWORD} characters.`;
+  if (code === 'invalid_credentials' || text.includes('invalid login')) return "That email and password don't match. Check them, or create an account.";
+  if (code === 'email_not_confirmed') return 'This account is waiting for an email confirmation. Ask the Juggle team to confirm it.';
+  if (code === 'signup_disabled') return "New accounts aren't open right now.";
+  return mode === 'signUp' ? "We couldn't create the account. Try again in a minute." : "We couldn't sign you in. Try again in a minute.";
+}
+
+/** Signs in with email and password. The app picks up the new session by itself. */
+export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
+  if (!supabase) return { ok: false, message: UNAVAILABLE };
+  const trimmed = email.trim();
+  if (!isValidEmail(trimmed)) return { ok: false, message: 'Enter an email address like name@ucalgary.ca.' };
+  if (!password) return { ok: false, message: 'Enter your password.' };
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email: trimmed, password });
+    return error ? { ok: false, message: passwordError(error, 'signIn') } : { ok: true };
+  } catch {
+    return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
+  }
+}
+
+/**
+ * Creates an account and signs straight in (the project doesn't send confirmation emails).
+ * If it ever does, `needsConfirm` says the student should check their inbox first.
+ */
+export async function signUpWithPassword(email: string, password: string): Promise<AuthResult & { needsConfirm?: boolean }> {
+  if (!supabase) return { ok: false, message: UNAVAILABLE };
+  const trimmed = email.trim();
+  if (!isValidEmail(trimmed)) return { ok: false, message: 'Enter an email address like name@ucalgary.ca.' };
+  const weak = passwordProblem(password);
+  if (weak) return { ok: false, message: weak };
+  try {
+    const { data, error } = await supabase.auth.signUp({ email: trimmed, password, options: { emailRedirectTo: window.location.origin } });
+    if (error) return { ok: false, message: passwordError(error, 'signUp') };
+    // An existing confirmed address comes back with no identities and no session.
+    if (data.user && data.user.identities?.length === 0) return { ok: false, message: passwordError({ code: 'user_already_exists' }, 'signUp') };
+    return data.session ? { ok: true } : { ok: true, needsConfirm: true };
+  } catch {
+    return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
+  }
+}
+
+/** Google sign-in is offered only once its credentials are set up (VITE_GOOGLE_SIGN_IN=on). */
+export function isGoogleSignInOn(): boolean {
+  return import.meta.env.VITE_GOOGLE_SIGN_IN === 'on';
+}
+
 const GOOGLE_NOT_READY = "Google sign-in isn't set up yet. Use the email link for now.";
 
 /**
