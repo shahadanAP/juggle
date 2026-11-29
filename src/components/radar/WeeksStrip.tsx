@@ -8,6 +8,7 @@ import { ButtonLink, Icon } from '../ui';
 import { BAR_MAX } from './LoadBar';
 import { weekHeadline } from './weekHeadline';
 import { unplacedHours, weeksAhead } from './weeksAhead';
+import { spotKey } from '../rescue/spotKeys';
 
 const SHOWN = 6;
 /** Only a week that needs attention is coloured; calm weeks are grey. Every bar also has its word. */
@@ -96,7 +97,7 @@ export function WeeksStrip({ input, schedule, weekLoads }: { input: PlannerInput
           const word = now ? 'This week' : `Week of ${day(w.weekStart)}`;
           const hot = s.status === 'red' ? 'font-extrabold text-ink' : w.overWorkCap ? 'text-tight' : '';
           return (
-            <li key={w.weekStart} className="min-w-0">
+            <li key={w.weekStart} data-spot={spotKey('week', w.weekStart)} className="min-w-0">
               <Link
                 to={now ? '/week' : `/week?week=${w.weekStart}`}
                 aria-label={`${word}, ${s.word.toLowerCase()}, ${formatLoad(w.load)} of free time, open`}

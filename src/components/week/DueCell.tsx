@@ -5,6 +5,7 @@ import { KIND } from '../radar/kinds';
 import type { DueDetail } from '../today/dueDetails';
 import { Icon } from '../ui';
 import { dueTone } from './dueTone';
+import { dueSpot, spots } from '../rescue/spotKeys';
 
 const dueLabel = (d: DueDetail) => [d.course?.code, d.title].filter(Boolean).join(' ');
 const kindOf = (d: DueDetail) => (d.exam ? 'exam' : d.application ? 'application' : 'graded');
@@ -39,7 +40,7 @@ export function DueCell({
   return (
     <ul aria-label="Due" className="flex h-8 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
       {folded ? (
-        <li className="min-w-0">
+        <li className="min-w-0" data-spot={spots(...due.map((d) => dueSpot(d.due.key)))}>
           <button type="button" aria-haspopup="dialog" onClick={() => onOpenMany(due)} aria-label={`${due.length} due: ${due.map(dueLabel).join(', ')}`} title={due.map(spoken).join('\n')} className={`${CHIP} ${KIND[kindOf(lead)].tint}`}>
             {due.some(urgent) ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-due-now" /> : null}
             <Icon name={KIND[kindOf(lead)].icon} size={11} className="shrink-0" />
@@ -48,7 +49,7 @@ export function DueCell({
         </li>
       ) : (
         due.map((d) => (
-          <li key={d.due.key} className={detail ? 'shrink-0' : 'min-w-0'}>
+          <li key={d.due.key} data-spot={dueSpot(d.due.key)} className={detail ? 'shrink-0' : 'min-w-0'}>
             <button type="button" aria-haspopup="dialog" onClick={() => onOpen(d)} aria-label={spoken(d)} title={spoken(d)} className={`${CHIP} ${KIND[kindOf(d)].tint} ${dueTone(d.due.due, today, tz, now) === 'past' ? 'opacity-55' : ''}`}>
               {urgent(d) ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-due-now" /> : null}
               <Icon name={KIND[kindOf(d)].icon} size={11} className="shrink-0" />

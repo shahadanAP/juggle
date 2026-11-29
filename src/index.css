@@ -460,6 +460,66 @@ html.lenis body {
   font-variant-numeric: tabular-nums;
 }
 
+/* What the chat is talking about (src/components/rescue/spotlight.ts): a layer laid over the page,
+   never the page itself. A slowly turning ring, a highlighter tint, and a halo whose opacity and size
+   spotlight.ts sets each frame from the voice. Only opacity and transform change per frame. */
+@property --spot-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.juggle-spot {
+  --pad: 6px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* Above everything on the page (calendar blocks reach 400 while dragged), below the chat. */
+  z-index: 450;
+  pointer-events: none;
+  border-radius: calc(var(--spot-r, 12px) + var(--pad));
+  will-change: transform;
+  animation: spot-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.juggle-spot-halo,
+.juggle-spot-tint,
+.juggle-spot-ring {
+  position: absolute;
+  inset: calc(var(--pad) * -1);
+  border-radius: inherit;
+}
+.juggle-spot-halo {
+  opacity: 0;
+  will-change: opacity, transform;
+  box-shadow:
+    0 0 22px 6px color-mix(in srgb, var(--color-brand-500) 34%, transparent),
+    0 0 60px 20px color-mix(in srgb, #a78bfa 20%, transparent);
+}
+.juggle-spot-tint {
+  mix-blend-mode: multiply;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--color-highlight) 34%, transparent), color-mix(in srgb, #c4b5fd 26%, transparent) 60%, color-mix(in srgb, #7dd3fc 22%, transparent));
+}
+.juggle-spot-ring {
+  padding: 2px;
+  background: conic-gradient(from var(--spot-angle), #6366f1, #a78bfa, #38bdf8, #f0abfc, #6366f1);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: spot-turn 9s linear infinite;
+}
+.juggle-spot-out {
+  animation: spot-out 380ms ease forwards;
+}
+@keyframes spot-in {
+  from { opacity: 0; scale: 1.035; filter: blur(6px); }
+  to { opacity: 1; scale: 1; filter: blur(0); }
+}
+@keyframes spot-out {
+  to { opacity: 0; scale: 0.985; }
+}
+@keyframes spot-turn {
+  to { --spot-angle: 360deg; }
+}
+
 /* Visible keyboard focus everywhere, never on mouse click. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--color-brand-700);

@@ -1,6 +1,7 @@
 import type { ISODate } from '../../types';
 import type { SemesterWeek } from './semesterModel';
 import { groupByTier, TIER } from './workloadTier';
+import { spotKey } from '../rescue/spotKeys';
 
 /**
  * The term in three groups: low, moderate and high weeks. Each says how many there are, how much of
@@ -41,6 +42,7 @@ export function TierSummary({ weeks, selected, onSelect }: { weeks: SemesterWeek
                   return (
                     <button
                       key={w.weekStart}
+                      data-spot={spotKey('week', w.weekStart)}
                       type="button"
                       onClick={() => onSelect(w.weekStart)}
                       aria-pressed={on}

@@ -13,6 +13,7 @@ import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
 import { ResizeHandle } from './ResizeHandle';
 import type { WeekItem } from './weekModel';
+import { spotKey, spots } from '../rescue/spotKeys';
 
 export interface GridBlockProps {
   placed: Placed;
@@ -265,7 +266,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
           const block = item.kind === 'block' ? item.block : undefined;
           const time = formatTimeRange(item.start, item.end, tz);
           return (
-            <div key={item.id} className={`absolute inset-x-0 ${i > 0 ? 'border-t border-dashed border-current/25' : ''}`} style={{ top: offset + (i > 0 ? GAP : 0), height: Math.max(end - offset - (i > 0 ? GAP : 0), 12) }}>
+            <div key={item.id} data-spot={spots(item.kind === 'event' && item.id, block?.taskId.startsWith('prep:') && spotKey('deadline', block.taskId.slice(5)), item.kind === 'class' && spotKey('course', item.title))} className={`absolute inset-x-0 ${i > 0 ? 'border-t border-dashed border-current/25' : ''}`} style={{ top: offset + (i > 0 ? GAP : 0), height: Math.max(end - offset - (i > 0 ? GAP : 0), 12) }}>
               <button
                 type="button"
                 onClick={() => {
