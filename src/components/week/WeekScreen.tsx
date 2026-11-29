@@ -5,7 +5,13 @@ import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatHours, formatTimeRange, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
-import { canPlaceAt, moveBlock, newAdhocBlock } from '../../logic';
+import { canPlaceAt, moveBlock, newAdhocBlock, rebalance } from '../../logic';
+import { AddTask } from './AddTask';
+import { useWide } from './useWide';
+import { EditItem } from './EditItem';
+import { applyEdit, removeEvent, type EditValues } from './editItemModel';
+import type { WeekItem } from './weekModel';
+import { withDeliverable, type NewTask } from './addTaskModel';
 import { track } from '../../lib/store';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, UserState } from '../../types';
 import { Celebrate } from '../motion';
@@ -87,7 +93,7 @@ export function WeekScreen({ state }: { state: UserState }) {
   if (buildError) {
     return (
       <div>
-        <PageHeader kicker="This week" title="Your week" />
+        <PageHeader kicker="Calendar" title="Your calendar" />
         <ErrorState title="Your week couldn't be planned" message={buildError} onRetry={() => {
             setBuildError(null);
             setAttempt((n) => n + 1);
@@ -133,6 +139,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // Before the term starts, the week that opens first is week 1, not this week.
   const thisWeek = weekStartOf(today, tz);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // The day "Add" was pressed for (null: the sheet is closed).
+  const [addFor, setAddFor] = useState<ISODate | null>(null);
+  const [editing_, setEditItem] = useState<WeekItem | null>(null);
+  // Fixed items unlocked for dragging, and a drop waiting to be confirmed.
+  const [unlocked, setUnlocked] = useState<ReadonlySet<string>>(new Set());
+  const [dropped, setDropped] = useState<EditValues | null>(null);
+  const wideScreen = useWide();
   const [cheer, setCheer] = useState(0);
   const noticeRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<SomethingCameUpHandle>(null);
@@ -282,6 +295,48 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     });
   }
 
+  /** Saves a new deadline or event and replans around it, with Undo back to the plan before. */
+  function addTask(task: NewTask) {
+    const before = { input, schedule };
+    const now = nowIso();
+    const { input: next, result } =
+      task.kind === 'event'
+        ? rebalance(input, schedule, { type: 'add_event', event: task.event }, now)
+        : rebalance(withDeliverable(input, task.courseId, task.deliverable), schedule, { type: 'edit_deliverable', deliverable: task.deliverable }, now);
+    updateState((st) => ({ ...st, input: next, schedule: result.schedule }));
+    setAddFor(null);
+    const code = task.kind === 'deliverable' ? input.courses.find((c) => c.id === task.courseId)?.code : undefined;
+    const title = task.kind === 'event' ? task.event.title : `${code ? `${code} ` : ''}${task.deliverable.title}`;
+    const when = DateTime.fromISO(task.kind === 'event' ? task.event.start : task.deliverable.due!, { zone: tz }).toFormat('ccc LLL d', { locale: 'en-US' });
+    setNotice({
+      tone: 'success',
+      text: `Added ${title} on ${when}.${task.kind === 'deliverable' ? ' Study time is planned for it.' : ''}`,
+      undo: () => {
+        updateState((st) => ({ ...st, input: before.input, schedule: before.schedule }));
+        setNotice({ tone: 'info', text: `Removed ${title}.` });
+      },
+    });
+  }
+
+  /** Saves an edit from the editor (fixed items were unlocked and confirmed there), with Undo. */
+  function saveEdit(item: WeekItem, values: EditValues | null) {
+    const before = { input, schedule };
+    const next = values ? applyEdit(input, schedule, item, values, tz, nowIso()) : removeEvent(input, schedule, item, nowIso());
+    updateState((st) => ({ ...st, input: next.input, schedule: next.schedule }));
+    setEditItem(null);
+    setDropped(null);
+    // Saved: it locks again.
+    setUnlocked((u) => new Set([...u].filter((id) => id !== item.id)));
+    setNotice({
+      tone: 'success',
+      text: values ? `Updated ${values.title || item.title}. Your plan is adjusted around it.` : `Removed ${item.title}.`,
+      undo: () => {
+        updateState((st) => ({ ...st, input: before.input, schedule: before.schedule }));
+        setNotice({ tone: 'info', text: 'Back as it was.' });
+      },
+    });
+  }
+
   function onDeleteBlock(blockId: string) {
     const before = schedule.blocks.find((b) => b.id === blockId);
     if (!before) return;
@@ -390,7 +445,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         <div className="min-w-0">
           {view === 'month' ? (
             <>
-              <p className="meta text-brand-700">Month</p>
+              <p className="meta flex items-center gap-2 text-brand-700">
+                Month
+                {monthStart.slice(0, 7) === today.slice(0, 7) ? (
+                  <span className="rounded-full bg-brand-700 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase">This month</span>
+                ) : null}
+              </p>
               <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">
                 {DateTime.fromISO(monthStart, { zone: tz }).toFormat('LLLL yyyy')}
               </h1>
@@ -510,6 +570,15 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             ) : null}
           </div>
         ) : null}
+        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setAddFor(view === 'day' ? shownDay : view === 'month' && !monthStart.startsWith(today.slice(0, 7)) ? monthStart : today)}
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-700 px-4 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_var(--color-brand-700)] transition-all hover:-translate-y-px hover:bg-brand-800 active:translate-y-0 lg:h-9"
+        >
+          <Icon name="plus" size={15} />
+          Add
+        </button>
         <div role="group" aria-label="View" className="flex h-11 shrink-0 rounded-full bg-paper-sunk p-1 lg:h-9">
           {VIEWS.map(([id, label]) => (
             <button
@@ -525,9 +594,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             </button>
           ))}
         </div>
+        </div>
       </header>
       {view === 'month' ? (
-        <MonthView input={input} schedule={schedule} monthStart={monthStart} today={today} tz={tz} onOpenDay={openDay} />
+        <MonthView input={input} schedule={schedule} monthStart={monthStart} today={today} tz={tz} onOpenDay={openDay} onAddDay={setAddFor} />
       ) : view === 'year' ? (
         <YearView input={input} schedule={schedule} year={year} today={today} tz={tz} onOpenMonth={openMonth} onOpenDay={openDay} />
       ) : (
@@ -668,7 +738,11 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
               <button
                 type="button"
                 aria-pressed={editing}
-                onClick={() => setEditing((e) => !e)}
+                onClick={() => {
+                  setEditing((e) => !e);
+                  // Leaving Rearrange locks everything again.
+                  setUnlocked(new Set());
+                }}
                 className={`hidden min-h-8 shrink-0 items-center gap-1.5 rounded-control border px-3 text-[13px] font-semibold transition-colors lg:flex ${
                   editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
                 }`}
@@ -679,6 +753,25 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
               </button>
             }
             onAddHere={() => sheet.current?.openKind('add_event')}
+            unlocked={unlocked}
+            onDropItem={(it, start, end) => {
+              const st = DateTime.fromISO(start, { zone: tz });
+              const values = { title: it.title, date: st.toISODate() as ISODate, start: st.toFormat('HH:mm'), end: DateTime.fromISO(end, { zone: tz }).toFormat('HH:mm') };
+              if (it.kind === 'class') {
+                // A class still gets its review (before → after) before anything is saved.
+                setDropped(values);
+                setEditItem(it);
+              } else saveEdit(it, values);
+            }}
+            onEditItem={
+              pending
+                ? undefined
+                : (it) => {
+                    // Exam sittings show as events but come from the syllabus: they're edited as deadlines, not here.
+                    if (it.kind === 'event' && !input.oneOffEvents.some((e) => `event:${e.id}` === it.id)) return;
+                    setEditItem(it);
+                  }
+            }
           />
         </div>
         {editing && !pending ? (
@@ -702,6 +795,46 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       ) : null}
         </>
       )}
+
+      {/* Month and year have no banner row: confirm there as a toast so Undo is still one tap away. */}
+      {notice && (view === 'month' || view === 'year') ? (
+        <div className="fixed bottom-24 left-1/2 z-[450] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 animate-page shadow-[0_18px_40px_-16px_rgb(15_16_19/0.4)] lg:bottom-8">
+          <Banner
+            tone={notice.tone}
+            onDismiss={() => setNotice(null)}
+            action={notice.undo ? <Button size="sm" variant="secondary" onClick={notice.undo}>Undo</Button> : undefined}
+          >
+            {notice.text}
+          </Banner>
+        </div>
+      ) : null}
+
+      {editing_ ? (
+        <EditItem
+          item={editing_}
+          tz={tz}
+          initial={dropped ?? undefined}
+          onDragInstead={
+            wideScreen && editing_.kind === 'class'
+              ? () => {
+                  const it = editing_;
+                  setUnlocked((u) => new Set([...u, it.id]));
+                  setEditing(true);
+                  setEditItem(null);
+                  setNotice({ tone: 'info', text: `${it.title} is unlocked. Drag it to a new time; you'll confirm before it's saved.` });
+                }
+              : undefined
+          }
+          onSave={(v) => saveEdit(editing_, v)}
+          onRemove={editing_.kind === 'event' && editing_.id.startsWith('event:') && input.oneOffEvents.some((e) => `event:${e.id}` === editing_.id) ? () => saveEdit(editing_, null) : undefined}
+          onClose={() => {
+            setEditItem(null);
+            setDropped(null);
+          }}
+        />
+      ) : null}
+
+      {addFor ? <AddTask input={input} date={addFor} tz={tz} onAdd={addTask} onClose={() => setAddFor(null)} /> : null}
 
       {roomOpen ? (
         <MakeRoom

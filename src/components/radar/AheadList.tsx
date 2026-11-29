@@ -8,7 +8,7 @@ const KIND_LABEL: Record<AheadItem['kind'], string> = { exam: 'Exam', graded: 'A
 function Row({ item }: { item: AheadItem }) {
   return (
     <li className={`flex items-center gap-3 rounded-card border border-line bg-paper-raised px-3 py-2.5 ${item.done ? 'opacity-60' : ''}`}>
-      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full ${item.kind === 'exam' ? 'bg-load-exam-soft text-load-exam' : 'bg-brand-50 text-brand-700'}`}>
+      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full ${item.kind === 'exam' ? 'bg-load-exam-soft text-load-exam' : 'bg-load-due-soft text-load-due-ink'}`}>
         <Icon name={KIND_ICON[item.kind]} size={15} />
       </span>
       <div className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testInput } from '../../week/__tests__/weekFixture';
 import { CourseDetail } from '../CourseDetail';
@@ -19,9 +19,10 @@ describe('CourseDetail', () => {
       options: [],
     };
     render(<CourseDetail input={input} schedule={schedule} course={course} onClose={() => {}} />);
-    expect(screen.getByText('Assignment 1')).toBeInTheDocument();
-    expect(screen.getByText('Midterm')).toBeInTheDocument();
-    expect(screen.getByText('2 h planned')).toBeInTheDocument();
+    const list = within(screen.getByRole('list'));
+    expect(list.getByText('Assignment 1')).toBeInTheDocument();
+    expect(list.getByText('Midterm')).toBeInTheDocument();
+    expect(list.getByText('2 h planned')).toBeInTheDocument();
   });
 
   it('calls onClose from the back control', () => {

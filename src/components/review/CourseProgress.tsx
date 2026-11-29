@@ -50,7 +50,7 @@ export function CourseProgress({
       {course && grade ? (
         <Fact label="Mark so far" value={grade.currentPct === null ? 'No marks yet' : pct(grade.currentPct)}>
           {pct(grade.gradedWeight)} graded · {formatHours(loggedHours(input, group.id))} logged ·{' '}
-          <Link to="/grades" className="font-semibold text-brand-700 underline">
+          <Link to="/courses" className="font-semibold text-brand-700 underline">
             Grades
           </Link>
         </Fact>

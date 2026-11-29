@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { DateTime } from 'luxon';
 import { commonTimes, freeShare, manualShare, type FreeShare } from '../../logic/meetup';
 import { mondayOf } from '../../logic/time';
@@ -10,6 +10,7 @@ import { Banner, Button, Icon, PageHeader, TextInput } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { FreeGrid, hoursByDay } from './FreeGrid';
 import { downloadPdf, meetingPdf, readSharePdf, sharePdf } from './sharePdf';
+import { drawFreeWeek, freeWeekPng } from './freeImage';
 
 type Mode = 'share' | 'find' | null;
 const MINUTES = [
@@ -23,7 +24,51 @@ const clock = (min: number) => {
   return `${h % 12 === 0 ? 12 : h % 12}${min % 60 ? `:${String(min % 60).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 };
 
-/** Share when you are free (a PDF or a code, nothing else), or find the time a group has in common. */
+/** The share image, drawn live: what you see here is exactly the picture that gets sent. */
+function FreeWeekPreview({ share }: { share: FreeShare }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (canvas.current) drawFreeWeek(canvas.current, share);
+  }, [share]);
+  return <canvas ref={canvas} role="img" aria-label={`${share.name || 'My'} free time for the week, as a calendar image`} className="block h-auto w-full rounded-[18px] border border-line shadow-[0_18px_40px_-26px_rgb(15_16_19/0.4)]" />;
+}
+
+async function saveImage(share: FreeShare, filename: string): Promise<'shared' | 'saved' | 'failed'> {
+  const blob = await freeWeekPng(share);
+  if (!blob) return 'failed';
+  const file = new File([blob], filename, { type: 'image/png' });
+  // Phones: the system share sheet (Messages, WhatsApp, Discord…). Elsewhere: a download.
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  if (nav.canShare?.({ files: [file] }) && navigator.share) {
+    try {
+      await navigator.share({ files: [file], title: 'My free time' });
+      return 'shared';
+    } catch {
+      /* cancelled: fall through to download */
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'saved';
+}
+
+async function copyImage(share: FreeShare): Promise<boolean> {
+  const blob = await freeWeekPng(share);
+  const C = (window as unknown as { ClipboardItem?: new (items: Record<string, Blob>) => unknown }).ClipboardItem;
+  if (!blob || !C || !navigator.clipboard?.write) return false;
+  try {
+    await navigator.clipboard.write([new C({ 'image/png': blob }) as ClipboardItem]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Share when you are free (an image, a PDF or a code, nothing else), or find the time a group has in common. */
 export function MeetScreen({ state }: { state: UserState }) {
   const { input } = state;
   const tz = tzOf(input);
@@ -36,6 +81,7 @@ export function MeetScreen({ state }: { state: UserState }) {
   const [entering, setEntering] = useState<{ name: string; cells: ReadonlySet<string> } | null>(null);
   const [friends, setFriends] = useState<FreeShare[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
 
   const weekStart = DateTime.fromISO(thisMonday).plus({ weeks: next }).toISODate()!;
   const mine = useMemo(() => freeShare(input, weekStart, name || 'Me'), [input, weekStart, name]);
@@ -81,14 +127,14 @@ export function MeetScreen({ state }: { state: UserState }) {
           <h2 id="meet-q" className="font-display text-xl font-extrabold text-ink">What do you want to do?</h2>
           <p className="mt-1 text-sm text-ink-soft">Only the times you are free are shared, never what you are busy with.</p>
           <div className="mt-4 grid gap-3">
-            <ChoiceCard icon="download" title="Share my free times" description="A PDF or a short code to send to your group." onClick={() => setMode('share')} />
+            <ChoiceCard icon="download" title="Share my free times" description="A calendar image of only your free hours, ready for the group chat." onClick={() => setMode('share')} />
             <ChoiceCard icon="users" title="Find a time for the group" description="Paste your teammates’ codes and see when everyone is free." onClick={() => setMode('find')} />
           </div>
         </section>
       ) : null}
 
       {mode === 'share' ? (
-        <section aria-labelledby="share-q" className="mx-auto w-full max-w-xl space-y-4 rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
+        <section aria-labelledby="share-q" className="mx-auto w-full max-w-3xl space-y-4 rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-6">
           <div className="flex items-center justify-between">
             <h2 id="share-q" className="font-display text-xl font-extrabold text-ink">Your free times</h2>
             {back}
@@ -103,20 +149,41 @@ export function MeetScreen({ state }: { state: UserState }) {
             onAnswer={(v) => setNext(v === 1 ? 1 : 0)}
           />
           <TextInput label="Name on it" hint="So your group knows whose times these are." value={name} maxLength={40} placeholder="e.g. Sam" onChange={(e) => setName(e.target.value)} />
-          <ul aria-label="Your free times by day" className="divide-y divide-line overflow-hidden rounded-card border border-line text-sm">
-            {mine.days.map((windows, i) => (
-              <li key={i} className="flex gap-3 px-3 py-2">
-                <span className="w-16 shrink-0 font-bold text-ink">{DateTime.fromISO(weekStart).plus({ days: i }).toFormat('ccc d', { locale: 'en-US' })}</span>
-                <span className="nums text-ink-soft">{windows.length === 0 ? 'Not free' : windows.map(([s, e]) => `${clock(s)} to ${clock(e)}`).join(', ')}</span>
-              </li>
-            ))}
-          </ul>
+          <FreeWeekPreview share={mine} />
           <div className="flex flex-wrap gap-2">
-            <Button icon={<Icon name="download" size={16} />} onClick={() => downloadPdf(sharePdf(mine), `free-times-${weekStart}.pdf`)}>
-              Download PDF
+            <Button
+              icon={<Icon name="download" size={16} />}
+              onClick={async () => {
+                const r = await saveImage(mine, `free-time-${weekStart}.png`);
+                setSent(r === 'shared' ? 'Shared.' : r === 'saved' ? 'Image saved. Drop it in your group chat.' : 'Couldn’t make the image; try the PDF.');
+              }}
+            >
+              Share image
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Icon name="copy" size={16} />}
+              onClick={async () => setSent((await copyImage(mine)) ? 'Copied. Paste it straight into a chat.' : 'This browser can’t copy images; use Share image.')}
+            >
+              Copy image
+            </Button>
+            <Button variant="ghost" onClick={() => downloadPdf(sharePdf(mine), `free-times-${weekStart}.pdf`)}>
+              PDF instead
             </Button>
           </div>
-          <p className="text-xs text-ink-muted">Send the PDF in a message or email. Anyone can open it, with or without Juggle. Times are 8 am to 10 pm in {tz.replace(/_/g, ' ')}. Classes, shifts and personal time all look the same: not free.</p>
+          {sent ? <p role="status" className="text-sm font-semibold text-ok">{sent}</p> : null}
+          <details className="text-sm">
+            <summary className="cursor-pointer font-semibold text-ink-soft">Free times as text</summary>
+            <ul aria-label="Your free times by day" className="mt-2 divide-y divide-line overflow-hidden rounded-card border border-line">
+              {mine.days.map((windows, i) => (
+                <li key={i} className="flex gap-3 px-3 py-2">
+                  <span className="w-16 shrink-0 font-bold text-ink">{DateTime.fromISO(weekStart).plus({ days: i }).toFormat('ccc d', { locale: 'en-US' })}</span>
+                  <span className="nums text-ink-soft">{windows.length === 0 ? 'Not free' : windows.map(([s, e]) => `${clock(s)} to ${clock(e)}`).join(', ')}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <p className="text-xs text-ink-muted">Anyone can read the image or PDF, with or without Juggle. Times are 8 am to 10 pm in {tz.replace(/_/g, ' ')}. Classes, shifts and personal time all look the same: not free.</p>
         </section>
       ) : null}
 

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { formatTime } from '../../lib/format';
 import { Icon } from '../ui';
-import { CATEGORY } from '../week/category';
+import { CATEGORY, DUE_STYLE } from '../week/category';
 import { hoursNumber } from './dayPlan';
-import { GROUP_COLOR, type DueDetail } from './dueDetails';
+import type { DueDetail } from './dueDetails';
 import type { DuePrep } from './duePrep';
 import { BADGE_TONE, dueBadge } from './dueText';
 
@@ -34,7 +34,8 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
   const v = row
     ? { box: 'min-h-[92px] p-3.5', across: 'inline', stacked: 'hidden' }
     : { box: 'min-h-[132px] p-3 lg:min-h-[92px] lg:p-3.5', across: 'hidden lg:inline', stacked: 'lg:hidden' };
-  const look = CATEGORY[GROUP_COLOR[detail.group]];
+  // Same colours as the calendar's due chips: exams pink, applications green, other coursework magenta.
+  const dot = detail.exam ? CATEGORY.exam.accent : detail.application ? CATEGORY.apply.accent : DUE_STYLE.accent;
   const badge = dueBadge(detail.due.due, now, tz, detail.exam);
   const left = badge.text;
   return (
@@ -46,7 +47,7 @@ function DueTile({ detail, prep, now, tz, row, onOpen }: { detail: DueDetail; pr
       className={`group flex h-full w-full flex-col rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-float motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${v.box}`}
     >
       <span className="flex w-full items-center gap-1.5">
-        <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full text-white ${look.solid}`}>
+        <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full text-white ${dot}`}>
           <Icon name={detail.icon} size={11} />
         </span>
         <span className="truncate text-[11px] font-bold text-ink-soft">{detail.course?.code ?? 'Application'}</span>

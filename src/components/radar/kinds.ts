@@ -7,6 +7,6 @@ import type { DueEntry } from './semesterModel';
  */
 export const KIND: Record<DueEntry['kind'], { word: string; row: string; short: string; tint: string; icon: IconName }> = {
   exam: { word: 'Exam', row: 'Exams', short: 'Exams', tint: 'bg-load-exam-soft text-load-exam-ink', icon: 'flag' },
-  graded: { word: 'Assignment', row: 'Assignments', short: 'Tasks', tint: 'bg-brand-100 text-brand-900', icon: 'check-circle' },
+  graded: { word: 'Assignment', row: 'Assignments', short: 'Tasks', tint: 'bg-load-due-soft text-load-due-ink', icon: 'check-circle' },
   application: { word: 'Application', row: 'Applications', short: 'Jobs', tint: 'bg-load-apply-soft text-load-apply-ink', icon: 'briefcase' },
 };

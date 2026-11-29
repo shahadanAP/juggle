@@ -38,7 +38,7 @@ export function DueSheet({ detail, input, now, tz, onClose }: { detail: DueDetai
       onClose={onClose}
       footer={
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to={app ? '/pipeline' : '/grades'} size="sm">{app ? 'Open applications' : 'Open grades'}</ButtonLink>
+          <ButtonLink to={app ? '/pipeline' : '/courses'} size="sm">{app ? 'Open applications' : 'Open course'}</ButtonLink>
           <ButtonLink to="/week" size="sm" variant="secondary">See your week</ButtonLink>
         </div>
       }

@@ -154,7 +154,7 @@ describe('DueToday', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^FNCE 341 Quiz 0, due/ }));
     const dialog = screen.getByRole('dialog', { name: 'Quiz 0' });
     expect(dialog).toHaveTextContent('Nothing more is planned before it is due.');
-    expect(within(dialog).getByRole('link', { name: 'Open grades' })).toHaveAttribute('href', '/grades');
+    expect(within(dialog).getByRole('link', { name: 'Open course' })).toHaveAttribute('href', '/courses');
   });
 
   it('keeps more than three deadlines to one row until asked', async () => {

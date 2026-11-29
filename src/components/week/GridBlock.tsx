@@ -11,6 +11,7 @@ import { dayAtX } from './dragTarget';
 import { DropGhost } from './DropGhost';
 import { cascadeBox, type Placed } from './gridModel';
 import { itemLabel } from './itemStyle';
+import { ResizeHandle } from './ResizeHandle';
 import type { WeekItem } from './weekModel';
 
 export interface GridBlockProps {
@@ -44,6 +45,8 @@ export interface GridBlockProps {
     /** Dropped on the delete zone instead of a day: removes the block. Omitted entirely disables
      * drag-out-to-delete for this block (none today — every draggable block can be deleted this way). */
     onDelete?: () => void;
+    /** Drag the bottom edge: change the length by this many minutes (check live, then commit). */
+    resize?: { check: (deltaMinutes: number) => { ok: boolean; reason?: string }; commit: (deltaMinutes: number) => void };
   };
   /** Whether any block anywhere is mid-drag right now, and whether it's currently poised over the
    * delete zone, so the (single, shared) delete zone can show and react without every idle block
@@ -80,6 +83,8 @@ const SNAP_MIN = 15;
 
 export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed, movedFrom, addedIds, pinDisabled, onTogglePin, onOpen, courses, drag, onDragStateChange }: GridBlockProps) {
   const [peeking, setPeeking] = useState(false);
+  // Minutes added to (or taken off) the end while the bottom edge is being dragged.
+  const [resizing, setResizing] = useState<{ delta: number; ok: boolean } | null>(null);
   const [dragState, setDragState] = useState<{
     deltaMinutes: number;
     date: ISODate;
@@ -105,20 +110,24 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   const estimated = first.kind === 'shift' && first.projected;
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
   const added = run.items.some((i) => i.kind === 'block' && addedIds.has(i.block.id));
-  // Only a single, undone, non-buffer study/application block can be dragged — never a class, shift,
+  // Only a single, undone study/application/recruiting block can be dragged — never a class, shift,
   // protected item, a multi-item run, or anything already marked done.
   const soleBlock = run.items.length === 1 && first.kind === 'block' ? first.block : undefined;
-  const draggable = drag && soleBlock && !soleBlock.done && soleBlock.kind !== 'buffer' ? drag : undefined;
+  // A fixed item (class, shift, protected) the student unlocked: GridDay only hands it `drag` then.
+  const unlockedItem = !!drag && run.items.length === 1 && first.kind !== 'block';
+  // Study, application and recruiting-time blocks all move; only finished ones stay put.
+  const draggable = drag && ((soleBlock && !soleBlock.done) || unlockedItem) ? drag : undefined;
   // The drag-state time now lives in the floating DropGhost tooltip, not the block's own label.
   const tags = [
     moved ? <span key="moved" className="rounded-[4px] bg-brand-700 px-1 text-white">Moved</span> : null,
     added ? <span key="new" className="rounded-[4px] bg-brand-700 px-1 text-white">New</span> : null,
+    unlockedItem && first.kind === 'class' ? <span key="unlocked" className="rounded-[4px] bg-ink px-1 text-white">Unlocked · drag</span> : null,
 
   ].filter(Boolean);
   const style: CSSProperties = {
     // A clear band of white between boxes that follow each other.
     top: top * hourPx + 1.5,
-    height: px - 1,
+    height: px - 1 + (resizing ? (resizing.delta / 60) * hourPx : 0),
     left: `calc(${box.left}% + 2px)`,
     width: `calc(${box.width}% - 3px)`,
     zIndex: peeking || dragState ? 400 : live ? 350 : stackOrder(first, tz),
@@ -209,28 +218,42 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       onFocus={() => setPeeking(true)}
       onBlur={() => setPeeking(false)}
     >
-      {live ? (
-        // A soft halo in the card's own colour behind it, so the live card floats off the grid.
-        <span aria-hidden="true" className={`pointer-events-none absolute -inset-2 z-0 rounded-[14px] opacity-45 blur-lg ${CATEGORY[category].accent}`} />
-      ) : null}
       <div
         data-kind={first.kind}
-        className={`group relative z-10 h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[3px] shadow-[0_1px_2px_rgb(15_16_19/0.08),0_8px_16px_-6px_rgb(15_16_19/0.18),0_22px_40px_-14px_currentColor]' : ''} ${
+        className={`group relative z-10 h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[2px] shadow-[0_0_0_1.5px_currentColor,0_6px_12px_-6px_rgb(15_16_19/0.35)]' : ''} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
-          dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
+          resizing ? (resizing.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
         } ${dimmed ? 'opacity-20' : past ? 'opacity-80' : ''} ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{
           ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
           ...(first.kind === 'protected' ? { backgroundImage: PROTECTED_HATCH } : {}),
         }}
       >
-        {draggable && !dragState ? (
-          <span aria-hidden="true" className="pointer-events-none absolute top-0.5 left-0.5 z-10 grid size-4 place-items-center rounded-full bg-white/80 text-ink-soft">
+        {draggable && !dragState && px >= 44 ? (
+          <span aria-hidden="true" className="pointer-events-none absolute right-1 bottom-2 z-10 grid size-4 place-items-center rounded-full bg-white/80 text-ink-soft">
             <Icon name="compare" size={10} />
           </span>
         ) : null}
         <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} live={live} />
+        {draggable?.resize && !dragState ? (
+          <ResizeHandle
+            hourPx={hourPx}
+            minutes={(Date.parse(run.end) - Date.parse(run.start)) / 60000}
+            label={first.title}
+            onPreview={(d) => setResizing(d === null ? null : { delta: d, ok: draggable.resize!.check(d).ok })}
+            onCommit={(d) => {
+              dragHappened.current = true;
+              if (draggable.resize!.check(d).ok) draggable.resize!.commit(d);
+              setTimeout(() => { dragHappened.current = false; }, 0);
+            }}
+          />
+        ) : null}
+        {resizing ? (
+          <span className={`pointer-events-none absolute right-1 bottom-1 z-30 rounded-[4px] px-1.5 py-0.5 text-[10px] font-bold text-white ${resizing.ok ? 'bg-ink' : 'bg-over'}`}>
+            {resizing.ok ? `ends ${DateTime.fromISO(run.end, { zone: tz }).plus({ minutes: resizing.delta }).toFormat('h:mm a').toLowerCase()}` : "doesn't fit"}
+          </span>
+        ) : null}
         {px >= 96 ? (
           <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 grid size-5 place-items-center rounded-full bg-current ring-2 ring-white">
             <Icon name={CATEGORY[category].icon} size={10} className="text-white" />

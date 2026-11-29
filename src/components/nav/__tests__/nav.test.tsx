@@ -24,13 +24,13 @@ describe('Sidebar', () => {
 
   it('shows the complete destination list in the menu', async () => {
     renderWithPlan(<NavLinks variant="menu" />, testInput(), testSchedule(), '/');
-    await screen.findByRole('link', { name: /^Grades/ });
+    await screen.findByRole('link', { name: /^Courses/ });
     for (const name of [/^Settings/, /^Pricing/, /^Privacy/, /^Today/]) expect(screen.getByRole('link', { name })).toBeInTheDocument();
   });
 
   it('leaves out what the phone tab bar already shows', async () => {
     renderWithPlan(<NavLinks variant="menu" skipTabs />, testInput(), testSchedule(), '/');
-    await screen.findByRole('link', { name: /^Grades/ });
+    await screen.findByRole('link', { name: /^Courses/ });
     expect(screen.queryByRole('link', { name: /^Home/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Today/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Applications/ })).not.toBeInTheDocument();

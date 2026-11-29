@@ -5,7 +5,6 @@ import { useApp } from '../../lib/appState';
 import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
-import { WeeksStrip } from '../radar/WeeksStrip';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
 import { CheckInPrompt } from './CheckInPrompt';
@@ -15,12 +14,12 @@ import { WeeklyTutorialRow } from '../tutorials/WeeklyTutorialRow';
 import { ConnectD2lRow } from './ConnectD2lRow';
 import { D2lTrackRow } from './D2lTrackRow';
 import { FollowUpRow } from './FollowUpCard';
-import { NextDays } from './NextDays';
 import { NextUp } from './NextUp';
+import { recruitingDone } from '../../logic';
 import { TodayBoundary } from './TodayBoundary';
 import {
   answerCounts,
-  dueWithin,
+  dueOn,
   itemsOn,
   missedCheckins,
 } from './todayModel';
@@ -33,6 +32,12 @@ import { useNow } from './useNow';
 const dismissedRuns = new Set<string>();
 
 /** Home as a summary: what's on, what's due, the next week and the weeks ahead, plus the check-in (FR-24). */
+/** "Good morning" / "Good afternoon" / "Good evening", by the student's own clock. */
+function greetingFor(now: string, tz: string): string {
+  const h = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date(now))) % 24;
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 export function TodayCard() {
   return (
     <TodayBoundary>
@@ -81,7 +86,8 @@ function TodayView({ state }: { state: UserState }) {
   // on its own. Each id, once answered or dismissed here, is never asked about again on this device.
   const seenFollowUps = useMemo(() => new Set(readLocal<string[]>(scope, 'today:followUpsSeen', [])), [scope]);
   const followUps = useMemo(
-    () => pendingFollowUps(input, schedule, now, seenFollowUps).filter((a) => a.kind === 'application'),
+    // Done applying (got the internship): stop asking about application deadlines.
+    () => (recruitingDone(input) ? [] : pendingFollowUps(input, schedule, now, seenFollowUps).filter((a) => a.kind === 'application')),
     [input, schedule, now, seenFollowUps],
   );
 
@@ -112,24 +118,28 @@ function TodayView({ state }: { state: UserState }) {
 
 
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
-  // When nothing is due today, the hero leads with the next deadline; the list below starts after it.
-  const ahead = dueWithin(input, today, 28);
-  const heroKey = ahead.some((d) => d.daysLeft === 0) ? undefined : ahead.find((d) => d.daysLeft > 0)?.key;
   // A brand-new plan: one clear first step instead of near-empty cards.
   const noCourses = input.courses.length === 0;
+  const dueToday = dueOn(input, today).length > 0;
   async function tryDemo() {
     if (await startDemo()) navigate('/');
   }
 
   return (
     <section aria-labelledby="today-title" className="mb-8 space-y-5">
-      {/* A plain date row: the due-today card below is the one focal point. */}
-      <div className="meta text-ink-muted">
-        <h1 id="today-title" className="inline">
-          Today, {formatDate(today, tz)}
+      {/* A greeting, then the one line that matters right now; the due-today card is the focal point. */}
+      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-[28px] bg-brand-700 px-6 py-6 text-white shadow-[0_24px_48px_-28px_var(--color-brand-700)] sm:px-8 sm:py-7">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-14 -right-10 size-40 rounded-full bg-highlight sm:size-48" />
+        <div className="relative pr-24 sm:pr-36">
+        <p className="text-[13px] font-semibold tracking-wide text-brand-100 uppercase">{formatDate(today, tz)}</p>
+        <h1 id="today-title" aria-label={`Today, ${formatDate(today, tz)}`} className="mt-1 font-display text-[34px] leading-[1.1] font-extrabold tracking-tight sm:text-[44px]">
+          {greetingFor(now, tz)}
         </h1>
-        <NextUp item={next} now={now} tz={tz} courses={input.courses} />
-      </div>
+        <p className="mt-1.5 text-[17px] leading-snug text-brand-100">
+          <NextUp item={next} now={now} tz={tz} courses={input.courses} bare />
+        </p>
+        </div>
+      </header>
 
       {noCourses ? (
         <EmptyState
@@ -148,7 +158,7 @@ function TodayView({ state }: { state: UserState }) {
         />
       ) : (
         <div className="calm">
-          <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} />
+          <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} emphasized={dueToday} />
         </div>
       )}
 
@@ -220,7 +230,7 @@ function TodayView({ state }: { state: UserState }) {
           <p className="mt-2 text-sm text-ink-soft">
             Study blocks aren&apos;t planned yet.{' '}
             <ButtonLink to="/week" variant="ghost" size="sm">
-              Plan them on This week
+              Plan them in your calendar
             </ButtonLink>
           </p>
         ) : null}
@@ -242,12 +252,6 @@ function TodayView({ state }: { state: UserState }) {
         ) : null}
       </div>
 
-      {noCourses ? null : (
-        <div className="calm">
-          <NextDays input={input} schedule={schedule} today={today} now={now} tz={tz} skipKey={heroKey} />
-        </div>
-      )}
-      <WeeksStrip input={input} schedule={schedule} />
     </section>
   );
 }

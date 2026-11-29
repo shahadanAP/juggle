@@ -9,6 +9,7 @@ import { fixesByWeek, summarize } from '../components/radar/radarUtils';
 import { SemesterChart } from '../components/radar/SemesterChart';
 import { buildSemester } from '../components/radar/semesterModel';
 import { TermHeadline } from '../components/radar/TermHeadline';
+import { TierSummary } from '../components/radar/TierSummary';
 import { WeekDetail } from '../components/radar/WeekDetail';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader } from '../components/ui';
 import { useApp } from '../lib/appState';
@@ -281,6 +282,8 @@ export function Radar() {
           </div>
           {chartView === 'load' ? (
             <>
+              <TierSummary weeks={semester.weeks} selected={week.weekStart} onSelect={setPicked} />
+              <div className="h-2" aria-hidden="true" />
               <SemesterChart
                 semester={semester}
                 selected={week.weekStart}

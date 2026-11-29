@@ -5,7 +5,9 @@ import type { LifeBlock } from '../../logic/day';
 import type { DueDetail } from '../today/dueDetails';
 import { DueCell } from './DueCell';
 import { isSitting, sittingItem, type ExamSitting } from './exams';
+import { CATEGORY, categoryOf } from './category';
 import { GridBlock, type GridBlockProps } from './GridBlock';
+import { cascadeBox } from './gridModel';
 import { GridEmptyAdd } from './GridEmptyAdd';
 import { placeDay } from './gridModel';
 import { LifeLayer } from './LifeLayer';
@@ -13,7 +15,7 @@ import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detail' | 'peek' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
   /** `undefined` disables dragging for the whole day (phones). A block decides on its own whether it
-   * personally qualifies (single, undone, non-buffer) — see GridBlock. `date` is the day the pointer
+   * personally qualifies (single, undone) — see GridBlock. `date` is the day the pointer
    * is over right now, which may be a different day than the block started on. */
   onMoveBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => { ok: boolean; reason?: string };
   onDropBlock?: (blockId: string, deltaMinutes: number, date: ISODate) => void;
@@ -22,6 +24,12 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
   onDragStateChange?: (state: { dragging: boolean; armed: boolean }) => void;
   /** Rearrange mode, desktop only: shows the dashed "+" quick-add cell over empty grid space. */
   onAddHere?: () => void;
+  /** Fixed items unlocked for dragging, and where one is dropped (the change is confirmed after). */
+  unlocked?: ReadonlySet<string>;
+  onDropItem?: (item: WeekItem, deltaMinutes: number, date: ISODate) => void;
+  /** Bottom-edge resize: a study block changes straight away (checked live); an unlocked item is confirmed after. */
+  onResizeBlock?: { check: (blockId: string, deltaMinutes: number) => { ok: boolean; reason?: string }; commit: (blockId: string, deltaMinutes: number) => void };
+  onResizeItem?: (item: WeekItem, deltaMinutes: number) => void;
   date: ISODate;
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
@@ -57,7 +65,9 @@ export function GridDay(props: GridDayProps) {
   const day = DateTime.fromISO(date, { zone: tz });
   // Whole pixels, so hour lines and the now line render as crisp 1px lines, not blurred across two.
   const nowY = nowHour !== null && nowHour >= first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
-  const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last);
+  // While rearranging, back-to-back blocks show as separate cards so each one can be moved on its own.
+  const rearranging = !!(props.onMoveBlock || props.onDropItem);
+  const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last, !rearranging);
   return (
     <section
       aria-labelledby={headId}
@@ -85,6 +95,21 @@ export function GridDay(props: GridDayProps) {
         {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/50" style={{ height: nowY }} /> : null}
         {props.onAddHere ? <GridEmptyAdd hourPx={hourPx} hours={last - first} onAdd={props.onAddHere} /> : null}
         {props.life.length > 0 ? <LifeLayer blocks={props.life} date={date} tz={tz} range={props.range} hourPx={hourPx} /> : null}
+        {/* The live card's glow, on its own layer under every card: it lights the space around the
+            card without ever covering a neighbour. */}
+        {placed.map((p) => {
+          const live = Date.parse(p.run.start) <= Date.parse(now) && Date.parse(now) < Date.parse(p.run.end);
+          if (!live) return null;
+          const box = cascadeBox(p.depth, p.col, p.cols);
+          return (
+            <span
+              key={`glow:${p.run.key}`}
+              aria-hidden="true"
+              className={`pointer-events-none absolute rounded-[12px] opacity-40 blur-[14px] motion-safe:animate-pulse ${CATEGORY[categoryOf(p.run.items[0])].accent}`}
+              style={{ top: p.top * hourPx - 6, height: Math.max(14, p.height * hourPx) + 10, left: `calc(${box.left}% - 4px)`, width: `calc(${box.width}% + 6px)` }}
+            />
+          );
+        })}
         {placed.length === 0 ? (
           <p className="absolute inset-x-0 top-6 text-center text-xs text-ink-muted lg:sr-only">Nothing planned</p>
         ) : (
@@ -105,11 +130,29 @@ export function GridDay(props: GridDayProps) {
                 pinDisabled={props.pinDisabled}
                 onTogglePin={props.onTogglePin}
                 drag={
-                  props.onMoveBlock && props.onDropBlock
+                  // Shifts, protected time and your own events move freely; a class only once unlocked.
+                  p.run.items.length === 1 &&
+                  p.run.items[0].kind !== 'block' &&
+                  !isSitting(p.run.items[0]) &&
+                  (p.run.items[0].kind !== 'class' || props.unlocked?.has(p.run.items[0].id)) &&
+                  props.onDropItem
+                    ? {
+                        check: () => ({ ok: true }),
+                        onDrop: (deltaMinutes, dropDate) => props.onDropItem!(p.run.items[0], deltaMinutes, dropDate),
+                        resize: props.onResizeItem ? { check: () => ({ ok: true }), commit: (d) => props.onResizeItem!(p.run.items[0], d) } : undefined,
+                      }
+                    : props.onMoveBlock && props.onDropBlock && p.run.items[0].kind === 'block'
                     ? {
                         check: (deltaMinutes, dropDate) => props.onMoveBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
                         onDrop: (deltaMinutes, dropDate) => props.onDropBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '', deltaMinutes, dropDate),
                         onDelete: props.onDeleteBlock ? () => props.onDeleteBlock!(p.run.items[0].kind === 'block' ? p.run.items[0].block.id : '') : undefined,
+                        resize:
+                          props.onResizeBlock && p.run.items[0].kind === 'block'
+                            ? (() => {
+                                const id = p.run.items[0].block.id;
+                                return { check: (d: number) => props.onResizeBlock!.check(id, d), commit: (d: number) => props.onResizeBlock!.commit(id, d) };
+                              })()
+                            : undefined,
                       }
                     : undefined
                 }

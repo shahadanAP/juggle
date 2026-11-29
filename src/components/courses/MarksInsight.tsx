@@ -65,7 +65,7 @@ export function MarksInsight({ input, schedule, now }: { input: PlannerInput; sc
                   </Button>
                 </>
               ) : (
-                <p className="mt-1 text-sm text-ink-soft">{w.canRaise ? 'Planning isn’t available right now.' : 'It is already planned as a heavy course. Open Grades to see what the rest needs.'}</p>
+                <p className="mt-1 text-sm text-ink-soft">{w.canRaise ? 'Planning isn’t available right now.' : 'It is already planned as a heavy course. Open the course to see what the rest needs.'}</p>
               )}
             </li>
           );

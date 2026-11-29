@@ -13,6 +13,7 @@ import type {
   PlannerInput,
 } from '../types/index.js';
 import { missedClasses } from './classes.js';
+import { recruitingDone } from './recruiting.js';
 import { addDays, daysBetween, isBreakWeek, localDateOf, mondayOf, termWeeks, zoneOf } from './time.js';
 
 const DIFFICULTY: Record<Course['difficulty'], number> = { easy: 0.8, normal: 1.0, hard: 1.3 };
@@ -215,6 +216,8 @@ export function applicationLabel(a: Pick<ApplicationTask, 'company' | 'role'>): 
  * end of that day, and the deadline stays the limit when there is no room (or the day has passed).
  */
 function applicationItems(input: PlannerInput): WorkItem[] {
+  // Done applying (got the internship): no more application prep is planned.
+  if (recruitingDone(input)) return [];
   return input.applications
     .filter((a) => !SUBMITTED_STAGES.has(a.stage) && !a.submittedAt)
     .map((a): WorkItem => {
@@ -247,8 +250,10 @@ function bufferItems(input: PlannerInput): WorkItem[] {
   const ends = input.goals.filter((g) => g.type === 'career').map((g) => g.endDate);
   if (ends.length === 0) return [];
   const lastEnd = ends.reduce((a, b) => (a > b ? a : b));
+  const done = recruitingDone(input)?.doneAt;
   return termWeeks(input)
-    .filter((week) => week <= lastEnd)
+    // Weeks that end before the student said they're done keep their recruiting time; none after.
+    .filter((week) => week <= lastEnd && (!done || addDays(week, 7) <= done))
     .map((week) => ({
       taskId: `buffer:${week}`,
       kind: 'buffer',

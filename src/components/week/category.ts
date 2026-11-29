@@ -32,13 +32,11 @@ export interface CategoryStyle {
   accent: string;
 }
 
-// `.block`'s fill/border below are sampled directly from the reference calendar screenshot (its own
-// pastel family is a bit more saturated than this app's shared --color-load-*-soft tokens), kept as
-// arbitrary values scoped to just the week grid card rather than edited into index.css -- that file
-// is Shahadan's, and its soft tokens are already colour-blind-checked for their own, wider use.
+// Every style here reads the shared --color-load-* tokens (index.css), the one palette from the
+// reference calendar design, so the calendar's cards and the rest of the app always match.
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', glyph: 'class', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#b6d1fb] text-[#0f4fbf] border-[#1d64e0]', accent: 'bg-[#1d64e0]' },
-  study: { label: 'Study', icon: 'star', glyph: 'study', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#dbc0f3] text-[#6418ad] border-[#8130d6]', accent: 'bg-[#8130d6]' },
+  class: { label: 'Class', icon: 'users', glyph: 'class', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-load-class-soft text-load-class-ink border-load-class', accent: 'bg-load-class' },
+  study: { label: 'Study', icon: 'star', glyph: 'study', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-load-study-soft text-load-study-ink border-load-study', accent: 'bg-load-study' },
   work: {
     label: 'Work',
     icon: 'briefcase',
@@ -47,17 +45,31 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
     soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
     line: 'bg-load-work-edge',
-    block: 'bg-[#fddfa9] text-[#a85c00] border-[#f08c00]',
-    accent: 'bg-[#f08c00]',
+    block: 'bg-load-work-soft text-load-work-ink border-load-work',
+    accent: 'bg-load-work',
   },
-  apply: { label: 'Application', icon: 'mail', glyph: 'apply', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#b4eacb] text-[#0b7a39] border-[#16a34a]', accent: 'bg-[#16a34a]' },
-  exam: { label: 'Exam', icon: 'flag', glyph: 'exam', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fbb6cf] text-[#b80f4a] border-[#e11d5f]', accent: 'bg-[#e11d5f]' },
-  event: { label: 'Event', icon: 'calendar', glyph: 'event', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#bdeaf7] text-[#077a91] border-[#0ea5c0]', accent: 'bg-[#0ea5c0]' },
+  apply: { label: 'Application', icon: 'mail', glyph: 'apply', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-load-apply-soft text-load-apply-ink border-load-apply', accent: 'bg-load-apply' },
+  exam: { label: 'Exam', icon: 'flag', glyph: 'exam', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-load-exam-soft text-load-exam-ink border-load-exam', accent: 'bg-load-exam' },
+  event: { label: 'Event', icon: 'calendar', glyph: 'event', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-load-event-soft text-load-event-ink border-load-event', accent: 'bg-load-event' },
   personal: { label: 'Personal', icon: 'heart', glyph: 'protected', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong', accent: 'bg-line-strong' },
 };
 
+/** Each category's colour as a CSS value, for SVG charts that can't take a class. */
+export const CATEGORY_HEX: Record<Category, string> = {
+  class: 'var(--color-load-class)',
+  study: 'var(--color-load-study)',
+  work: 'var(--color-load-work)',
+  apply: 'var(--color-load-apply)',
+  exam: 'var(--color-load-exam)',
+  event: 'var(--color-load-event)',
+  personal: 'var(--color-line-strong)',
+};
+
+/** Deadlines that aren't exams (assignments, case reports, projects, quizzes): the reference's magenta. */
+export const DUE_STYLE = { label: 'Due', block: 'bg-load-due-soft text-load-due-ink border-load-due', accent: 'bg-load-due', hex: 'var(--color-load-due)' };
+
 /** Shifts without a confirmed roster remain visibly estimated on the timetable. */
-export const ESTIMATED_BLOCK = 'bg-load-work text-load-work-on outline-2 -outline-offset-[4px] outline-dashed outline-white/75';
+export const ESTIMATED_BLOCK = 'bg-load-work-soft/70 text-load-work-ink border-load-work outline-[1.5px] -outline-offset-[3px] outline-dashed outline-load-work/70';
 
 /** A faint hatch keeps protected time distinct from booked work. */
 export const PROTECTED_HATCH = 'repeating-linear-gradient(135deg, rgb(58 55 96 / 0.08) 0 6px, transparent 6px 12px)';

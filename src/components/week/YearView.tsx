@@ -63,7 +63,7 @@ export function YearView({
             Full
           </span>
           <span className="flex items-center gap-1">
-            <span className="size-1.5 rounded-full bg-due-now" /> Something due
+            <span className="size-1.5 rounded-full bg-load-due" /> Something due
           </span>
         </div>
       </div>
@@ -73,11 +73,11 @@ export function YearView({
           const month = DateTime.fromISO(start, { zone: tz });
           const current = start === thisMonth;
           return (
-            <section key={start} aria-label={month.toFormat('LLLL yyyy')} className={`rounded-card border bg-paper-raised p-3 shadow-card ${current ? 'border-brand-300' : 'border-line'}`}>
+            <section key={start} aria-label={month.toFormat('LLLL yyyy')} className={`rounded-card border p-3 transition-shadow ${current ? 'relative border-brand-500 bg-[linear-gradient(180deg,var(--color-brand-50)_0%,#fff_60%)] shadow-[0_0_0_3px_var(--color-brand-100),0_16px_32px_-18px_var(--color-brand-700)]' : 'border-line bg-paper-raised shadow-card hover:shadow-[0_10px_24px_-16px_rgb(15_16_19/0.3)]'}`}>
               <header className="mb-2.5 flex items-start justify-between gap-2">
                 <button type="button" onClick={() => onOpenMonth(start)} className="group flex items-center gap-1 text-left">
                   <span className="font-display text-[15px] font-bold text-ink group-hover:text-brand-700">{month.toFormat('LLLL')}</span>
-                  {current ? <span className="rounded-full bg-brand-50 px-1.5 py-px text-[10px] font-bold text-brand-700 uppercase">Now</span> : null}
+                  {current ? <span className="rounded-full bg-brand-700 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase">This month</span> : null}
                   <Icon name="chevron-right" size={14} className="text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
                 </button>
                 <p className="nums shrink-0 pt-0.5 text-right text-[12px] whitespace-nowrap text-ink-muted" title={`${hours(summary.busy)} booked${summary.due ? `, ${summary.due} due` : ''}`}>
@@ -107,7 +107,7 @@ export function YearView({
                       className={`nums relative flex aspect-square items-center justify-center rounded-[4px] text-[10.5px] font-semibold transition-transform hover:scale-110 ${LEVEL[level]} ${isToday ? 'ring-2 ring-ink ring-offset-1 ring-offset-paper-raised' : ''}`}
                     >
                       {DateTime.fromISO(d.date, { zone: tz }).day}
-                      {d.due.length ? <span aria-hidden="true" className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-due-now ring-1 ring-white" /> : null}
+                      {d.due.length ? <span aria-hidden="true" className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-load-due ring-1 ring-white" /> : null}
                     </button>
                   );
                 })}

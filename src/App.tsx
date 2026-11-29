@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { LoadingState } from './components/ui';
@@ -17,12 +17,13 @@ const WhatIf = lazy(() => import('./pages/WhatIf').then((m) => ({ default: m.Wha
 const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Review })));
 const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
 const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
-const Grades = lazy(() => import('./pages/Grades').then((m) => ({ default: m.Grades })));
 const Courses = lazy(() => import('./pages/Courses').then((m) => ({ default: m.Courses })));
 const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
 const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
 const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
 const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
+const Exams = lazy(() => import('./pages/Exams').then((m) => ({ default: m.Exams })));
+const Meet = lazy(() => import('./pages/Meet').then((m) => ({ default: m.Meet })));
 const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })));
 const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
 const Lessons = lazy(() => import('./pages/Lessons').then((m) => ({ default: m.Lessons })));
@@ -44,6 +45,7 @@ export default function App() {
                 <Route path="/today" element={<Today />} />
                 <Route path="/week" element={<Week />} />
                 <Route path="/radar" element={<Radar />} />
+                <Route path="/exams" element={<Exams />} />
                 <Route path="/progress" element={<Progress />} />
                 <Route path="/study" element={<Study />} />
                 <Route path="/lessons" element={<Lessons />} />
@@ -55,7 +57,9 @@ export default function App() {
                 <Route path="/review" element={<Review />} />
                 <Route path="/retro" element={<Retro />} />
                 <Route path="/pipeline" element={<Pipeline />} />
-                <Route path="/grades" element={<Grades />} />
+                <Route path="/meet" element={<Meet />} />
+                {/* Grades now live in each course (marks, what's needed, the target check). */}
+                <Route path="/grades" element={<Navigate to="/courses" replace />} />
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/pricing" element={<Pricing />} />
                 <Route path="/cohort/:id" element={<Cohort />} />
