@@ -23,6 +23,7 @@ silently; mobile first; colour is never the only signal.
 | 3 | Named study sessions + practice quizzes | 3 | none (Gemini paid tier) | No |
 | 2d | D2L kept in sync | 1–2 | none | No |
 | 2a | Two-way Google Calendar | 2–3 | Google OAuth client, custom domain, Google verification | No |
+| 6 | D2L live sync (Chrome extension, official API later): plan in `docs/D2L-EXTENSION.md` | 2 (+1 later) | run the probe; later UCalgary registers an OAuth app | No |
 
 Freeze is **Sun Nov 29, 6 pm** (bug fixes only after that). Do 5 and 1 before it; present the rest as
 "what's next" in the pitch.
