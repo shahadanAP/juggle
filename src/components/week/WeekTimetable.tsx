@@ -43,6 +43,9 @@ export interface WeekTimetableProps {
   onAddHere?: () => void;
   /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
   toolbar?: ReactNode;
+  /** The day shown in Day view (and on phones), when the page controls it; else it is kept here. */
+  day?: ISODate | null;
+  onDay?: (date: ISODate) => void;
 }
 
 const SWIPE_PX = 48;
@@ -55,7 +58,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, toolbar }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, toolbar, day, onDay }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
@@ -64,7 +67,9 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const [only, setOnly] = useState<Category | null>(null);
   // Off until asked: meals and travel between every block made the week hard to read.
   const [showLife, setShowLife] = useState(false);
-  const [picked, setPicked] = useState<ISODate | null>(null);
+  const [ownPick, setOwnPick] = useState<ISODate | null>(null);
+  const picked = day !== undefined ? day : ownPick;
+  const setPicked = (date: ISODate) => (onDay ? onDay(date) : setOwnPick(date));
   const [focus, setFocus] = useState<ISODate | null>(null);
   const [dragging, setDragging] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
@@ -82,7 +87,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
   const hourPx = height / (last - first);
   // A label on every hour when there is room, else every other hour.
-  const step = hourPx >= 30 ? 1 : 2;
+  const step = hourPx >= 22 ? 1 : 2;
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
   const dueRow = (wide ? dates : [chosen]).some((d) => (due.get(d)?.length ?? 0) > 0);
   const items = days.flatMap((d) => d.items);
@@ -140,7 +145,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         </div>
         {toolbar}
       </div>
-      <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} />
+      <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} desktop={forceDay} />
       {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
         onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
@@ -154,7 +159,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
       >
         <div aria-hidden="true" className="nums flex flex-col text-right text-[10px] font-medium text-ink-muted">
           {/* Matches GridDay's own header height exactly, so the hour grid still lines up. */}
-          <div className="hidden h-14 lg:block" />
+          <div className={forceDay ? 'hidden' : 'hidden h-14 lg:block'} />
           {dueRow ? <div className="flex h-[33px] items-center justify-end pr-2 text-[11px] font-semibold">Due</div> : null}
           <div ref={body} className="relative border-t border-transparent" style={{ height: (last - first) * hourPx }}>
             {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => {
@@ -201,6 +206,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             isToday={day.date === nowDate}
             nowHour={nowHour}
             chosen={day.date === chosen}
+            single={forceDay}
             focused={day.date === focused}
             onFocus={() => setFocus((cur) => (cur === day.date ? null : day.date))}
             isDimmed={(item) => only !== null && categoryOf(item) !== only}

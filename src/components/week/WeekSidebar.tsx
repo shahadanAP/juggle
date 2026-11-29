@@ -36,6 +36,7 @@ export function WeekSidebar({
   now,
   tz,
   onOpenDay,
+  focusDay,
 }: {
   input: PlannerInput;
   schedule: ScheduleResult | null;
@@ -47,6 +48,8 @@ export function WeekSidebar({
   now: ISODateTime;
   tz: string;
   onOpenDay: (date: ISODate) => void;
+  /** Day view: the breakdown and the list describe this one day instead of the whole week. */
+  focusDay?: ISODate;
 }) {
   const [open, setOpen] = useState(readOpen);
   function toggle(next: boolean) {
@@ -78,13 +81,14 @@ export function WeekSidebar({
 
   const month = DateTime.fromISO(monthStart, { zone: tz });
   const monthDaysShown = monthDays(input, schedule, monthStart, tz);
-  const items = days.flatMap((d) => d.items);
+  const items = focusDay ? (days.find((d) => d.date === focusDay)?.items ?? []) : days.flatMap((d) => d.items);
   const totals = categoryHours(items);
   const kinds = CATEGORIES.filter((c) => totals[c] > 0);
   const most = Math.max(1, ...kinds.map((c) => totals[c]));
-  // What's still ahead this week, soonest first (protected time isn't something to "come up").
+  // Week: what's still ahead, soonest first. Day: the whole day, in order (past items shown done).
+  // Protected time isn't something to "come up".
   const upcoming = items
-    .filter((i) => i.kind !== 'protected' && Date.parse(i.end) > Date.parse(now))
+    .filter((i) => i.kind !== 'protected' && (focusDay || Date.parse(i.end) > Date.parse(now)))
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   const heading = 'text-[11px] font-bold tracking-wide text-ink-muted uppercase';
   const iconButton = 'grid size-6 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink';
@@ -140,7 +144,7 @@ export function WeekSidebar({
         </section>
 
         <section className="p-3">
-          <p className={heading}>Time breakdown</p>
+          <p className={heading}>{focusDay ? 'This day' : 'Time breakdown'}</p>
           {kinds.length === 0 ? (
             <p className="mt-1.5 text-[13px] text-ink-muted">A quiet week.</p>
           ) : (
@@ -161,9 +165,9 @@ export function WeekSidebar({
         </section>
 
         <section className="flex min-h-0 flex-1 flex-col p-3">
-          <p className={heading}>Coming up</p>
+          <p className={heading}>{focusDay ? 'Schedule' : 'Coming up'}</p>
           {upcoming.length === 0 ? (
-            <p className="mt-1.5 text-[13px] text-ink-muted">Nothing else this week.</p>
+            <p className="mt-1.5 text-[13px] text-ink-muted">{focusDay ? 'A free day.' : 'Nothing else this week.'}</p>
           ) : (
             // Fills whatever height is left; anything past the bottom is clipped, never scrolled into.
             <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-hidden">
@@ -171,13 +175,14 @@ export function WeekSidebar({
                 const start = DateTime.fromISO(item.start, { zone: tz });
                 const day = start.toISODate() === today ? 'Today' : start.toFormat('ccc');
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className={Date.parse(item.end) <= Date.parse(now) ? 'opacity-50' : ''}>
                     <button type="button" onClick={() => onOpenDay(start.toISODate() as ISODate)} className="flex w-full items-stretch gap-2 rounded-[6px] text-left transition-colors hover:bg-paper-sunk">
                       <span aria-hidden="true" className={`w-[3px] shrink-0 rounded-full ${CATEGORY[categoryOf(item)].accent}`} />
                       <span className="min-w-0 py-0.5">
                         <span className="block truncate text-[13px] font-semibold text-ink">{itemLabel(item, input.courses).title}</span>
                         <span className="nums block text-[11px] text-ink-muted">
-                          {day} · {formatTimeRange(item.start, item.end, tz)}
+                          {focusDay ? '' : `${day} · `}
+                          {formatTimeRange(item.start, item.end, tz)}
                         </span>
                       </span>
                     </button>

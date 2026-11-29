@@ -200,7 +200,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       dragSnapToOrigin
       dragTransition={{ bounceStiffness: 420, bounceDamping: 28 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
-      animate={dragState?.deleting ? { scale: 0.88, opacity: 0.6 } : live ? { scale: 1.02, opacity: 1 } : { scale: 1, opacity: 1 }}
+      animate={dragState?.deleting ? { scale: 0.88, opacity: 0.6 } : { scale: 1, opacity: 1 }}
       whileDrag={!dragState?.deleting ? { scale: 1.045, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } } : undefined}
       onDrag={onPan}
       onDragEnd={onPanEnd}

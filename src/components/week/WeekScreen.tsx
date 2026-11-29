@@ -110,6 +110,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // month there doesn't change what's on screen); null until the student first browses away from
   // the shown week's own month.
   const [sidebarMonth, setSidebarMonth] = useState<ISODate | null>(null);
+  const [dayPick, setDayPick] = useState<ISODate | null>(null);
   // Quick ad-hoc activities created in the tray but not yet placed on the grid (title + duration
   // only; not saved anywhere until dragged onto a day, same as the plan said up front).
   const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
@@ -214,6 +215,18 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const index = weeks.indexOf(weekStart);
   const weekNumber = weekNumberOf(input, weekStart);
   const days = useMemo(() => itemsByDay(itemsForWeek(input, schedule, weekStart), weekStart, tz), [input, schedule, weekStart, tz]);
+  // The one day Day view shows (phones too): the one picked if it's in this week, else today, else Monday.
+  const shownDay: ISODate = dayPick && days.some((d) => d.date === dayPick) ? dayPick : days.some((d) => d.date === today) ? today : weekStart;
+  /** Day view's arrows: one day at a time, crossing into the next or previous week at the ends. */
+  function stepDay(delta: number) {
+    const next = DateTime.fromISO(shownDay, { zone: tz }).plus({ days: delta }).toISODate() as ISODate;
+    const nextWeek = weekStartOf(next, tz);
+    if (!weeks.includes(nextWeek)) return;
+    if (nextWeek !== weekStart) setWeekStart(nextWeek);
+    setDayPick(next);
+  }
+  const firstDay = weeks[0];
+  const lastDay = weeks.length ? (DateTime.fromISO(weeks[weeks.length - 1]).plus({ days: 6 }).toISODate() as ISODate) : weekStart;
   const confirmed = weekHasConfirmedShifts(input, weekStart);
   const estimated = !confirmed && input.shiftPatterns.length > 0;
   const isBreak = input.breakWeeks.includes(weekStart);
@@ -371,6 +384,15 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
                 {year}
               </h1>
             </>
+          ) : view === 'day' ? (
+            <>
+              <p className="meta text-brand-700">
+                {shownDay === today ? 'Today · ' : ''}Week {weekNumber}
+              </p>
+              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">
+                {DateTime.fromISO(shownDay, { zone: tz }).toFormat('cccc, LLL d', { locale: 'en-US' })}
+              </h1>
+            </>
           ) : (
             <>
               <p className="meta text-brand-700">
@@ -380,7 +402,28 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             </>
           )}
         </div>
-        {view === 'week' || view === 'day' ? (
+        {view === 'day' ? (
+          <nav aria-label="Days" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
+            <button type="button" aria-label="Previous day" disabled={shownDay <= firstDay} onClick={() => stepDay(-1)} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} className="rotate-180" />
+            </button>
+            {shownDay === today ? (
+              <span aria-hidden="true" className="w-px bg-line" />
+            ) : (
+              <button type="button" onClick={() => {
+                  setWeekStart(weekStartOf(today, tz));
+                  setDayPick(today);
+                  titleRef.current?.focus();
+                }}
+                className={`${NAV_BUTTON} border-x border-line px-3 text-sm font-semibold text-brand-700`}>
+                Today
+              </button>
+            )}
+            <button type="button" aria-label="Next day" disabled={shownDay >= lastDay} onClick={() => stepDay(1)} className={NAV_BUTTON}>
+              <Icon name="chevron-right" size={18} />
+            </button>
+          </nav>
+        ) : view === 'week' ? (
           <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
             <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
               <Icon name="chevron-right" size={18} className="rotate-180" />
@@ -575,11 +618,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           days={days}
           monthStart={sidebarMonth ?? (DateTime.fromISO(weekStart, { zone: tz }).startOf('month').toISODate() as ISODate)}
           onMonthChange={setSidebarMonth}
+          focusDay={view === 'day' ? shownDay : undefined}
           today={today}
           now={nowIso()}
           tz={tz}
           onOpenDay={(date) => {
             setWeekStart(weekStartOf(date, tz));
+            setDayPick(date);
             setSidebarMonth(null);
             if (view !== 'week' && view !== 'day') setView('week');
           }}
@@ -599,6 +644,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             onMoveBlock={pending ? undefined : onMoveBlock}
             onDeleteBlock={pending ? undefined : onDeleteBlock}
             forceDay={view === 'day'}
+            day={shownDay}
+            onDay={setDayPick}
             toolbar={
               <button
                 type="button"

@@ -37,6 +37,8 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
   isToday: boolean;
   /** Time of day now (hours), when this week holds today; null otherwise. */
   nowHour: number | null;
+  /** Day view (and phones): only the chosen day is shown, on every screen size. */
+  single?: boolean;
   /** On a phone only the chosen day is shown. */
   chosen: boolean;
   /** This day has been widened. */
@@ -60,9 +62,9 @@ export function GridDay(props: GridDayProps) {
     <section
       aria-labelledby={headId}
       data-date={date}
-      className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : ''}`}
+      className={`min-w-0 flex-col lg:border-l lg:border-line ${props.single ? '' : 'lg:flex'} ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : ''}`}
     >
-      <h3 id={headId} className="hidden h-14 lg:block">
+      <h3 id={headId} className={props.single ? 'sr-only' : 'hidden h-14 lg:block'}>
         <button type="button" aria-pressed={focused} onClick={props.onFocus} title={focused ? 'Back to the whole week' : 'Widen this day'} className={`flex size-full flex-col items-start justify-center gap-0.5 px-2.5 transition-colors hover:bg-paper-sunk ${isToday ? 'bg-paper-sunk' : ''}`}>
           <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">{day.toFormat('ccc', { locale: 'en-US' })}</span>
           <span className="nums font-display text-xl leading-none font-semibold text-ink">{day.day}</span>
