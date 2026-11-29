@@ -208,7 +208,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     >
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[6px] border-l-4 transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
+        className={`group relative h-full overflow-clip rounded-[10px] border-l-[5px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
           dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
@@ -224,6 +224,11 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
           </span>
         ) : null}
         <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} />
+        {px >= 48 ? (
+          <span aria-hidden="true" className={`pointer-events-none absolute bottom-1 left-1.5 z-10 grid size-4 place-items-center rounded-full ${CATEGORY[category].solid} text-white`}>
+            <Icon name={CATEGORY[category].icon} size={9} />
+          </span>
+        ) : null}
         {run.items.map((item, i) => {
           const offset = ((Date.parse(item.start) - Date.parse(run.start)) / HOUR) * hourPx;
           const end = i === run.items.length - 1 ? px : ((Date.parse(item.end) - Date.parse(run.start)) / HOUR) * hourPx;

@@ -25,6 +25,7 @@ import { changeFor } from './rebalanceChanges';
 import { TellJuggle } from './TellJuggle';
 import { SomethingCameUp, type SomethingCameUpHandle } from './SomethingCameUp';
 import { UnplacedCard } from './UnplacedCard';
+import { WeekSidebar } from './WeekSidebar';
 import { WeekTimetable } from './WeekTimetable';
 import { YearView } from './YearView';
 import {
@@ -105,6 +106,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // On, every block you can drag shows it (a handle and a dashed outline) and can be dragged; off,
   // the timetable is just click-to-open and hover-to-pin, as it always was. Desktop only.
   const [editing, setEditing] = useState(false);
+  // The sidebar's own mini calendar browses independently of the week shown (so looking ahead a
+  // month there doesn't change what's on screen); null until the student first browses away from
+  // the shown week's own month.
+  const [sidebarMonth, setSidebarMonth] = useState<ISODate | null>(null);
   // Quick ad-hoc activities created in the tray but not yet placed on the grid (title + duration
   // only; not saved anywhere until dragged onto a day, same as the plan said up front).
   const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
@@ -346,6 +351,11 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
+    // This week carries its own sidebar now, so it needs more room than the page's shared max-w-5xl
+    // leaves it (every other screen still uses that width as-is). A negative margin undoes the
+    // page's own centring (rather than sizing off 100vw, which runs a scrollbar's width too wide),
+    // out to a wider cap, with its own gutter replacing the page's.
+    <div className="mx-[calc(50%-50vw+1px)] max-w-[88rem] px-4 sm:px-6 lg:px-10">
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">
@@ -570,6 +580,21 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       ) : null}
 
       <div className="flex items-start gap-3">
+        <WeekSidebar
+          input={input}
+          schedule={schedule}
+          days={days}
+          monthStart={sidebarMonth ?? (DateTime.fromISO(weekStart, { zone: tz }).startOf('month').toISODate() as ISODate)}
+          onMonthChange={setSidebarMonth}
+          today={today}
+          now={nowIso()}
+          tz={tz}
+          onOpenDay={(date) => {
+            setWeekStart(weekStartOf(date, tz));
+            setSidebarMonth(null);
+            if (view !== 'week' && view !== 'day') setView('week');
+          }}
+        />
         <div className="min-w-0 flex-1">
           <WeekTimetable
             input={input}
@@ -627,6 +652,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       <div className="empty:hidden">
         <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
       </div>
+    </div>
     </div>
   );
 }
