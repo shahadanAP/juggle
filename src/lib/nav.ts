@@ -70,6 +70,14 @@ export const DESTINATIONS: Destination[] = [
     tabLabel: 'Radar',
   },
   {
+    to: '/deadlines',
+    label: 'Deadlines',
+    hint: 'Every course deadline, week by week or as a mind map',
+    icon: 'flag',
+    group: 'plan',
+    keywords: ['due dates', 'assignments', 'mind map', 'weekly deadlines', 'timeline'],
+  },
+  {
     to: '/exams',
     label: 'Exams',
     hint: 'Midterms and finals on one timeline, with tight exam runs highlighted',
