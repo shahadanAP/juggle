@@ -31,29 +31,39 @@
   --color-brand-900: #2e2c80;
   --color-brand-950: #1c1a4d;
 
-  /* One colour per kind of time, the same on every screen: blue class, violet study, terracotta work,
-     green-teal applications, berry exams, slate events, grey personal. Boxes are filled with the soft
-     tint and edged with the full colour. The five main ones pass the colour-blind separation check;
-     every use also has a word or icon. */
-  --color-load-class: #2d5fbe;
-  --color-load-class-soft: #d5e2fb;
-  --color-load-class-ink: #16356f;
-  --color-load-study: #b39ae3;
-  --color-load-study-soft: #e9e0fa;
-  --color-load-study-ink: #432a7c;
-  --color-load-work: #d9805f;
-  --color-load-work-soft: #fbe0d3;
-  --color-load-work-ink: #7a3418;
-  --color-load-work-edge: #b4654a;
-  --color-load-apply: #35ad90;
-  --color-load-apply-soft: #d2efe7;
-  --color-load-apply-ink: #0f5446;
-  --color-load-exam: #a8475c;
-  --color-load-exam-soft: #f6d5dd;
-  --color-load-exam-ink: #7c2339;
-  --color-load-event: #64748b;
-  --color-load-event-soft: #e0e6ee;
-  --color-load-event-ink: #334155;
+  /* One bold colour per kind of time, the same on every screen. Fixed commitments are deep (cobalt
+     class, burnt-orange work, ink exams), what Juggle plans for you is bright (yellow study), and
+     the rest sit between (green applications, magenta events). Boxes on the timetable are filled
+     solid with their -on text (every pair passes 4.5:1); cards elsewhere use the soft tint with the
+     ink. Lightness differs as well as hue, so the kinds stay apart for red-green and blue-yellow
+     colour blindness (checked by simulation), and every box also carries its own drawn symbol. */
+  --color-load-class: #1f5bd1;
+  --color-load-class-on: #ffffff;
+  --color-load-class-soft: #dde7fc;
+  --color-load-class-ink: #123a8a;
+  --color-load-study: #ffd43b;
+  --color-load-study-on: #1c1a2e;
+  --color-load-study-soft: #fff2bf;
+  --color-load-study-ink: #5c4300;
+  --color-load-work: #c2410c;
+  --color-load-work-on: #ffffff;
+  --color-load-work-soft: #fde3d4;
+  --color-load-work-ink: #842a06;
+  --color-load-work-edge: #9a3412;
+  --color-load-apply: #047857;
+  --color-load-apply-on: #ffffff;
+  --color-load-apply-soft: #d4f2e6;
+  --color-load-apply-ink: #03513a;
+  --color-load-exam: #1c1a4d;
+  --color-load-exam-on: #ffffff;
+  --color-load-exam-soft: #e4e3f1;
+  --color-load-exam-ink: #1c1a4d;
+  --color-load-event: #a3218f;
+  --color-load-event-on: #ffffff;
+  --color-load-event-soft: #f7ddef;
+  --color-load-event-ink: #741261;
+  --color-load-protected: #ebe9f4;
+  --color-load-protected-ink: #3a3760;
   --color-load-personal: var(--color-line-strong);
 
   /* Highlighter: the signature swipe and the logo */

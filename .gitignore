@@ -1,6 +1,11 @@
 # Dependencies and build output
 node_modules
 dist
+# Built by extension/build.mjs on every build
+public/downloads/
+# Tutorial video project (its own packages and scratch renders)
+video/node_modules
+video/out
 dev-dist
 *.tsbuildinfo
 

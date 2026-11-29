@@ -23,6 +23,7 @@ silently; mobile first; colour is never the only signal.
 | 3 | Named study sessions + practice quizzes | 3 | none (Gemini paid tier) | No |
 | 2d | D2L kept in sync | 1–2 | none | No |
 | 2a | Two-way Google Calendar | 2–3 | Google OAuth client, custom domain, Google verification | No |
+| 6 | D2L live sync (Chrome extension, official API later): plan in `docs/D2L-EXTENSION.md`; session 1 + lessons (PDF difficulty and study plans) built Nov 28 | 2 (+1 later) | run the probe; later UCalgary registers an OAuth app | No |
 
 Freeze is **Sun Nov 29, 6 pm** (bug fixes only after that). Do 5 and 1 before it; present the rest as
 "what's next" in the pitch.
@@ -216,6 +217,40 @@ value of money", and has **Quiz me** (5 questions with answers and why).
 - **Folder owners.** These features touch `src/logic` (Abdul), `api/ai` (Aniruddha), `src/playbooks`
   (Prajnya) and `api/integrations` (Tristan). Tell them before changing their folders.
 
+## Before an official launch: growing past the demo (D2L lessons)
+
+The D2L extension and Lessons (roadmap item 6) are built for a pilot: one or two people demoing.
+Here's what we'd add to launch them for a whole school. Measured Nov 28, 2026.
+
+**What already scales:** PDFs are read in each student's own browser and thrown away. Juggle never
+stores them, and each student downloads through their own D2L login, so D2L's limits apply to each
+student separately. What Juggle keeps per lesson is a ~1 KB summary (level, hours, topics, study steps).
+
+| Item | Today (measured) | Limit | Verdict |
+|---|---|---|---|
+| Extension's list of PDF names | ~0.2 KB each, ~90 KB for 400 PDFs | 10 MB per browser | Fine |
+| One PDF passed to Juggle | capped at 25 MB | 64 MB per message | Fine |
+| Saved lessons | ~1 KB each, ~100 KB per 100 lessons | Supabase free: 500 MB | Thousands of students |
+| Server calls | 1 per 6 lessons | Vercel Hobby: 1M a month | Fine |
+| **Gemini topic naming** | 1 request per 6 lessons, per student | Free key, reportedly ~20 a day on Flash and ~500 on Flash-Lite, **shared by the whole app** | **The bottleneck** |
+
+**What we'd add, most useful first:**
+
+1. **Share topics across a class** (biggest win). Everyone in a course gets the same lecture PDFs.
+   Save each lecture's topics once, keyed by D2L host + course + file + last-changed date, in a small
+   Supabase table. 200 students in FNCE 341 then need 1 AI call per lecture instead of 200. Still no
+   PDFs stored. About 1 session.
+2. **A daily cap per student** on lesson topics, like the syllabus limit in `api/ai/_lib/limits.ts`,
+   so one person can't use up the shared quota. Under 1 session.
+3. **A paid Gemini key** (see the section above). Each lesson request is tiny: about one page of text.
+4. **Retry when D2L slows down.** Done Nov 28 (`6c6df5e`): on "too many requests" the extension waits
+   as D2L asks (at most 20 s) and tries once more.
+5. **Smaller saved lessons**, only if plans get big: stop saving the study steps and rebuild them from
+   the hours. About 40% smaller per lesson.
+
+If the AI quota runs out, nothing breaks: lessons still get their level, hours and study plan from
+Juggle's own code, just without topic names.
+
 ## Sources checked (Nov 28, 2026)
 
 - Web push on iPhone: Apple developer docs and WebKit "Web Push for Web Apps on iOS and iPadOS".
@@ -227,3 +262,6 @@ value of money", and has **Quiz me** (5 questions with answers and why).
 - D2L calendar feeds: Brightspace community KB and university help pages.
 - Vercel cron on Hobby: vercel.com/docs/cron-jobs/usage-and-pricing.
 - Gemini prices: ai.google.dev/gemini-api/docs/pricing and Vertex AI pricing.
+- Scaling the D2L lessons: Gemini free-tier limits (third-party reports, Oct 2026; check AI Studio's
+  rate-limit page), supabase.com/pricing, vercel.com/docs/plans/hobby, Chrome extension docs
+  (storage quota, messaging size), docs.valence.desire2learn.com/basic/apicall.html (D2L rate limits).

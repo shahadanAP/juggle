@@ -7,6 +7,8 @@
  */
 import type {
   BuddyView,
+  LessonNotesRequest,
+  LessonNotesResponse,
   ChangeEvent,
   CohortStats,
   DraftRequest,
@@ -227,6 +229,11 @@ export function extractEmail(req: EmailExtractRequest, opts: RequestOptions = {}
 /** POST /api/ai/draft: an application follow-up email. Never sent by the app. */
 export function draftMessage(req: DraftRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<DraftResponse>>('POST', '/api/ai/draft', req, opts);
+}
+
+/** POST /api/ai/lessons: topics and a study approach for up to 6 lecture PDFs (title + short excerpt each). */
+export function lessonNotes(req: LessonNotesRequest, opts: RequestOptions = {}) {
+  return request<LessonNotesResponse>('POST', '/api/ai/lessons', req, opts);
 }
 
 

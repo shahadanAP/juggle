@@ -3,6 +3,7 @@
  * Every use also prints the category's word (or icon), so colour is never the only signal.
  */
 import type { IconName } from '../ui';
+import type { GlyphName } from './Glyph';
 import { isSitting } from './exams';
 import type { WeekItem } from './weekModel';
 
@@ -13,6 +14,7 @@ export type Category = (typeof CATEGORIES)[number];
 export interface CategoryStyle {
   label: string;
   icon: IconName;
+  glyph: GlyphName;
   /** Solid fill (bars, stripes, dots). */
   solid: string;
   /** Soft fill with readable text (cards, tags, timetable blocks). */
@@ -35,11 +37,12 @@ export interface CategoryStyle {
 // arbitrary values scoped to just the week grid card rather than edited into index.css -- that file
 // is Shahadan's, and its soft tokens are already colour-blind-checked for their own, wider use.
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#b6d1fb] text-[#0f4fbf] border-[#1d64e0]', accent: 'bg-[#1d64e0]' },
-  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#dbc0f3] text-[#6418ad] border-[#8130d6]', accent: 'bg-[#8130d6]' },
+  class: { label: 'Class', icon: 'users', glyph: 'class', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#b6d1fb] text-[#0f4fbf] border-[#1d64e0]', accent: 'bg-[#1d64e0]' },
+  study: { label: 'Study', icon: 'star', glyph: 'study', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#dbc0f3] text-[#6418ad] border-[#8130d6]', accent: 'bg-[#8130d6]' },
   work: {
     label: 'Work',
     icon: 'briefcase',
+    glyph: 'work',
     solid: 'bg-load-work',
     soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
@@ -47,11 +50,17 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
     block: 'bg-[#fddfa9] text-[#a85c00] border-[#f08c00]',
     accent: 'bg-[#f08c00]',
   },
-  apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#b4eacb] text-[#0b7a39] border-[#16a34a]', accent: 'bg-[#16a34a]' },
-  exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fbb6cf] text-[#b80f4a] border-[#e11d5f]', accent: 'bg-[#e11d5f]' },
-  event: { label: 'Event', icon: 'calendar', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#bdeaf7] text-[#077a91] border-[#0ea5c0]', accent: 'bg-[#0ea5c0]' },
-  personal: { label: 'Personal', icon: 'heart', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong', accent: 'bg-line-strong' },
+  apply: { label: 'Application', icon: 'mail', glyph: 'apply', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#b4eacb] text-[#0b7a39] border-[#16a34a]', accent: 'bg-[#16a34a]' },
+  exam: { label: 'Exam', icon: 'flag', glyph: 'exam', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fbb6cf] text-[#b80f4a] border-[#e11d5f]', accent: 'bg-[#e11d5f]' },
+  event: { label: 'Event', icon: 'calendar', glyph: 'event', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#bdeaf7] text-[#077a91] border-[#0ea5c0]', accent: 'bg-[#0ea5c0]' },
+  personal: { label: 'Personal', icon: 'heart', glyph: 'protected', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong', accent: 'bg-line-strong' },
 };
+
+/** Shifts without a confirmed roster remain visibly estimated on the timetable. */
+export const ESTIMATED_BLOCK = 'bg-load-work text-load-work-on outline-2 -outline-offset-[4px] outline-dashed outline-white/75';
+
+/** A faint hatch keeps protected time distinct from booked work. */
+export const PROTECTED_HATCH = 'repeating-linear-gradient(135deg, rgb(58 55 96 / 0.08) 0 6px, transparent 6px 12px)';
 
 /** What kind of time one item on the plan is. Study blocks for an application count as applications. */
 export function categoryOf(item: WeekItem): Category {

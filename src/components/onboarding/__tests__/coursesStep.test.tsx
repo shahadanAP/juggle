@@ -46,6 +46,7 @@ vi.mock('../../../lib/engine', async () => {
 import { ApiError, extractSyllabus, importIcs } from '../../../lib/api';
 import { courseFromExtraction } from '../../../lib/fromExtraction';
 import { track } from '../../../lib/store';
+import { forgetSkips, markD2lConnected } from '../../../lib/connectD2l';
 import { Start } from '../../../pages/Start';
 import { DRAFT_KEY, createDraft, type Draft } from '../model';
 
@@ -117,6 +118,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-09-10T16:00:00Z'));
   localStorage.clear();
+  sessionStorage.clear();
+  // These tests are about setup itself: the signed-in student here has put off connecting D2L.
+  sessionStorage.setItem('juggle:connectD2lSkipped:user-1', '1');
+  sessionStorage.setItem('juggle:connectD2lSkipped:u1', '1');
   app.mode = 'anonymous';
   app.user = null;
   vi.mocked(track).mockClear();
@@ -437,5 +442,40 @@ describe('Set up from D2L', () => {
     expect(await screen.findByText('1 course')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Other ways to add courses' }));
     expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+  });
+});
+
+describe('First, connect D2L', () => {
+  it('opens setup for a signed-in student who has not connected D2L, with the download, and can be put off', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'user-new' };
+    const first = renderStart();
+    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download Juggle for D2L' })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
+    expect(screen.getByLabelText('Connect Juggle to D2L (1 min)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith('get_started_done', { connected: false });
+    first.unmount();
+    // Put off until the next sign-in…
+    const again = renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    again.unmount();
+    // …then asked again, even with setup under way.
+    seedDraft({});
+    forgetSkips();
+    renderStart();
+    expect(screen.getByText('First, connect D2L')).toBeInTheDocument();
+  });
+
+  it('stops asking once D2L is connected, and never asks anonymous setup', () => {
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    cleanup();
+    app.mode = 'signedIn';
+    app.user = { id: 'user-2' };
+    markD2lConnected('user-2');
+    renderStart();
+    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
   });
 });

@@ -53,7 +53,8 @@ function editDeliverable(input: PlannerInput, edited: Deliverable): PlannerInput
 /** Saves a check-in. A second check-in on the same day adds to the first; newer answers win. */
 function addCheckin(input: PlannerInput, checkin: CheckIn): PlannerInput {
   const earlier = input.checkins.find((c) => c.date === checkin.date);
-  const merged = { date: checkin.date, results: { ...earlier?.results, ...checkin.results } };
+  const classes = { ...earlier?.classes, ...checkin.classes };
+  const merged = { date: checkin.date, results: { ...earlier?.results, ...checkin.results }, ...(Object.keys(classes).length > 0 ? { classes } : {}) };
   return { ...input, checkins: [...input.checkins.filter((c) => c !== earlier), merged] };
 }
 

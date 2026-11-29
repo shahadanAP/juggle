@@ -1,85 +1,81 @@
 import { useState } from 'react';
 import { DateTime } from 'luxon';
 import { Link } from 'react-router-dom';
+import { cutoffsFor } from '../../logic/gradePlan';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
+import { finalNeed, needShort } from '../grades/finalNeed';
 import { Icon } from '../ui';
 import { dueDetail, type DueDetail } from './dueDetails';
-import { DuePicker } from './DuePicker';
 import { DueSheet } from './DueSheet';
 import { dueWithin } from './todayModel';
 
-const DAYS = 7;
-const day = (date: ISODate, format: string) => DateTime.fromISO(date).toFormat(format, { locale: 'en-US' });
+/** How far ahead the list looks, and how many it shows. A short list is read; a long one is skimmed. */
+const DAYS = 14;
+const SHOW = 3;
+const day = (date: string, tz: string, format: string) => DateTime.fromISO(date, { zone: tz }).toFormat(format, { locale: 'en-US' });
+
+/** For an exam with marks in: what it needs for the course target ("Need 78% for an A"). */
+function examNote(d: DueDetail, input: PlannerInput): string | null {
+  if (!d.exam || !d.course || !d.due.key.startsWith('d:')) return null;
+  return needShort(finalNeed(d.course, input.grades, cutoffsFor(input, d.course.id)));
+}
 
 /**
- * The next seven days in one row: how many things are due each day, in words, with "exam" under a
- * day that has one. Tapping a day with something on it shows what.
+ * The next few deadlines after the one Home already leads with (`skipKey`), soonest first. Each
+ * opens its details; an exam also says what it needs for the student's target.
  */
-export function NextDays({ input, schedule, today, now, tz }: { input: PlannerInput; schedule: ScheduleResult | null; today: ISODate; now: string; tz: string }) {
-  const [openDay, setOpenDay] = useState<DueDetail[] | null>(null);
+export function NextDays({ input, schedule, today, now, tz, skipKey }: { input: PlannerInput; schedule: ScheduleResult | null; today: ISODate; now: string; tz: string; skipKey?: string }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const coming = dueWithin(input, today, DAYS).filter((d) => d.daysLeft > 0);
-  const days = Array.from({ length: DAYS }, (_, i) => {
-    const date = DateTime.fromISO(today).plus({ days: i + 1 }).toISODate() as ISODate;
-    return { date, due: coming.filter((d) => d.daysLeft === i + 1).map((d) => dueDetail(d, input, schedule, now)) };
-  });
-  const total = coming.length;
-  const open = days.flatMap((d) => d.due).find((d) => d.due.key === openKey);
+  const coming = dueWithin(input, today, DAYS).filter((d) => d.daysLeft > 0 && d.key !== skipKey);
+  const shown = coming.slice(0, SHOW).map((d) => ({ d, detail: dueDetail(d, input, schedule, now) }));
+  const open = shown.find((x) => x.d.key === openKey)?.detail;
 
   return (
-    // Quiet, not a card: this is supporting detail under the one hero above, not another headline.
+    // Quiet, not a card: supporting detail under the one hero above, not another headline.
     <section aria-labelledby="next-days-title" className="px-1">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id="next-days-title" className="meta text-ink-muted">
-          Coming up
+          {skipKey ? 'After that' : 'Coming up'}
         </h2>
-        <p className="nums text-sm font-semibold text-ink-muted">{total === 0 ? 'Nothing in the next 7 days' : `${total} due in the next 7 days`}</p>
+        <Link to="/today" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-800 hover:underline">
+          All deadlines
+          <Icon name="arrow-right" size={14} />
+        </Link>
       </div>
-      {total > 0 ? (
-      <ul className="grid grid-cols-7 gap-1 sm:gap-2">
-        {days.map(({ date, due }) => {
-          const exam = due.some((d) => d.exam);
-          const name = `${day(date, 'cccc, LLL d')}: ${due.length === 0 ? 'nothing due' : `${due.length} due${exam ? ', with an exam' : ''}`}`;
-          return (
-            <li key={date}>
-              <button
-                type="button"
-                disabled={due.length === 0}
-                aria-label={name}
-                onClick={() => (due.length === 1 ? setOpenKey(due[0].due.key) : setOpenDay(due))}
-                className={`flex min-h-20 w-full flex-col items-center justify-between rounded-control py-2 transition-colors ${due.length > 0 ? 'bg-brand-50 hover:bg-brand-100' : 'bg-paper-sunk/60'}`}
-              >
-                <span className="text-[11px] font-bold text-ink-muted">{day(date, 'ccc')}</span>
-                <span className={`nums font-display text-lg leading-none font-extrabold ${due.length > 0 ? 'text-ink' : 'text-ink-muted'}`}>{day(date, 'd')}</span>
-                {due.length > 0 ? (
-                  <span aria-hidden="true" className="mt-1 flex flex-col items-center leading-tight">
-                    <span className="nums text-[11px] font-semibold text-ink-soft">{due.length} due</span>
-                    {exam ? <span className="text-[11px] font-bold text-load-exam-ink">exam</span> : null}
+      {shown.length === 0 ? (
+        <p className="text-ink-soft">Nothing else due in the next two weeks.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {shown.map(({ d, detail }) => {
+            const note = examNote(detail, input);
+            return (
+              <li key={d.key}>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setOpenKey(d.key)}
+                  className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-2.5 text-left transition-colors duration-150 hover:bg-paper-sunk/70"
+                >
+                  <span className={`grid w-11 shrink-0 justify-items-center rounded-control py-1 ${detail.exam ? 'bg-load-exam/15' : 'bg-brand-50'}`}>
+                    <span className="text-[11px] font-bold text-ink-muted uppercase">{day(d.due, tz, 'ccc')}</span>
+                    <span className="nums font-display text-lg leading-none font-extrabold text-ink">{day(d.due, tz, 'd')}</span>
                   </span>
-                ) : (
-                  <span className="h-4" />
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      ) : null}
-      <Link to="/today" className={`inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-800 hover:underline ${total > 0 ? 'mt-2' : '-mt-1'}`}>
-        See all deadlines
-        <Icon name="arrow-right" size={14} />
-      </Link>
-      {openDay ? (
-        <DuePicker
-          title="Due that day"
-          details={openDay}
-          onPick={(key) => {
-            setOpenDay(null);
-            setOpenKey(key);
-          }}
-          onClose={() => setOpenDay(null)}
-        />
-      ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-ink">{[detail.course?.code, detail.title].filter(Boolean).join(' · ')}</span>
+                    {/* An exam's title already says what it is; its line says what it needs instead. */}
+                    {note ? (
+                      <span className="block text-sm font-semibold text-brand-800">{note}</span>
+                    ) : (
+                      <span className="block truncate text-sm text-ink-muted">{detail.typeLabel}</span>
+                    )}
+                  </span>
+                  <span className="nums shrink-0 text-sm text-ink-muted">{d.daysLeft === 1 ? 'Tomorrow' : `In ${d.daysLeft} days`}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {open ? <DueSheet detail={open} input={input} now={now} tz={tz} onClose={() => setOpenKey(null)} /> : null}
     </section>
   );

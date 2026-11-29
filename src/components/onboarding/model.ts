@@ -3,6 +3,7 @@
  * turns into a PlannerInput. Pure helpers (no React) so they are easy to test.
  */
 import { DateTime } from 'luxon';
+import { noClassDaysOf, officialTerm, UCALGARY_TERMS } from '../../lib/academicCalendar';
 import { defaultProfile, emptyPlannerInput, type Issue } from '../../lib/engine';
 import { courseFromExtraction, slugify } from '../../lib/fromExtraction';
 import { DEFAULT_CUTOFFS, withGoal } from '../../logic/gradePlan';
@@ -58,13 +59,10 @@ export interface KnownTerm extends TermDraft {
 }
 
 /**
- * UCalgary terms Juggle can fill in. Fall 2026: classes from Mon Sep 7, last day Dec 18, reading
- * week Nov 9. Winter 2027: classes from Mon Jan 11, exams end about Apr 28, reading week Feb 15.
+ * UCalgary terms Juggle can fill in, from the registrar's official dates (src/lib/academicCalendar.ts):
+ * the plan runs from the Monday of the first week of classes to the last day of final exams.
  */
-export const KNOWN_TERMS: KnownTerm[] = [
-  { label: 'Fall 2026', start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] },
-  { label: 'Winter 2027', start: '2027-01-11', end: '2027-04-28', breakWeeks: ['2027-02-15'] },
-];
+export const KNOWN_TERMS: KnownTerm[] = UCALGARY_TERMS.map((t) => ({ label: t.label, start: t.start, end: t.end, breakWeeks: [...t.breakWeeks] }));
 
 /** A term with fewer days left than this isn't worth planning; suggest the next one. */
 const MIN_DAYS_LEFT = 21;
@@ -94,7 +92,7 @@ export function defaultTerm(today?: ISODate): TermDraft {
 }
 
 /** The first known term (Fall 2026), kept for code that needs any valid term. */
-export const DEFAULT_TERM: TermDraft = { start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] };
+export const DEFAULT_TERM: TermDraft = { start: '2026-08-31', end: '2026-12-18', breakWeeks: ['2026-11-09'] };
 
 export interface MeetingRow {
   key: string;
@@ -221,15 +219,18 @@ export function dayLabel(day: Weekday): string {
   return WEEKDAYS.find((d) => d.value === day)?.short ?? day;
 }
 
-/** "Fall 2026, starts 2026-09-07 (Monday), ends 2026-12-18…" for the syllabus reader. */
+/** "Fall 2026, starts 2026-08-31 (Monday), ends 2026-12-18…" for the syllabus reader. */
 export function termHint(term: TermDraft, timezone: string): string {
   const start = DateTime.fromISO(term.start);
-  const month = start.isValid ? start.month : 9;
+  const breaks = term.breakWeeks.filter(isValidDate);
+  const official = officialTerm({ ...term, breakWeeks: breaks });
+  // A term starting in the last days of August is Fall (UCalgary's Fall 2026 starts Mon Aug 31).
+  const month = start.isValid ? (start.month === 8 && start.day >= 20 ? 9 : start.month) : 9;
   const season = month <= 4 ? 'Winter' : month <= 6 ? 'Spring' : month <= 8 ? 'Summer' : 'Fall';
   const year = start.isValid ? start.year : 2026;
-  const breaks = term.breakWeeks.filter(isValidDate);
+  const name = official?.label ?? `${season} ${year}`;
   return (
-    `${season} ${year}, starts ${term.start} (Monday), ends ${term.end}` +
+    `${name}, starts ${term.start} (Monday), ends ${term.end}` +
     (breaks.length ? `, no classes the weeks of ${breaks.join(', ')}` : '') +
     `. Times are ${timezone}.`
   );
@@ -563,6 +564,8 @@ export function addApplicationRows(rows: ApplicationRow[], apps: ApplicationTask
 /** The draft as a PlannerInput built on `emptyPlannerInput(term)`. Throws if the playbooks aren't available. */
 export function draftToInput(draft: Draft): PlannerInput {
   const base = emptyPlannerInput({ start: draft.term.start, end: draft.term.end, breakWeeks: draft.term.breakWeeks.filter(isValidDate) });
+  // Official term dates bring their closures and exam days, when no classes happen.
+  const official = officialTerm({ ...draft.term, breakWeeks: draft.term.breakWeeks.filter(isValidDate) });
   const tz = draft.profile.timezone || DEFAULT_TIMEZONE;
   const input: PlannerInput = {
     ...base,
@@ -572,6 +575,7 @@ export function draftToInput(draft: Draft): PlannerInput {
     shiftPatterns: draft.noWork ? [] : draft.shifts.map(toShiftPattern),
     protectedBlocks: draft.protectedBlocks.map((b) => ({ ...b, label: b.label.trim() })),
     applications: draft.applications.map((a) => toApplication(a, tz)),
+    ...(official ? { noClassDays: noClassDaysOf(official) } : {}),
   };
   // Each course's confirm table asks "Grade you're aiming for", so Grades starts with that target
   // set (at the usual cut-offs) instead of "No target".

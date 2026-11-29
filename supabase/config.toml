@@ -10,3 +10,10 @@ additional_redirect_urls = [
   "https://juggle-*-shahadans-projects.vercel.app/**", # Vercel preview deployments
   "http://localhost:5173/**",
 ]
+# Passwords are at least 8 characters.
+minimum_password_length = 8
+[auth.email]
+# Email + password sign-up works for anyone without an email service: no confirmation email.
+# (Supabase's built-in sender only delivers to the project team, 2 an hour; magic links need custom SMTP.)
+enable_signup = true
+enable_confirmations = false

@@ -1,6 +1,7 @@
 // Time the scheduler may never use: sleep, classes, shifts, protected time, one-off events and exam sittings.
 import type { ISODate, PlannerInput, WeeklySlot } from '../types/index.js';
 import { shiftsInWeek } from './capacity.js';
+import { classesInWeek } from './classes.js';
 import { examSittings } from './exams.js';
 import { protectedIn } from './limits.js';
 import {
@@ -8,7 +9,6 @@ import {
   dayInWeek,
   instantAt,
   instantMs,
-  isBreakWeek,
   mondayOf,
   occursInWeek,
   weekNumberOf,
@@ -28,16 +28,18 @@ function rangeOn(date: ISODate, slot: { start: string; end: string }, zone: stri
   return { startMs: instantAt(date, slot.start, zone), endMs: instantAt(endDate, slot.end, zone) };
 }
 
-/** Classes (term weeks only, none in breaks), protected time and the usual shifts of one week. */
+/**
+ * Classes (term weeks only; none in breaks, on no-class days or when cancelled), protected time and
+ * the usual shifts of one week.
+ */
 function repeatingInWeek(input: PlannerInput, week: ISODate): Interval[] {
   const n = weekNumberOf(input, week);
-  const inTerm = week >= mondayOf(input.semesterStart) && week <= mondayOf(input.semesterEnd);
   const slots: WeeklySlot[] = protectedIn(input, week);
-  if (inTerm && !isBreakWeek(input, week)) slots.push(...input.courses.flatMap((c) => c.classMeetings));
   // The usual shifts stand in until the real roster for the week is confirmed.
   if (!shiftsInWeek(input, week).confirmed) slots.push(...input.shiftPatterns);
   const zone = zoneOf(input);
-  return slots.filter((s) => occursInWeek(s, n)).map((s) => rangeOn(dayInWeek(week, s.day), s, zone));
+  const classes = classesInWeek(input, week).map((o) => rangeOn(o.date, o.slot, zone));
+  return [...slots.filter((s) => occursInWeek(s, n)).map((s) => rangeOn(dayInWeek(week, s.day), s, zone)), ...classes];
 }
 
 /** Every busy interval that can touch a day from `fromDate` to `toDate`. */

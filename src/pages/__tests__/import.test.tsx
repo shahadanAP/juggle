@@ -12,7 +12,14 @@ vi.mock('../../lib/api', async (importOriginal) => ({
   extractPosting: vi.fn(),
   importIcs: vi.fn(),
   explainStream: vi.fn(),
+  lessonNotes: vi.fn(),
 }));
+vi.mock('../../lib/d2l/extension', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/d2l/extension')>()),
+  getExtensionStatus: vi.fn(async () => null),
+  getCourseFile: vi.fn(),
+}));
+vi.mock('../../lib/lessons/pdfText', () => ({ pdfText: vi.fn() }));
 const engine = vi.hoisted(() => ({ buildPlanSchedule: vi.fn(), rebalance: vi.fn() }));
 vi.mock('../../lib/engine', async () => {
   const later = await import('../../lib/__preview__/mocksLater');
@@ -26,7 +33,9 @@ vi.mock('../../lib/engine', async () => {
   };
 });
 
-import { ApiError, explainStream, extractPosting, extractRoster, importIcs } from '../../lib/api';
+import { ApiError, explainStream, extractPosting, extractRoster, importIcs, lessonNotes } from '../../lib/api';
+import { getCourseFile, getExtensionStatus } from '../../lib/d2l/extension';
+import { pdfText } from '../../lib/lessons/pdfText';
 import { AppProvider, useApp, type AppContextValue } from '../../lib/appState';
 import { movedResult, testInput, testSchedule } from '../../components/week/__tests__/weekFixture';
 import { ImportHub } from '../ImportHub';
@@ -110,6 +119,7 @@ describe('/import', () => {
     expect(screen.getByRole('link', { name: /Job posting/ })).toHaveAttribute('href', '/import/posting');
     expect(screen.getByRole('link', { name: /D2L calendar/ })).toHaveAttribute('href', '/import/d2l');
     expect(screen.getByRole('link', { name: /^Email/ })).toHaveAttribute('href', '/import/email');
+    expect(screen.getByRole('link', { name: /Lessons from D2L/ })).toHaveAttribute('href', '/import/lessons');
     expect(screen.getByText(/Juggle reads only the email you paste\. Nothing else from your inbox\./)).toBeInTheDocument();
     cleanup();
 
@@ -412,5 +422,70 @@ describe('/import/d2l', () => {
     renderAt('/import/d2l', { ...testInput(), courses: [] });
     expect(await screen.findByText('No courses yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add courses' })).toHaveAttribute('href', '/start');
+  });
+});
+
+describe('/import/lessons', () => {
+  const snapshot = {
+    version: 1 as const,
+    host: 'd2l.example.ca',
+    readAt: '2026-10-20T15:00:00.000Z',
+    api: { lp: '1.47', le: '1.82' },
+    courses: [{ orgUnitId: 101, code: 'X', name: 'FNCE 341 L01 - (Fall 2026) - Corporate Finance', start: null, end: null }],
+    items: [],
+    files: [
+      { orgUnitId: 101, topicId: 1, title: 'Lecture 3 slides', module: 'Week 3', available: '2026-09-21T06:00:00Z', modified: null },
+      { orgUnitId: 101, topicId: 7, title: 'Lecture 7: Options', module: 'Week 7', available: '2026-10-19T06:00:00Z', modified: null },
+      { orgUnitId: 101, topicId: 8, title: 'Lecture 8: Futures', module: 'Week 8', available: '2026-10-26T06:00:00Z', modified: null },
+    ],
+    skipped: [],
+  };
+  const slides = Array.from({ length: 30 }, (_, i) => `Slide ${i}
+Call options, put options and put-call parity C = S - K`);
+
+  beforeEach(() => {
+    vi.mocked(getExtensionStatus).mockReset().mockResolvedValue({ version: '0.2.0', snapshot, error: null, reading: false, triedAt: null });
+    vi.mocked(getCourseFile).mockReset().mockImplementation(async (_ou: number, topicId: number) =>
+      topicId === 8 ? { ok: false, error: 'too-big' } : { ok: true, bytes: new Uint8Array([37, 80, 68, 70]) },
+    );
+    vi.mocked(pdfText).mockReset().mockResolvedValue({ pages: slides, totalPages: 30 });
+    vi.mocked(lessonNotes).mockReset();
+  });
+
+  it('lists D2L PDFs by course, ticks the new ones, reads them and adds lessons to the plan', async () => {
+    renderAt('/import/lessons');
+    expect(await screen.findByRole('region', { name: 'FNCE 341' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Lecture 3 slides/ })).not.toBeChecked(); // its week is over
+    expect(screen.getByRole('checkbox', { name: /Lecture 7: Options/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Lecture 8: Futures/ })).toBeChecked();
+
+    await click('Read 2 lessons');
+    expect(await screen.findByText('Check your lessons')).toBeInTheDocument();
+    expect(screen.getByText('Over 25 MB, so Juggle skipped it.')).toBeInTheDocument();
+    expect(screen.getByText(/to study · 30 slides/)).toBeInTheDocument();
+    expect(lessonNotes).not.toHaveBeenCalled(); // demo plan: nothing goes to the AI
+    expect(app.current?.state?.input.lessons ?? []).toEqual([]);
+
+    await click('Add 1 lesson to my plan');
+    expect(app.current!.state!.input.lessons).toMatchObject([{ id: 'd2l:101:7', courseId: expect.any(String), title: 'Lecture 7: Options', week: '2026-10-19', kind: 'slides', status: 'planned' }]);
+    expect(screen.getByText('1 lesson added')).toBeInTheDocument();
+  });
+
+  it('without the extension, explains it and still reads a PDF from this computer', async () => {
+    vi.mocked(getExtensionStatus).mockResolvedValue(null);
+    renderAt('/import/lessons');
+    expect(await screen.findByRole('link', { name: 'Download Juggle for D2L' })).toBeInTheDocument();
+    const pdf = new File([new Uint8Array([37, 80, 68, 70])], 'Week 9 reading.pdf', { type: 'application/pdf' });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Or open a PDF from this computer'), { target: { files: [pdf] } });
+    });
+    expect(await screen.findByText('Week 9 reading')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add 1 lesson to my plan' })).toBeInTheDocument();
+  });
+
+  it('asks for an update when the extension is too old to read lessons', async () => {
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...snapshot, files: undefined }, error: null, reading: false, triedAt: null });
+    renderAt('/import/lessons');
+    expect(await screen.findByText('Update the extension to read lessons')).toBeInTheDocument();
   });
 });

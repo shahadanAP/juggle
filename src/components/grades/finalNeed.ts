@@ -3,9 +3,8 @@
  * final) and the average each band needs on it, against the student's own cut-offs. The maths is
  * `gradeOutlook` (src/logic); this only picks the open items and sorts the answer into a kind.
  */
-import { DateTime } from 'luxon';
 import { gradeOutlook, type Band, type Cutoffs } from '../../logic/gradePlan';
-import type { Course, Deliverable, GradeEntry, ISODate } from '../../types';
+import type { Course, Deliverable, GradeEntry } from '../../types';
 import { pct, pctNeeded } from './gradeText';
 
 export type NeedKind = 'needed' | 'secured' | 'out_of_reach';
@@ -100,48 +99,13 @@ export function finalNeedLine(course: Course, need: FinalNeed): string {
   }
 }
 
-/** A short version for a Home tile: "FNCE 341 final: you need 78% for an A". */
-export function finalNeedTile(course: Course, item: Deliverable, need: FinalNeed): string | null {
+/** A few words under an exam in a list: "Need 78% for an A". Null when there's nothing useful to say. */
+export function needShort(need: FinalNeed): string | null {
   if (need.kind !== 'needed' && need.kind !== 'secured' && need.kind !== 'out_of_reach') return null;
-  const name = `${course.code} ${item.type === 'final' ? 'final' : item.type === 'midterm' ? 'midterm' : item.title}`;
   const a = need.band === 'A' ? 'an' : 'a';
-  const several = need.items.length > 1 ? ' on average across what’s left' : '';
-  if (need.kind === 'secured') return `${name}: your ${need.band} is already secured`;
+  if (need.kind === 'secured') return `Your ${need.band} is secured`;
   if (need.kind === 'out_of_reach') {
-    return need.fallback
-      ? `${name}: ${a} ${need.band} is out of reach, a ${need.fallback.band} needs ${pctNeeded(Math.max(0, need.fallback.pct))}${several}`
-      : `${name}: 100% would bring you to ${pct(need.bestPct)}`;
+    return need.fallback ? `${need.band} is out of reach; ${need.fallback.band} needs ${pctNeeded(Math.max(0, need.fallback.pct))}` : `${need.band} is out of reach`;
   }
-  return `${name}: you need ${pctNeeded(need.pct)}${several} for ${a} ${need.band}`;
-}
-
-/**
- * The soonest final or midterm, dated within `days` of today and still without a mark, whose course
- * has some marks in (so the figure says something the cut-off alone doesn't).
- */
-export function upcomingExamNeed(
-  courses: Course[],
-  grades: GradeEntry[],
-  cutoffsOf: (courseId: string) => Cutoffs,
-  today: ISODate,
-  tz: string,
-  days = 21,
-): { course: Course; item: Deliverable; need: FinalNeed; line: string } | null {
-  const marked = new Set(grades.map((g) => g.deliverableId));
-  const start = DateTime.fromISO(today, { zone: tz }).startOf('day');
-  const end = start.plus({ days: days + 1 });
-  const exams = courses
-    .flatMap((course) => course.deliverables.map((item) => ({ course, item })))
-    .filter(({ item }) => (item.type === 'final' || item.type === 'midterm') && item.due && item.weightPct > 0 && !marked.has(item.id))
-    .filter(({ item }) => {
-      const due = DateTime.fromISO(item.due as string);
-      return due >= start && due < end;
-    })
-    .sort((a, b) => (a.item.due as string).localeCompare(b.item.due as string));
-  for (const { course, item } of exams) {
-    const need = finalNeed(course, grades, cutoffsOf(course.id));
-    const line = finalNeedTile(course, item, need);
-    if (line) return { course, item, need, line };
-  }
-  return null;
+  return `Need ${pctNeeded(need.pct)}${need.items.length > 1 ? ' on average' : ''} for ${a} ${need.band}`;
 }

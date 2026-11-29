@@ -1,6 +1,7 @@
 import type { LifeBlock } from '../../logic/day';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODate } from '../../types';
+import { Glyph } from './Glyph';
 import { hourOn } from './gridModel';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -25,7 +26,11 @@ export function LifeLayer({ blocks, date, tz, range: [first, last], hourPx }: { 
             className={`absolute inset-x-1 overflow-hidden rounded-[4px] px-1 text-[10px] leading-tight font-medium text-ink-muted ${b.kind === 'free' ? 'border border-dashed border-line-strong' : 'bg-paper-sunk'}`}
             style={{ top: (start - first) * hourPx + 1, height: Math.max(px - 2, 2) }}
           >
-            <span className={px >= 14 ? 'block truncate' : px >= 9 ? 'block truncate text-[9px] leading-[9px]' : 'sr-only'}>{b.label}</span>
+            <span className={px >= 14 ? 'flex items-center gap-1 truncate' : px >= 9 ? 'flex items-center gap-0.5 truncate text-[9px] leading-[9px]' : 'sr-only'}>
+              {/* Its own symbol first, so a column of travel, meals and rest reads at a glance. */}
+              <Glyph name={b.kind} size={px >= 14 ? 11 : 9} className="shrink-0 text-ink-soft" />
+              <span className="truncate">{b.label}</span>
+            </span>
             <span className="sr-only">, {formatTimeRange(iso(b.startMs), iso(b.endMs), tz)}</span>
           </li>
         );

@@ -1,0 +1,21 @@
+{
+  "name": "juggle-video",
+  "private": true,
+  "type": "module",
+  "description": "Juggle's tutorial videos, made with Remotion. Renders into ../public/tutorials.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "typescript": "~5.9.3"
+  }
+}

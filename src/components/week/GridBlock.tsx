@@ -6,7 +6,7 @@ import type { Course, ISODate, ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
-import { CATEGORY, categoryOf } from './category';
+import { CATEGORY, ESTIMATED_BLOCK, PROTECTED_HATCH, categoryOf } from './category';
 import { dayAtX } from './dragTarget';
 import { DropGhost } from './DropGhost';
 import { cascadeBox, type Placed } from './gridModel';
@@ -52,7 +52,6 @@ export interface GridBlockProps {
 }
 
 /** Protected time: a faint hatch, so it stays quiet next to real work. */
-const HATCH = 'repeating-linear-gradient(135deg, rgb(95 103 121 / 0.05) 0 6px, transparent 6px 12px)';
 const HOUR = 3_600_000;
 /** A run's blocks sit this far apart, so each reads as its own piece. */
 const GAP = 1;
@@ -103,6 +102,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   // Happening right now: in focus, the way the time column brings the current time forward.
   const live = !past && Date.parse(run.start) <= Date.parse(now);
   const label = itemLabel(first, courses);
+  const estimated = first.kind === 'shift' && first.projected;
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
   const added = run.items.some((i) => i.kind === 'block' && addedIds.has(i.block.id));
   // Only a single, undone, non-buffer study/application block can be dragged — never a class, shift,
@@ -215,14 +215,14 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       ) : null}
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${live ? '-translate-y-[3px] shadow-[0_1px_2px_rgb(15_16_19/0.08),0_8px_16px_-6px_rgb(15_16_19/0.18),0_22px_40px_-14px_currentColor]' : ''} ${
+        className={`group relative h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[3px] shadow-[0_1px_2px_rgb(15_16_19/0.08),0_8px_16px_-6px_rgb(15_16_19/0.18),0_22px_40px_-14px_currentColor]' : ''} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
           dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
         } ${dimmed ? 'opacity-20' : past ? 'opacity-80' : ''} ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{
           ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
-          ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
+          ...(first.kind === 'protected' ? { backgroundImage: PROTECTED_HATCH } : {}),
         }}
       >
         {draggable && !dragState ? (

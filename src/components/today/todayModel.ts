@@ -6,7 +6,8 @@
 import { DateTime } from 'luxon';
 import { applicationName, isPlaceholderCompany } from '../../lib/applications';
 import { formatDate, formatHours, hoursBetween, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
-import type { CheckIn, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
+import { classesOn } from '../../logic';
+import type { CheckIn, ClassAnswer, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
 import { itemsByDay, itemsForWeek, tzOf, type WeekItem } from '../week/weekModel';
 
 /** The evening check-in prompt starts at 5 pm local time. */
@@ -213,4 +214,33 @@ export function answerCounts(results: Record<string, CheckInAnswer>): string {
     .filter(([c]) => c > 0)
     .map(([c, w]) => `${c} ${w}`)
     .join(' · ');
+}
+
+/** A class that happened today, to ask about in the check-in. */
+export interface ClassToAsk {
+  key: string;                 // '<courseId>@<HH:MM>', as saved in CheckIn.classes
+  courseId: string;
+  code: string;
+  name: string;
+  start: ISODateTime;
+  end: ISODateTime;
+}
+
+/** Today's classes (cancelled ones too, so the answer can be changed), in time order. */
+export function classesToAsk(input: PlannerInput, date: ISODate, tz: string): ClassToAsk[] {
+  return classesOn(input, date, { withCancelled: true }).map((o) => ({
+    key: o.key,
+    courseId: o.course.id,
+    code: o.course.code,
+    name: o.course.name,
+    start: localToUtcIso(date, o.slot.start, tz),
+    end: localToUtcIso(o.slot.end < o.slot.start ? nextDay(date) : date, o.slot.end, tz),
+  }));
+}
+
+const nextDay = (date: ISODate) => DateTime.fromISO(date).plus({ days: 1 }).toISODate() ?? date;
+
+/** What the student said about each class on a day. */
+export function classAnswersOn(input: PlannerInput, date: ISODate): Record<string, ClassAnswer> {
+  return Object.assign({}, ...input.checkins.filter((c) => c.date === date).map((c) => c.classes ?? {})) as Record<string, ClassAnswer>;
 }

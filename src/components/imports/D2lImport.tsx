@@ -20,7 +20,7 @@ const MANUAL = 'You can open the calendar file instead, or type the items in.';
 const GRID =
   'lg:gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.7fr)_2.75rem]';
 
-type Table = D2lRead & { source: 'feed' | 'file' | 'manual' };
+type Table = D2lRead & { source: 'feed' | 'file' | 'extension' | 'manual' };
 
 /** `/import/d2l`: paste the D2L calendar feed → check the table → graded items merged into courses. */
 export function D2lImport({ state }: { state: UserState }) {

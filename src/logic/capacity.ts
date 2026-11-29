@@ -4,13 +4,13 @@
 // Repeating slots (sleep, classes, usual shifts, protected time) use wall-clock lengths. Dated items
 // (confirmed shifts, one-off events) use the real time between their start and end.
 import type { ISODate, PlannerInput, Shift, WeeklySlot } from '../types/index.js';
+import { classHoursInWeek } from './classes.js';
 import { examSittings } from './exams.js';
 import {
   clockHours,
   dayInWeek,
   elapsedHours,
   instantMs,
-  isBreakWeek,
   localDateOf,
   mondayOf,
   occursInWeek,
@@ -83,9 +83,7 @@ export function weeklyCapacity(input: PlannerInput, weekStart: ISODate): number 
   const n = weekNumberOf(input, monday);
   const { profile } = input;
   const sleep = NIGHTS_PER_WEEK * clockHours(profile.sleepStart, profile.sleepEnd);
-  const classes = isBreakWeek(input, monday)
-    ? 0
-    : slotHours(input.courses.flatMap((c) => c.classMeetings), n);
+  const classes = classHoursInWeek(input, monday);
   const work = shiftsInWeek(input, monday).shifts.reduce((sum, s) => sum + s.blockedHours, 0);
   const free =
     HOURS_PER_WEEK -

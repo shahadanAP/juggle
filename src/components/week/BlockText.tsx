@@ -3,7 +3,9 @@ import { DateTime } from 'luxon';
 import { formatDayTime, formatTimeRange } from '../../lib/format';
 import type { Course, ISODateTime } from '../../types';
 import { Icon } from '../ui';
+import { CATEGORY, categoryOf } from './category';
 import { isSitting } from './exams';
+import { Glyph } from './Glyph';
 import { durationText, type Placed } from './gridModel';
 import { itemLabel, type ItemLabel } from './itemStyle';
 import type { WeekItem } from './weekModel';
@@ -54,6 +56,7 @@ export function BlockText({
   live?: boolean;
 }) {
   const block = item.kind === 'block' ? item.block : undefined;
+  const glyph = CATEGORY[categoryOf(item)].glyph;
   const allDone = run.items.every((i) => i.kind === 'block' && i.block.done);
   const short = px < ONE_LINE;
   // A course block is named by its code; the work itself is the second line.
@@ -102,8 +105,10 @@ export function BlockText({
       ) : null}
       <p className={`${wrapName ? 'line-clamp-2 break-words' : 'truncate'} ${live && !short ? 'text-[13px] font-semibold' : `font-semibold ${short ? 'text-[10px]' : 'text-[11px] sm:text-xs'}`}`}>
         {allDone ? <Icon name="check" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
-        {item.kind === 'protected' ? <Icon name="lock" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
-        {isSitting(item) ? <Icon name="flag" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
+        {allDone ? null : (
+          // The kind's own symbol leads the name; an exam's stopwatch is yellow on its ink.
+          <Glyph name={glyph} size={short ? 10 : 12} className={`mr-1 inline -translate-y-px ${glyph === 'exam' ? 'text-highlight' : ''}`} />
+        )}
         <span>{name}</span>
         {item.kind === 'shift' && item.projected ? <span className="ml-1 text-[10px] font-semibold opacity-75">est.</span> : null}
         {inline ? <span className="font-semibold opacity-85"> · {inline}</span> : null}

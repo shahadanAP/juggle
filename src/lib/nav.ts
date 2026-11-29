@@ -4,7 +4,11 @@ import type { IconName } from '../components/ui/Icon';
  * Every place in Juggle, in one list. The sidebar, the phone menu, the More page and search
  * (Ctrl K) all read from here, so a screen can't be reachable from one and missing from another.
  */
-export type NavGroup = 'plan' | 'recruiting' | 'progress' | 'account';
+/**
+ * Five main places are always in view; the tools sit one tap away under "More", the account behind
+ * its own menu, and Today is reached from Home and search. Fewer choices on screen, quicker to pick.
+ */
+export type NavGroup = 'main' | 'tools' | 'term' | 'account' | 'hidden';
 
 export interface Destination {
   to: string;
@@ -22,39 +26,34 @@ export interface Destination {
 }
 
 export const GROUP_LABEL: Record<NavGroup, string> = {
-  plan: 'Plan',
-  recruiting: 'Recruiting and work',
-  progress: 'Progress',
+  main: 'Your plan',
+  tools: 'Tools',
+  term: 'Your term',
   account: 'Account',
+  hidden: 'Your plan',
 };
 
-export const GROUP_ORDER: NavGroup[] = ['plan', 'recruiting', 'progress', 'account'];
+/** The groups listed in menus, in order. Account has its own menu; hidden ones are search-only. */
+export const GROUP_ORDER: NavGroup[] = ['main', 'tools', 'term'];
+/** The groups folded under "More" in the sidebar. */
+export const MORE_GROUPS: NavGroup[] = ['tools', 'term'];
 
 export const DESTINATIONS: Destination[] = [
   {
     to: '/',
     label: 'Home',
-    hint: 'A summary: what is due and the weeks ahead',
+    hint: "What's due, and how the weeks ahead look",
     icon: 'home',
-    group: 'plan',
-    keywords: ['overview', 'check in', 'dashboard'],
-    tab: true,
-  },
-  {
-    to: '/today',
-    label: 'Today',
-    hint: 'What is due today, and what comes next',
-    icon: 'bell',
-    group: 'plan',
-    keywords: ['due', 'deadlines', 'tonight', 'submit'],
+    group: 'main',
+    keywords: ['overview', 'check in', 'dashboard', 'today'],
     tab: true,
   },
   {
     to: '/week',
     label: 'This week',
-    hint: 'Study blocks, classes and shifts, day by day',
+    hint: 'Classes, shifts and study, day by day',
     icon: 'calendar',
-    group: 'plan',
+    group: 'main',
     keywords: ['schedule', 'calendar', 'days', 'something came up', 'replan', 'rebalance'],
     tab: true,
     tabLabel: 'Week',
@@ -62,91 +61,107 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/radar',
     label: 'Crunch Radar',
-    hint: 'Every week of the term, and which ones are overloaded',
+    hint: 'Which weeks of the term are overloaded',
     icon: 'radar',
-    group: 'plan',
+    group: 'main',
     keywords: ['overloaded', 'forecast', 'weeks', 'fixes', 'semester'],
     tab: true,
     tabLabel: 'Radar',
-  },
-  {
-    to: '/study',
-    label: 'Study style',
-    hint: 'Choose a study method and shape your plan around it',
-    icon: 'sparkle',
-    group: 'plan',
-    keywords: ['method', 'pomodoro', 'spaced', 'practice', 'interleave', 'routine', 'focus'],
-  },
-  {
-    to: '/import',
-    label: 'Add to your plan',
-    hint: 'A course outline, a roster photo, a job posting or your D2L calendar',
-    icon: 'plus',
-    group: 'plan',
-    keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
-  },
-  {
-    to: '/what-if',
-    label: 'What if',
-    hint: 'Try a change and compare weeks. Nothing is saved',
-    icon: 'compare',
-    group: 'plan',
-    keywords: ['compare', 'scenario', 'extra shift', 'try'],
-  },
-  {
-    to: '/review',
-    label: 'Weekly review',
-    hint: "Tick off the week so next week's estimates fit you",
-    icon: 'check-circle',
-    group: 'plan',
-    keywords: ['sunday', 'pace', 'done', 'estimates'],
-  },
-  {
-    to: '/progress',
-    label: 'Progress',
-    hint: 'How your weeks are going, and what is coming up',
-    icon: 'trend',
-    group: 'progress',
-    keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
   },
   {
     to: '/pipeline',
     label: 'Applications',
     hint: 'Every internship application on one board',
     icon: 'briefcase',
-    group: 'recruiting',
+    group: 'main',
     keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting'],
     tab: true,
-    tabLabel: 'Apps',
-  },
-  {
-    to: '/courses',
-    label: 'Courses',
-    hint: 'Which course is doing well, which needs the most work, and everything due for it',
-    icon: 'chart',
-    group: 'progress',
-    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
+    tabLabel: 'Jobs',
   },
   {
     to: '/grades',
     label: 'Grades',
     hint: 'Your marks, and what each course still needs',
     icon: 'chart',
-    group: 'progress',
-    keywords: ['marks', 'gpa', 'target', 'courses'],
+    group: 'main',
+    keywords: ['marks', 'gpa', 'target', 'courses', 'final'],
+  },
+  {
+    to: '/courses',
+    label: 'Courses',
+    hint: 'Which course is doing well, which needs the most work, and everything due for it',
+    icon: 'chart',
+    group: 'term',
+    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
+  },
+  {
+    to: '/import',
+    label: 'Add to your plan',
+    hint: 'An outline, a roster photo, a posting or D2L',
+    icon: 'plus',
+    group: 'tools',
+    keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
+  },
+  {
+    to: '/what-if',
+    label: 'What if',
+    hint: 'Try a change without saving it',
+    icon: 'compare',
+    group: 'tools',
+    keywords: ['compare', 'scenario', 'extra shift', 'try', 'drop a course'],
+  },
+  {
+    to: '/review',
+    label: 'Weekly review',
+    hint: 'Tick off the week so estimates fit you',
+    icon: 'check-circle',
+    group: 'tools',
+    keywords: ['sunday', 'pace', 'done', 'estimates'],
+  },
+  {
+    to: '/lessons',
+    label: 'Lessons',
+    hint: 'How hard each lecture is, and how to learn it',
+    icon: 'book',
+    group: 'tools',
+    keywords: ['lecture', 'slides', 'reading', 'pdf', 'notes', 'difficulty', 'study plan', 'd2l content'],
+  },
+  {
+    to: '/study',
+    label: 'Study style',
+    hint: 'Pick a study method for your plan',
+    icon: 'sparkle',
+    group: 'tools',
+    keywords: ['method', 'pomodoro', 'spaced', 'practice', 'interleave', 'routine', 'focus'],
+  },
+  {
+    to: '/progress',
+    label: 'Progress',
+    hint: 'How your weeks are going',
+    icon: 'trend',
+    group: 'term',
+    keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
   },
   {
     to: '/retro',
     label: 'Semester look-back',
-    hint: 'Planned and done hours, and how your goals went',
+    hint: 'Planned and done hours, and your goals',
     icon: 'flag',
-    group: 'progress',
+    group: 'term',
     keywords: ['retro', 'retrospective', 'summary', 'goals'],
+  },
+  {
+    to: '/today',
+    label: 'Today',
+    hint: "Today's deadlines and study, in full",
+    icon: 'bell',
+    group: 'hidden',
+    keywords: ['due', 'deadlines', 'tonight', 'submit'],
   },
   {
     to: '/settings',
     label: 'Settings',
-    hint: 'Account, emails, calendar links, sharing and your data',
+    hint: 'Emails, calendar links, sharing and your data',
     icon: 'settings',
     group: 'account',
     keywords: ['account', 'email', 'google', 'calendar', 'export', 'delete', 'buddy', 'notifications'],

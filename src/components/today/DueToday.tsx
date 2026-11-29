@@ -155,7 +155,17 @@ export function DueToday({ state }: { state: UserState }) {
 
       {flow.showForm ? (
         <Sheet title="Check in" description="How did today's study go?" onClose={flow.cancel}>
-          <CheckInForm blocks={flow.open} tz={tz} now={now} initial={flow.form?.initial} error={flow.error} onSave={flow.save} onCancel={flow.cancel} />
+          <CheckInForm
+            blocks={flow.open}
+            classes={flow.classes}
+            initialClasses={flow.classAnswers}
+            tz={tz}
+            now={now}
+            initial={flow.form?.initial}
+            error={flow.error}
+            onSave={flow.save}
+            onCancel={flow.cancel}
+          />
         </Sheet>
       ) : null}
 
