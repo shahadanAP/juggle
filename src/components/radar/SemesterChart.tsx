@@ -15,11 +15,11 @@ const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 const monthOf = (w: SemesterWeek) => shortDay(new Date(Date.parse(w.weekStart) + 3 * 86_400_000).toISOString().slice(0, 10), 'LLL');
 
 /**
- * Colour is the week's workload tier, in the theme's indigo from light (low) to deep (high); red only
- * when a week holds more work than free time. A week that is over keeps its colour, faded.
+ * Colour is the week's workload tier, in the theme's indigo from light (low) to deep (high); yellow
+ * caution stripes only when a week holds more work than free time. A week that is over keeps its colour, faded.
  */
 function barColour(w: SemesterWeek): string {
-  const colour = w.load > 1 ? 'bg-over' : TIER[tierOf(w.load)].bar;
+  const colour = w.load > 1 ? 'bg-caution' : TIER[tierOf(w.load)].bar;
   return `${colour}${w.timing === 'past' ? ' opacity-45' : ''}`;
 }
 
@@ -28,7 +28,7 @@ const LEGEND = [
   { swatch: TIER.low.bar, word: 'Low' },
   { swatch: TIER.moderate.bar, word: 'Moderate' },
   { swatch: TIER.high.bar, word: 'High' },
-  { swatch: 'bg-over', word: 'Overloaded' },
+  { swatch: 'bg-caution', word: 'Overloaded' },
   { swatch: 'bg-brand-200 opacity-45', word: 'Done' },
 ];
 

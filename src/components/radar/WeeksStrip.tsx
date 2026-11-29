@@ -11,7 +11,7 @@ import { unplacedHours, weeksAhead } from './weeksAhead';
 
 const SHOWN = 6;
 /** Only a week that needs attention is coloured; calm weeks are grey. Every bar also has its word. */
-const BAR: Record<LoadStatus, string> = { green: 'bg-line-strong', amber: 'bg-tight', red: 'bg-over' };
+const BAR: Record<LoadStatus, string> = { green: 'bg-line-strong', amber: 'bg-tight', red: 'bg-caution' };
 
 const PRIMARY =
   'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-brand-700 px-4 font-semibold whitespace-nowrap text-white shadow-card hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-none';
@@ -44,9 +44,9 @@ export function WeeksStrip({ input, schedule, weekLoads }: { input: PlannerInput
   const cap = head.fix?.kind === 'cap';
   // The footnote explains the "Work 24 h+" bars, unless the headline already says it.
   const overCap = !cap && weeks.some((w) => w.overWorkCap);
-  const surface = cap ? 'border-tight-line' : head.fix?.kind === 'overload' ? 'border-over-line' : 'border-line';
+  const surface = cap ? 'border-tight-line' : head.fix?.kind === 'overload' ? 'border-ink' : 'border-line';
   const pulse = cap || head.fix?.kind === 'overload'
-    ? cap ? 'border-tight-line bg-tight-bg' : 'border-over-line bg-over-bg'
+    ? cap ? 'border-tight-line bg-tight-bg' : 'border-ink bg-highlight-soft'
     : head.icon === 'tight' ? 'border-tight-line bg-tight-bg' : 'border-brand-100 bg-brand-50';
   const status = cap ? 'Check shifts' : head.fix?.kind === 'overload' ? 'Needs room' : head.icon === 'tight' ? 'Busy week' : 'On track';
   return (
@@ -63,7 +63,7 @@ export function WeeksStrip({ input, schedule, weekLoads }: { input: PlannerInput
           </Link>
         </div>
         <div className={`mt-3 flex items-start gap-3 rounded-card border p-3.5 sm:p-4 ${pulse}`}>
-          <span className={`grid size-9 shrink-0 place-items-center rounded-full ${cap ? 'bg-paper-raised text-tight' : head.fix?.kind === 'overload' ? 'bg-paper-raised text-over' : head.icon === 'tight' ? 'bg-paper-raised text-tight' : 'bg-paper-raised text-brand-800'}`}>
+          <span className={`grid size-9 shrink-0 place-items-center rounded-full ${cap ? 'bg-paper-raised text-tight' : head.fix?.kind === 'overload' ? 'bg-ink text-caution' : head.icon === 'tight' ? 'bg-paper-raised text-tight' : 'bg-paper-raised text-brand-800'}`}>
             <Icon name={head.alarm ? 'alert' : head.icon} size={19} />
           </span>
           <div className="min-w-0 flex-1">
@@ -94,7 +94,7 @@ export function WeeksStrip({ input, schedule, weekLoads }: { input: PlannerInput
           const now = w.weekStart === current;
           const label = now ? 'Now' : day(w.weekStart);
           const word = now ? 'This week' : `Week of ${day(w.weekStart)}`;
-          const hot = s.status === 'red' ? 'text-over' : w.overWorkCap ? 'text-tight' : '';
+          const hot = s.status === 'red' ? 'font-extrabold text-ink' : w.overWorkCap ? 'text-tight' : '';
           return (
             <li key={w.weekStart} className="min-w-0">
               <Link
