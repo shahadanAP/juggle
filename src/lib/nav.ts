@@ -50,6 +50,14 @@ export const DESTINATIONS: Destination[] = [
     tab: true,
   },
   {
+    to: '/rescue',
+    label: 'Rescue plan',
+    hint: 'Behind? See your deadlines on a calendar and what else still fits',
+    icon: 'bolt',
+    group: 'plan',
+    keywords: ['behind', 'catch up', 'shift', 'activity', 'crunch', 'overwhelmed'],
+  },
+  {
     to: '/week',
     label: 'Calendar',
     hint: 'Your day, week, month and year: classes, shifts, study and deadlines',
