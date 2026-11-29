@@ -175,7 +175,7 @@ export const explainRequestSchema: z.ZodType<ExplainRequest> = z.object({
 
 export const rosterRequestSchema: z.ZodType<RosterRequest> = z.object({
   imageBase64: z.string().min(1),
-  mimeType: z.enum(['image/png', 'image/jpeg']),
+  mimeType: z.enum(['image/png', 'image/jpeg', 'application/pdf']),
   rosterName: z.string().trim().min(1).max(80),
   weekStart: z
     .string()

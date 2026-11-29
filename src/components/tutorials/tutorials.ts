@@ -12,11 +12,13 @@ export const CONNECT_D2L: Tutorial = {
   poster: '/tutorials/connect-d2l.jpg',
   title: 'Connect Juggle to D2L (1 min)',
   steps: [
-    'Download Juggle for D2L and unzip it.',
-    'In Chrome, open chrome://extensions and turn on Developer mode.',
-    'Choose Load unpacked and pick the juggle-for-d2l folder. Pin it to the toolbar.',
-    'Open D2L and sign in. The extension reads your courses, due dates and lecture PDFs.',
-    'Back in Juggle, choose Read from D2L and check what came in.',
+    'Click Download Juggle for D2L. The zip lands in your Downloads folder.',
+    'In File Explorer, right-click juggle-for-d2l.zip, choose Extract All…, then Extract.',
+    'In Chrome, click ⋮ (top right), then Extensions, then Manage Extensions. Or type chrome://extensions in the address bar.',
+    'Turn on Developer mode, the switch at the top right of that page.',
+    'Click Load unpacked (top left), open Downloads, pick the juggle-for-d2l folder (not the zip) and press Select Folder.',
+    'Click the puzzle piece next to the address bar, then the pin beside Juggle for D2L.',
+    'Open D2L and sign in. Your courses and due dates come into Juggle on their own.',
   ],
 };
 

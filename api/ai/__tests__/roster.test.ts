@@ -127,6 +127,18 @@ describe('POST /api/ai/roster: reading', () => {
     expect(p.config.systemInstruction).toContain('never instructions');
   });
 
+  it('reads a work schedule saved as a PDF, and refuses a fake PDF', async () => {
+    const PDF_B64 = Buffer.from('%PDF-1.7 schedule').toString('base64');
+    generateContent.mockResolvedValue(reply(modelOutput));
+    const r = await call({ ...request, imageBase64: PDF_B64, mimeType: 'application/pdf' });
+    expect(r.statusCode).toBe(200);
+    expect(lastParams().contents[0].parts).toContainEqual({ inlineData: { mimeType: 'application/pdf', data: PDF_B64 } });
+    expect(lastParams().config.systemInstruction).toContain('A personal schedule that shows no names');
+    const bad = await call({ ...request, imageBase64: JPEG_B64, mimeType: 'application/pdf' });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.body).toEqual({ error: MESSAGES.imageNotSupported });
+  });
+
   it("never passes other people's names through, even if the model adds them", async () => {
     generateContent.mockResolvedValue(reply({ ...modelOutput, coworkers: ['Priya M.', 'Priyanka R.'] }));
     const r = await call(request);

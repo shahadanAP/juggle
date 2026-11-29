@@ -47,7 +47,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
 }
 
 /** "Step 2 · Turn on Developer mode", sliding in at the top. */
-export function Caption({ step, text }: { step?: number | string; text: string }) {
+export function Caption({ step, text, hint }: { step?: number | string; text: string; hint?: string }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const enter = spring({ frame, fps, config: { damping: 200 } });
@@ -56,7 +56,7 @@ export function Caption({ step, text }: { step?: number | string; text: string }
       style={{
         position: 'absolute',
         left: WIN_LEFT,
-        top: 18,
+        top: hint ? 10 : 18,
         display: 'flex',
         alignItems: 'center',
         gap: 14,
@@ -69,7 +69,10 @@ export function Caption({ step, text }: { step?: number | string; text: string }
           {step}
         </div>
       ) : null}
-      <div style={{ color: 'white', fontSize: 28, fontWeight: 700, letterSpacing: -0.4 }}>{text}</div>
+      <div>
+        <div style={{ color: 'white', fontSize: hint ? 26 : 28, fontWeight: 700, letterSpacing: -0.4 }}>{text}</div>
+        {hint ? <div style={{ color: C.sun, fontSize: 18, fontWeight: 600, marginTop: 2 }}>{hint}</div> : null}
+      </div>
     </div>
   );
 }

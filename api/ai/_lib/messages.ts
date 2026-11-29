@@ -22,7 +22,7 @@ export const MESSAGES = {
 
   // Images (roster photos). The import screens append their own manual-path sentence.
   imageTooLarge: 'That image is over 3 MB. Try a tighter crop.',
-  imageNotSupported: "That image couldn't be opened. Use a PNG or JPEG photo or screenshot.",
+  imageNotSupported: "That file couldn't be opened. Use a PDF, or a PNG or JPEG photo or screenshot.",
 
   rosterBadRequest: 'Send a roster photo, your name as it appears on it, and the Monday of that week.',
   rosterUnreadable: "Juggle couldn't read that roster photo. Try a clearer or tighter crop.",

@@ -194,9 +194,12 @@ describe('Start (onboarding)', () => {
     renderStart();
     expect(screen.getByRole('heading', { name: 'Do you work this term?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
-    tap(/Yes, I have shifts/);
+    tap(/Add shifts by hand/);
     expect(screen.getByRole('button', { name: 'Add a shift' })).toBeInTheDocument();
-    tap(/No, I don't work/);
+    tap(/Upload my schedule/);
+    expect(screen.getByLabelText(/Your schedule/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
+    tap(/Skip for now/);
     expect(draft().noWork).toBe(true);
     expect(screen.queryByRole('button', { name: 'Add a shift' })).not.toBeInTheDocument();
     cleanup();

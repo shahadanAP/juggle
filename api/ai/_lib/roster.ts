@@ -14,11 +14,13 @@ const DAY_OFFSET: Record<Weekday, number> = { MON: 0, TUE: 1, WED: 2, THU: 3, FR
 /** Shifts below this confidence get a "Check" warning. */
 export const LOW_CONFIDENCE = 0.8;
 
-export const ROSTER_INSTRUCTIONS = `TASK: Read one person's work shifts from the attached roster image (a photo, screenshot or printout) and return them as JSON.
+export const ROSTER_INSTRUCTIONS = `TASK: Read one person's work shifts from the attached roster (a photo, screenshot, printout or PDF) and return them as JSON.
 
 Rules:
 - The person's name is inside the <data> tags. Read only the row or entries for that exact person. Ignore everyone else, including people with similar names (e.g. "Priya M." when the name is "Priya K.").
 - If the name isn't on the roster, set name_found to false and return no shifts. Never guess from another person's row.
+- A personal schedule that shows no names at all (one person's own shifts) belongs to that person: set name_found and name_exact to true and read every shift.
+- A schedule covering several weeks: return each weekday's usual shift once, from the first full week shown.
 - day is the weekday the shift starts on.
 - Convert every time to 24-hour HH:mm: "5p" is 17:00, "9:30a" is 09:30, "12a" is 00:00.
 - A shift past midnight (e.g. 22:00-02:00) is one entry on the day it starts.

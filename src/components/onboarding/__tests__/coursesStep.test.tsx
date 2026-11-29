@@ -25,6 +25,13 @@ vi.mock('../../../lib/api', async (importOriginal) => ({
   extractSyllabus: vi.fn(),
   importIcs: vi.fn(),
 }));
+// No extension unless a test says so: \`ext.status\` is what it last read.
+const ext = vi.hoisted(() => ({ status: null as null | import('../../../lib/d2l/extension').ExtensionStatus }));
+vi.mock('../../../lib/d2l/extension', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/d2l/extension')>()),
+  getExtensionStatus: vi.fn(async () => ext.status),
+  askExtensionToRead: vi.fn(async () => ext.status !== null),
+}));
 vi.mock('../../../lib/engine', async () => {
   const m = await import('../../../lib/__preview__/mocks');
   const ics = await import('../../../playbooks/icsImport');
@@ -46,7 +53,7 @@ vi.mock('../../../lib/engine', async () => {
 import { ApiError, extractSyllabus, importIcs } from '../../../lib/api';
 import { courseFromExtraction } from '../../../lib/fromExtraction';
 import { track } from '../../../lib/store';
-import { forgetSkips, markD2lConnected } from '../../../lib/connectD2l';
+import { d2lConnected } from '../../../lib/connectD2l';
 import { Start } from '../../../pages/Start';
 import { DRAFT_KEY, createDraft, type Draft } from '../model';
 
@@ -124,6 +131,7 @@ beforeEach(() => {
   sessionStorage.setItem('juggle:connectD2lSkipped:u1', '1');
   app.mode = 'anonymous';
   app.user = null;
+  ext.status = null;
   vi.mocked(track).mockClear();
   vi.mocked(extractSyllabus).mockReset();
   vi.mocked(importIcs).mockReset();
@@ -436,7 +444,8 @@ describe('Set up from D2L', () => {
     vi.mocked(importIcs).mockResolvedValue(events);
     seedDraft({});
     renderStart();
-    fireEvent.click(screen.getByRole('button', { name: /Set up from D2L/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add courses another way' }));
+    fireEvent.click(screen.getByRole('button', { name: /D2L calendar link/ }));
     fireEvent.change(screen.getByLabelText('D2L calendar link'), { target: { value: 'https://d2l.example.ca/feed.ics?token=x' } });
     fireEvent.click(screen.getByRole('button', { name: 'Read calendar' }));
     expect(await screen.findByText('1 course')).toBeInTheDocument();
@@ -445,37 +454,80 @@ describe('Set up from D2L', () => {
   });
 });
 
-describe('First, connect D2L', () => {
-  it('opens setup for a signed-in student who has not connected D2L, with the download, and can be put off', async () => {
-    app.mode = 'signedIn';
-    app.user = { id: 'user-new' };
-    const first = renderStart();
-    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Download Juggle for D2L' })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
-    expect(screen.getByLabelText('Connect Juggle to D2L (1 min)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
-    expect(track).toHaveBeenCalledWith('get_started_done', { connected: false });
-    first.unmount();
-    // Put off until the next sign-in…
-    const again = renderStart();
-    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
-    again.unmount();
-    // …then asked again, even with setup under way.
-    seedDraft({});
-    forgetSkips();
-    renderStart();
-    expect(screen.getByText('First, connect D2L')).toBeInTheDocument();
+describe('Connect D2L in setup', () => {
+  const snapshot = (): import('../../../types').D2lSnapshot => ({
+    version: 1,
+    host: 'd2l.example.ca',
+    readAt: '2026-09-10T15:00:00Z',
+    api: { lp: '1.0', le: '1.0' },
+    courses: [
+      { orgUnitId: 1, code: 'ABCD511_F2026', name: 'ABCD 511 L01 - (Fall 2026) - Project Work', start: '2026-09-02T06:00:00Z', end: '2026-12-20T06:00:00Z' },
+      // Nothing due yet, but it's this term's: it still comes in.
+      { orgUnitId: 2, code: 'WXYZ399_F2026', name: 'WXYZ 399 L01 - (Fall 2026) - The Command Line', start: '2026-09-02T06:00:00Z', end: '2026-12-20T06:00:00Z' },
+      // Last term's course isn't this term's.
+      { orgUnitId: 3, code: 'OLDC101_W2026', name: 'OLDC 101 L01 - (Winter 2026) - Last term', start: '2026-01-05T06:00:00Z', end: '2026-04-30T06:00:00Z' },
+    ],
+    items: [
+      { orgUnitId: 1, source: 'dropbox', id: 'dropbox:1', title: 'Assignment 1', due: '2026-10-30T05:59:00Z' },
+      { orgUnitId: 1, source: 'quiz', id: 'quiz:2', title: 'Quiz 1', due: '2026-10-16T22:30:00Z' },
+      { orgUnitId: 3, source: 'dropbox', id: 'dropbox:3', title: 'Essay', due: '2026-04-10T05:59:00Z' },
+    ],
+    skipped: [],
   });
 
-  it('stops asking once D2L is connected, and never asks anonymous setup', () => {
-    renderStart();
-    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
-    cleanup();
+  it('asks a signed-in student to connect D2L in the Courses step, with the video and download, and offers the other ways', async () => {
     app.mode = 'signedIn';
-    app.user = { id: 'user-2' };
-    markD2lConnected('user-2');
+    app.user = { id: 'user-new' };
+    seedDraft({});
     renderStart();
-    expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Download Juggle for D2L' })).toHaveAttribute('href', '/downloads/juggle-for-d2l.zip');
+    expect(screen.getByLabelText('Connect Juggle to D2L (1 min)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add courses another way' }));
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Connect D2L' }));
+    expect(screen.getByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+  });
+
+  it('never asks anonymous setup to connect', () => {
+    seedDraft({});
+    renderStart();
+    expect(screen.queryByRole('heading', { name: 'Connect D2L' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
+  });
+
+  it('brings in the term and every course from the extension, and leaves Courses out of the steps', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'user-3' };
+    ext.status = { version: '0.3.0', snapshot: snapshot(), error: null, reading: false, triedAt: null };
+    renderStart();
+    await waitFor(() => expect(savedDraft().courses).toHaveLength(2), { timeout: 4000 });
+    const draft = savedDraft();
+    expect(draft.courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
+    expect(draft.courses[0].deliverables.map((d) => d.title).sort()).toEqual(['Assignment 1', 'Quiz 1']);
+    expect(draft.term.start).toBe('2026-08-31'); // Fall 2026, from D2L's course dates
+    expect(d2lConnected('user-3')).toBe(true);
+
+    // Four steps: Courses is done already.
+    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    expect(screen.getByText(/From D2L:/)).toBeInTheDocument();
+    expect(screen.getByText('2 courses and 2 due dates')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check courses' }));
+    expect(stepHeading()).toHaveTextContent('Your courses and due dates');
+    expect(screen.getByText('Saved courses')).toBeInTheDocument();
+  });
+
+  it('takes the courses as soon as D2L is read in the Courses step', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'user-4' };
+    seedDraft({});
+    renderStart();
+    expect(await screen.findByRole('heading', { name: 'Connect D2L' })).toBeInTheDocument();
+    // The student adds the extension and opens D2L, then checks again.
+    ext.status = { version: '0.3.0', snapshot: snapshot(), error: null, reading: false, triedAt: null };
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/D2L is connected\. 2 courses and 2 due dates came in/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
+    expect(screen.getByRole('button', { name: 'Next: Work' })).toBeInTheDocument();
   });
 });

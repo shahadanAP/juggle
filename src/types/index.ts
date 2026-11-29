@@ -393,7 +393,7 @@ export interface ExplainResponse {
 /** POST /api/ai/roster — read the student's own row from a roster photo/screenshot. */
 export interface RosterRequest {
   imageBase64: string;         // PNG or JPEG, under 3 MB, already cropped to the student's row if possible
-  mimeType: 'image/png' | 'image/jpeg';
+  mimeType: 'image/png' | 'image/jpeg' | 'application/pdf'; // a schedule PDF works too
   rosterName: string;          // the name as it appears on the roster
   weekStart: ISODate;
 }

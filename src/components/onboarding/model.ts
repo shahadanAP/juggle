@@ -165,6 +165,8 @@ export interface Draft {
    * time; none is saved until the student confirms it. Older drafts don't have this field.
    */
   pending?: CourseDraft[];
+  /** Set when the term and courses came straight from the extension's D2L read (Courses is skipped). */
+  fromD2l?: { readAt: string; courses: number; due: number; term: string | null };
   noWork: boolean;
   shifts: ShiftRow[];
   profile: Profile;

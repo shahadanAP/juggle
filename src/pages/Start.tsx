@@ -1,11 +1,9 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { LogoMark } from '../components/brand/Logo';
-import { GetStarted } from '../components/onboarding/GetStarted';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
 import { ErrorState, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
-import { shouldAskToConnect, skipUntilNextSignIn } from '../lib/connectD2l';
-import { track } from '../lib/store';
+import { clearFreshSignIn } from '../lib/connectD2l';
 
 /** A slim welcome, so the question being asked is on screen. */
 function WelcomeHeader() {
@@ -21,16 +19,16 @@ function WelcomeHeader() {
 }
 
 /**
- * Onboarding `/start`: a signed-in student who hasn't connected D2L starts with "First, connect D2L"
- * (video, download, live status), on every sign-in until it's connected; then goals → courses →
- * work → life → recruiting → Build my plan.
+ * Onboarding `/start`: goals → courses → work → life → recruiting → Build my plan. Connecting D2L
+ * happens in the Courses step; once D2L has been read, the term and courses come straight in and
+ * that step drops out.
  */
 export function Start() {
-  const { ready, stateLoading, loadError, reloadState, mode, user } = useApp();
-  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
-  // Read each render: the account can arrive after the first one.
-  const [dismissed, setDismissed] = useState(false);
-  const showIntro = mode === 'signedIn' && shouldAskToConnect(scope) && !dismissed;
+  const { ready, stateLoading, loadError, reloadState, mode } = useApp();
+  // Setup has opened once since signing in: Home is the home page from now on.
+  useEffect(() => {
+    if (mode === 'signedIn') clearFreshSignIn();
+  }, [mode]);
 
   return (
     <div>
@@ -39,14 +37,6 @@ export function Start() {
         <LoadingState label="Getting setup ready…" rows={3} />
       ) : loadError ? (
         <ErrorState title="Your saved plan didn't load" message={loadError} onRetry={() => void reloadState()} />
-      ) : showIntro ? (
-        <GetStarted
-          onDone={(connected) => {
-            if (!connected) skipUntilNextSignIn(scope);
-            setDismissed(true);
-            void track('get_started_done', { connected });
-          }}
-        />
       ) : (
         <OnboardingWizard />
       )}

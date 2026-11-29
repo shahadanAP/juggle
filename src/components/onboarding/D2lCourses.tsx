@@ -35,6 +35,8 @@ export function D2lCourses({
   const ids = useId();
   const [found, setFound] = useState<FoundCourses | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  /** D2L already read by the extension: its courses show at once. Only the first time, so "Choose another calendar" stays put. */
+  const [autoRead, setAutoRead] = useState(true);
   const chosen = found ? found.drafts.filter((d) => !off.has(d.code)) : [];
 
   return (
@@ -89,7 +91,9 @@ export function D2lCourses({
             linkAvailable={signedIn}
             signedIn={signedIn}
             rememberScope={signedIn ? scope : null}
+            autoRead={autoRead}
             onEvents={(_source, events) => {
+              setAutoRead(false);
               setOff(new Set());
               setFound(coursesFromCalendar(events, term, tz, have));
             }}

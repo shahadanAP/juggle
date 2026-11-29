@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
+import { markD2lConnected } from '../../lib/connectD2l';
+import { useD2lExtension } from '../imports/useD2lExtension';
+import { plural } from '../imports/rows';
 import { applyPlaybooks, buildPlanSchedule, isNotImplemented, validateInput } from '../../lib/engine';
 import { nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
@@ -8,6 +11,7 @@ import { Celebrate, prefersReducedMotion } from '../motion';
 import { Banner, Button, ButtonLink, Card, ErrorState, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CoursesStep } from './CoursesStep';
+import { COURSES_STEP, skipsCourses, withD2lSemester } from './fromD2l';
 import { GoalsStep } from './GoalsStep';
 import { STEP_PARTS, issuePart, placeIssues, sortBySeverity, type Issue } from './issues';
 import { LifeStep } from './LifeStep';
@@ -40,9 +44,9 @@ const STEPS: { component: ComponentType<StepProps>; title: string; lead: string 
   {
     component: CoursesStep,
     title: 'Your courses and due dates',
-    lead: "Add your courses and their due dates. You check everything before it's saved.",
+    lead: 'Connect D2L once and every course and due date comes in by itself. Or add them another way.',
   },
-  { component: WorkStep, title: 'Your work', lead: 'Your usual week of shifts. You can confirm real rosters week by week later.' },
+  { component: WorkStep, title: 'Your work', lead: 'Upload your schedule, type your usual week, or skip it. Real rosters can be confirmed week by week later.' },
   { component: LifeStep, title: 'Life outside class', lead: "Sleep, study hours and time that's off-limits to planning." },
   { component: RecruitingStep, title: 'Your applications', lead: 'Optional. Add internship applications you already know about.' },
 ];
@@ -79,9 +83,12 @@ type BuildState = { status: 'idle' } | { status: 'building' } | { status: 'block
 /** How long the finish celebration plays before the radar opens (skipped with reduced motion). */
 const CELEBRATE_MS = 520;
 
-/** The five-step setup at `/start`. The draft is kept on this device until "Build my plan". */
+/**
+ * The setup at `/start`: five steps, or four when D2L brought the courses in. The draft is kept on
+ * this device until "Build my plan".
+ */
 export function OnboardingWizard() {
-  const { mode, hasPlan, authAvailable, createPlan, exitDemo } = useApp();
+  const { mode, user, hasPlan, authAvailable, createPlan, exitDemo } = useApp();
   const navigate = useNavigate();
   const [initial] = useState(() => {
     const saved = loadDraft();
@@ -115,6 +122,21 @@ export function OnboardingWizard() {
   const anyRevealed = revealed.some(Boolean);
   const unplaced = sortBySeverity(placed.unplaced.filter((i) => i.severity !== 'error' || anyRevealed));
   const stepErrors = placed.byStep.map((list) => list.filter((i) => i.severity === 'error').length);
+  // D2L brought the courses in: the Courses screen isn't needed, so it leaves the track.
+  const skipCourses = skipsCourses(draft, stepErrors[COURSES_STEP]);
+  const shown = STEP_NAMES.map((_, i) => i).filter((i) => !(skipCourses && i === COURSES_STEP));
+  const nextShown = (s: number) => shown.find((i) => i > s) ?? s + 1;
+  const prevShown = (s: number) => [...shown].reverse().find((i) => i < s) ?? s - 1;
+
+  // The extension already read D2L: the term and every course with its due dates come straight in.
+  const d2l = useD2lExtension();
+  const snapshot = d2l.ext.kind === 'there' ? d2l.ext.status.snapshot : null;
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  useEffect(() => {
+    if (!scope || !snapshot) return;
+    markD2lConnected(scope);
+    setDraft((d) => (d.fromD2l ? d : (withD2lSemester(d, snapshot, todayIso(d.profile.timezone)) ?? d)));
+  }, [scope, snapshot]);
 
   useEffect(() => {
     if (started.current) return;
@@ -189,7 +211,7 @@ export function OnboardingWizard() {
     }
     if (wrong.length > 0) return block(Math.min(...wrong));
     void track('step_completed', { step: STEP_NAMES[step].toLowerCase(), index: step + 1 });
-    goTo(step + 1, 0);
+    goTo(nextShown(step), 0);
   }
 
   function back() {
@@ -197,7 +219,8 @@ export function OnboardingWizard() {
       setBlockedNotice(false);
       return setPart(part - 1);
     }
-    goTo(step - 1, STEP_PARTS[step - 1] - 1);
+    const prev = prevShown(step);
+    goTo(prev, STEP_PARTS[prev] - 1);
   }
 
   function buildPlan() {
@@ -240,7 +263,9 @@ export function OnboardingWizard() {
   function startOver() {
     outlines.reset();
     clearDraft();
-    const fresh = createDraft();
+    const blank = createDraft();
+    // Starting over keeps what D2L knows: it would come straight back in anyway.
+    const fresh = scope && snapshot ? (withD2lSemester(blank, snapshot, todayIso(blank.profile.timezone)) ?? blank) : blank;
     lastStep.current = fresh.step;
     setDraft(fresh);
     setPart(0);
@@ -294,7 +319,7 @@ export function OnboardingWizard() {
       ) : null}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <StepTrack steps={[...STEP_NAMES]} current={step} onStepClick={goTo} className="min-w-0 flex-1" />
+        <StepTrack steps={shown.map((i) => STEP_NAMES[i])} current={Math.max(0, shown.indexOf(step))} onStepClick={(i) => goTo(shown[i])} className="min-w-0 flex-1" />
         <div className="shrink-0">
           {confirmReset ? (
             <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Start over">
@@ -316,7 +341,9 @@ export function OnboardingWizard() {
 
       {draft.visited > 0 ? (
         <nav aria-label="Jump to a step" className="flex flex-wrap gap-2 sm:hidden">
-          {STEP_NAMES.slice(0, draft.visited + 1).map((name, i) => (
+          {shown.filter((i) => i <= draft.visited).map((i) => {
+            const name = STEP_NAMES[i];
+            return (
             <button
               key={name}
               type="button"
@@ -329,8 +356,24 @@ export function OnboardingWizard() {
               {name}
               {stepErrors[i] > 0 && revealed[i] ? <span className="sr-only"> (needs a fix)</span> : null}
             </button>
-          ))}
+            );
+          })}
         </nav>
+      ) : null}
+      {draft.fromD2l && step !== COURSES_STEP && draft.courses.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-brand-50 px-3 py-2 text-sm text-ink">
+          <Icon name="check-circle" size={16} className="shrink-0 text-brand-700" />
+          <span>
+            <span className="font-semibold">From D2L:</span> {draft.fromD2l.term ? `${draft.fromD2l.term}, ` : ''}
+            <span className="nums">
+              {plural(draft.courses.length, 'course')} and {plural(draft.fromD2l.due, 'due date')}
+            </span>
+            . Nothing to type.
+          </span>
+          <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-800 sm:min-h-0" onClick={() => goTo(COURSES_STEP)}>
+            Check courses
+          </button>
+        </p>
       ) : null}
       {draft.visited > step ? (
         <p className="hidden text-sm sm:block">
@@ -418,9 +461,9 @@ export function OnboardingWizard() {
             </span>
           </div>
         ) : (
-          <Button onClick={next} aria-label={lastPart ? `Next: ${STEP_NAMES[step + 1]}` : 'Next'}>
+          <Button onClick={next} aria-label={lastPart ? `Next: ${STEP_NAMES[nextShown(step)]}` : 'Next'}>
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              {lastPart ? `Next: ${STEP_NAMES[step + 1]}` : 'Next'}
+              {lastPart ? `Next: ${STEP_NAMES[nextShown(step)]}` : 'Next'}
               <Icon name="arrow-right" size={18} />
             </span>
           </Button>

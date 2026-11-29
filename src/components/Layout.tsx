@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/appState';
 import { useReminders } from './reminders/useReminders';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
@@ -93,6 +93,9 @@ function Sidebar() {
 /** Phones and tablets: the logo, search and (before a plan exists) the public links. */
 function TopBar({ withPlan }: { withPlan: boolean }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { mode, user, signOut } = useApp();
+  const signedIn = mode === 'signedIn';
   // Before a plan exists (landing, pricing, setup) the bar is pen blue, like the brand.
   const link = 'hidden min-h-11 items-center rounded-control px-3 text-brand-100 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex';
   const strong = 'inline-flex min-h-11 items-center rounded-control px-4 font-semibold text-ink bg-highlight transition-colors hover:bg-highlight-soft';
@@ -129,7 +132,25 @@ function TopBar({ withPlan }: { withPlan: boolean }) {
               <Link to="/privacy" className={link}>
                 Privacy
               </Link>
-              {pathname === '/' ? (
+              {signedIn ? (
+                <>
+                  {pathname === '/' ? null : (
+                    <Link to="/" className={link}>
+                      Home
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void signOut().then(() => navigate('/'));
+                    }}
+                    className={`${strong} ml-1`}
+                    title={user?.email ? `Signed in as ${user.email}` : undefined}
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : pathname === '/' ? (
                 <a href="#sign-in" className={`${strong} ml-1`}>
                   Sign in
                 </a>

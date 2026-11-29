@@ -37,8 +37,39 @@ export function skipUntilNextSignIn(scope: LocalScope): void {
   }
 }
 
-/** A fresh sign-in asks again. */
+const FRESH = 'juggle:freshSignIn';
+
+/**
+ * Just signed in or signed up: Home opens setup once. After that, Home is the home page (with
+ * "Build my plan" and Sign out), so the student can look around and come back to setup later.
+ */
+export function markFreshSignIn(): void {
+  try {
+    window.sessionStorage.setItem(FRESH, '1');
+  } catch {
+    // Private mode: Home shows the home page, which still links to setup.
+  }
+}
+
+export function isFreshSignIn(): boolean {
+  try {
+    return window.sessionStorage.getItem(FRESH) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearFreshSignIn(): void {
+  try {
+    window.sessionStorage.removeItem(FRESH);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** A fresh sign-in asks again about D2L, and opens setup once. */
 export function forgetSkips(): void {
+  markFreshSignIn();
   try {
     for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(SKIP_PREFIX)) window.sessionStorage.removeItem(key);
   } catch {

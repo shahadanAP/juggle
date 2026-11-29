@@ -6,6 +6,7 @@ import { TodayBoundary } from '../components/today/TodayBoundary';
 import { TodayCard } from '../components/today/TodayCard';
 import { weeksAhead } from '../components/radar/weeksAhead';
 import { useApp, usePlanKey } from '../lib/appState';
+import { isFreshSignIn } from '../lib/connectD2l';
 import type { UserState } from '../types';
 import { Landing } from './Landing';
 
@@ -17,8 +18,9 @@ export function Home() {
   if (loadError) {
     return <ErrorState title="Your plan didn't load" message={loadError} onRetry={() => void reloadState()} />;
   }
-  // Signed in with no plan yet (just signed up): straight to setup, which starts with connecting D2L.
-  if (!state) return mode === 'signedIn' ? <Navigate to="/start" replace /> : <Landing />;
+  // Just signed in or up with no plan yet: straight to setup. Any later visit to Home is the home
+  // page (with "Build my plan"), so the student can leave setup and come back to it.
+  if (!state) return mode === 'signedIn' && isFreshSignIn() ? <Navigate to="/start" replace /> : <Landing />;
   return <HomePlan key={planKey} state={state} />;
 }
 

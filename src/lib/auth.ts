@@ -127,6 +127,7 @@ export async function signInWithGoogle(): Promise<AuthResult> {
     } catch {
       // Couldn't check (e.g. offline or CORS). Let the redirect decide.
     }
+    forgetSkips(); // back from Google in this tab: setup opens once, and D2L is asked about
     window.location.assign(data.url);
     return { ok: true };
   } catch {

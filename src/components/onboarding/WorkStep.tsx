@@ -2,7 +2,8 @@ import { useId } from 'react';
 import type { Weekday } from '../../types';
 import { useState } from 'react';
 import { ChoiceCard } from '../flow/ChoiceCard';
-import { Button, Icon } from '../ui';
+import { Banner, Button, Icon } from '../ui';
+import { ScheduleUpload } from './ScheduleUpload';
 import { CellInput, CellSelect, CheckRow, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, sortBySeverity, splitIssues } from './issues';
 import { WEEKDAYS, blankShift, durationHours, type ShiftRow } from './model';
@@ -20,11 +21,13 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-/** Step 3: the student's usual week of shifts (several jobs), or "I don't work this term". */
+/** Step 3: the student's usual week of shifts (several jobs): uploaded from a schedule, typed, or skipped. */
 export function WorkStep({ draft, update, issues }: StepProps) {
   const listId = useId();
   // Not answered until the student taps a card (or already has shifts from an earlier visit).
-  const [works, setWorks] = useState<boolean | null>(draft.noWork ? false : draft.shifts.length > 0 ? true : null);
+  const [how, setHow] = useState<'upload' | 'manual' | 'none' | null>(draft.noWork ? 'none' : draft.shifts.length > 0 ? 'manual' : null);
+  const [readNote, setReadNote] = useState<{ count: number; warnings: string[] } | null>(null);
+  const works = how === 'manual';
   const rows = draft.shifts;
   const setRows = (fn: (rows: ShiftRow[]) => ShiftRow[]) => update((d) => ({ ...d, shifts: fn(d.shifts) }));
   const setRow = (i: number, patch: Partial<ShiftRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -52,31 +55,67 @@ export function WorkStep({ draft, update, issues }: StepProps) {
         <h3 id="work-q" className="text-lg leading-snug font-semibold text-ink">
           Do you work this term?
         </h3>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <ChoiceCard
-            icon="briefcase"
-            title="Yes, I have shifts"
-            description="Add your usual week. Real rosters can be confirmed week by week later."
-            selected={works === true}
+            icon="upload"
+            title="Upload my schedule"
+            badge="Fastest"
+            description="A PDF or photo of your shifts. Juggle fills in your week for you to check."
+            selected={how === 'upload'}
             onClick={() => {
-              setWorks(true);
+              setHow('upload');
               update((d) => ({ ...d, noWork: false }));
             }}
           />
           <ChoiceCard
-            icon="check-circle"
-            title="No, I don't work"
-            description="Juggle plans around classes, goals and applications only."
-            selected={works === false}
+            icon="briefcase"
+            title="Add shifts by hand"
+            description="Type your usual week. Real rosters can be confirmed week by week later."
+            selected={how === 'manual'}
             onClick={() => {
-              setWorks(false);
-              update((d) => ({ ...d, noWork: true }));
+              setHow('manual');
+              update((d) => ({ ...d, noWork: false }));
+            }}
+          />
+          <ChoiceCard
+            icon="arrow-right"
+            title="Skip for now"
+            description="No job this term, or add shifts later from Something came up."
+            selected={how === 'none'}
+            onClick={() => {
+              setHow('none');
+              update((d) => ({ ...d, noWork: true, shifts: [] }));
             }}
           />
         </div>
       </section>
 
-      {works !== true ? null : (
+      {how === 'upload' ? (
+        <ScheduleUpload
+          weekStart={draft.term.start}
+          onManual={() => setHow('manual')}
+          onRead={(read, warnings) => {
+            update((d) => ({ ...d, noWork: false, shifts: read }));
+            setReadNote({ count: read.length, warnings });
+            setHow('manual');
+          }}
+        />
+      ) : null}
+
+      {how === 'manual' && readNote ? (
+        <Banner tone="success" title={`Read ${readNote.count} ${readNote.count === 1 ? 'shift' : 'shifts'} from your schedule`} onDismiss={() => setReadNote(null)}>
+          Check the days and times below. Fix anything that looks off before you go on.
+          {readNote.warnings.length > 0 ? (
+            <ul className="mt-1 list-disc pl-5">
+              {readNote.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
+        </Banner>
+      ) : null}
+
+      {!works ? null : (
         <section aria-labelledby="shifts-title">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
@@ -98,7 +137,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
 
           {rows.length === 0 ? (
             <p className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-soft">
-              No shifts yet. Add your first one, or switch on &ldquo;I don&apos;t work this term&rdquo;.
+              No shifts yet. Add your first one, or choose Skip for now above.
             </p>
           ) : (
             <>

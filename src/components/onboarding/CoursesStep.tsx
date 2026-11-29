@@ -9,6 +9,11 @@ import { IssueNotes } from './cells';
 import { CourseEditor } from './CourseEditor';
 import { D2lCourses } from './D2lCourses';
 import { D2lSetup } from './D2lSetup';
+import { withD2lSemester } from './fromD2l';
+import { ConnectD2lPanel } from './GetStarted';
+import { todayIso } from '../../lib/format';
+import { plural } from '../imports/rows';
+import type { D2lSnapshot } from '../../types';
 import { courseIssuesForEditor, issuesAt, issuesWithin, sortBySeverity } from './issues';
 import { blankCourse, closeEditing, courseFromDraft, dayLabel, draftFromCourse, formatHHMM, termHint, type CourseDraft } from './model';
 import { OutlineList } from './OutlineList';
@@ -35,7 +40,9 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
   const [removed, setRemoved] = useState<{ course: Course; index: number } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   /** The way the student chose to add their first courses. */
-  const [how, setHow] = useState<'d2l' | 'syllabus' | null>(null);
+  const [how, setHow] = useState<'d2l' | 'syllabus' | 'other' | null>(null);
+  /** D2L was read but had no courses for this term. */
+  const [noneInD2l, setNoneInD2l] = useState(false);
   const tz = draft.profile.timezone;
   const editing = draft.editing;
   const pending = draft.pending ?? [];
@@ -56,6 +63,19 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
     setSaved(null);
     setEditing(blankCourse());
     focusEditor();
+  }
+
+  /** The extension read D2L (just connected): every course this term comes straight in. */
+  function takeD2l(snapshot: D2lSnapshot) {
+    const next = withD2lSemester(draft, snapshot, todayIso(tz));
+    if (!next) {
+      setNoneInD2l(true);
+      return;
+    }
+    update(() => next);
+    const due = next.fromD2l?.due ?? 0;
+    setSaved(`D2L is connected. ${plural(next.courses.length, 'course')} and ${plural(due, 'due date')} came in. Weights start at 0: tap Edit on a course to fill them in from its outline.`);
+    setRemoved(null);
   }
 
   /** Courses made from a D2L calendar: each opens no table, since the student ticked them already. */
@@ -122,13 +142,34 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
     .join(' · ');
 
   const signedIn = mode === 'signedIn' && !!user;
+  const empty = draft.courses.length === 0 && !editing && pending.length === 0;
+  // Signed in with no courses yet: connect D2L right here, and the courses come in by themselves.
+  if (signedIn && empty && how === null) {
+    return (
+      <div className="space-y-4">
+        <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
+        {noneInD2l ? (
+          <Banner tone="info" title="D2L had no courses for this term">
+            Check the term dates in Goals, or add your courses another way below.
+          </Banner>
+        ) : null}
+        <Card title="Connect D2L" headingLevel={3} description="Add Juggle for D2L to Chrome once (about a minute, the video shows each click). Then open D2L, and your courses and due dates show up here on their own.">
+          <ConnectD2lPanel onSnapshot={takeD2l}>
+            <Button variant="secondary" onClick={() => setHow('other')}>
+              Add courses another way
+            </Button>
+          </ConnectD2lPanel>
+        </Card>
+      </div>
+    );
+  }
   // Before any course exists: one question, three cards. The rest of the step comes after the answer.
   if (draft.courses.length === 0 && !editing && pending.length === 0 && how !== 'syllabus') {
     return (
       <div className="space-y-4">
         <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
         {how === 'd2l' ? (
-          <D2lCourses term={draft.term} tz={tz} signedIn={signedIn} scope={user?.id ?? null} have={draft.courses} onAdd={addFromCalendar} onBack={() => setHow(null)} />
+          <D2lCourses term={draft.term} tz={tz} signedIn={signedIn} scope={user?.id ?? null} have={draft.courses} onAdd={addFromCalendar} onBack={() => setHow(signedIn ? 'other' : null)} />
         ) : (
           <section aria-labelledby="courses-how">
             <h3 id="courses-how" className="text-lg leading-snug font-semibold text-ink">
@@ -137,8 +178,8 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <ChoiceCard
                 icon="calendar"
-                title="Set up from D2L"
-                badge="Fastest"
+                title={signedIn ? 'D2L calendar link' : 'Set up from D2L'}
+                badge={signedIn ? undefined : 'Fastest'}
                 description={signedIn ? 'Paste your calendar link. Every course and due date comes in together.' : 'Open your D2L calendar file. Every course and due date comes in together.'}
                 onClick={() => setHow('d2l')}
               />
@@ -153,6 +194,11 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
                 }}
               />
             </div>
+            {signedIn ? (
+              <Button variant="ghost" size="sm" className="mt-3" icon={<Icon name="arrow-left" size={16} />} onClick={() => setHow(null)}>
+                Back to Connect D2L
+              </Button>
+            ) : null}
           </section>
         )}
       </div>

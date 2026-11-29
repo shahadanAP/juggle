@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { D2lSnapshot } from '../../types';
 import { ConnectHelp } from '../tutorials/ConnectHelp';
 import { Button, Icon } from '../ui';
@@ -38,9 +38,12 @@ export function ExtensionRead({
   onSnapshot,
   disabled,
   onReady,
+  autoUse = false,
 }: {
   onSnapshot: (snapshot: D2lSnapshot) => void;
   disabled?: boolean;
+  /** Hand over the last read as soon as it's there, without a press (setup, where D2L was just connected). */
+  autoUse?: boolean;
   /** Told whether a read is ready to use, so the screen can make it the main button. */
   onReady?: (ready: boolean) => void;
 }) {
@@ -49,6 +52,13 @@ export function ExtensionRead({
   useEffect(() => {
     onReady?.(ready);
   }, [ready, onReady]);
+  const used = useRef(false);
+  const lastRead = ext.kind === 'there' ? ext.status.snapshot : null;
+  useEffect(() => {
+    if (!autoUse || used.current || !lastRead || waiting || disabled) return;
+    used.current = true;
+    onSnapshot(lastRead);
+  }, [autoUse, lastRead, waiting, disabled, onSnapshot]);
 
   if (ext.kind === 'checking') return null;
   if (ext.kind === 'absent') {

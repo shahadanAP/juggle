@@ -47,6 +47,8 @@ export interface D2lSourceProps {
    * given, they aren't matched to existing courses here.
    */
   onEvents?: (source: D2lSourceKind, events: CalendarEvent[]) => void;
+  /** Use the extension's last read straight away, without a press. */
+  autoRead?: boolean;
   onRead: (source: D2lSourceKind, read: D2lRead) => void;
 }
 
@@ -70,6 +72,7 @@ export function D2lSource({
   readVariant = 'primary',
   rememberScope = null,
   onEvents,
+  autoRead = false,
   onRead,
 }: D2lSourceProps) {
   const ids = useId();
@@ -206,7 +209,7 @@ export function D2lSource({
 
   return (
     <div className="space-y-4">
-      <ExtensionRead onSnapshot={readSnapshot} disabled={read.loading} onReady={setExtReady} />
+      <ExtensionRead onSnapshot={readSnapshot} disabled={read.loading} onReady={setExtReady} autoUse={autoRead} />
       <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">{howTo}</div>
       {linkAvailable && saved ? (
         // A remembered link: one tap to fetch the latest, and no field to paste into.
