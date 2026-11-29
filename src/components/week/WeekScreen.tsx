@@ -351,13 +351,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
 
   return (
-    // This week carries its own sidebar now, so it needs more room than the page's shared max-w-5xl
-    // leaves it (every other screen still uses that width as-is). A negative margin here is a
-    // percentage of this element's own parent (<main>, already placed correctly beside the app's
-    // own left nav) rather than the viewport, so it can only ever widen within that parent's real
-    // box -- ~100vw math looked right in isolation but actually measures from the viewport's own
-    // edge, which drifts from <main>'s edge by exactly the nav's width and shoved this under it.
-    <div className="-mx-[11%] lg:-mx-[14%]">
+    // Full width comes from Layout (the /week page has no max-width there), not from this wrapper.
+    <div>
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">

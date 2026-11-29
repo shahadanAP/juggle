@@ -76,9 +76,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;
   const [first, last] = hourRange(days, tz);
-  const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 1000 });
-  // On desktop, never squeeze an hour below a readable calendar-app height; the page scrolls instead.
-  const hourPx = Math.max(height / (last - first), reallyWide ? 64 : 0);
+  const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
+  const hourPx = height / (last - first);
   // A label on every hour when there is room, else every other hour.
   const step = hourPx >= 30 ? 1 : 2;
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
