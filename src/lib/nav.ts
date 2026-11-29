@@ -87,20 +87,20 @@ export const DESTINATIONS: Destination[] = [
     keywords: ['marks', 'gpa', 'target', 'courses', 'final'],
   },
   {
+    to: '/courses',
+    label: 'Courses',
+    hint: 'Which course is doing well, which needs the most work, and everything due for it',
+    icon: 'chart',
+    group: 'term',
+    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
+  },
+  {
     to: '/import',
     label: 'Add to your plan',
     hint: 'An outline, a roster photo, a posting or D2L',
     icon: 'plus',
     group: 'tools',
     keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
-  },
-  {
-    to: '/shift-check',
-    label: 'Shift check',
-    hint: 'Asked to work? See if it fits first',
-    icon: 'briefcase',
-    group: 'tools',
-    keywords: ['extra shift', 'manager', 'work', 'can i work', 'cover', 'pick up', 'text'],
   },
   {
     to: '/what-if',
@@ -195,14 +195,6 @@ export interface QuickAction {
 }
 
 export const QUICK_ACTIONS: QuickAction[] = [
-  {
-    id: 'shift-check',
-    label: 'Asked to work a shift?',
-    hint: 'Paste the message and see if it fits before you answer',
-    icon: 'briefcase',
-    to: '/shift-check',
-    keywords: ['extra shift', 'manager', 'can i work', 'cover', 'pick up'],
-  },
   {
     id: 'came-up',
     label: 'Something came up',

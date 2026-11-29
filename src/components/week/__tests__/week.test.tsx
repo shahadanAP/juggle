@@ -183,7 +183,8 @@ describe('This week', () => {
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {
     mockBuild.mockReturnValueOnce(testSchedule());
     renderWeek(testInput(), null);
-    expect(await screen.findByText('Midterm prep')).toBeInTheDocument();
+    // On the grid, and again in the side panel's "Coming up" list.
+    expect((await screen.findAllByText('Midterm prep')).length).toBeGreaterThan(0);
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ semesterStart: '2026-09-07' }), { from: expect.any(String) });
     cleanup();
 
@@ -463,5 +464,25 @@ describe('Rebalance card', () => {
       event: { id: firstId, title: 'RBC interview', start: '2026-10-22T20:00:00Z', end: '2026-10-22T22:00:00Z' },
     });
     expect(screen.getByRole('region', { name: 'Your plan changed' })).toBeInTheDocument();
+  });
+
+  it('the Rearrange toggle turns dragging on and off, distinct from the per-item Edit button', async () => {
+    renderWeek();
+    const toggle = await screen.findByRole('button', { name: 'Rearrange' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Rearrange' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('the new-activity tray only shows up while Rearrange is on', async () => {
+    renderWeek();
+    await screen.findByRole('button', { name: 'Rearrange' });
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rearrange' }));
+    expect(screen.getByPlaceholderText('Read Chapter 4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
   });
 });

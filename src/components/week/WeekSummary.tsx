@@ -1,6 +1,5 @@
 import { Icon } from '../ui';
 import { CATEGORIES, CATEGORY, type Category } from './category';
-import { Glyph } from './Glyph';
 import { busyHours, categoryHours } from './gridModel';
 import type { WeekItem } from './weekModel';
 import { useWide } from './useWide';
@@ -47,9 +46,7 @@ export function WeekSummary({
             title={c === 'personal' ? 'Protected time is not counted in booked hours' : `Show only ${CATEGORY[c].label.toLowerCase()}`}
             className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition-colors ${only === c ? 'bg-brand-100 text-brand-900' : 'text-ink-soft hover:bg-paper-sunk'}`}
           >
-            <span aria-hidden="true" className={`grid size-5 place-items-center rounded-[6px] ${c === 'personal' ? 'bg-load-protected text-load-protected-ink' : CATEGORY[c].block}`}>
-              <Glyph name={CATEGORY[c].glyph} size={12} className={c === 'exam' ? 'text-highlight' : ''} />
-            </span>
+            <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CATEGORY[c].accent}`} />
             {c === 'personal' ? 'Protected' : CATEGORY[c].label} <span className="nums text-ink-muted">{wholeHours(totals[c])}</span>
           </button>
         ))}
@@ -60,9 +57,7 @@ export function WeekSummary({
           title="Travel, meals, rest, chores and free time. Study is never planned over them."
           className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition-colors ${life ? 'bg-paper-sunk text-ink' : 'text-ink-muted hover:bg-paper-sunk'}`}
         >
-          <span aria-hidden="true" className="grid size-5 place-items-center rounded-[6px] border border-dashed border-ink-muted text-ink-soft">
-            <Glyph name="free" size={12} />
-          </span>
+          <span aria-hidden="true" className="size-2.5 rounded-[3px] border border-dashed border-ink-muted" />
           Daily life
         </button>
       </div>

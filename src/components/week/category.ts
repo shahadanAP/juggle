@@ -14,23 +14,31 @@ export type Category = (typeof CATEGORIES)[number];
 export interface CategoryStyle {
   label: string;
   icon: IconName;
-  /** Juggle's own drawn symbol for this kind (see Glyph.tsx). */
   glyph: GlyphName;
   /** Solid fill (bars, stripes, dots). */
   solid: string;
-  /** Soft fill with readable text (cards, tags). */
+  /** Soft fill with readable text (cards, tags, timetable blocks). */
   soft: string;
   /** Left stripe on a soft card. */
   stripe: string;
   /** Thin lines on white (work uses its darker edge). */
   line: string;
-  /** A box on the week grid: the bold solid fill with its own readable text. */
+  /** A box on the week grid: a bolder, fuller colour than `.soft` -- a whole-card wash in the
+   * category's own hue plus a matching full border, the look a calendar app's own event chips use,
+   * rather than a pale tint with a thin accent. Still readable text, never colour-only. */
   block: string;
+  /** The same saturated hue as a grid card's left bar: legend swatches and breakdown bars next to the
+   * week grid, so they match the cards exactly. */
+  accent: string;
 }
 
+// `.block`'s fill/border below are sampled directly from the reference calendar screenshot (its own
+// pastel family is a bit more saturated than this app's shared --color-load-*-soft tokens), kept as
+// arbitrary values scoped to just the week grid card rather than edited into index.css -- that file
+// is Shahadan's, and its soft tokens are already colour-blind-checked for their own, wider use.
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', glyph: 'class', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-load-class text-load-class-on' },
-  study: { label: 'Study', icon: 'star', glyph: 'study', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-load-study text-load-study-on' },
+  class: { label: 'Class', icon: 'users', glyph: 'class', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#b6d1fb] text-[#0f4fbf] border-[#1d64e0]', accent: 'bg-[#1d64e0]' },
+  study: { label: 'Study', icon: 'star', glyph: 'study', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#dbc0f3] text-[#6418ad] border-[#8130d6]', accent: 'bg-[#8130d6]' },
   work: {
     label: 'Work',
     icon: 'briefcase',
@@ -39,21 +47,19 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
     soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
     line: 'bg-load-work-edge',
-    block: 'bg-load-work text-load-work-on',
+    block: 'bg-[#fddfa9] text-[#a85c00] border-[#f08c00]',
+    accent: 'bg-[#f08c00]',
   },
-  apply: { label: 'Application', icon: 'mail', glyph: 'apply', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-load-apply text-load-apply-on' },
-  exam: { label: 'Exam', icon: 'flag', glyph: 'exam', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-load-exam text-load-exam-on' },
-  event: { label: 'Event', icon: 'calendar', glyph: 'event', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-load-event text-load-event-on' },
-  personal: { label: 'Personal', icon: 'heart', glyph: 'protected', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-load-protected text-load-protected-ink' },
+  apply: { label: 'Application', icon: 'mail', glyph: 'apply', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#b4eacb] text-[#0b7a39] border-[#16a34a]', accent: 'bg-[#16a34a]' },
+  exam: { label: 'Exam', icon: 'flag', glyph: 'exam', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fbb6cf] text-[#b80f4a] border-[#e11d5f]', accent: 'bg-[#e11d5f]' },
+  event: { label: 'Event', icon: 'calendar', glyph: 'event', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#bdeaf7] text-[#077a91] border-[#0ea5c0]', accent: 'bg-[#0ea5c0]' },
+  personal: { label: 'Personal', icon: 'heart', glyph: 'protected', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong', accent: 'bg-line-strong' },
 };
 
-/**
- * Shifts that are only estimates (no roster yet): the same work colour as the legend, with a dashed
- * white edge inside and the "est." word, so a guessed shift reads apart without changing colour.
- */
+/** Shifts without a confirmed roster remain visibly estimated on the timetable. */
 export const ESTIMATED_BLOCK = 'bg-load-work text-load-work-on outline-2 -outline-offset-[4px] outline-dashed outline-white/75';
 
-/** Protected time: a faint hatch over its lilac, so it reads as kept, not booked. */
+/** A faint hatch keeps protected time distinct from booked work. */
 export const PROTECTED_HATCH = 'repeating-linear-gradient(135deg, rgb(58 55 96 / 0.08) 0 6px, transparent 6px 12px)';
 
 /** What kind of time one item on the plan is. Study blocks for an application count as applications. */

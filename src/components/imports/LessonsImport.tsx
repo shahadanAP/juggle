@@ -473,4 +473,3 @@ function FileGroup({ course, files, picked, onChange }: { course: Course; files:
     </section>
   );
 }
-

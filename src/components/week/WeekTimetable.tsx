@@ -1,6 +1,7 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
 import { lifeBlocks } from '../../logic/day';
+import { canPlaceAt } from '../../logic';
 import { formatTime, nowIso, toLocalDate } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
 import { dueDetail, type DueDetail } from '../today/dueDetails';
@@ -10,6 +11,7 @@ import { dueOn } from '../today/todayModel';
 import { useNow } from '../today/useNow';
 import { categoryOf, type Category } from './category';
 import { DayPicker } from './DayPicker';
+import { DeleteZone } from './DeleteZone';
 import { examSittingsOn } from './exams';
 import { GridDay } from './GridDay';
 import { hourOn, hourRange } from './gridModel';
@@ -29,6 +31,21 @@ export interface WeekTimetableProps {
   addedIds: Set<string>;
   pinDisabled: boolean;
   onTogglePin: (blockId: string) => void;
+  /** The page's Edit toggle: only while on do movable blocks show they can be dragged, or can be. */
+  editing: boolean;
+  /** Drag-to-reschedule on desktop, same-day only: moving a block always pins it afterwards. */
+  onMoveBlock?: (blockId: string, newStart: ISODateTime, newEnd: ISODateTime) => void;
+  /** Dropped on the delete zone: remove the block from the plan entirely. */
+  onDeleteBlock?: (blockId: string) => void;
+  /** Day view: show one column even on desktop, same narrow layout phones already use. */
+  forceDay?: boolean;
+  /** Rearrange mode, desktop only: opens the add-event form from a hovered empty slot. */
+  onAddHere?: () => void;
+  /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
+  toolbar?: ReactNode;
+  /** The day shown in Day view (and on phones), when the page controls it; else it is kept here. */
+  day?: ISODate | null;
+  onDay?: (date: ISODate) => void;
 }
 
 const SWIPE_PX = 48;
@@ -41,13 +58,21 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, toolbar, day, onDay }: WeekTimetableProps) {
   const now = useNow();
-  const wide = useWide();
+  const reallyWide = useWide();
+  // Day view reuses the same narrow, single-column layout phones already get; drag still works
+  // (it only ever needed desktop, not a 7-wide grid), so pass the real width through for that.
+  const wide = reallyWide && !forceDay;
   const [only, setOnly] = useState<Category | null>(null);
-  const [showLife, setShowLife] = useState(true);
-  const [picked, setPicked] = useState<ISODate | null>(null);
+  // Off until asked: meals and travel between every block made the week hard to read.
+  const [showLife, setShowLife] = useState(false);
+  const [ownPick, setOwnPick] = useState<ISODate | null>(null);
+  const picked = day !== undefined ? day : ownPick;
+  const setPicked = (date: ISODate) => (onDay ? onDay(date) : setOwnPick(date));
   const [focus, setFocus] = useState<ISODate | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
   const [openItem, setOpenItem] = useState<string | null>(null);
   const [openDue, setOpenDue] = useState<DueDetail | null>(null);
   const [choosing, setChoosing] = useState<DueDetail[] | null>(null);
@@ -59,18 +84,20 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;
   const [first, last] = hourRange(days, tz);
-  const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 1000 });
+  const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
   const hourPx = height / (last - first);
   // A label on every hour when there is room, else every other hour.
-  const step = hourPx >= 30 ? 1 : 2;
+  const step = hourPx >= 22 ? 1 : 2;
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
   const dueRow = (wide ? dates : [chosen]).some((d) => (due.get(d)?.length ?? 0) > 0);
   const items = days.flatMap((d) => d.items);
   const open = items.find((i) => i.id === openItem);
   const nowDate = toLocalDate(now, tz);
   const nowHour = dates.includes(nowDate) ? hourOn(nowDate, now, tz) : null;
+  // Where "now" sits in the gutter, on the same whole-pixel grid as the hour lines; null off-range.
+  const nowY = nowHour !== null && nowHour > first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   const midnight = DateTime.fromISO(today, { zone: tz });
-  const columns = wide ? `3.25rem ${dates.map((d) => (d === focused ? 'minmax(0,3.2fr)' : 'minmax(0,1fr)')).join(' ')}` : '2.75rem minmax(0,1fr)';
+  const columns = wide ? `4.25rem ${dates.map((d) => (d === focused ? 'minmax(0,3.2fr)' : 'minmax(0,1fr)')).join(' ')}` : '3.5rem minmax(0,1fr)';
 
   function onPointerUp(e: PointerEvent) {
     const start = swipe.current;
@@ -82,10 +109,43 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     if (next) setPicked(next);
   }
 
+  // Drag-to-reschedule: desktop only (a packed phone timetable is too easy to mis-drag). Checked live
+  // against the real schedule as the block moves, and committed the same way on drop. `date` is the
+  // day under the pointer right now — same day as the block's own, or a different one.
+  function moveTarget(blockId: string, deltaMinutes: number, date: ISODate): { start: ISODateTime; end: ISODateTime } | null {
+    const block = schedule?.blocks.find((b) => b.id === blockId);
+    if (!block) return null;
+    // Move to the target day first (keeping wall-clock time, so DST shifts are handled the way
+    // Luxon handles any other local-time arithmetic), then apply the vertical (same-day) offset.
+    const shiftDay = (iso: ISODateTime) => DateTime.fromISO(iso, { zone: tz }).set({ year: DateTime.fromISO(date).year, month: DateTime.fromISO(date).month, day: DateTime.fromISO(date).day });
+    const shift = (iso: ISODateTime) => (shiftDay(iso).plus({ minutes: deltaMinutes }).toUTC().toISO() as ISODateTime);
+    return { start: shift(block.start), end: shift(block.end) };
+  }
+  const canDrag = reallyWide && editing && !!onMoveBlock && !!schedule;
+  const onCheckMove = canDrag
+    ? (blockId: string, deltaMinutes: number, date: ISODate) => {
+        const target = moveTarget(blockId, deltaMinutes, date);
+        if (!target) return { ok: false, reason: "Can't move this." };
+        return canPlaceAt(input, schedule!, blockId, target.start, target.end);
+      }
+    : undefined;
+  const onDropMove = canDrag
+    ? (blockId: string, deltaMinutes: number, date: ISODate) => {
+        const target = moveTarget(blockId, deltaMinutes, date);
+        if (target) onMoveBlock!(blockId, target.start, target.end);
+      }
+    : undefined;
+  const onDeleteDrop = canDrag && onDeleteBlock ? (blockId: string) => onDeleteBlock(blockId) : undefined;
+
   return (
     <div className="space-y-2">
-      <WeekSummary items={items} only={only} onOnly={setOnly} life={showLife} onLife={setShowLife} />
-      <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} />
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <WeekSummary items={items} only={only} onOnly={setOnly} life={showLife} onLife={setShowLife} />
+        </div>
+        {toolbar}
+      </div>
+      <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} desktop={forceDay} />
       {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
         onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
@@ -93,17 +153,37 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e) => e.key === 'Escape' && setFocus(null)}
         style={{ gridTemplateColumns: columns }}
-        className="relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none"
+        // select-none while dragging is possible: a drag gesture started on one block otherwise
+        // still reads as a text-selection drag everywhere else in the grid (headers, dates, labels).
+        className={`relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none ${canDrag ? 'select-none' : ''}`}
       >
-        <div aria-hidden="true" className="nums flex flex-col text-right text-[11px] text-ink-muted">
-          <div className="hidden h-11 lg:block" />
-          {dueRow ? <div className="flex h-[33px] items-center justify-end pr-1.5 font-semibold">Due</div> : null}
+        <div aria-hidden="true" className="nums flex flex-col text-right text-[10px] font-medium text-ink-muted">
+          {/* Matches GridDay's own header height exactly, so the hour grid still lines up. */}
+          <div className={forceDay ? 'hidden' : 'hidden h-14 lg:block'} />
+          {dueRow ? <div className="flex h-[33px] items-center justify-end pr-2 text-[11px] font-semibold">Due</div> : null}
           <div ref={body} className="relative border-t border-transparent" style={{ height: (last - first) * hourPx }}>
-            {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => (
-              <span key={h} className={`absolute right-1.5 whitespace-nowrap ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`} style={{ top: h * hourPx }}>
-                {formatTime(midnight.plus({ hours: first + h }).toUTC().toISO() ?? '', tz)}
+            {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => {
+              const y = Math.round(h * hourPx);
+              // An hour label the current time would sit on top of steps aside for it.
+              if (nowY !== null && Math.abs(y - nowY) < 14) return null;
+              // Like an iOS picker wheel: hours shrink and fade the further they are from now.
+              const away = nowY === null ? null : Math.abs(y - nowY) / hourPx;
+              const wheel = away === null ? undefined : { fontSize: Math.max(9, 12.5 - away * 0.9), opacity: Math.max(0.3, 1 - away * 0.13) };
+              return (
+                <span
+                  key={h}
+                  className={`absolute right-2 whitespace-nowrap transition-[font-size,opacity] duration-500 ${away !== null && away < 1.5 ? 'text-ink-soft' : ''} ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`}
+                  style={{ top: y, ...wheel }}
+                >
+                  {formatTime(midnight.plus({ hours: first + h }).toUTC().toISO() ?? '', tz)}
+                </span>
+              );
+            })}
+            {nowY !== null ? (
+              <span className="nums absolute right-2 z-10 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap text-ink lg:text-[13.5px]" style={{ top: nowY }}>
+                {formatTime(now, tz)}
               </span>
-            ))}
+            ) : null}
           </div>
         </div>
         {days.map((day, i) => (
@@ -126,6 +206,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             isToday={day.date === nowDate}
             nowHour={nowHour}
             chosen={day.date === chosen}
+            single={forceDay}
             focused={day.date === focused}
             onFocus={() => setFocus((cur) => (cur === day.date ? null : day.date))}
             isDimmed={(item) => only !== null && categoryOf(item) !== only}
@@ -133,12 +214,21 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             addedIds={addedIds}
             pinDisabled={pinDisabled}
             onTogglePin={onTogglePin}
+            onMoveBlock={onCheckMove}
+            onDropBlock={onDropMove}
+            onDeleteBlock={onDeleteDrop}
+            onAddHere={canDrag ? onAddHere : undefined}
+            onDragStateChange={({ dragging: d, armed }) => {
+              setDragging(d);
+              setDeleteArmed(armed);
+            }}
             onOpenItem={(item) => setOpenItem(item.id)}
             onOpenDue={setOpenDue}
             onOpenManyDue={setChoosing}
           />
         ))}
       </div>
+      {onDeleteBlock ? <DeleteZone active={dragging} armed={deleteArmed} /> : null}
       {open ? <ItemSheet item={open} tz={tz} courses={input.courses} pinDisabled={pinDisabled} onTogglePin={onTogglePin} onClose={() => setOpenItem(null)} /> : null}
       {openDue ? <DueSheet detail={openDue} input={input} now={now} tz={tz} onClose={() => setOpenDue(null)} /> : null}
       {choosing ? (

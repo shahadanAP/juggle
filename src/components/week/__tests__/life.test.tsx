@@ -23,14 +23,16 @@ afterEach(() => {
 });
 
 describe('daily life on This week', () => {
-  it('draws meals and travel behind the plan, and can hide them', async () => {
+  it('keeps meals and travel off the grid until asked, then draws them behind the plan', async () => {
     renderWeek();
     const tue = await screen.findByRole('region', { name: /^Tue/ });
+    const toggle = screen.getByRole('button', { name: 'Daily life' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('list', { name: 'Daily life' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
     const life = within(tue).getByRole('list', { name: 'Daily life' });
     expect(life).toHaveTextContent('Lunch');
     expect(life).toHaveTextContent('Travel');
-    const toggle = screen.getByRole('button', { name: 'Daily life' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(toggle);
     expect(screen.queryByRole('list', { name: 'Daily life' })).not.toBeInTheDocument();
   });

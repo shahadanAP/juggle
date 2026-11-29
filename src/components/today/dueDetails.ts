@@ -15,7 +15,7 @@ export const GROUP_LABEL: Record<DueGroup, string> = { tests: 'Tests', coursewor
 /** Each group borrows a category colour, so the same colour means the same kind of work everywhere. */
 export const GROUP_COLOR: Record<DueGroup, Category> = { tests: 'class', coursework: 'study', applications: 'apply' };
 
-const TYPE: Record<DeliverableType, { label: string; group: DueGroup; icon: IconName }> = {
+export const TYPE: Record<DeliverableType, { label: string; group: DueGroup; icon: IconName }> = {
   midterm: { label: 'Midterm', group: 'tests', icon: 'alert' },
   final: { label: 'Final exam', group: 'tests', icon: 'alert' },
   quiz: { label: 'Quiz', group: 'tests', icon: 'bolt' },
