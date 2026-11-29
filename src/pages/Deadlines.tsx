@@ -3,9 +3,13 @@ import { MindMap } from '../components/deadlines/MindMap';
 import { WeekBoard } from '../components/deadlines/WeekBoard';
 import { boardRows, deadlinesOf, examCount, inDays, isAhead, shortDate, undated, type Deadline } from '../components/deadlines/deadlinesModel';
 import { PlanGate } from '../components/pipeline/PlanGate';
-import { ButtonLink, EmptyState, PageHeader } from '../components/ui';
+import { Button, ButtonLink, EmptyState, Icon, PageHeader } from '../components/ui';
+import { withDeliverable } from '../components/week/addTaskModel';
 import { Sheet } from '../components/week/Sheet';
+import { useApp } from '../lib/appState';
 import { DEFAULT_TIMEZONE, nowIso, toLocalDate, weekStartOf } from '../lib/format';
+import { buildPlanSchedule } from '../lib/engine';
+import { rebalance } from '../logic';
 import type { UserState } from '../types';
 
 type View = 'weeks' | 'map';
@@ -27,7 +31,7 @@ function Stat({ label, value, detail, strong }: { label: string; value: string; 
   );
 }
 
-function Details({ item, onClose }: { item: Deadline; onClose: () => void }) {
+function Details({ item, onToggleDone, onClose }: { item: Deadline; onToggleDone: () => void; onClose: () => void }) {
   const facts = [
     ['Due', `${shortDate(item.date, 'cccc, LLL d')}${item.time ? `, ${item.time}` : ''}`],
     ['When', item.done ? 'Marked done' : inDays(item.daysLeft)],
@@ -41,7 +45,7 @@ function Details({ item, onClose }: { item: Deadline; onClose: () => void }) {
       onClose={onClose}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <ButtonLink to="/courses" variant="secondary">Open courses</ButtonLink>
+          <Button variant="secondary" onClick={onToggleDone} icon={<Icon name="check" size={15} />}>{item.done ? 'Mark not done' : 'Mark done'}</Button>
           <ButtonLink to={`/week?week=${weekStartOf(item.date)}`}>See that week</ButtonLink>
         </div>
       }
@@ -77,6 +81,19 @@ function DeadlineViews({ state }: { state: UserState }) {
   const exams = ahead.filter((d) => d.exam);
   const tba = undated(input).filter((d) => courseId === 'all' || input.courses.find((c) => c.id === courseId)?.code === d.code);
   const open = all.find((d) => d.id === openId);
+  const { updateState } = useApp();
+
+  /** Done work needs no more study time, so the plan is worked out again around it. */
+  function toggleDone(item: Deadline) {
+    const now = nowIso();
+    const found = input.courses.find((c) => c.id === item.courseId)?.deliverables.find((d) => d.id === item.id);
+    if (!found) return;
+    const deliverable = { ...found, status: item.done ? ('scheduled' as const) : ('done' as const) };
+    const schedule = state.schedule ?? buildPlanSchedule(input, { from: now });
+    const { input: next, result } = rebalance(withDeliverable(input, item.courseId, deliverable), schedule, { type: 'edit_deliverable', deliverable }, now);
+    updateState((s) => ({ ...s, input: next, schedule: result.schedule }));
+    setOpenId(null);
+  }
 
   return (
     <div>
@@ -88,7 +105,7 @@ function DeadlineViews({ state }: { state: UserState }) {
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat strong label="Next up" value={next ? inDays(next.daysLeft) : 'All clear'} detail={next ? `${next.code} · ${next.title}` : 'Nothing left to hand in'} />
             <Stat label="Next 7 days" value={`${week.length} due`} detail={week.length ? week.map((d) => d.code).filter((code, i, codes) => codes.indexOf(code) === i).join(', ') : 'A clear week'} />
-            <Stat label="Still ahead" value={`${ahead.length} left`} detail={exams.length ? `Including ${examCount(exams.length)}` : 'No exams left'} />
+            <Stat label="Still ahead" value={`${ahead.length} left`} detail={exams.length ? `Including ${examCount(exams.length)}` : tba.some((d) => d.exam) ? 'Plus an exam with no date yet' : 'No exams left'} />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -140,7 +157,7 @@ function DeadlineViews({ state }: { state: UserState }) {
           ) : null}
         </div>
       )}
-      {open ? <Details item={open} onClose={() => setOpenId(null)} /> : null}
+      {open ? <Details item={open} onToggleDone={() => toggleDone(open)} onClose={() => setOpenId(null)} /> : null}
     </div>
   );
 }

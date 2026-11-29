@@ -62,8 +62,8 @@ export function deadlinesOf(input: PlannerInput, tz: string, today: ISODate): De
 }
 
 /** Deliverables the syllabus gave no date for, so the page can list them instead of hiding them. */
-export function undated(input: PlannerInput): { id: string; code: string; title: string }[] {
-  return input.courses.flatMap((c) => c.deliverables.filter((d) => d.status !== 'done' && (!d.due || d.status === 'TBA')).map((d) => ({ id: d.id, code: c.code, title: d.title })));
+export function undated(input: PlannerInput): { id: string; code: string; title: string; exam: boolean }[] {
+  return input.courses.flatMap((c) => c.deliverables.filter((d) => d.status !== 'done' && (!d.due || d.status === 'TBA')).map((d) => ({ id: d.id, code: c.code, title: d.title, exam: d.type === 'midterm' || d.type === 'final' })));
 }
 
 /** "2 exams", "1 exam". */
