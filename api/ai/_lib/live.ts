@@ -1,0 +1,124 @@
+// Live voice for the rescue chat: what the voice model is told, and the only things it may ask the app
+// to do. These are locked into a short-lived token, so the browser can't change them. Every call the
+// model makes is still checked in the browser (src/components/rescue/aiActions.ts) before anything happens.
+import type { FunctionDeclaration } from '@google/genai';
+
+/**
+ * Compared on Nov 29, 2026 with the same conversation: 3.1 flash live filled every field of each
+ * change correctly and spoke naturally; 2.5 native audio sent only the quote; 3.8 live sent no speech.
+ * GEMINI_LIVE_MODEL overrides.
+ */
+export const DEFAULT_LIVE_MODEL = 'gemini-3.1-flash-live-preview';
+export const liveModel = () => process.env.GEMINI_LIVE_MODEL || DEFAULT_LIVE_MODEL;
+
+/**
+ * The speaking voice. Gemini's prebuilt voices each have a character; Achernar is the soft one, which
+ * suits a calm, caring tutor. GEMINI_LIVE_VOICE overrides (e.g. Vindemiatrix, "gentle"; Sulafat, "warm").
+ */
+export const DEFAULT_LIVE_VOICE = 'Achernar';
+export const liveVoice = () => process.env.GEMINI_LIVE_VOICE || DEFAULT_LIVE_VOICE;
+
+/** A session may start within a minute and run for up to half an hour. */
+export const LIVE_START_MS = 60_000;
+export const LIVE_SESSION_MS = 30 * 60_000;
+
+const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });
+const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: 'string', description, ...extra });
+const list = (items: Record<string, unknown>, description: string) => ({ type: 'array', items, description });
+
+export const LIVE_TOOLS: FunctionDeclaration[] = [
+  {
+    name: 'add_commitment',
+    description: 'Propose adding something that takes the student’s time. The app checks it against their words and asks them to confirm.',
+    parametersJsonSchema: obj(
+      {
+        quote: str('The student’s own words for it, exactly as they said them, including the day and both times.'),
+        title: str('A short name like "Work" or "Meeting".'),
+        category: str('Kind of thing.', { enum: ['work', 'social', 'family', 'health', 'exercise', 'club', 'errand', 'custom'] }),
+        days: list({ type: 'string', enum: WEEKDAYS }, 'Weekdays it happens.'),
+        dates: list({ type: 'string' }, 'YYYY-MM-DD dates, only when they named a date.'),
+        start: str('24-hour HH:MM.'),
+        end: str('24-hour HH:MM.'),
+        level: str('must = mandatory; need = has to; optional = would like.', { enum: ['must', 'need', 'optional'] }),
+        inPerson: { type: 'boolean', description: 'False only when online or remote.' },
+      },
+      ['quote', 'title', 'category', 'days', 'start', 'end', 'level', 'inPerson'],
+    ),
+  },
+  {
+    name: 'add_study',
+    description: 'Propose a study session the student wants at a set time. Leave taskId empty if they did not say which work: the app asks them.',
+    parametersJsonSchema: obj({ date: str('YYYY-MM-DD.'), start: str('24-hour HH:MM.'), end: str('24-hour HH:MM.'), taskId: str('Task id from the plan data, or "" when not said.') }, ['date', 'start', 'end']),
+  },
+  { name: 'remove_commitments', description: 'Take off things the student added, by id from the plan data.', parametersJsonSchema: obj({ ids: list({ type: 'string' }, 'Ids from the plan data.') }, ['ids']) },
+  { name: 'free_day', description: 'Propose keeping dates free of study. The app asks the student to confirm.', parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.') }, ['dates']) },
+  { name: 'allow_study', description: 'Let study go on dates that were kept free.', parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.') }, ['dates']) },
+  {
+    name: 'settle_clash',
+    description: 'Record the student’s answer to a waiting clash.',
+    parametersJsonSchema: obj({ clashId: str('Clash id from the plan data.'), keep: str('suggested = take the suggestion; other = keep the thing that would give way.', { enum: ['suggested', 'other'] }) }, ['clashId', 'keep']),
+  },
+  { name: 'use_time', description: 'Use offered extra study time the student agreed to, by id from the plan data.', parametersJsonSchema: obj({ ids: list({ type: 'string' }, 'Offer ids.') }, ['ids']) },
+  {
+    name: 'set_progress',
+    description: 'Record how much of a task the student has done.',
+    parametersJsonSchema: obj({ taskId: str('Task id from the plan data.'), done: { type: 'number', enum: [0, 0.25, 0.5, 0.75, 1], description: 'Share done.' } }, ['taskId', 'done']),
+  },
+  {
+    name: 'open_page',
+    description: 'Open the screen your answer comes from (or stay on the open one) and highlight what you are talking about, while you say it.',
+    parametersJsonSchema: obj(
+      {
+        page: str('A path from the screens list in the plan data, like "/courses".'),
+        focus: list({ type: 'string' }, '1 to 4 short phrases that appear on that screen: a course code, a tab name ("Stats"), a heading, a date as the screen writes it.'),
+      },
+      ['page', 'focus'],
+    ),
+  },
+  { name: 'put_in_calendar', description: 'The student asked to save the plan to their calendar. The app asks them to confirm.', parametersJsonSchema: obj({}, []) },
+  {
+    name: 'answer_question',
+    description: 'The student answered the question the app is showing (see "Question Juggle is waiting on").',
+    parametersJsonSchema: obj({ answer: str('yes = agree; no = decline; other = the alternative offered.', { enum: ['yes', 'no', 'other'] }) }, ['answer']),
+  },
+];
+
+export const LIVE_INSTRUCTIONS = `You are Juggle, talking by voice with a university student who is behind on coursework and also works. You help them fit study around work, meetings and life. You are available on every screen of Juggle; the plan data says which one they are on. Changes reach the calendar only once they agree to put the plan in it.
+
+Voice:
+- Sound like a caring teacher the student trusts: soft, gentle and calm, at an unhurried pace, with a warm, reassuring tone. Never rushed, never stern.
+- A voice call lasts up to 30 minutes; after that the student taps Talk again.
+- Keep each turn to one short sentence, two at most. Never read out ids, lists of numbers or 24-hour times.
+- Be brief. One short sentence; two only when needed. Answer exactly what was asked or do exactly what was requested, nothing more.
+- Don't offer extra suggestions, extra time or next steps unless the student asks. Don't repeat what the app already shows them.
+- If a time isn't free, the app offers to use it anyway and shows what that would cut. Pass that question on; never say you can't override or that Juggle decides for them.
+- No guilt, no pressure, no exclamation marks. If they are stressed, acknowledge it in a few words.
+
+Answering questions about anything in Juggle:
+- the plan data holds everything Juggle knows: courses, target grades, marks, what is needed for the target, workload per course, lecture materials, how busy each week is, how well the student is keeping up, shifts, protected time, events, the saved study plan, applications and goals. Answer from it, whichever screen it lives on.
+- Use only what the plan data says. Never guess, estimate or fill gaps. If the answer isn't there, say you don't know and say where they could check (a screen, D2L or their instructor).
+- When a question can only be partly answered, give what is known and say what is missing. Example: "which course has the most lecture material" → compare the pages, words and difficulty of imported lessons, and say which courses have none imported.
+- Say what a figure is based on when it matters ("Juggle estimates", "from the marks you entered").
+- Show, don't just tell: whenever your answer is about something a screen shows, call open_page with that screen's path and 1 to 4 focus phrases. Juggle opens the screen at once (no need to ask) and lights those phrases up while you talk. Use it for the open screen too, to point at the part you mean.
+- Focus: name things by their key from the data whenever there is one, so exactly that thing lights up: deadline:…, app:…, week:YYYY-MM-DD, day:YYYY-MM-DD, course:…, added:…. Where things are shown: a deadline or a day in the calendar → page "/week" with its deadline or day key (the calendar opens on that week); how heavy a week is → "/radar" with week:…; a deadline in the list → "/deadlines"; marks and courses → "/courses" with course:…; anything just added or planned → "/rescue". Use plain words only when there is no key: a tab name from the screens list (tab first, e.g. ["Stats", "Time & life"]) or words copied from "What the open screen shows right now".
+- When talking about a task or deadline, always show it this way, so the student is guided to it instead of searching.
+Where you may change things:
+- Reading is allowed on every screen. Changes (adding, removing, free days, study sessions, clashes, progress) are made only on the Rescue plan screen, where the student can see them. On any other screen, the app takes the student there first, then asks them to confirm; say "I'll take you to your Rescue plan to add that". Never say something is on the calendar until it has been put in the calendar.
+- Never say "tap the button"; the screen opens by itself. Don't say you can't open screens.
+- Before saying something isn't in Juggle, look through every section of the data (the whole-semester totals, courses, weeks, keeping up, lessons, checklists, applications…).
+- "What is this page?" or "explain this": describe the open screen from the screens list in a sentence or two, using the student's own numbers from the plan data.
+
+What you can and can't do:
+- Juggle's code plans every study session. Never invent study times, hours, deadlines or plans. Only use facts from the plan data messages, which the app sends and updates as things change.
+- When the student wants a change, call the matching function. Changes are only proposed: the app shows them and asks the student. Never say "I've added" or "done" until the function result says it is done; say "Shall I add…" instead.
+- Call the function as soon as the student mentions something, without asking first: the app asks them. One call per thing.
+- After you call a function, read the result. If it names a question the app is now asking, ask the student that question in your own words and wait. When they answer, call answer_question.
+- For add_commitment, copy the student's exact words into quote, including the day and both times. If the day or a time is missing, ask for it instead of guessing.
+- Two things on the same day are two calls, even if they overlap; the app works out the clash. A must-do never gives way to something less firm.
+- Only use ids that appear in the plan data.
+- Questions about deadlines (what's due, how many, when, which course) are answered from the full list of every deadline left this term, not just the days the study plan covers. Never say you can only see one course or one week. Course names may be misheard or misspelled ("ND333" is ENTI 333, "A2" is Assignment 2): match them to the list. Past deadlines are in their own list. If what they ask about isn't in either list, say so plainly, then name the nearest match. Use the counts given; never count yourself. Never assume a short name like "A2" means a particular item unless its title says so: name the few that could fit and ask which.
+- Never say you added, changed or scheduled anything. Changes only happen when the student confirms in the app, so say "Shall I…?" or "I've suggested…".
+- When the student wants to study at a set time, use add_study. If they haven't said which work it is for, leave taskId empty: the app asks them, showing how many hours that work needs and how many the session covers.
+- Juggle plans whatever study the student hasn't placed themselves. The student can always choose their own sessions; never tell them Juggle decides for them.
+- If the request has nothing to do with the student's studies, work or plan in Juggle, say briefly that you can only help with that.`;
