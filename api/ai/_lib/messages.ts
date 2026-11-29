@@ -18,6 +18,7 @@ export const MESSAGES = {
 
   signInAgain: 'Please sign in again.',
   syllabusLimit: "You've used this term's 5 free syllabus reads.",
+  demoLimit: 'The demo has used its AI reads for this hour. Sign in to keep going, or try again later.',
 
   // Images (roster photos). The import screens append their own manual-path sentence.
   imageTooLarge: 'That image is over 3 MB. Try a tighter crop.',
@@ -32,6 +33,23 @@ export const MESSAGES = {
   postingLinkFailed: "Juggle couldn't open that link.",
   postingUnreadable: "Juggle couldn't read that posting.",
   postingTimeout: 'Reading that posting took too long.',
+
+  draftBadRequest: "Juggle couldn't use that request for a draft.",
+  lessonsBadRequest: "Juggle couldn't use that request for lesson notes.",
+
+  emailBadRequest: 'Paste the email text, with your time zone and courses.',
+  emailTextTooLong: 'That email is too long to read in one go. Paste just the message, without the earlier replies.',
+  emailUnreadable: "Juggle couldn't read that email.",
+  emailTimeout: 'Reading that email took too long.',
+} as const;
+
+/** Notes shown above the email confirm table. */
+export const EMAIL_WARNINGS = {
+  droppedItems: (n: number) =>
+    n === 1
+      ? "One date in the email couldn't be read, so it isn't listed. Add it by hand if you need it."
+      : `${n} dates in the email couldn't be read, so they aren't listed. Add them by hand if you need them.`,
+  tooManyItems: (n: number) => `Juggle lists the first ${n} dates in the email. Add any others by hand.`,
 } as const;
 
 /** Warnings shown on the roster confirm table. */

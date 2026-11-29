@@ -109,6 +109,12 @@ export interface ApplicationTask {
   notes?: string;
   submittedAt?: ISODateTime | null;
   source?: 'manual' | 'paste' | 'url' | 'playbook' | 'pack';
+  /** Local day the student wants to apply by. The plan aims for it; the deadline stays the limit. */
+  applyBy?: ISODate;
+  /** One or two sentences on what the job is, from the posting. */
+  summary?: string;
+  /** What to send, e.g. ["Resume", "Cover letter"]. */
+  materials?: string[];
 }
 
 export type PipelineStage = 'researching' | 'applied' | 'interview' | 'offer' | 'rejected';
@@ -131,6 +137,49 @@ export interface PlannerInput {
   weeklyReviews: WeeklyReview[]; // Sunday reviews (FR-10)
   pace: Partial<Record<PaceKey, number>>; // learned pace multipliers, 0.6..1.8 (FR-10)
   grades: GradeEntry[];        // marks entered so far (FR-13)
+  /** Lecture notes and readings the student added, each with its own study plan. Optional: older plans have none. */
+  lessons?: Lesson[];
+  /**
+   * Days with no classes inside the term: university closures (Thanksgiving…), the days before the
+   * first class and after the last one (exams). Filled from the official calendar. Optional.
+   */
+  noClassDays?: NoClassDay[];
+}
+
+export interface NoClassDay {
+  date: ISODate;
+  label: string;               // e.g. 'Thanksgiving Day'
+}
+
+/** How a class went, from the daily check-in. Not answering counts as 'went'. */
+export type ClassAnswer = 'went' | 'missed' | 'cancelled';
+
+/** One step of studying a lesson, e.g. "Work through the slides and write notes", 40 min. */
+export interface LessonSession {
+  label: string;
+  minutes: number;
+}
+
+/**
+ * A lecture deck or reading (usually a PDF from D2L). Code measures it and sets the hours and level;
+ * the AI only names its topics and suggests an approach. Its hours go into that week's study time.
+ */
+export interface Lesson {
+  id: string;                  // 'd2l:<orgUnitId>:<topicId>' for D2L files
+  courseId: string;
+  title: string;
+  module: string;              // D2L module, e.g. 'Week 7: Options'; '' when none
+  week: ISODate;               // Monday of the week the plan studies it
+  kind: 'slides' | 'reading' | 'scanned';
+  pages: number;
+  words: number;
+  level: 1 | 2 | 3 | 4 | 5;    // 1 easy … 5 very hard
+  hours: number;               // study time the plan gives it
+  reasons: string[];           // why that level, from the measurements
+  topics: string[];            // from the AI; [] when it didn't answer
+  approach: string | null;     // one sentence from the AI on how to study it
+  sessions: LessonSession[];   // the study plan for this lesson
+  status: 'planned' | 'done';
 }
 
 export type PaceKey = DeliverableType | 'upkeep' | 'application';
@@ -138,6 +187,11 @@ export type PaceKey = DeliverableType | 'upkeep' | 'application';
 export interface CheckIn {
   date: ISODate;
   results: Record<string, 'done' | 'partly' | 'not_done'>; // key = PlanBlock id
+  /**
+   * Classes that day, key = '<courseId>@<HH:MM start>'. A missed class gets catch-up time before the
+   * course meets again; a cancelled one frees its time. Optional: older check-ins have none.
+   */
+  classes?: Record<string, ClassAnswer>;
 }
 
 export interface WeeklyReview {
@@ -256,7 +310,8 @@ export interface UserState {
   upgradeIntentAt: ISODateTime | null; // 'Upgrade' tapped during the free pilot
   input: PlannerInput;
   schedule: ScheduleResult | null;
-  lastRebalance: { before: ScheduleResult; result: RebalanceResult; explanation: ExplainResponse | null } | null;
+  /** `beforeInput` (the input before the change) is saved too, so Undo still works after a reload. */
+  lastRebalance: { before: ScheduleResult; beforeInput?: PlannerInput; result: RebalanceResult; explanation: ExplainResponse | null } | null;
   prevWeeks?: WeekLoad[];       // written by the nightly email job (Tristan) to spot newly red weeks; the app keeps it as is
 }
 
@@ -272,6 +327,36 @@ export interface SyllabusRequest {
 /** Body of POST /api/ai/posting (stretch). Response is an ApplicationTask without id. */
 export interface PostingRequest {
   text: string;                // pasted job posting
+}
+
+/**
+ * Body of POST /api/ai/email: one email the student pasted or opened (Juggle never reads an inbox).
+ * The response is ExtractedEmail (plus `wellbeing: true` when flagged); the student confirms every row.
+ */
+export interface EmailExtractRequest {
+  text: string;                // subject + body, at most 20,000 characters
+  sentAt?: ISODateTime | null; // the Date header; "next Tuesday" counts from here (default: now)
+  timezone: string;            // IANA zone the email's times are read in, e.g. 'America/Edmonton'
+  courses: { code: string; name: string }[]; // so a deadline can be matched to a course
+}
+
+/** One dated item read from an email. Code converts the model's local times to UTC. */
+export interface ExtractedEmailItem {
+  kind: 'deadline' | 'event' | 'shift';
+  title: string;
+  courseCode: string | null;   // one of the request's course codes, or null
+  deliverableType: DeliverableType | null; // deadlines only
+  start: ISODateTime;          // the due time for a deadline (11:59 pm local when only a date is given)
+  end: ISODateTime | null;     // null for deadlines, and when the email gives no end
+  allDay: boolean;             // the email gave a date but no time
+  confidence: number;          // 0..1; under 0.8 gets flagged for the student
+  quote: string;               // the words of the email it came from (at most 160 characters)
+}
+
+/** Response of POST /api/ai/email. */
+export interface ExtractedEmail {
+  items: ExtractedEmailItem[]; // in date order; empty when the email has no dates that change the plan
+  warnings: string[];
 }
 
 /** Output of POST /api/ai/syllabus. Same shape as PRD Appendix G.2. */
@@ -317,27 +402,17 @@ export interface ExtractedRoster {
   warnings: string[];
 }
 
-/** POST /api/ai/draft — manager shift-change message (FR-15) or application follow-up (FR-12). */
+/** POST /api/ai/draft — application follow-up email (FR-12). */
 export interface DraftRequest {
-  kind: 'manager_shift_change' | 'application_follow_up';
-  context: Record<string, string>; // e.g. { managerName, dates, reason } or { company, role, appliedOn }
+  kind: 'application_follow_up' | 'shift_reply';
+  // application_follow_up: { company, role, appliedOn }
+  // shift_reply: { answer: 'yes' | 'no' | 'other_time', shift, job, otherTimes? } (a text to a manager, no subject)
+  context: Record<string, string>;
 }
 export interface DraftResponse {
   subject?: string;
   body: string;
   source: 'llm' | 'template';
-}
-
-/** Mock interview (FR-09). */
-export interface InterviewQuestionsRequest { role: string; company?: string; count: number; }
-export interface InterviewQuestionsResponse { questions: string[]; }
-export interface InterviewScoreRequest { role: string; question: string; answer: string; }
-export interface InterviewScore {
-  structure: 1 | 2 | 3 | 4 | 5;  // STAR structure
-  specificity: 1 | 2 | 3 | 4 | 5;
-  relevance: 1 | 2 | 3 | 4 | 5;
-  clarity: 1 | 2 | 3 | 4 | 5;
-  rewrite: string;               // one suggested improvement
 }
 
 /** Grade tracker (FR-13). */
@@ -386,4 +461,58 @@ export interface RecruitingPack {
   id: string;
   title: string;                 // e.g. 'Calgary accounting recruiting, Fall 2026'
   items: { company: string; role: string; deadline: ISODateTime; sourceUrl: string }[];
+}
+
+/**
+ * What the Juggle Chrome extension reads from D2L in the student's own signed-in tab
+ * (docs/D2L-EXTENSION.md). Read-only, the student's own data; never saved until they confirm.
+ */
+export interface D2lSnapshot {
+  version: 1;
+  host: string;                       // 'd2l.ucalgary.ca'
+  readAt: ISODateTime;
+  api: { lp: string; le: string };
+  courses: { orgUnitId: number; code: string; name: string; start: ISODateTime | null; end: ISODateTime | null }[];
+  items: {
+    orgUnitId: number;
+    source: 'dropbox' | 'quiz' | 'calendar';
+    id: string;                       // `${source}:${d2lId}`; stable, used for dedupe and "already in your plan"
+    title: string;
+    due: ISODateTime | null;
+    /**
+     * Assignments only: when the student last handed it in on D2L, or null when D2L shows no
+     * submission. Left out when it wasn't checked (on-paper folders, or due too long ago or ahead).
+     */
+    submittedAt?: ISODateTime | null;
+  }[];
+  /** Only when the student turned marks on. */
+  grades?: {
+    orgUnitId: number;
+    gradeObjectId: number;
+    name: string;
+    pointsNumerator: number | null;
+    pointsDenominator: number | null;
+    weight: number | null;            // from grade items, when readable
+  }[];
+  /** PDFs in each course's Content (lecture notes, readings). Optional: older snapshots have none. */
+  files?: {
+    orgUnitId: number;
+    topicId: number;
+    title: string;
+    module: string;
+    /** When D2L opens it to students, if set. */
+    available: ISODateTime | null;
+    modified: ISODateTime | null;
+  }[];
+  /** Routes that failed (403/404/429), so the UI can say "quizzes couldn't be read". */
+  skipped: { route: string; status: number }[];
+}
+
+/** POST /api/ai/lessons: the AI names each lesson's topics. Only a short excerpt of each is sent. */
+export interface LessonNotesRequest {
+  courseCode: string;
+  lessons: { key: string; title: string; excerpt: string }[];   // up to 6, excerpt up to 2,500 chars
+}
+export interface LessonNotesResponse {
+  lessons: { key: string; topics: string[]; approach: string | null }[];
 }

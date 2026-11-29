@@ -1,5 +1,5 @@
 // Work items as the schedulers see them: a window, a deadline and a place in the queue.
-import type { GoalType, ISODate, PlanBlock, PlannerInput } from '../types';
+import type { GoalType, ISODate, PlanBlock, PlannerInput } from '../types/index.js';
 import { buildWorkItems, type WorkItem, type WorkKind } from './demand.js';
 import { addDays, instantAt, instantMs, zoneOf } from './time.js';
 
@@ -29,6 +29,8 @@ export interface SchedulerTask {
   windowStartMs: number;
   extendedStartMs: number; // one lead window earlier
   dueMs: number;
+  /** Aim to finish by this instant when there is room (an apply-by day); dueMs stays the limit. */
+  targetMs?: number;
   priority: number; // 1 = most important
   chunkMin: number; // preferred block length for the full scheduler
   dueDate: ISODate; // local date of the deadline
@@ -53,6 +55,7 @@ function toTask(input: PlannerInput, item: WorkItem): SchedulerTask {
     windowStartMs: dayStart(item.leadDays),
     extendedStartMs: dayStart(2 * item.leadDays),
     dueMs: item.dueAt ? instantMs(item.dueAt) : dayStart(0),
+    ...(item.targetDate ? { targetMs: instantAt(item.targetDate, '00:00', zone) } : {}),
     priority: priorityFor(input, item.kind),
     chunkMin: item.deliverableType === 'midterm' || item.deliverableType === 'final' ? EXAM_CHUNK_MIN : CHUNK_MIN,
     dueDate: item.dueDate,

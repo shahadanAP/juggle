@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react';
-import { SplitText } from '../motion/SplitText';
 import type { IconName } from './Icon';
 
 /**
- * The top of a page: a big, heavy h1 whose words rise into place, an optional kicker above
- * (where you are) and lead text below, and actions on the right. Use exactly one per page.
+ * The top of a page: the slim indigo band every screen shares, with an optional kicker above the h1,
+ * lead text below it, and actions under that. Use exactly one per page.
  */
 export function PageHeader({
   title,
   kicker,
   lead,
   actions,
+  aside,
   className = '',
 }: {
   title: ReactNode;
@@ -19,18 +19,24 @@ export function PageHeader({
   kicker?: ReactNode;
   lead?: ReactNode;
   actions?: ReactNode;
+  /** Something small inside the band, at the right (e.g. Today's study ring). */
+  aside?: ReactNode;
   className?: string;
 }) {
   return (
-    <header className={`mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${className}`}>
-      <div className="min-w-0">
-        {kicker ? <p className="meta mb-3 text-brand-700">{kicker}</p> : null}
-        <h1 className="font-display text-[34px] leading-[1.02] font-extrabold tracking-[-0.025em] text-ink sm:text-[48px] lg:text-[54px]">
-          {typeof title === 'string' ? <SplitText>{title}</SplitText> : title}
-        </h1>
-        {lead ? <p className="mt-3 max-w-[62ch] text-[17px] leading-relaxed text-ink-soft">{lead}</p> : null}
+    <header className={`mb-6 ${className}`}>
+      <div className="on-brand planner-rule-blue relative overflow-hidden rounded-card bg-brand-700 px-4 py-3 text-white sm:px-6 sm:py-4">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-24 rounded-full bg-highlight sm:-top-14 sm:-right-6 sm:size-32" />
+        <div className={`relative flex items-center justify-between gap-3 ${aside ? '' : 'pr-14 sm:pr-24'}`}>
+          <div className="min-w-0">
+            {kicker ? <p className="meta text-brand-100">{kicker}</p> : null}
+            <h1 className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] sm:text-[28px]">{title}</h1>
+          </div>
+          {aside ? <div className="shrink-0">{aside}</div> : null}
+        </div>
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {lead ? <p className="mt-3 max-w-[62ch] text-base leading-relaxed text-ink-soft">{lead}</p> : null}
+      {actions ? <div className="mt-3 flex flex-wrap gap-2">{actions}</div> : null}
     </header>
   );
 }

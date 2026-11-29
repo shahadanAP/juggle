@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../lib/appState';
-import { Banner, Button, ButtonLink, Card, Icon, type IconName } from '../ui';
+import { Banner, Button, Card, Icon, type IconName } from '../ui';
 
 /** Kept for older call sites; every section now shares one look. */
 export type SectionTone = 'brand' | 'sky' | 'coral' | 'lilac' | 'teal' | 'rose' | 'highlight';
@@ -29,6 +29,22 @@ export function NeedsAccount({ text, action, className = '' }: { text: ReactNode
 }
 
 /**
+ * One muted line in a card that needs an account, pointing at the one Sign in button (in Account),
+ * so the page doesn't repeat a solid button in every card.
+ */
+export function SignInLine({ text = 'Needs an account.' }: { text?: ReactNode }) {
+  return (
+    <p className="text-sm text-ink-muted">
+      <Icon name="lock" size={14} className="mr-1 inline-block align-[-2px]" />
+      {text}{' '}
+      <a href="#account" className="font-semibold text-brand-700 underline">
+        Sign in
+      </a>
+    </p>
+  );
+}
+
+/**
  * A settings card that needs an account. Signed out and demo explain why; nothing is called there.
  * The inside is mounted per account, so links and tokens held in memory are gone after sign-out.
  */
@@ -38,7 +54,6 @@ export function AccountCard({
   tone,
   description,
   demoText,
-  signedOutText,
   before,
   children,
 }: {
@@ -47,7 +62,8 @@ export function AccountCard({
   tone: SectionTone;
   description: ReactNode;
   demoText: string;
-  signedOutText: string;
+  /** Kept for older call sites: signed out, every card shows the same one line. */
+  signedOutText?: string;
   /** Shown in every mode, above the account part. */
   before?: ReactNode;
   children: (uid: string) => ReactNode;
@@ -65,18 +81,15 @@ export function AccountCard({
       {before}
       {mode === 'signedIn' && user ? (
         <div key={user.id}>{children(user.id)}</div>
+      ) : mode === 'demo' ? (
+        <p className={`text-sm text-ink-muted ${before ? 'mt-5' : ''}`}>
+          <Icon name="lock" size={14} className="mr-1 inline-block align-[-2px]" />
+          {demoText}
+        </p>
       ) : (
-        <NeedsAccount
-          className={before ? 'mt-5' : ''}
-          text={mode === 'demo' ? demoText : signedOutText}
-          action={
-            mode === 'demo' ? null : (
-              <ButtonLink to="/" size="sm">
-                Sign in to use this
-              </ButtonLink>
-            )
-          }
-        />
+        <div className={before ? 'mt-5' : ''}>
+          <SignInLine />
+        </div>
       )}
     </Card>
   );

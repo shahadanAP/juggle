@@ -1,7 +1,8 @@
 import type { PointerEvent } from 'react';
+import { realCompany } from '../../lib/applications';
 import { formatDate, formatHours, toLocalDate } from '../../lib/format';
 import type { ApplicationTask, ISODate, PipelineStage } from '../../types';
-import { Button, ButtonLink, Icon, Select } from '../ui';
+import { Button, Icon, Select } from '../ui';
 import { STAGES, appName, safeUrl } from './pipelineModel';
 import { companyChip, companyInitial } from './stageLook';
 
@@ -26,6 +27,15 @@ function dateLine(app: ApplicationTask, tz: string, today: ISODate): string {
   return `${passed ? 'Deadline was' : 'Due'} ${formatDate(app.deadline, tz)}`;
 }
 
+/** "Apply by today" / "Apply by Wed, Oct 14" / "You planned to apply by Oct 12", or null. */
+function applyByLine(app: ApplicationTask, tz: string, today: ISODate): { text: string; late: boolean } | null {
+  if (app.stage !== 'researching' || app.submittedAt || !app.applyBy) return null;
+  if (app.deadline && app.applyBy >= toLocalDate(app.deadline, tz)) return null;
+  if (app.applyBy === today) return { text: 'Apply by today', late: false };
+  if (app.applyBy < today) return { text: `You planned to apply by ${formatDate(app.applyBy, tz, { weekday: false })}`, late: true };
+  return { text: `Apply by ${formatDate(app.applyBy, tz)}`, late: false };
+}
+
 /** One application. Drag it by the handle (or anywhere with a mouse), or use "Move to". */
 export function ApplicationCard({
   app,
@@ -42,7 +52,7 @@ export function ApplicationCard({
   const name = appName(app);
   const url = safeUrl(app.url);
   const line = dateLine(app, tz, today);
-  const interviewQuery = new URLSearchParams({ role: app.role, company: app.company }).toString();
+  const applyBy = applyByLine(app, tz, today);
 
   return (
     <li
@@ -57,15 +67,15 @@ export function ApplicationCard({
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 lg:grid-cols-[auto_minmax(0,1fr)]">
         <span
           aria-hidden="true"
-          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(app.company)}`}
+          className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-bold ${companyChip(realCompany(app.company))}`}
         >
-          {companyInitial(app.company)}
+          {companyInitial(realCompany(app.company))}
         </span>
         <div className="min-w-0 lg:order-3 lg:col-span-2 lg:mt-2">
-          <h3 className="leading-snug font-semibold break-words text-ink">{app.company.trim() || 'Company to be decided'}</h3>
+          <h3 className="leading-snug font-semibold break-words text-ink">{realCompany(app.company) || 'Company to be decided'}</h3>
           {app.role.trim() ? <p className="text-sm break-words text-ink-soft">{app.role}</p> : null}
         </div>
-        {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to". */}
+        {/* Pointer-only shortcut: keyboard and screen-reader users have "Move to" (phones) or Edit's Stage. */}
         <span
           aria-hidden="true"
           data-drag-handle
@@ -93,10 +103,25 @@ export function ApplicationCard({
         </span>
       </div>
 
-      {line || app.stage === 'researching' ? (
-        <p className="nums mt-1 text-sm text-ink-soft">
-          {line}
-          {app.stage === 'researching' && app.hours > 0 ? ` · ${formatHours(app.hours)} to prepare` : ''}
+      {line ? <p className="nums mt-1 text-sm text-ink-soft">{line}</p> : null}
+      {app.stage === 'researching' && app.hours > 0 ? <p className="nums text-sm text-ink-soft">{formatHours(app.hours)} to prepare</p> : null}
+
+      {applyBy ? (
+        <p
+          className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
+            applyBy.late ? 'border-tight-line bg-tight-bg text-tight' : 'border-brand-200 bg-brand-50 text-brand-800'
+          }`}
+        >
+          <Icon name="bell" size={14} />
+          {applyBy.text}
+        </p>
+      ) : null}
+
+      {app.summary?.trim() ? <p className="mt-2 line-clamp-3 text-sm break-words text-ink">{app.summary}</p> : null}
+
+      {app.materials?.length ? (
+        <p className="mt-1.5 text-sm break-words text-ink-soft">
+          <span className="font-semibold text-ink">Send:</span> {app.materials.join(', ')}
         </p>
       ) : null}
 
@@ -123,12 +148,12 @@ export function ApplicationCard({
         </a>
       ) : null}
 
-      {/* One compact row: the stage, then the actions for it. */}
+      {/* One compact row: the stage (phones; on a desktop, drag the card or change it in Edit), then the actions. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
         <Select
           label={<>Move to <span className="sr-only">(stage for {name})</span></>}
           hideLabel
-          containerClassName="min-w-0 flex-1 basis-32"
+          containerClassName="min-w-0 flex-1 basis-32 lg:hidden"
           // Columns are narrow on desktop: a smaller face and tighter padding keep "Researching" whole.
           className="min-h-10! pr-8! pl-3! text-sm font-semibold"
           value={app.stage}
@@ -143,11 +168,6 @@ export function ApplicationCard({
           <Button size="sm" variant={followUpDue ? 'secondary' : 'ghost'} className="px-3!" aria-label={`Draft follow-up for ${name}`} onClick={onFollowUp}>
             Follow up
           </Button>
-        ) : null}
-        {app.stage === 'interview' ? (
-          <ButtonLink size="sm" variant="secondary" className="px-3!" to={`/interview?${interviewQuery}`} aria-label={`Practise interview for ${name}`}>
-            Practise
-          </ButtonLink>
         ) : null}
         <Button size="sm" variant="ghost" className="px-3!" disabled={paused} aria-label={`Edit ${name}`} onClick={onEdit}>
           Edit

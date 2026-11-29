@@ -59,7 +59,7 @@ describe('appReducer: rebalance + undo', () => {
     const applied = appReducer(start, { type: 'REBALANCE_APPLIED', before: scheduleA, input: newInput, result });
     expect(applied.state!.schedule).toBe(scheduleB);
     expect(applied.state!.input).toBe(newInput);
-    expect(applied.state!.lastRebalance).toEqual({ before: scheduleA, result, explanation: null });
+    expect(applied.state!.lastRebalance).toEqual({ before: scheduleA, beforeInput: originalInput, result, explanation: null });
     expect(canUndo(applied)).toBe(true);
 
     const undone = appReducer(applied, { type: 'REBALANCE_UNDONE' });
@@ -91,7 +91,22 @@ describe('appReducer: rebalance + undo', () => {
     expect(canUndo(explained)).toBe(true);
   });
 
-  it('cannot undo after a reload (no in-memory input), even with lastRebalance saved', () => {
+  it('still undoes after a reload, from the input saved with the change', () => {
+    const originalInput = priyaPreviewInput();
+    const changedInput = { ...originalInput, oneOffEvents: [...originalInput.oneOffEvents, { id: 'e', title: 'Interview', start: 'a', end: 'b' }] };
+    const s = appReducer(appReducer(initialAppState, { type: 'READY', session }), {
+      type: 'STATE_LOADED',
+      state: { ...newUserState(changedInput, scheduleB), lastRebalance: { before: scheduleA, beforeInput: originalInput, result, explanation: null } },
+    });
+    expect(s.undoInput).toBeNull();
+    expect(canUndo(s)).toBe(true);
+    const undone = appReducer(s, { type: 'REBALANCE_UNDONE' });
+    expect(undone.state!.input).toBe(originalInput);
+    expect(undone.state!.schedule).toBe(scheduleA);
+    expect(undone.state!.lastRebalance).toBeNull();
+  });
+
+  it('cannot undo a change saved before the input was kept with it', () => {
     const s = appReducer(appReducer(initialAppState, { type: 'READY', session }), {
       type: 'STATE_LOADED',
       state: { ...newUserState(priyaPreviewInput(), scheduleB), lastRebalance: { before: scheduleA, result, explanation: null } },

@@ -1,6 +1,6 @@
 // The simple scheduler: one-hour blocks, earliest deadline first, only in free study time.
 // Hours that don't fit are always reported as unplaced. Locked blocks stay exactly as they are.
-import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types';
+import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, UnplacedItem } from '../types/index.js';
 import { overlaps } from './busy.js';
 import { handledHours } from './progress.js';
 import { studySlots, type StudySlot } from './slots.js';

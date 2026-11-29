@@ -1,7 +1,6 @@
 // Pure helpers for the Today screen: back-to-back sittings joined into runs, the hours the day
 // ribbon covers, what to focus on, and how much of today's study is checked in as done.
 import { DateTime } from 'luxon';
-import { formatHours, formatTime } from '../../lib/format';
 import type { ISODate, PlanBlock, PlannerInput } from '../../types';
 import { examSittingsOn, sittingItem } from '../week/exams';
 import { categoryOf, type Category } from '../week/category';
@@ -118,14 +117,6 @@ const READY_MS = 10 * 60_000;
 export function readyToCheckIn(run: Run, answers: Record<string, CheckInAnswer>, now: string): number {
   const at = Date.parse(now) + READY_MS;
   return run.items.filter((i) => i.kind === 'block' && !i.block.done && !answers[i.block.id] && Date.parse(i.end) <= at).length;
-}
-
-/** Home's one line on today's study: "6 h planned · first at 3:30 pm" until a block has ended, then "1.5 of 6 h study done". */
-export function studyLine(blocks: PlanBlock[], answers: Record<string, CheckInAnswer>, now: string, tz: string): string | null {
-  if (blocks.length === 0) return null;
-  const { done, total } = studyProgress(blocks, answers);
-  if (!blocks.some((b) => Date.parse(b.end) <= Date.parse(now))) return `${formatHours(total)} planned · first at ${formatTime(blocks[0].start, tz)}`;
-  return `${hoursNumber(done)} of ${hoursNumber(total)} h study done`;
 }
 
 /** A day's items plus its exam sittings (midterms and finals, drawn as the time spent writing them), by start. */

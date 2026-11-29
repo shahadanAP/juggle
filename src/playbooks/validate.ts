@@ -1,8 +1,8 @@
 // Task 2 (FR-03) input checks and Task 3 (FR-05) international work-cap messages.
 import { DateTime } from 'luxon';
-import type { DeliverableType, PlannerInput, WeekLoad, WeeklySlot } from '../types';
-import type { Issue } from './types';
-import { dayName, fmtHours, slotHours, slotsOverlap, spanHours, tzOf } from './time';
+import type { DeliverableType, PlannerInput, WeekLoad, WeeklySlot } from '../types/index.js';
+import type { Issue } from './types.js';
+import { dayName, fmtHours, slotHours, slotsOverlap, spanHours, tzOf } from './time.js';
 
 const MAX_GOALS = 4;
 const HEAVY_WEIGHT_PCT = 45;

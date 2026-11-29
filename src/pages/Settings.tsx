@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Fragment, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Banner, BrandHeader, Button, ButtonLink, Card, Icon, LoadingState, OnThisPage } from '../components/ui';
+import { Banner, Button, ButtonLink, Card, Icon, LoadingState, OnThisPage, PageHeader } from '../components/ui';
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
 import { NeedsAccount, SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
@@ -36,11 +35,12 @@ function GroupHeading({ title, lead }: { title: string; lead: string }) {
 
 /** Who's here, in the header band: the account, the demo, or nobody yet. */
 function AccountStatus({ children }: { children: ReactNode }) {
-  return <div className="inline-flex flex-wrap items-center gap-3 rounded-[20px] bg-white/12 py-2 pr-2 pl-4 text-sm ring-1 ring-white/20 sm:rounded-full sm:py-1.5 sm:pr-1.5">{children}</div>;
+  return <div className="inline-flex flex-wrap items-center gap-3 rounded-[20px] bg-brand-50 py-2 pr-2 pl-4 text-sm text-ink ring-1 ring-brand-100 sm:rounded-full sm:py-1.5 sm:pr-1.5">{children}</div>;
 }
 
 const NAV = [
   { id: 'account', label: 'Account' },
+  { id: 'study-style', label: 'Study style' },
   ...SETTINGS_SECTIONS.map((s) => ({ id: s.id, label: s.label })),
   { id: 'your-data', label: 'Your data' },
 ];
@@ -83,7 +83,7 @@ export function Settings() {
 
   return (
     <div>
-      <BrandHeader kicker="Settings" title="Settings" lead="Your account, reminders, calendar links, sharing and your data, in one place.">
+      <PageHeader kicker="Settings" title="Settings" lead="Your account, reminders, calendar links, sharing and your data, in one place." actions={
         <AccountStatus>
           {mode === 'signedIn' ? (
             <>
@@ -100,15 +100,11 @@ export function Settings() {
               </button>
             </>
           ) : (
-            <>
-              <span>Not signed in</span>
-              <Link to="/" className="rounded-full bg-highlight px-3 py-1 font-semibold text-ink hover:bg-highlight-soft">
-                Sign in
-              </Link>
-            </>
+            // The Account card below has the one Sign in button.
+            <span className="pr-2">Not signed in</span>
           )}
         </AccountStatus>
-      </BrandHeader>
+      } />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
         <OnThisPage sections={NAV} />
@@ -154,6 +150,21 @@ export function Settings() {
                 }
               />
             )}
+          </Card>
+
+          <Card
+            id="study-style"
+            className="scroll-mt-24"
+            title={
+              <SectionTitle icon="sparkle" tone="brand">
+                Study style
+              </SectionTitle>
+            }
+            description="How your study blocks are shaped: one long sitting, short sprints, or spaced out over days."
+          >
+            <ButtonLink to="/study" variant="secondary" size="sm">
+              Choose a study style
+            </ButtonLink>
           </Card>
 
           {/* Remount per account (and after "Delete my data"), so nothing held in memory outlives it. */}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanBlock } from '../../types';
-import { diffBlocks } from '../diff';
+import type { PlanBlock } from '../../types/index.js';
+import { diffBlocks } from '../diff.js';
 
 const block = (id: string, hour: number): PlanBlock => ({
   id,

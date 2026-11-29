@@ -30,19 +30,30 @@ function build(input: PlannerInput, now: ISODateTime, locked: PlanBlock[]): Sche
   return { ...result, blocks };
 }
 
+/** The prep tasks of graded items marked done: nothing is left to plan for them. */
+function finishedTasks(input: PlannerInput): Set<string> {
+  return new Set(input.courses.flatMap((c) => c.deliverables.filter((d) => d.status === 'done').map((d) => `prep:${d.id}`)));
+}
+const baseTask = (taskId: string) => taskId.replace(/^(carry:)+/, '');
+
 /**
- * Rebuilds the schedule for a plan that only gained work. A task that disappears although nothing
- * was removed (e.g. hours carried over by a check-in) is kept where it was, so no hours drop silently.
+ * Rebuilds the schedule after a change. A task that disappears although nothing was removed (e.g.
+ * hours carried over by a check-in) is kept where it was, so no hours drop silently. The exception is
+ * work for a graded item now marked done: its future blocks go (pinned or not), so the time frees up.
+ * Blocks already done or in the past stay as they were.
  */
 export function replan(input: PlannerInput, current: ScheduleResult | null, now: ISODateTime): ScheduleResult {
-  const locked = lockedBlocks(current, now);
+  const finished = finishedTasks(input);
+  const isFinished = (taskId: string) => finished.has(baseTask(taskId));
+  const stale = (b: PlanBlock) => isFinished(b.taskId) && !b.done && ms(b.start) >= ms(now);
+  const locked = lockedBlocks(current, now).filter((b) => !stale(b));
   const first = build(input, now, locked);
   if (!current) return first;
   const present = new Set([...first.blocks, ...first.unplaced].map((x) => x.taskId));
-  const lost = current.blocks.filter((b) => !present.has(b.taskId));
+  const lost = current.blocks.filter((b) => !present.has(b.taskId) && !stale(b));
   const result = lost.length > 0 ? build(input, now, [...locked, ...lost]) : first;
   const known = new Set([...result.blocks, ...result.unplaced].map((x) => x.taskId));
-  const lostUnplaced = current.unplaced.filter((u) => u.taskId.startsWith('carry:') && !known.has(u.taskId));
+  const lostUnplaced = current.unplaced.filter((u) => u.taskId.startsWith('carry:') && !known.has(u.taskId) && !isFinished(u.taskId));
   return lostUnplaced.length > 0 ? { ...result, unplaced: [...result.unplaced, ...lostUnplaced] } : result;
 }
 

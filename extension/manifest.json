@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Juggle for D2L",
+  "short_name": "Juggle",
+  "version": "0.3.0",
+  "description": "Reads your own D2L courses, due dates and lecture PDFs so Juggle can plan your semester. Read-only; you check everything in Juggle before it's saved.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvmOm+XtMcXDm2AktFNn8mrDvRdc0Zxopz1EjYuJzkFeAX/J7e8+G/aRzqPCysgU4gKbhQ7wgme4ErM0F4jFKGF834gT+d7UaNQJw19M7iXck7ESi+iYG5aJQOCu0jyYfMA+/QCOPkiTT3ixXLEUClnmgfNwtJUo3frGaD9b18c/GWDeEcuRohcsZlWhoks7n+1dxpqcUfOkrDVK4fs6zKnyFfnlEJ2cdlwrCqXoqay8JO7oVqw5K+BFJkubzA4WfcWWZZWqJmVMCzvEId9SK8ubfdjKhizQNPcw3IMAlcCc9w4FRV7HMvBCHIfVqX576KXNz9SyRUiQDq4xbY6kXvQIDAQAB",
+  "permissions": ["storage"],
+  "host_permissions": ["https://d2l.ucalgary.ca/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://d2l.ucalgary.ca/d2l/*"],
+      "exclude_matches": ["https://d2l.ucalgary.ca/d2l/login*", "https://d2l.ucalgary.ca/d2l/logout*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "externally_connectable": {
+    "matches": ["https://juggle-delta.vercel.app/*", "http://localhost:5173/*", "http://localhost:4173/*"]
+  },
+  "action": { "default_popup": "popup.html", "default_title": "Juggle for D2L", "default_icon": { "128": "icon.png" } },
+  "icons": { "128": "icon.png" }
+}

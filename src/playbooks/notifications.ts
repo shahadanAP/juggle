@@ -1,7 +1,7 @@
 // Task 5 (FR-08): which emails go out today. Code decides; api/integrations sends.
 import { DateTime } from 'luxon';
-import type { ISODate, PlannedNotification, PlannerInput, WeekLoad } from '../types';
-import { fmtHours, tzOf } from './time';
+import type { ISODate, PlannedNotification, PlannerInput, WeekLoad } from '../types/index.js';
+import { fmtHours, tzOf } from './time.js';
 
 const CRUNCH_LEAD_DAYS = 14;
 const DEADLINE_LEAD_DAYS = 3;
@@ -80,6 +80,24 @@ export function planNotifications(args: {
           body: `${c.code} ${d.title} (${fmtHours(d.weightPct)}%) is due ${when}. Your plan for the next few days shows the prep time for it.`,
         });
       }
+    }
+    // The day the student chose to apply by (before the posting's deadline), on that morning.
+    for (const a of input.applications ?? []) {
+      if (a.stage !== 'researching' || a.submittedAt || a.applyBy !== today) continue;
+      const dueAt = DateTime.fromISO(a.deadline).setZone(tz);
+      if (!dueAt.isValid || dueAt.toISODate()! <= today) continue;
+      const company = a.company.trim();
+      if (!company || company.toUpperCase() === 'TBD') continue;
+      const role = a.role.trim() ? ` (${a.role.trim()})` : '';
+      const send = a.materials?.length ? ` You'll need: ${a.materials.join(', ')}.` : '';
+      add({
+        kind: 'deadline_soon',
+        key: `apply:${a.id}:${today}`,
+        subject: `Today: apply to ${company}`,
+        body:
+          `You planned to send your ${company}${role} application today, ahead of the ${dueAt.toFormat('LLL d', { locale: 'en-US' })} deadline.${send} ` +
+          'Postings often fill early. Once it is sent, move it to Applied in Juggle.',
+      });
     }
   }
 

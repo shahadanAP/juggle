@@ -7,16 +7,20 @@ import '../../../index.css';
 import { AppProvider, useApp } from '../../../lib/appState';
 import { buildPlanSchedule } from '../../../lib/engine';
 import { nowIso } from '../../../lib/format';
+import { Courses } from '../../../pages/Courses';
+import { Exams } from '../../../pages/Exams';
 import { Grades } from '../../../pages/Grades';
+import { Lessons } from '../../../pages/Lessons';
 import { Home } from '../../../pages/Home';
 import { ImportHub } from '../../../pages/ImportHub';
-import { Interview } from '../../../pages/Interview';
-import { Message } from '../../../pages/Message';
 import { More } from '../../../pages/More';
 import { NotFound } from '../../../pages/NotFound';
+import { Meet } from '../../../pages/Meet';
 import { Pipeline } from '../../../pages/Pipeline';
 import { Pricing } from '../../../pages/Pricing';
 import { Privacy } from '../../../pages/Privacy';
+import { Progress } from '../../../pages/Progress';
+import { Radar } from '../../../pages/Radar';
 import { Retro } from '../../../pages/Retro';
 import { Review } from '../../../pages/Review';
 import { Settings } from '../../../pages/Settings';
@@ -42,7 +46,8 @@ function Seed({ children }: { children: ReactNode }) {
     done.current = true;
     let schedule = null;
     try {
-      schedule = buildPlanSchedule(input, { from: nowIso() });
+      // ?from= starts the plan earlier, so a past week has sessions to review.
+      schedule = buildPlanSchedule(input, { from: params.get('from') ?? nowIso() });
     } catch (err) {
       console.error(err); // screens show their own state without a schedule
     }
@@ -59,6 +64,11 @@ createRoot(document.getElementById('root')!).render(
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/today" element={<Today />} />
+            <Route path="/radar" element={<Radar />} />
+            <Route path="/exams" element={<Exams />} />
+            <Route path="/lessons" element={<Lessons />} />
+            <Route path="/meet" element={<Meet />} />
+            <Route path="/progress" element={<Progress />} />
             <Route path="/week" element={<Week />} />
             <Route path="/study" element={<Study />} />
             <Route path="/settings" element={<Settings />} />
@@ -69,8 +79,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/retro" element={<Retro />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/grades" element={<Grades />} />
-            <Route path="/message" element={<Message />} />
-            <Route path="/interview" element={<Interview />} />
+            <Route path="/courses" element={<Courses />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/more" element={<More />} />
             <Route path="/privacy" element={<Privacy />} />

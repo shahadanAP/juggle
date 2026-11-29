@@ -12,11 +12,17 @@ export function NavLinks({
   variant,
   onNavigate,
   groups = GROUP_ORDER,
+  skipTabs = false,
+  skipAccount = false,
   indicatorId = 'nav-indicator',
 }: {
   variant: 'sidebar' | 'menu';
   onNavigate?: () => void;
   groups?: NavGroup[];
+  /** Leave out destinations already shown in the phone tab bar. */
+  skipTabs?: boolean;
+  /** The phone menu has a separate account panel. */
+  skipAccount?: boolean;
   /** One sliding indicator per list (layoutId must be unique per list on the page). */
   indicatorId?: string;
 }) {
@@ -24,7 +30,8 @@ export function NavLinks({
   return (
     <div className={variant === 'sidebar' ? 'space-y-3 xl:space-y-5' : 'space-y-8'}>
       {groups.map((g) => {
-        const items = DESTINATIONS.filter((d) => d.group === g);
+        const items = DESTINATIONS.filter((d) => d.group === g && !(skipTabs && d.tab) && !(skipAccount && d.group === 'account'));
+        if (items.length === 0) return null;
         const headingId = `${indicatorId}-${g}`;
         // The sidebar's group names are labels, not page headings; the menu's are real headings.
         const Label = variant === 'sidebar' ? 'p' : 'h2';

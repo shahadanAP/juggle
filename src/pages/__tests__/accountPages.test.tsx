@@ -70,7 +70,7 @@ describe('/pricing', () => {
   it('records intent once and stays on the pilot by default', async () => {
     m.recordUpgradeIntent.mockResolvedValueOnce({ upgradeIntentAt: '2026-11-23T10:00:00Z' });
     go('/pricing');
-    const button = screen.getByRole('button', { name: 'Upgrade to Pro' });
+    const button = screen.getByRole('button', { name: "Tell us you'd pay for Pro" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(await screen.findByText(/your interest is recorded/)).toBeInTheDocument();
@@ -85,19 +85,19 @@ describe('/pricing', () => {
     m.startCheckout.mockResolvedValueOnce({ url: 'https://evil.test/' });
     go('/pricing');
     fireEvent.click(screen.getByRole('radio', { name: 'CA$5.99 a month' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
+    fireEvent.click(screen.getByRole('button', { name: "Tell us you'd pay for Pro" }));
     expect(await screen.findByRole('alert')).toHaveTextContent("didn't open it");
     expect(leaveTo).not.toHaveBeenCalled();
     expect(m.startCheckout.mock.calls[0][0]).toBe('monthly');
     m.startCheckout.mockResolvedValueOnce({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'));
   });
 
   it('does not record anything when the call fails', async () => {
     m.recordUpgradeIntent.mockRejectedValueOnce(err('server', 500));
     go('/pricing');
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade to Pro' }));
+    fireEvent.click(screen.getByRole('button', { name: "Tell us you'd pay for Pro" }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(state?.upgradeIntentAt).toBeNull();
   });
@@ -106,7 +106,7 @@ describe('/pricing', () => {
     setApp(mode);
     go('/pricing');
     expect(screen.queryByRole('button', { name: /Upgrade/ })).not.toBeInTheDocument();
-    expect(screen.getByText(mode === 'demo' ? /off in the demo/ : /Sign in to upgrade\. /)).toBeInTheDocument();
+    expect(screen.getByText(mode === 'demo' ? /off in the demo/ : /Sign in to tell us you'd pay for it later/)).toBeInTheDocument();
     expect(m.recordUpgradeIntent).not.toHaveBeenCalled();
   });
 });

@@ -7,18 +7,18 @@
  */
 import type {
   BuddyView,
+  LessonNotesRequest,
+  LessonNotesResponse,
   ChangeEvent,
   CohortStats,
   DraftRequest,
   DraftResponse,
+  EmailExtractRequest,
   ExplainRequest,
   ExplainResponse,
+  ExtractedEmail,
   ExtractedRoster,
   ExtractedSyllabus,
-  InterviewQuestionsRequest,
-  InterviewQuestionsResponse,
-  InterviewScore,
-  InterviewScoreRequest,
   ISODateTime,
   PostingRequest,
   RosterRequest,
@@ -171,8 +171,9 @@ export async function request<T>(
 
     if (!res.ok) {
       const code = codeForStatus(res.status);
-      // Show the server's own plain message for 4xx (endpoints return calm, specific text).
-      const serverMsg = res.status < 500 ? await readServerMessage(res) : null;
+      // Show the server's own plain message for 4xx and 503 (endpoints return calm, specific text,
+      // e.g. "Google Calendar sync isn't switched on"); other 5xx get the general message.
+      const serverMsg = res.status < 500 || res.status === 503 ? await readServerMessage(res) : null;
       throw new ApiError(serverMsg ?? MESSAGES[code], { code, status: res.status, endpoint });
     }
     if (res.status === 204) return undefined as T;
@@ -209,6 +210,10 @@ export interface ExtractedPosting {
   deadline: ISODateTime | null; // null = rolling; Juggle plans it 21 days out
   hours: number; // default 2.5
   warnings: string[];
+  /** One or two sentences on what the job is ('' when unclear). Missing from older servers. */
+  summary?: string;
+  /** What to send, e.g. ["Resume", "Cover letter"]. */
+  materials?: string[];
 }
 
 /** POST /api/ai/posting: pasted posting text, or `{ url }` for best-effort URL mode. */
@@ -216,20 +221,21 @@ export function extractPosting(req: PostingRequest | { url: string }, opts: Requ
   return request<WithWellbeing<ExtractedPosting>>('POST', '/api/ai/posting', req, { timeoutMs: 30_000, ...opts });
 }
 
-/** POST /api/ai/draft: manager shift-change message or application follow-up. Never sent by the app. */
+/** POST /api/ai/email: the shifts, deadlines and events in one email the student pasted (never an inbox). */
+export function extractEmail(req: EmailExtractRequest, opts: RequestOptions = {}) {
+  return request<WithWellbeing<ExtractedEmail>>('POST', '/api/ai/email', req, { timeoutMs: 30_000, ...opts });
+}
+
+/** POST /api/ai/draft: an application follow-up email. Never sent by the app. */
 export function draftMessage(req: DraftRequest, opts: RequestOptions = {}) {
   return request<WithWellbeing<DraftResponse>>('POST', '/api/ai/draft', req, opts);
 }
 
-/** POST /api/ai/interview/questions */
-export function interviewQuestions(req: InterviewQuestionsRequest, opts: RequestOptions = {}) {
-  return request<InterviewQuestionsResponse>('POST', '/api/ai/interview/questions', req, opts);
+/** POST /api/ai/lessons: topics and a study approach for up to 6 lecture PDFs (title + short excerpt each). */
+export function lessonNotes(req: LessonNotesRequest, opts: RequestOptions = {}) {
+  return request<LessonNotesResponse>('POST', '/api/ai/lessons', req, opts);
 }
 
-/** POST /api/ai/interview/score: rubric feedback within about 15 s. */
-export function scoreInterview(req: InterviewScoreRequest, opts: RequestOptions = {}) {
-  return request<WithWellbeing<InterviewScore>>('POST', '/api/ai/interview/score', req, { timeoutMs: 20_000, ...opts });
-}
 
 // ---------- Explanations (FR-07) ----------
 

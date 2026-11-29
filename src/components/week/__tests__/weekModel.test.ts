@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildChange, rosterPrefill, validate, valuesFromChange } from '../changeForms';
 import { defaultWeek, itemsByDay, itemsForWeek, semesterWeeks, shiftsForWeek, weekNumberOf } from '../weekModel';
-import { diffLines, managerDraft, unchangedLine } from '../weekText';
+import { diffLines, unchangedLine } from '../weekText';
 import { TZ, movedResult, testInput, testSchedule } from './weekFixture';
 
 describe('weekModel', () => {
@@ -95,12 +95,6 @@ describe('diff and drafts', () => {
     ]);
     expect(unchangedLine(input)).toBe('Sunday family time');
     expect(unchangedLine({ ...input, protectedBlocks: [] })).toBe('Your sleep hours');
-  });
-
-  it('drafts a manager message for the named job, with dates and hours', () => {
-    const text = managerDraft(testInput(), '2026-10-19', { kind: 'shift_message', text: 'Ask your manager to swap your Sat Cafe shift (frees 7 h)', hoursFreed: 7 });
-    expect(text).toContain('Sat, Oct 24 (10 am – 5 pm)');
-    expect(text).toContain('about 7 h back');
   });
 });
 

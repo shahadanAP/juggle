@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContextValue } from '../../lib/appState';
 import type { FixSuggestion, PlanBlock, PlannerInput, ScheduleResult, UserState, WeekLoad } from '../../types';
@@ -170,18 +170,15 @@ function Harness({ input, schedule = SCHEDULE, overrides = {} }: { input: Planne
   return <Radar />;
 }
 
-function renderRadar(input = makeInput(), opts: { schedule?: ScheduleResult | null; overrides?: Partial<AppContextValue> } = {}) {
+function renderRadar(input = makeInput(), opts: { schedule?: ScheduleResult | null; overrides?: Partial<AppContextValue>; path?: string } = {}) {
   return render(
-    <MemoryRouter>
-      <Harness input={input} schedule={opts.schedule === undefined ? SCHEDULE : opts.schedule} overrides={opts.overrides} />
+    <MemoryRouter initialEntries={[opts.path ?? '/radar']}>
+      <Routes>
+        <Route path="/radar" element={<Harness input={input} schedule={opts.schedule === undefined ? SCHEDULE : opts.schedule} overrides={opts.overrides} />} />
+        <Route path="/week" element={<p>This week screen</p>} />
+      </Routes>
     </MemoryRouter>,
   );
-}
-
-function row(container: HTMLElement, weekStart: string): HTMLElement {
-  const el = container.querySelector<HTMLElement>(`[data-week="${weekStart}"]`);
-  if (!el) throw new Error(`no row for ${weekStart}`);
-  return el;
 }
 
 beforeEach(() => {
@@ -206,81 +203,116 @@ afterEach(() => {
 
 // ---------- tests ----------
 
+/** The detail panel for the picked week. */
+function detail(container: HTMLElement): HTMLElement {
+  const el = container.querySelector<HTMLElement>('section[data-week]');
+  if (!el) throw new Error('no week detail');
+  return el;
+}
+const column = (n: number) => screen.getByRole('option', { name: new RegExp(`^Week ${n},`) });
+
 describe('Crunch Radar', () => {
-  it('renders a row per week with label, status word + icon, %, hours and a text equivalent for the bar', () => {
-    const { container } = renderRadar();
+  it('shows every week of the term on one chart, each described in words', () => {
+    renderRadar();
     expect(screen.getByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
-
-    const red = row(container, '2026-10-12');
-    expect(within(red).getByText('Week 6 · Oct 12 – 18')).toBeInTheDocument();
-    const badge = within(red).getByText('Overloaded').closest('[data-status]')!;
-    expect(badge).toHaveAttribute('data-status', 'red');
-    expect(badge.querySelector('svg')).not.toBeNull();
-    // The % counts up on screen; screen readers (and this test) read the final value.
-    expect(within(red).getByText('113%', { selector: '.sr-only' })).toBeInTheDocument();
-    expect(within(red).getByText('45 h needed / 40 h free')).toBeInTheDocument();
-    expect(within(red).getByRole('img', { name: /113% of free time: 13% more than fits/ })).toBeInTheDocument();
-    expect(within(red).getByTestId('load-overflow')).toBeInTheDocument();
-
-    expect(within(row(container, '2026-10-05')).getByText('Tight')).toBeInTheDocument();
-    expect(within(row(container, '2026-10-19')).getByText('On track')).toBeInTheDocument();
+    expect(within(screen.getByRole('listbox', { name: 'Weeks of the term' })).getAllByRole('option')).toHaveLength(5);
+    expect(column(6)).toHaveAccessibleName(/overloaded, 113% of free time\. 45 h of work, 40 h free\. due: FNCE 341 Midterm/);
+    expect(column(5)).toHaveAccessibleName(/tight, .*due: FNCE 341 Quiz 2, FNCE 341 Problem set/);
+    expect(column(4)).toHaveAccessibleName(/this week\. on track/);
+    expect(column(3)).toHaveAccessibleName(/past/);
+    expect(screen.getByText('Whole term').parentElement).toHaveTextContent(/% full/);
     expect(store.track).toHaveBeenCalledWith('radar_viewed', { weeks: 5, overloaded: 1 });
   });
 
-  it('marks the current week, keeps past weeks collapsed and de-emphasised, and shows a calm summary', () => {
+  it('answers at a glance and opens on the first overloaded week', () => {
     const { container } = renderRadar();
-    const current = row(container, '2026-09-28');
-    expect(current).toHaveAttribute('aria-current', 'date');
-    expect(within(current).getByText('This week')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '1 week needs a rethink' })).toBeInTheDocument();
+    expect(screen.getByText('Week 6. Start earlier to spread them out.')).toBeInTheDocument();
+    expect(screen.getByText('Next exam').parentElement).toHaveTextContent('15 daysFNCE 341');
+    const panel = detail(container);
+    expect(panel).toHaveAttribute('data-week', '2026-10-12');
+    expect(column(6)).toHaveAttribute('aria-selected', 'true');
+    expect(within(panel).getByText('Overloaded').closest('[data-status]')).toHaveAttribute('data-status', 'red');
+    expect(within(panel).getByText('45 h of work, 40 h free')).toBeInTheDocument();
+    const due = within(panel).getByRole('list', { name: 'Due Fri, Oct 16' });
+    expect(due).toHaveTextContent('Exam: FNCE 341Midterm');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Whole week' }));
+    expect(within(panel).getByRole('list', { name: 'Due week 6' })).toHaveTextContent('Fri, Oct 16 · FNCE 341Midterm');
+    fireEvent.click(within(panel).getByRole('button', { name: /^Mon, Oct 12/ }));
+    expect(within(panel).getByText('Nothing due Mon, Oct 12.')).toBeInTheDocument();
+  });
 
-    expect(container.querySelector('[data-week="2026-09-21"]')).toBeNull();
-    const toggle = screen.getByRole('button', { name: 'Show 1 earlier week' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(row(container, '2026-09-21')).toHaveAttribute('data-timing', 'past');
+  it('counts exams and assignments under their week, in rows named in words', () => {
+    const { container } = renderRadar();
+    const row = (kind: string) => container.querySelector<HTMLElement>(`[data-row="${kind}"]`)!;
+    expect(row('exam')).toHaveTextContent('Exams');
+    expect(row('exam').querySelector('[data-week-count]')).toHaveAttribute('data-week-count', '2026-10-12');
+    expect(row('graded')).toHaveTextContent('Assignments');
+    expect(row('graded').querySelector('[data-week-count="2026-10-05"]')).toHaveTextContent('2');
+    expect(row('application')).toBeNull();
+  });
 
-    expect(screen.getByRole('heading', { name: '1 week looks overloaded in the next 4 weeks' })).toBeInTheDocument();
-    // With a heavy week ahead, the one primary action is "See fixes"; it opens that week's fixes.
-    fireEvent.click(screen.getByRole('button', { name: 'See fixes' }));
-    expect(screen.getByRole('button', { name: /Hide fixes/ })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'Something came up' })).toHaveAttribute('href', '/week?add=1');
+  it('opens any week, past ones too, from the panel or with Enter on the chart', () => {
+    renderRadar();
+    expect(screen.getByRole('link', { name: 'Open week 6' })).toHaveAttribute('href', '/week?week=2026-10-12');
+    fireEvent.click(column(3));
+    expect(screen.getByRole('link', { name: 'Open week 3' })).toHaveAttribute('href', '/week?week=2026-09-21');
+    fireEvent.click(column(4));
+    expect(screen.getByRole('link', { name: 'Open week 4' })).toHaveAttribute('href', '/week');
+    fireEvent.keyDown(column(4), { key: 'Enter' });
+    expect(screen.queryByRole('listbox', { name: 'Weeks of the term' })).not.toBeInTheDocument();
+  });
+
+  it('picks a week by tap, arrow keys or the step buttons', () => {
+    const { container } = renderRadar();
+    fireEvent.click(column(4));
+    expect(detail(container)).toHaveAttribute('data-timing', 'current');
+    expect(detail(container)).toHaveTextContent('Sep 28 – Oct 4 · This week');
+    fireEvent.keyDown(column(4), { key: 'ArrowLeft' });
+    expect(detail(container)).toHaveAttribute('data-timing', 'past');
+    expect(column(3)).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(detail(container)).toHaveAttribute('data-week', '2026-09-28');
+  });
+
+  it("opens the asked week's fixes, as linked from Home", () => {
+    const { container } = renderRadar(makeInput(), { path: '/radar?week=2026-10-12' });
+    expect(within(detail(container)).getByRole('button', { name: /Hide fixes/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(MOVE_FIX.text)).toBeInTheDocument();
+  });
+
+  it('only asks for fixes from this week on, so nothing is moved into the past', () => {
+    renderRadar();
+    const weeks = engine.suggestFixes.mock.calls[0][1] as WeekLoad[];
+    expect(weeks.map((w) => w.weekStart)).toEqual(WEEKS.slice(1).map((w) => w.weekStart));
   });
 
   it('says nothing is overloaded when no week ahead is red', () => {
     engine.computeWeeklyLoad.mockReturnValue(WEEKS.map((w) => ({ ...w, status: 'green' as const })));
-    renderRadar();
-    expect(screen.getByRole('heading', { name: 'Nothing overloaded ahead' })).toBeInTheDocument();
+    const { container } = renderRadar();
+    expect(screen.getByRole('heading', { name: 'No heavy weeks ahead' })).toBeInTheDocument();
+    expect(detail(container)).toHaveAttribute('data-timing', 'current');
     expect(screen.queryByRole('button', { name: /See fixes/ })).not.toBeInTheDocument();
     expect(engine.suggestFixes).not.toHaveBeenCalled();
   });
 
   it('shows the est. badge with an accessible explanation, and same-day flags (bolt icon) with the date', () => {
     const { container } = renderRadar();
-    const amber = row(container, '2026-10-05');
-    expect(within(amber).getByText('est.')).toBeInTheDocument();
-    expect(amber).toHaveTextContent('est. (estimated from your usual shifts until the real roster is in)');
-    expect(within(row(container, '2026-10-12')).queryByText('est.')).not.toBeInTheDocument();
-
-    const flag = amber.querySelector('[data-flag="same-day"]')!;
+    expect(within(detail(container)).queryByText('est.')).not.toBeInTheDocument();
+    fireEvent.click(column(5));
+    const panel = detail(container);
+    expect(within(panel).getByText('est.')).toBeInTheDocument();
+    expect(panel).toHaveTextContent('est. (estimated from your usual shifts until the real roster is in)');
+    fireEvent.click(within(panel).getByRole('button', { name: /^Thu, Oct 8/ }));
+    const flag = panel.querySelector('[data-flag="same-day"]')!;
     expect(flag.querySelector('svg')).not.toBeNull();
-    expect(flag).toHaveTextContent('Same-day deadlines: 2 things due Thu, Oct 8');
-    expect(amber).toHaveTextContent('2 things due Thu, Oct 8');
-  });
-
-  it('lists topItems under red weeks only', () => {
-    const { container } = renderRadar();
-    const red = row(container, '2026-10-12');
-    // Course items wear their course colour, and always name the course too.
-    expect(within(red).getByText('FNCE 341 Midterm')).toHaveClass('bg-course-sky');
-    expect(within(red).getByText('3 applications')).toBeInTheDocument();
-    expect(screen.queryByText('Hidden amber item')).not.toBeInTheDocument();
-    expect(screen.queryByText('Hidden green item')).not.toBeInTheDocument();
+    expect(flag).toHaveTextContent('Same-day deadlines: several things due Thu, Oct 8');
   });
 
   it('expands fixes, applies one as pinned prep in the earlier week, and undoes it exactly', () => {
     const { container } = renderRadar();
-    const red = row(container, '2026-10-12');
+    const red = detail(container);
     const toggle = within(red).getByRole('button', { name: /See fixes/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
@@ -317,7 +349,7 @@ describe('Crunch Radar', () => {
       oneOffEvents: [{ id: 'e1', title: 'Trip', start: '2026-10-05T06:00:00Z', end: '2026-10-12T06:00:00Z' }],
     });
     const { container } = renderRadar(busy);
-    const red = row(container, '2026-10-12');
+    const red = detail(container);
     fireEvent.click(within(red).getByRole('button', { name: /See fixes/ }));
     fireEvent.click(within(red).getByRole('button', { name: `Apply: ${MOVE_FIX.text}` }));
     expect(within(red).getByText(/Week 5 has no free study time left for this/)).toBeInTheDocument();
@@ -341,19 +373,6 @@ describe('Crunch Radar', () => {
     expect(screen.queryByText('Off-campus work over 24 h')).not.toBeInTheDocument();
   });
 
-  it('links overloaded weeks ahead to the manager message, only for students with a job', () => {
-    const shiftPatterns = [{ day: 'SAT' as const, start: '10:00', end: '17:00', jobLabel: 'Cafe', offCampus: true }];
-    const { container, unmount } = renderRadar(makeInput({ shiftPatterns }));
-    expect(within(row(container, '2026-10-12')).getByRole('link', { name: /Message your manager/ })).toHaveAttribute(
-      'href',
-      '/message?week=2026-10-12',
-    );
-    expect(within(row(container, '2026-10-05')).queryByRole('link', { name: /Message your manager/ })).not.toBeInTheDocument();
-    unmount();
-    renderRadar();
-    expect(screen.queryByRole('link', { name: /Message your manager/ })).not.toBeInTheDocument();
-  });
-
   it('shows an empty state linking to /start when there are no courses', () => {
     renderRadar(makeInput({ courses: [] }));
     expect(screen.getByText('No weeks to forecast yet')).toBeInTheDocument();
@@ -372,7 +391,7 @@ describe('Crunch Radar', () => {
     engine.computeWeeklyLoad.mockReturnValue(WEEKS);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByText("Your forecast didn't load")).not.toBeInTheDocument();
-    expect(screen.getByText('Week 6 · Oct 12 – 18')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Week 6/ })).toBeInTheDocument();
   });
 
   it('shows a loading state while the plan loads', () => {

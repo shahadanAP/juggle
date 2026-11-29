@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueRows, dueTimeLabel, dueTone, nearestTone } from '../dueTone';
+import { dueTimeLabel, dueTone, nearestTone } from '../dueTone';
 
 const tz = 'America/Edmonton';
 
@@ -23,7 +23,4 @@ describe('due tone', () => {
     expect(dueTimeLabel('2026-10-28T19:00:00Z', today, tz)).toBe('1 pm');
   });
 
-  it('folds more than three deadlines into two chips and a "+n more" row', () => {
-    expect([dueRows(0, false), dueRows(3, false), dueRows(4, false), dueRows(4, true)]).toEqual([0, 3, 3, 5]);
-  });
 });

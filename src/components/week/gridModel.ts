@@ -40,17 +40,37 @@ export function hourOn(date: ISODate, value: string, tz: string): number {
   return days * 24 + at.hour + at.minute / 60;
 }
 
-/** The hours the timetable covers: at least 8 am to 8 pm, wider when something falls outside. */
-export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: string): [number, number] {
-  let first = 8;
-  let last = 20;
+/** The fewest hours drawn, so a quiet week's blocks don't become huge. */
+const MIN_HOURS = 10;
+
+/**
+ * The hours the timetable covers: from the first thing in the week to the last (at least ten hours),
+ * so every hour shown earns its space and the week fits the screen.
+ */
+export function hourRange(days: { date: ISODate; items: WeekItem[] }[], tz: string, now?: ISODateTime): [number, number] {
+  let first = 24;
+  let last = 0;
   for (const day of days) {
     for (const item of day.items) {
       first = Math.min(first, Math.floor(hourOn(day.date, item.start, tz)));
       last = Math.max(last, Math.min(24, Math.ceil(hourOn(day.date, item.end, tz))));
     }
   }
-  return [Math.max(0, first), last];
+  if (first >= last) [first, last] = [9, 17];
+  // Keep the current-time marker on screen even when the last scheduled item ended earlier today.
+  // The marker and the live-task highlight are useful in a quiet evening too.
+  if (now) {
+    const current = DateTime.fromISO(now, { zone: tz });
+    const currentDate = current.toISODate();
+    if (current.isValid && days.some((day) => day.date === currentDate)) {
+      const currentHour = hourOn(currentDate as ISODate, now, tz);
+      first = Math.min(first, Math.floor(currentHour));
+      last = Math.max(last, Math.min(24, Math.floor(currentHour) + 1));
+    }
+  }
+  // Pad later first, then earlier when the day is already near midnight.
+  last = Math.max(last, Math.min(24, first + MIN_HOURS));
+  return [Math.max(0, Math.min(first, last - MIN_HOURS)), last];
 }
 
 const MINUTE = 60_000;
@@ -102,8 +122,10 @@ export function durationText(hours: number): string {
  * Positions one day's items, merged into runs. Overlaps cascade like a desktop calendar: a later
  * overlapping run is inset one step per earlier run still going (see `cascadeBox`).
  */
-export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number): Placed[] {
-  const spans = mergeRuns(items)
+export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number, merge = true): Placed[] {
+  // Rearrange mode passes merge = false: every block is its own card, so each can be dragged and resized.
+  const runs = merge ? mergeRuns(items) : items.map((i) => ({ key: i.id, items: [i], start: i.start, end: i.end }));
+  const spans = runs
     .map((run) => {
       const start = Math.max(first, hourOn(date, run.start, tz));
       const end = Math.min(last, Math.max(start + 0.25, hourOn(date, run.end, tz)));

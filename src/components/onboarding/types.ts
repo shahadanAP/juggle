@@ -6,4 +6,6 @@ export interface StepProps {
   draft: Draft;
   update: (fn: (draft: Draft) => Draft) => void;
   issues: Issue[];
+  /** For a step split into screens: the one to show. All of it when left out. */
+  part?: number;
 }

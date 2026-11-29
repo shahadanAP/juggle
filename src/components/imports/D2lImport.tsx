@@ -1,54 +1,33 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../lib/appState';
-import { importIcs } from '../../lib/api';
 import { COURSE_CLASSES, courseColor } from '../../lib/courseColor';
-import { parseICS } from '../../lib/engine';
-import { formatDate, formatHours, todayIso } from '../../lib/format';
+import { formatDate, formatHours } from '../../lib/format';
 import { track } from '../../lib/store';
 import type { Deliverable, UserState } from '../../types';
 import { CellInput, CellSelect, CheckRow, IconButton } from '../onboarding/cells';
 import { WeightsTotal } from '../onboarding/CourseEditor';
 import { DELIVERABLE_TYPES } from '../onboarding/model';
-import { Banner, Button, ButtonLink, Card, EmptyState, Icon, TextInput } from '../ui';
+import { Banner, Button, ButtonLink, Card, EmptyState, Icon } from '../ui';
 import { tzOf } from '../week/weekModel';
-import {
-  blankD2lRow,
-  d2lErrors,
-  eventsFromResponse,
-  mergeRows,
-  needsWeight,
-  readCalendar,
-  weightTotals,
-  type D2lRead,
-  type D2lRow,
-} from './d2lModel';
-import { readFailure, type Failure } from './failure';
-import { AddedPanel, CheckStrip, FailureBanner, FileField, FormError, ImportHeader, PendingChangeBanner } from './ImportParts';
-import { normaliseFeedUrl } from './links';
+import { blankD2lRow, d2lErrors, mergeRows, needsWeight, weightTotals, type D2lRead, type D2lRow } from './d2lModel';
+import { D2lSource } from './D2lSource';
+import { AddedPanel, CheckStrip, FormError, ImportHeader, PendingChangeBanner } from './ImportParts';
 import { taskHours } from './planChange';
 import { focusFirstInvalid, plural, rowSurface } from './rows';
 import { usePlanChange } from './usePlanChange';
-import { useRead } from './useRead';
 
 const MANUAL = 'You can open the calendar file instead, or type the items in.';
-const MAX_ICS_BYTES = 2 * 1024 * 1024;
 const GRID =
   'lg:gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,1.45fr)_minmax(0,1.25fr)_minmax(0,0.7fr)_2.75rem]';
 
-type Table = D2lRead & { source: 'feed' | 'file' | 'manual' };
+type Table = D2lRead & { source: 'feed' | 'file' | 'extension' | 'manual' };
 
 /** `/import/d2l`: paste the D2L calendar feed → check the table → graded items merged into courses. */
 export function D2lImport({ state }: { state: UserState }) {
-  const { mode } = useApp();
+  const { mode, user } = useApp();
   const { input } = state;
   const tz = tzOf(input);
-  const ids = useId();
-  const read = useRead();
   const plan = usePlanChange();
-  const [url, setUrl] = useState('');
-  const [inputError, setInputError] = useState<string | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
   const [table, setTable] = useState<Table | null>(null);
   const [added, setAdded] = useState<Deliverable[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -84,71 +63,7 @@ export function D2lImport({ state }: { state: UserState }) {
   }
 
   function typeIn() {
-    read.cancel();
     openTable('manual', { rows: [blankD2lRow(input.courses[0].id)], unmatched: [], total: 0 });
-  }
-
-  /** Opens the table for what was read, or explains why not. */
-  function showEvents(source: 'feed' | 'file', body: unknown) {
-    const events = eventsFromResponse(body);
-    if (!events) {
-      setFailure({ title: "Juggle couldn't read that calendar", message: `The calendar came back in a form Juggle doesn't know. ${MANUAL}` });
-      return;
-    }
-    if (events.length === 0) {
-      setFailure({ title: 'That calendar is empty', message: `Juggle found no events in it. Check that you copied the feed for all your courses. ${MANUAL}` });
-      return;
-    }
-    try {
-      const next = readCalendar(events, input, tz, todayIso(tz));
-      void track('d2l_imported', { source, events: events.length, matched: next.rows.length });
-      openTable(source, next);
-    } catch {
-      setFailure({ title: "Matching events to courses isn't available yet", message: 'You can type the items in instead.' });
-    }
-  }
-
-  async function readFeed() {
-    setFailure(null);
-    setFileError(null);
-    const link = normaliseFeedUrl(url);
-    setInputError(link ? null : 'Paste the calendar link from D2L. It starts with https:// or webcal://');
-    if (!link) {
-      document.getElementById(`${ids}-url`)?.focus();
-      return;
-    }
-    const result = await read.run((signal) => importIcs(link, { signal }));
-    if (!result) return;
-    if (result.ok) {
-      showEvents('feed', result.value);
-      return;
-    }
-    setFailure(
-      readFailure(result.error, {
-        title: "Juggle couldn't open that calendar",
-        offTitle: "Reading D2L links isn't switched on yet",
-        manual: MANUAL,
-        signedIn: mode === 'signedIn',
-      }),
-    );
-  }
-
-  async function readFile(file: File) {
-    setFailure(null);
-    setInputError(null);
-    if (file.size > MAX_ICS_BYTES) {
-      setFileError('That file is over 2 MB. Export only your course calendar and try again.');
-      return;
-    }
-    setFileError(null);
-    const result = await read.run(async () => {
-      const text = await file.text();
-      if (!text.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
-      return parseICS(text);
-    });
-    if (!result) return;
-    if (result.ok) showEvents('file', result.value);
-    else setFileError("This doesn't open as a calendar file (.ics). Try downloading it from D2L again, or type the items in.");
   }
 
   function confirm(rows: D2lRow[]) {
@@ -184,8 +99,6 @@ export function D2lImport({ state }: { state: UserState }) {
           onAgain={() => {
             plan.reset();
             setTable(null);
-            setUrl('');
-            setFailure(null);
           }}
         />
       </div>
@@ -222,54 +135,24 @@ export function D2lImport({ state }: { state: UserState }) {
       <PendingChangeBanner />
       <div ref={stageRef} tabIndex={-1} className="focus:outline-none">
         <Card>
-          <div className="space-y-4">
-            <div className="rounded-control bg-paper-sunk/70 px-4 py-3 text-sm text-ink-soft">
-              <p className="font-medium text-ink">Where to find the link</p>
-              <p className="mt-1">In D2L, open Calendar, then Settings, and turn on calendar feeds. Choose Subscribe, pick All Calendars, and copy the link.</p>
-            </div>
-            <TextInput
-              id={`${ids}-url`}
-              label="D2L calendar link"
-              hint="It's private to you. Juggle reads it once and doesn't keep it in your plan."
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              placeholder="https://"
-              value={url}
-              disabled={read.loading}
-              error={inputError ?? undefined}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => void readFeed()} loading={read.loading} loadingText="Reading calendar…" icon={<Icon name="download" size={18} />}>
-                Read calendar
-              </Button>
-              {read.loading ? (
-                <Button variant="ghost" onClick={read.cancel}>
-                  Cancel
-                </Button>
-              ) : (
-                <Button variant="secondary" onClick={typeIn}>
-                  Type items in instead
-                </Button>
-              )}
-            </div>
-            {read.loading ? (
-              <p className="text-sm text-ink-soft" role="status">
-                This usually takes a few seconds. Nothing is saved yet.
-              </p>
-            ) : null}
-            <FailureBanner failure={failure} actionLabel="Type items in" onManual={typeIn} />
-            <FileField
-              id={`${ids}-file`}
-              label="Or open a calendar file"
-              hint="A .ics file you downloaded from D2L. It's read on this device."
-              accept=".ics,text/calendar"
-              disabled={read.loading}
-              error={fileError}
-              onPick={(f) => void readFile(f)}
-            />
-          </div>
+          <D2lSource
+            courses={input.courses}
+            tz={tz}
+            linkAvailable
+            signedIn={mode === 'signedIn'}
+            rememberScope={mode === 'signedIn' ? (user?.id ?? null) : null}
+            howTo={
+              <>
+                <p className="font-medium text-ink">Where to find the link</p>
+                <p className="mt-1">In D2L, open Calendar, then Settings, and turn on calendar feeds. Choose Subscribe, pick All Calendars, and copy the link.</p>
+              </>
+            }
+            manual={MANUAL}
+            typeIn={{ label: 'Type items in instead', failureLabel: 'Type items in', onClick: typeIn }}
+            fileLabel="Or open a calendar file"
+            fileHint="A .ics file you downloaded from D2L. It's read on this device."
+            onRead={openTable}
+          />
         </Card>
       </div>
     </div>

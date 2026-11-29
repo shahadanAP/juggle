@@ -1,7 +1,7 @@
 import { useApp } from '../../lib/appState';
 import type { NotificationPrefs } from '../../types';
 import { ButtonLink, Card, Toggle } from '../ui';
-import { NeedsAccount, SectionTitle } from './shared';
+import { NeedsAccount, SectionTitle, SignInLine } from './shared';
 
 const KINDS: { key: Exclude<keyof NotificationPrefs, 'email'>; label: string; text: string }[] = [
   { key: 'crunch', label: 'Overloaded weeks', text: 'When a week ahead newly turns overloaded.' },
@@ -29,16 +29,14 @@ export function EmailCard() {
         </SectionTitle>
       }
       description="At most one email a day. Every email has an unsubscribe link.">
-      {!prefs ? (
+      {!prefs && mode !== 'signedIn' ? (
+        <SignInLine text="Needs an account and a plan." />
+      ) : !prefs ? (
         <NeedsAccount
-          text={
-            mode === 'signedIn'
-              ? 'Email choices appear here once you have a plan.'
-              : 'Emails need an account and a plan. Sign in, then choose what you want to hear about.'
-          }
+          text="Email choices appear here once you have a plan."
           action={
-            <ButtonLink to={mode === 'signedIn' ? '/start' : '/'} size="sm">
-              {mode === 'signedIn' ? 'Build my plan' : 'Sign in to use this'}
+            <ButtonLink to="/start" size="sm">
+              Build my plan
             </ButtonLink>
           }
         />

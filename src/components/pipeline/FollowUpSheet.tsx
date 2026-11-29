@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { formatDate } from '../../lib/format';
 import type { ApplicationTask } from '../../types';
-import { DraftEditor, DraftWriting } from '../message/DraftEditor';
-import { useDraft } from '../message/draft';
+import { DraftEditor, DraftWriting } from './DraftEditor';
+import { useDraft } from './draft';
 import { Button, Icon } from '../ui';
 import { Sheet } from '../week/Sheet';
 import { appName, followUpTemplate } from './pipelineModel';

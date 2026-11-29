@@ -22,9 +22,18 @@ describe('App (no Supabase)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Try the demo' })[0]);
 
     expect(await screen.findByText('Demo data.')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today, / })).toBeInTheDocument();
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
-    expect(within(navs[0]).getByRole('link', { name: /Week/ })).toBeInTheDocument();
+    expect(within(navs[0]).getByRole('link', { name: 'Calendar' })).toBeInTheDocument();
+    expect(within(navs[1]).getByRole('link', { name: 'Today' })).toBeInTheDocument();
+    // The sidebar keeps the student's design: all destinations grouped by purpose.
+    expect(within(navs[0]).getByRole('link', { name: 'Weekly review' })).toBeInTheDocument();
+    expect(within(navs[0]).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    // The radar has its own screen.
+    fireEvent.click(within(navs[0]).getByRole('link', { name: /Radar/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
+
+    fireEvent.click(within(navs[0]).getByRole('link', { name: 'Home' }));
 
     // The sidebar (desktop) and the demo note (phones) both offer it.
     fireEvent.click(screen.getAllByRole('button', { name: 'Exit demo' })[0]);

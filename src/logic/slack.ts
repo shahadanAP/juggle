@@ -4,8 +4,6 @@ import { GRID_MIN } from './chunks.js';
 import { lowerBound } from './grid.js';
 import type { SchedulerTask } from './tasks.js';
 
-const CELL_MS = GRID_MIN * 60_000;
-
 export interface Chunk {
   task: SchedulerTask;
   index: number; // position within the task
@@ -14,14 +12,14 @@ export interface Chunk {
 }
 
 /** Blocks for one task. `free` holds the free cells in time order; `dueMs` is when the work must end. */
-export function chunksFor(free: Interval[], task: SchedulerTask, sizes: number[], dueMs: number): Chunk[] {
+export function chunksFor(free: Interval[], task: SchedulerTask, sizes: number[], dueMs: number, cellMin = GRID_MIN): Chunk[] {
   const usable = lowerBound(free, dueMs + 1, (c) => c.endMs); // free cells that end by the deadline
   let cellsAfter = 0;
   const chunks: Chunk[] = [];
   for (let index = sizes.length - 1; index >= 0; index--) {
-    cellsAfter += sizes[index] / GRID_MIN;
+    cellsAfter += sizes[index] / cellMin;
     const at = usable - cellsAfter;
-    const latestStartMs = at >= 0 ? free[at].startMs : (free[0]?.startMs ?? dueMs) + at * CELL_MS;
+    const latestStartMs = at >= 0 ? free[at].startMs : (free[0]?.startMs ?? dueMs) + at * cellMin * 60_000;
     chunks.push({ task, index, minutes: sizes[index], latestStartMs });
   }
   return chunks.reverse();

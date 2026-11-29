@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ScheduleResult, WeeklyReview } from '../../types';
-import { buildSchedule, updatePace } from '../index';
-import { paceKeyOf } from '../pace';
-import { course, deliverable, student } from './fixtures';
+import type { ScheduleResult, WeeklyReview } from '../../types/index.js';
+import { buildSchedule, updatePace } from '../index.js';
+import { paceKeyOf } from '../pace.js';
+import { course, deliverable, student } from './fixtures.js';
 
 const WEEK = '2026-09-14';
 const FROM = '2026-09-14T06:00:00Z';

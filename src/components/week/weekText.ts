@@ -1,11 +1,11 @@
 /**
  * Plain-text helpers for the week screen: labels, the rebalance diff lines, change summaries and
- * the manager message template. Pure, so they're easy to test and reuse.
+ * the unplaced-hours wording. Pure, so they're easy to test and reuse.
  */
 import { isNotImplemented } from '../../lib/engine';
-import { formatDate, formatDateTime, formatDayTime, formatHours, formatTimeRange, hoursBetween } from '../../lib/format';
-import type { ChangeEvent, ISODate, PlanBlock, PlannerInput, RebalanceResult, UnplacedOption } from '../../types';
-import { shiftsForWeek, tzOf, type ProjectedShift, type WeekItem } from './weekModel';
+import { formatDate, formatDateTime, formatDayTime, formatTimeRange } from '../../lib/format';
+import type { ChangeEvent, PlanBlock, PlannerInput, RebalanceResult } from '../../types';
+import { tzOf, type WeekItem } from './weekModel';
 
 const BLOCK_KIND: Record<PlanBlock['kind'], string> = { study: 'Study', application: 'Application', buffer: 'Recruiting' };
 
@@ -85,8 +85,16 @@ export function describeChange(change: ChangeEvent, input: PlannerInput): string
       return `You confirmed your roster for the week of ${formatDate(change.weekStart, tz, { weekday: false })} (${change.shifts.length} ${
         change.shifts.length === 1 ? 'shift' : 'shifts'
       }).`;
-    case 'checkin':
-      return 'You checked in on today’s plan.';
+    case 'checkin': {
+      const answers = Object.values(change.checkin.classes ?? {});
+      const missed = answers.filter((a) => a === 'missed').length;
+      const cancelled = answers.filter((a) => a === 'cancelled').length;
+      const extra = [
+        missed > 0 ? `missed ${missed === 1 ? 'a class' : `${missed} classes`}, so Juggle planned catch-up time` : '',
+        cancelled > 0 ? `had ${cancelled === 1 ? 'a class' : `${cancelled} classes`} cancelled` : '',
+      ].filter(Boolean);
+      return extra.length > 0 ? `You checked in on today’s plan and ${extra.join(' and ')}.` : 'You checked in on today’s plan.';
+    }
     case 'edit_deliverable':
       return `You updated ${change.deliverable.title}.`;
   }
@@ -96,32 +104,6 @@ export function describeChange(change: ChangeEvent, input: PlannerInput): string
 export function rebalanceErrorMessage(err: unknown): string {
   if (isNotImplemented(err)) return "Replanning isn't available in this version yet. Your entries are still here.";
   return "Juggle couldn't replan with this change. Your entries are still here, so you can adjust them and try again.";
-}
-
-// ---------- manager message ----------
-
-/** The shift a manager message is about: the longest one this week for the job named in the option. */
-export function shiftForMessage(input: PlannerInput, weekStart: ISODate, option: UnplacedOption): ProjectedShift | null {
-  const shifts = shiftsForWeek(input, weekStart);
-  const named = shifts.filter((s) => option.text.includes(s.jobLabel));
-  const pool = named.length > 0 ? named : shifts;
-  const longest = [...pool].sort((a, b) => hoursBetween(b.start, b.end) - hoursBetween(a.start, a.end) || a.start.localeCompare(b.start))[0];
-  return longest ?? null;
-}
-
-/** A simple, editable manager message (dates + hours). AI drafts come in a later phase. */
-export function managerDraft(input: PlannerInput, weekStart: ISODate, option: UnplacedOption): string {
-  const tz = tzOf(input);
-  const shift = shiftForMessage(input, weekStart, option);
-  const when = shift ? `${formatDate(shift.start, tz)} (${formatTimeRange(shift.start, shift.end, tz)})` : '[day and time]';
-  const hours = formatHours(shift ? hoursBetween(shift.start, shift.end) : option.hoursFreed);
-  return [
-    'Hi,',
-    '',
-    `Would it be possible to swap or drop my shift on ${when}? I have several school deadlines that week and need about ${hours} back to keep up.`,
-    '',
-    "I'm happy to pick up a different shift later in the month if that helps. Thank you for considering it.",
-  ].join('\n');
 }
 
 /** "Oct 29, 7:00 PM" → "Oct 29, 7 pm": the app's time style in reasons written by the planner. */

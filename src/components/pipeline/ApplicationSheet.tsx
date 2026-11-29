@@ -104,6 +104,16 @@ export function ApplicationSheet({
         />
         {researching ? (
           <TextInput
+            label="Apply by (optional)"
+            type="date"
+            hint="Many postings fill early. Juggle plans the work before this day and reminds you on it."
+            value={form.applyBy}
+            error={errors.applyBy}
+            onChange={(e) => set({ applyBy: e.target.value })}
+          />
+        ) : null}
+        {researching ? (
+          <TextInput
             label="Hours to prepare"
             type="number"
             inputMode="decimal"

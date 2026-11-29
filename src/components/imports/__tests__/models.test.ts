@@ -7,16 +7,31 @@ vi.mock('../../../lib/engine', async () => {
   return {
     buildPlanSchedule: engine.buildPlanSchedule,
     deliverablesFromCalendar: later.deliverablesFromCalendar,
+    parseICS: later.parseICS,
     isNotImplemented: (err: unknown) => err instanceof Error && err.message.startsWith('not implemented'),
   };
 });
 
 import { testInput } from '../../week/__tests__/weekFixture';
 import { arrowStep, clampRect, defaultRect, edgePercent, encodeUnder, isWholePhoto, moveRect, resizeRect, withEdgePercent } from '../crop';
-import { blankD2lRow, d2lErrors, eventsFromResponse, findExisting, mergeRows, needsWeight, normTitle, readCalendar, stripCode, weightTotals } from '../d2lModel';
+import {
+  blankD2lRow,
+  d2lErrors,
+  eventsFromIcsText,
+  eventsFromResponse,
+  findExisting,
+  mergeIntoCourses,
+  mergeRows,
+  needsWeight,
+  normTitle,
+  readCalendar,
+  removeAdded,
+  stripCode,
+  weightTotals,
+} from '../d2lModel';
 import { normaliseFeedUrl, normaliseWebUrl, safeHttpUrl } from '../links';
 import { diffSchedules, planChange, replan, taskHours } from '../planChange';
-import { applicationFromDraft, blankPosting, draftFromPosting, postingErrors } from '../postingModel';
+import { applicationFromDraft, blankPosting, defaultApplyBy, draftFromPosting, postingErrors, sameApplication, splitMaterials } from '../postingModel';
 import { blankRosterRow, confirmedShifts, isOvernight, manualRows, otherShifts, rosterErrors, rowsFromRoster, weekFromQuery, type RosterRow } from '../rosterModel';
 
 const TZ = 'America/Denver'; // still changes clocks; Alberta stays on UTC-6 from Nov 2026
@@ -160,6 +175,55 @@ describe('posting form', () => {
   it('checks every field', () => {
     expect(Object.keys(postingErrors({ ...blankPosting('javascript:alert(1)'), hours: '' })).sort()).toEqual(['company', 'deadlineDate', 'hours', 'role', 'url']);
   });
+
+  it('suggests applying in 2 days, or by the deadline when that comes first', () => {
+    expect(defaultApplyBy('2026-10-20')).toBe('2026-10-22');
+    expect(defaultApplyBy('2026-10-20', '2026-11-30')).toBe('2026-10-22');
+    expect(defaultApplyBy('2026-10-20', '2026-10-21')).toBe('2026-10-21');
+    expect(defaultApplyBy('2026-10-20', '2026-10-01')).toBe('2026-10-20');
+    expect(blankPosting('', '2026-10-20').applyBy).toBe('2026-10-22');
+  });
+
+  it('keeps the summary, what to send and the apply-by day', () => {
+    const d = draftFromPosting(
+      { company: 'ATB', role: 'Analyst', deadline: '2026-11-21T06:59:00Z', hours: 2.5, warnings: [], summary: ' Summer analyst role. ', materials: ['Resume', 'Cover letter', 'resume'] },
+      'paste',
+      '',
+      TZ,
+    );
+    expect(d).toMatchObject({ applyBy: '2026-10-22', summary: 'Summer analyst role.', materials: 'Resume, Cover letter' });
+    const app = applicationFromDraft({ ...d, materials: 'Resume; cover letter,\ntranscript' }, TZ);
+    expect(app).toMatchObject({ applyBy: '2026-10-22', summary: 'Summer analyst role.', materials: ['Resume', 'cover letter', 'transcript'] });
+    // Cleared: plan any time before the deadline.
+    expect(applicationFromDraft({ ...d, applyBy: '', summary: ' ', materials: '' }, TZ)).not.toHaveProperty('applyBy');
+    expect(splitMaterials(' , ;')).toEqual([]);
+  });
+
+  it('an apply-by day must be from today up to the deadline', () => {
+    const d = { ...draftFromPosting({ company: 'ATB', role: 'Analyst', deadline: '2026-11-21T06:59:00Z', hours: 2.5, warnings: [] }, 'paste', '', TZ) };
+    expect(postingErrors({ ...d, applyBy: '2026-10-19' }, '2026-10-20').applyBy).toBe('Pick today or a later day.');
+    expect(postingErrors({ ...d, applyBy: '2026-11-22' }, '2026-10-20').applyBy).toBe('Pick a day on or before the deadline.');
+    expect(postingErrors({ ...d, applyBy: '2026-11-20' }, '2026-10-20')).toEqual({});
+    expect(postingErrors({ ...d, applyBy: '' }, '2026-10-20')).toEqual({});
+  });
+});
+
+describe('a posting that may already be in the plan', () => {
+  const tz = 'America/Edmonton';
+  const app = { id: 'a1', company: 'ATB Financial', role: 'Business Analyst Intern', deadline: '2027-02-13T05:59:00Z', hours: 2.5, stage: 'researching' as const, submittedAt: null, source: 'manual' as const };
+  const input = { ...testInput(), applications: [app] } as PlannerInput;
+
+  it('matches the same company when one role contains the other or the deadline day is the same', () => {
+    expect(sameApplication(input, 'atb financial', 'Business Analyst Intern')).toBe(app);
+    expect(sameApplication(input, 'ATB Financial', 'Summer 2027 Business Analyst Intern')).toBe(app);
+    expect(sameApplication(input, 'ATB Financial', 'Data Intern', '2027-02-12', tz)).toBe(app);
+  });
+
+  it('leaves other jobs alone', () => {
+    expect(sameApplication(input, 'ATB Financial', 'Data Intern', '2027-03-01', tz)).toBeNull();
+    expect(sameApplication(input, 'TD Bank', 'Business Analyst Intern', '2027-02-12', tz)).toBeNull();
+    expect(sameApplication(input, '', 'Business Analyst Intern')).toBeNull();
+  });
 });
 
 describe('D2L rows', () => {
@@ -221,6 +285,29 @@ describe('D2L rows', () => {
     expect(findExisting(d, input.courses[0], TZ)).toBeNull();
   });
 
+  it('works on draft courses too (setup), with its own wording for items already there', () => {
+    const read = readCalendar(events, { courses: input.courses }, TZ, '2026-09-10', { existingLabel: 'Already in this course as' });
+    expect(read.rows.find((r) => r.title === 'Midterm - Due')?.note).toBe('Already in this course as "Midterm".');
+    // Nothing has passed yet in early September.
+    expect(read.rows.find((r) => r.title === 'Quiz 1')).toMatchObject({ include: true, note: null });
+
+    const merged = mergeIntoCourses(input.courses, [...read.rows, { ...blankD2lRow('gone'), title: 'Other course', dueDate: '2026-11-02', include: true }], TZ);
+    expect(merged.added.map((d) => [d.title, d.weightPct])).toEqual([
+      ['Quiz 1', 0],
+      ['Quiz 2', 0],
+    ]);
+    expect(merged.courses[0].deliverables).toHaveLength(3);
+    expect(merged.courses[0].deliverables[0]).toBe(input.courses[0].deliverables[0]);
+    // Undo takes exactly those back out.
+    expect(removeAdded(merged.courses, merged.added)[0].deliverables).toEqual(input.courses[0].deliverables);
+  });
+
+  it('reads a downloaded calendar file and rejects anything else', () => {
+    const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:9\r\nSUMMARY:FNCE 341 Midterm\r\nDTSTART:20261110T010000Z\r\nDTEND:20261110T030000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
+    expect(eventsFromIcsText(ics)).toMatchObject([{ uid: '9', title: 'FNCE 341 Midterm' }]);
+    expect(() => eventsFromIcsText('%PDF-1.4')).toThrow();
+  });
+
   it('reads a list or a wrapped list of events', () => {
     expect(eventsFromResponse({ events })).toHaveLength(5);
     expect(eventsFromResponse([{ title: 'A', start: '2026-10-01T00:00:00Z' }, null])).toMatchObject([{ end: '2026-10-01T00:00:00Z' }]);
@@ -271,6 +358,31 @@ describe('replanning after an addition', () => {
     expect(diff.added.map((b) => b.id)).toEqual(['app:new#1']);
     expect(diff.removed).toEqual([]);
     expect(taskHours(next, ['app:new'])).toMatchObject({ unplaced: 0, first: '2026-10-27T16:00:00Z' });
+  });
+
+  it('frees the future time of a graded item marked done, and keeps its past', () => {
+    const base = testInput();
+    const id = 'quiz-9';
+    const quiz = { id, courseId: base.courses[0].id, title: 'Quiz 9', type: 'quiz' as const, due: '2026-10-27T06:59:00Z', weightPct: 5, status: 'scheduled' as const };
+    const input = { ...base, courses: base.courses.map((c, i) => (i === 0 ? { ...c, deliverables: [...c.deliverables, quiz] } : c)) };
+    const done = { ...input, courses: input.courses.map((c, i) => (i === 0 ? { ...c, deliverables: c.deliverables.map((d) => (d.id === id ? { ...d, status: 'done' as const } : d)) } : c)) };
+    const withPrep: ScheduleResult = {
+      blocks: [
+        block(`prep:${id}#1`, '2026-10-19T16:00:00Z'), // past: kept
+        block(`prep:${id}#2`, '2026-10-22T16:00:00Z', { pinned: true }), // future, pinned: goes
+        block(`prep:${id}#3`, '2026-10-24T16:00:00Z'), // future: goes
+        block(`carry:prep:${id}#1`, '2026-10-25T16:00:00Z'), // carried over: goes
+        block('carry:x#1', '2026-10-25T18:00:00Z'), // other carried work: kept
+      ],
+      unplaced: [{ taskId: `carry:prep:${id}`, title: 'p', hours: 1, reason: 'full' }],
+      options: [],
+    };
+    engine.buildPlanSchedule.mockImplementation(() => ({ blocks: [], unplaced: [], options: [] }));
+    const next = replan(done, withPrep, now);
+    expect(next.blocks.map((b) => b.id)).toEqual([`prep:${id}#1`, 'carry:x#1']);
+    expect(next.unplaced).toEqual([]);
+    // Without "done", its carried-over work is kept where it was, as before.
+    expect(replan(input, withPrep, now).blocks.map((b) => b.id)).toContain(`carry:prep:${id}#1`);
   });
 
   it('builds a first schedule when there is none', () => {

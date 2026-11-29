@@ -116,6 +116,9 @@ const application = z.strictObject({
   notes: z.string().optional(),
   submittedAt: isoDateTime.nullable().optional(),
   source: z.enum(['manual', 'paste', 'url', 'playbook', 'pack']).optional(),
+  applyBy: isoDate.optional(),
+  summary: z.string().optional(),
+  materials: z.array(z.string().min(1)).optional(),
 });
 
 const oneOffEvent = z.strictObject({
@@ -140,6 +143,7 @@ const plannerInputSchema = z.strictObject({
   checkins: z.array(z.strictObject({
     date: isoDate,
     results: z.record(z.string(), z.enum(['done', 'partly', 'not_done'])),
+    classes: z.record(z.string(), z.enum(['went', 'missed', 'cancelled'])).optional(),
   })),
   weeklyReviews: z.array(z.strictObject({
     weekStart: isoDate,
@@ -148,6 +152,28 @@ const plannerInputSchema = z.strictObject({
   })),
   pace: z.partialRecord(paceKey, z.number().min(0.6).max(1.8)),
   grades: z.array(z.strictObject({ deliverableId: z.string().min(1), scorePct: z.number().min(0).max(100) })),
+  lessons: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1),
+        courseId: z.string().min(1),
+        title: z.string().min(1),
+        module: z.string(),
+        week: isoDate,
+        kind: z.enum(['slides', 'reading', 'scanned']),
+        pages: z.number().int().min(0),
+        words: z.number().int().min(0),
+        level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+        hours: z.number().min(0),
+        reasons: z.array(z.string()),
+        topics: z.array(z.string()),
+        approach: z.string().nullable(),
+        sessions: z.array(z.strictObject({ label: z.string().min(1), minutes: z.number().min(0) })),
+        status: z.enum(['planned', 'done']),
+      }),
+    )
+    .optional(),
+  noClassDays: z.array(z.strictObject({ date: isoDate, label: z.string().min(1) })).optional(),
 });
 
 // Compile-time proof that the schema and the shared type are the same shape, in both directions.

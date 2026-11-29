@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { applicationStageFor, pendingFollowUps, type ApplicationAnswer } from '../../logic';
 import { useApp } from '../../lib/appState';
 import { formatDate } from '../../lib/format';
 import { readLocal, writeLocal } from '../../lib/localData';
 import type { ISODate, UserState } from '../../types';
-import { HomeDay } from './HomeDay';
-import { WeeksStrip } from '../radar/WeeksStrip';
-import { weeksAhead } from '../radar/weeksAhead';
-import { DueSoon } from './DueSoon';
-import { InsightsCard } from '../insights/InsightsCard';
-import { Banner, ButtonLink, Card, Icon } from '../ui';
+import { Banner, Button, ButtonLink, Card, EmptyState, Icon } from '../ui';
 import { CheckInForm } from './CheckInForm';
+import { CheckInPrompt } from './CheckInPrompt';
 import { CheckInResult } from './CheckInResult';
+import { DueSummary } from './DueSummary';
+import { WeeklyTutorialRow } from '../tutorials/WeeklyTutorialRow';
+import { ConnectD2lRow } from './ConnectD2lRow';
+import { D2lTrackRow } from './D2lTrackRow';
+import { FollowUpRow } from './FollowUpCard';
 import { NextUp } from './NextUp';
+import { recruitingDone } from '../../logic';
 import { TodayBoundary } from './TodayBoundary';
 import {
   answerCounts,
+  dueOn,
   itemsOn,
   missedCheckins,
 } from './todayModel';
@@ -26,7 +31,13 @@ import { useNow } from './useNow';
 /** Reminders dismissed in this session (also remembered per device when signed in). */
 const dismissedRuns = new Set<string>();
 
-/** Morning "Today" card + evening check-in (FR-24). Shown above the radar on Home. */
+/** Home as a summary: what's on, what's due, the next week and the weeks ahead, plus the check-in (FR-24). */
+/** "Good morning" / "Good afternoon" / "Good evening", by the student's own clock. */
+function greetingFor(now: string, tz: string): string {
+  const h = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date(now))) % 24;
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 export function TodayCard() {
   return (
     <TodayBoundary>
@@ -41,17 +52,17 @@ function TodayCardInner() {
 }
 
 function TodayView({ state }: { state: UserState }) {
-  const { mode, user } = useApp();
+  const { mode, user, startDemo, demoStatus, updateInput } = useApp();
+  const navigate = useNavigate();
   const { input, schedule } = state;
   const now = useNow();
   const flow = useCheckIn(state, now);
-  const { today, tz, answers, blocks, open, checkedIn, pending, pendingCheckin, form, showForm, canCheckIn, error, note, accepted, openForm } = flow;
+  const { today, tz, answers, blocks, open, checkedIn, pending, pendingCheckin, form, showForm, canCheckIn,
+    ready, error, note, accepted, openForm } = flow;
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
   const [, refresh] = useState(0);
 
   const items = useMemo(() => withSittings(itemsOn(input, schedule, today), input, today), [input, schedule, today]);
-  // The Radar below offers "See fixes" for overloaded weeks; then How you're doing doesn't repeat it.
-  const radarOverloaded = useMemo(() => weeksAhead(input).some((w) => w.status === 'red'), [input]);
 
   // The first day this student could have checked in on this device (a new plan is never nagged).
   const firstSeen = useMemo(() => readLocal<ISODate>(scope, 'today:firstSeen', today), [scope, today]);
@@ -71,6 +82,29 @@ function TodayView({ state }: { state: UserState }) {
     refresh((n) => n + 1);
   }
 
+  // Applications whose deadline passed while still "Researching": the one thing the plan can't know
+  // on its own. Each id, once answered or dismissed here, is never asked about again on this device.
+  const seenFollowUps = useMemo(() => new Set(readLocal<string[]>(scope, 'today:followUpsSeen', [])), [scope]);
+  const followUps = useMemo(
+    // Done applying (got the internship): stop asking about application deadlines.
+    () => (recruitingDone(input) ? [] : pendingFollowUps(input, schedule, now, seenFollowUps).filter((a) => a.kind === 'application')),
+    [input, schedule, now, seenFollowUps],
+  );
+
+  function settleFollowUp(id: string) {
+    writeLocal(scope, 'today:followUpsSeen', [...seenFollowUps, id]);
+    refresh((n) => n + 1);
+  }
+
+  function answerFollowUp(id: string, answer: ApplicationAnswer) {
+    const appId = id.replace(/^application:/, '');
+    const stage = applicationStageFor(answer);
+    if (stage) {
+      updateInput((prev) => ({ ...prev, applications: prev.applications.map((a) => (a.id === appId ? { ...a, stage, submittedAt: now } : a)) }));
+    }
+    settleFollowUp(id);
+  }
+
   if (ended && blocks.length === 0) {
     return (
       <Card tone="quiet" className="mb-8" title="The term is over">
@@ -84,56 +118,72 @@ function TodayView({ state }: { state: UserState }) {
 
 
   const next = items.find((i) => Date.parse(i.end) > Date.parse(now));
+  // A brand-new plan: one clear first step instead of near-empty cards.
+  const noCourses = input.courses.length === 0;
+  const dueToday = dueOn(input, today).length > 0;
+  async function tryDemo() {
+    if (await startDemo()) navigate('/');
+  }
 
   return (
-    <section aria-labelledby="today-title" className="mb-8 overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float">
-      {/* What's on now or next, read in one glance, on the same ruled indigo band as Settings. */}
-      <div className="on-brand planner-rule-blue relative overflow-hidden bg-brand-700 px-5 pt-5 pb-6 text-white sm:px-7 sm:pt-6 sm:pb-7">
-        <span aria-hidden="true" className="absolute -top-14 -right-14 h-28 w-28 rounded-full bg-highlight sm:-top-10 sm:-right-10 sm:h-56 sm:w-56" />
-        <div className="relative">
-          <h2 id="today-title" className="meta text-brand-100">
-            Today, {formatDate(today, tz)}
-          </h2>
+    <section aria-labelledby="today-title" className="mb-8 space-y-5">
+      {/* A greeting, then the one line that matters right now; the due-today card is the focal point. */}
+      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-[28px] bg-brand-700 px-6 py-6 text-white shadow-[0_24px_48px_-28px_var(--color-brand-700)] sm:px-8 sm:py-7">
+        <span aria-hidden="true" className="pointer-events-none absolute -top-14 -right-10 size-40 rounded-full bg-highlight sm:size-48" />
+        <div className="relative pr-24 sm:pr-36">
+        <p className="text-[13px] font-semibold tracking-wide text-brand-100 uppercase">{formatDate(today, tz)}</p>
+        <h1 id="today-title" aria-label={`Today, ${formatDate(today, tz)}`} className="mt-1 font-display text-[34px] leading-[1.1] font-extrabold tracking-tight sm:text-[44px]">
+          {greetingFor(now, tz)}
+        </h1>
+        <p className="mt-1.5 text-[17px] leading-snug text-brand-100">
+          <NextUp item={next} now={now} tz={tz} courses={input.courses} bare />
+        </p>
         </div>
-        <div className="relative">
-          <NextUp item={next} now={now} tz={tz} courses={input.courses} />
-        </div>
-        <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {canCheckIn ? (
-            <button
-              type="button"
-              onClick={() => openForm()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-highlight px-5 font-semibold text-ink shadow-card transition-[background-color,transform] duration-150 ease-out hover:bg-highlight-soft active:scale-[0.97]"
-            >
-              <Icon name="check-circle" size={18} />
-              {checkedIn ? 'Check in the rest' : 'Check in'}
-            </button>
-          ) : null}
-        </div>
-      </div>
+      </header>
 
-      <div className="p-4 sm:p-6">
+      {noCourses ? (
+        <EmptyState
+          title="Start with your courses"
+          description="Add a course outline and Juggle finds every deadline. Takes about 2 minutes."
+          action={
+            <>
+              <ButtonLink to="/start">Add a course</ButtonLink>
+              {mode !== 'demo' ? (
+                <Button variant="ghost" onClick={() => void tryDemo()} loading={demoStatus === 'loading'} loadingText="Loading demo…">
+                  Try Priya&apos;s demo semester
+                </Button>
+              ) : null}
+            </>
+          }
+        />
+      ) : (
+        <div className="calm">
+          <DueSummary input={input} schedule={schedule} blocks={blocks} today={today} now={now} tz={tz} emphasized={dueToday} />
+        </div>
+      )}
+
+      {/* Each section is its own card, so they read apart. */}
+      <div className="calm space-y-4 empty:hidden">
         {showReminder ? (
           <Banner tone="info" className="mb-3" onDismiss={dismissReminder}>
             No check-ins for a couple of days, and that&apos;s fine. A quick one when it suits you keeps the plan realistic.
           </Banner>
         ) : null}
 
-        {/* Today's study, how busy the day is, then deadlines as countdown tiles, then the rest of the day. */}
-        <WeeksStrip input={input} schedule={schedule} />
-        <HomeDay input={input} schedule={schedule} items={items} blocks={blocks} answers={answers} date={today} now={now} tz={tz} courses={input.courses} />
+        {followUps.length > 0 ? <FollowUpRow asks={followUps} onAnswer={answerFollowUp} onDismiss={settleFollowUp} /> : null}
 
-        <DueSoon input={input} schedule={schedule} today={today} now={now} tz={tz} />
-        <InsightsCard input={input} schedule={schedule} now={now} tz={tz} offerFixes={!radarOverloaded} />
+        <ConnectD2lRow />
 
+        <D2lTrackRow state={state} now={Date.parse(now)} />
 
-        {schedule === null ? (
-          <p className="mt-2 text-sm text-ink-soft">
-            Study blocks aren&apos;t planned yet.{' '}
-            <ButtonLink to="/week" variant="ghost" size="sm">
-              Plan them on This week
-            </ButtonLink>
-          </p>
+        <WeeklyTutorialRow />
+
+        {canCheckIn ? (
+          <CheckInPrompt
+            titles={ready.length > 0 ? ready.map((b) => b.title) : flow.classesOpen.map((c) => `${c.code} class`)}
+            again={checkedIn}
+            onStart={() => openForm()}
+          />
         ) : null}
 
         {pendingCheckin && pending ? (
@@ -153,6 +203,8 @@ function TodayView({ state }: { state: UserState }) {
         {showForm ? (
           <CheckInForm
             blocks={open}
+            classes={flow.classes}
+            initialClasses={flow.classAnswers}
             tz={tz}
             now={now}
             initial={form?.initial}
@@ -173,7 +225,17 @@ function TodayView({ state }: { state: UserState }) {
           </p>
         ) : null}
 
-        {/* Only the result of a check-in shows here; the prompt itself is the button in the blue band. */}
+
+        {schedule === null ? (
+          <p className="mt-2 text-sm text-ink-soft">
+            Study blocks aren&apos;t planned yet.{' '}
+            <ButtonLink to="/week" variant="ghost" size="sm">
+              Plan them in your calendar
+            </ButtonLink>
+          </p>
+        ) : null}
+
+        {/* After saving: what was checked in today. */}
         {!pendingCheckin && !showForm && checkedIn ? (
           <div className="mt-5 rounded-card bg-ok-bg/70 px-4 py-3">
             {checkedIn ? (
@@ -189,6 +251,7 @@ function TodayView({ state }: { state: UserState }) {
           </div>
         ) : null}
       </div>
+
     </section>
   );
 }

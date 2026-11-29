@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY, pastStyle } from '../week/category';
+import { CATEGORIES, CATEGORY } from '../week/category';
 import { isSitting } from '../week/exams';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
@@ -15,16 +15,6 @@ export interface RibbonPin {
   due: string;
   name: string;
 }
-
-/** Text that reads on each solid fill (yellow and grey take ink). */
-const ON_SOLID: Record<Run['category'], string> = {
-  class: 'text-white',
-  study: 'text-white',
-  work: 'text-ink',
-  apply: 'text-white',
-  event: 'text-white',
-  personal: 'text-ink',
-};
 
 const MIN_LABEL_PX = 44;
 /** Wide enough to add the course code after the title. */
@@ -199,10 +189,9 @@ export function DayRibbon({
           const ticked = blocks.length > 0 && blocks.every((b) => b.done || answers[b.id] === 'done');
           const name = `${runName(text)}${ticked ? ', done' : ''}`;
           const past = Date.parse(run.end) <= at;
-          const look = past ? pastStyle(run.category) : null;
-          const fill = look ? `${look.solid} ${look.fade}` : CATEGORY[run.category].solid;
-          const ink = past && run.category === 'class' ? 'text-brand-900' : ON_SOLID[run.category];
-          const exam = isSitting(run.items[0]);
+          // The calendar's own card: pastel wash, deep text and a left bar in the category's colour.
+          const fill = `${CATEGORY[run.category].block} border-l-[3px] ${past ? 'opacity-60' : ''}`;
+                    const exam = isSitting(run.items[0]);
           return (
             <div
               key={run.key}
@@ -216,7 +205,7 @@ export function DayRibbon({
               tabIndex={on || (selected === null && i === 0) ? 0 : -1}
               onClick={() => onSelect(i)}
               style={{ left: `calc(${pct(start)} + 1px)`, width: `max(3px, calc(${pct(end - start)} - 2px))`, top: `calc(${h * lane[i]}% + 4px)`, height: `calc(${h}% - 8px)` }}
-              className={`absolute flex items-center overflow-hidden rounded-[6px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${fill} ${ink} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
+              className={`absolute flex items-center overflow-hidden rounded-[4px] px-1.5 outline-none transition-[box-shadow,transform] duration-150 ease-out ${fill} ${on ? 'z-20 ring-2 ring-brand-700 ring-offset-2 ring-offset-paper' : 'hover:brightness-110'} focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2`}
             >
               {ticked && px >= 16 ? <Icon name="check-circle" size={13} className="mr-1 shrink-0" /> : null}
               {exam && px >= 16 ? <Icon name="flag" size={12} className="mr-1 shrink-0" /> : null}
@@ -246,6 +235,19 @@ export function DayRibbon({
           );
         })}
       </div>
+
+      {/* Which colour is which. The blocks' own names already say their kind. */}
+      {runs.length > 0 ? (
+        <ul aria-hidden="true" className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-ink-soft">
+          {CATEGORIES.filter((c) => runs.some((run) => run.category === c)).map((c) => (
+            <li key={c} className="inline-flex items-center gap-1.5">
+              <span className={`size-3 rounded-[4px] ${CATEGORY[c].solid}`} />
+              {/* The same word as the day list ("Recruiting · 2 h"). */}
+              {c === 'apply' ? 'Recruiting' : CATEGORY[c].label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

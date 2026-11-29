@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ChangeEvent } from '../../types';
-import { buildSchedule, whatIf } from '../index';
-import { busyTerm, shift } from './fixtures';
+import type { ChangeEvent } from '../../types/index.js';
+import { buildSchedule, whatIf } from '../index.js';
+import { busyTerm, shift } from './fixtures.js';
 
 const input = busyTerm();
 const NOW = '2026-09-28T06:00:00Z';

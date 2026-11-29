@@ -4,13 +4,13 @@ import { useApp } from '../../lib/appState';
 import { followUpsDue, isNotImplemented } from '../../lib/engine';
 import { formatHours, nowIso, todayIso } from '../../lib/format';
 import type { ApplicationTask, PipelineStage, PlannerInput, ScheduleResult, UserState } from '../../types';
-import { PackPicker } from '../packs/PackPicker';
 import { Banner, Button, ButtonLink, Card, EmptyState, Icon, PageHeader } from '../ui';
 import { Celebrate } from '../motion';
 import { tzOf } from '../week/weekModel';
 import { ApplicationCard } from './ApplicationCard';
 import { ApplicationSheet } from './ApplicationSheet';
 import { FollowUpSheet } from './FollowUpSheet';
+import { PastePosting } from './PastePosting';
 import { PlanChangeNotice } from './PlanGate';
 import {
   STAGES,
@@ -144,11 +144,6 @@ export function PipelineBoard({ state }: { state: UserState }) {
     commit(replaceApp(withFollowUpNote(app, today, tz)), `Marked ${appName(app)} as followed up.`);
   }
 
-  function applyPackInput(next: PlannerInput) {
-    if (paused) return;
-    const added = next.applications.length - apps.length;
-    commit(next, added === 1 ? 'Added 1 application from a pack.' : added > 1 ? `Added ${added} applications from a pack.` : 'Pack applied.');
-  }
 
   const top = undoStack[undoStack.length - 1];
   // Undo only while nothing else has changed since (another screen could have).
@@ -192,7 +187,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
             Add application
           </Button>
           <ButtonLink to="/import/posting" variant="secondary">
-            Add from a posting
+            Use a posting link
           </ButtonLink>
         </>
       }
@@ -205,13 +200,14 @@ export function PipelineBoard({ state }: { state: UserState }) {
       <div className="space-y-4">
         <PlanChangeNotice />
 
+        <PastePosting disabled={paused} />
+
         {followUps.ids.size > 0 ? (
           <p className="inline-flex items-center gap-2 text-sm text-ink-soft">
             <Icon name="bell" size={16} className="text-tight" />
-            <span className="highlight nums font-semibold text-ink">
-              {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`}
-            </span>{' '}
-            in Applied
+            <span className="nums">
+              {followUps.ids.size === 1 ? '1 follow-up due' : `${followUps.ids.size} follow-ups due`} in Applied
+            </span>
           </p>
         ) : null}
 
@@ -223,7 +219,7 @@ export function PipelineBoard({ state }: { state: UserState }) {
           <EmptyState
             icon="briefcase"
             title="No applications yet"
-            description="Add a posting you're interested in, and Juggle plans time for it before the deadline."
+            description="Paste a posting above, and Juggle plans time to apply by the day you choose."
           />
         ) : (
           <>
@@ -319,10 +315,6 @@ export function PipelineBoard({ state }: { state: UserState }) {
             </div>
           </>
         )}
-
-        <div inert={paused} className={paused ? 'opacity-60' : undefined}>
-          <PackPicker input={input} onApply={applyPackInput} />
-        </div>
 
         <Card tone="quiet">
           <p className="text-sm text-ink-soft">

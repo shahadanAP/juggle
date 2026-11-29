@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanBlock, ScheduleResult } from '../../types';
-import { buildSchedule } from '../full';
-import { crowdsGroup, STUDY_RULES, type StudyMethodId } from '../methods';
-import { instantMs, localDateOf } from '../time';
-import { course, deliverable, student, ZONE } from './fixtures';
+import type { PlanBlock, ScheduleResult } from '../../types/index.js';
+import { buildSchedule } from '../full.js';
+import { crowdsGroup, STUDY_RULES, type StudyMethodId } from '../methods.js';
+import { instantMs, localDateOf } from '../time.js';
+import { course, deliverable, student, ZONE } from './fixtures.js';
 
 const FROM = '2026-10-12T06:00:00Z'; // Mon Oct 12, 00:00
 const two = student({
@@ -24,8 +24,8 @@ const mostPerDay = (blocks: PlanBlock[]) => {
 };
 
 describe('study methods', () => {
-  it('balanced is the same as planning without a method', () => {
-    expect(plan('balanced')).toEqual(buildSchedule(two, { from: FROM }));
+  it('balanced is a realistic day with catch-up, and nothing else', () => {
+    expect(plan('balanced')).toEqual(buildSchedule(two, { from: FROM, catchUp: true, realistic: true }));
   });
 
   it('never plans fewer hours than the balanced plan, whatever the method', () => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Weekday } from '../../types';
 import { Banner, Button, Card, Icon } from '../ui';
 import { CellInput, CellSelect, CheckRow, IconButton, IssueNotes } from './cells';
@@ -43,6 +43,7 @@ export function CourseEditor({
   onSave,
   onDiscard,
   issues = [],
+  context,
 }: {
   course: CourseDraft;
   onChange: (next: CourseDraft) => void;
@@ -50,6 +51,8 @@ export function CourseEditor({
   onDiscard: () => void;
   /** validateInput issues for this course, already renamed to the table's fields (see courseIssuesForEditor). */
   issues?: Issue[];
+  /** A line above the table, e.g. which file this came from and how many more are waiting. */
+  context?: ReactNode;
 }) {
   const [attempted, setAttempted] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -59,6 +62,8 @@ export function CourseEditor({
   const at = (field: string) => splitIssues(issuesAt(all, field));
   const total = weightsTotal(course.rows);
   const checkCount = course.rows.filter(isLowConfidence).length;
+  // D2L due dates arrive without weights; the outline has them.
+  const noWeight = course.rows.filter((r) => r.weightPct.trim() !== '' && Number(r.weightPct) === 0).length;
 
   const set = (patch: Partial<CourseDraft>) => onChange({ ...course, ...patch });
   const setRow = (i: number, patch: Partial<DeliverableRow>) =>
@@ -93,6 +98,7 @@ export function CourseEditor({
         }
       >
         <div className="space-y-6">
+          {context ? <p className="-mt-1 text-sm font-medium break-words text-brand-800">{context}</p> : null}
           {course.warnings.length > 0 ? (
             <Banner tone="warning" title="Notes from the syllabus reader">
               <ul className="list-disc space-y-0.5 pl-4">
@@ -204,6 +210,14 @@ export function CourseEditor({
               <p className="mt-2 text-sm text-ink-soft">
                 {checkCount === 1 ? '1 row is' : `${checkCount} rows are`} marked <span className="font-semibold text-tight">Check</span>. Juggle
                 wasn&apos;t sure about them.
+              </p>
+            ) : null}
+            {noWeight > 0 ? (
+              <p className="mt-2 flex items-start gap-1.5 text-sm text-ink-soft">
+                <Icon name="info" size={16} className="mt-0.5 shrink-0 text-info" />
+                <span>
+                  {noWeight === 1 ? '1 item is' : `${noWeight} items are`} at 0%. Copy the weight from the course outline, or leave 0 if it isn&apos;t graded.
+                </span>
               </p>
             ) : null}
             <IssueNotes className="mt-2" issues={issuesAt(all, 'rows')} />

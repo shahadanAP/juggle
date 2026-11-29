@@ -1,7 +1,7 @@
 import { formatDate, formatTimeRange, hoursBetween } from '../../lib/format';
 import { durationText } from './gridModel';
 import type { Course } from '../../types';
-import { Button } from '../ui';
+import { Button, Icon } from '../ui';
 import { CATEGORY, categoryOf } from './category';
 import { blockCourse, classCourse } from './itemStyle';
 import { Sheet } from './Sheet';
@@ -22,9 +22,12 @@ export function ItemSheet({
   courses,
   pinDisabled,
   onTogglePin,
+  onEdit,
   onClose,
 }: {
   item: WeekItem;
+  /** Opens the editor (fixed items ask to be unlocked there). */
+  onEdit?: () => void;
   tz: string;
   courses: Course[];
   pinDisabled: boolean;
@@ -46,10 +49,18 @@ export function ItemSheet({
       title={item.title}
       onClose={onClose}
       footer={
-        block && !block.done ? (
-          <Button size="sm" disabled={pinDisabled} onClick={() => onTogglePin(block.id)}>
-            {block.pinned ? 'Unpin this block' : 'Pin this block'}
-          </Button>
+        (block && !block.done) || onEdit ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            {onEdit ? (
+              <Button size="sm" variant="secondary" onClick={onEdit} icon={<Icon name={item.kind === 'class' ? 'lock' : 'settings'} size={14} />}>Edit
+              </Button>
+            ) : null}
+            {block && !block.done ? (
+              <Button size="sm" disabled={pinDisabled} onClick={() => onTogglePin(block.id)}>
+                {block.pinned ? 'Unpin this block' : 'Pin this block'}
+              </Button>
+            ) : null}
+          </div>
         ) : undefined
       }
     >

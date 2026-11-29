@@ -1,14 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { formatPercent } from '../../lib/format';
+import { formatLoad } from '../../lib/format';
 import type { LoadStatus } from '../../types';
 
 /** The track shows 0–125% of free time; the line at 80% of the width marks 100% (all free time). */
 export const BAR_MAX = 1.25;
 const LINE_PCT = (1 / BAR_MAX) * 100;
 const OVER_MAX_PCT = 100 - LINE_PCT;
-
-/** Hatching on the part that doesn't fit, so it reads without colour too. */
-const OVERFLOW_HATCH = 'repeating-linear-gradient(135deg, rgb(255 255 255 / 0.45) 0 2px, transparent 2px 6px)';
 
 /** Pen ink by status, so a tight week reads warmer than a roomy one. The badge still says it in words. */
 const INK: Record<LoadStatus, string> = {
@@ -22,7 +19,7 @@ const SLIDE: CSSProperties = { transformOrigin: 'left center', transition: 'tran
 
 /**
  * Load bar, drawn like a pen stroke on planner paper: the work that fits is pen blue up to the
- * free-time line, and only the part past the line (more than fits) turns red, hatched.
+ * free-time line, and only the part past the line (more than fits) turns yellow with caution stripes.
  * Visually capped at 125%; a chevron at the end shows it goes further. The text equivalent is the
  * accessible name, and the % and hours are always printed next to it too.
  *
@@ -69,8 +66,8 @@ export function LoadBar({
   const beyond = safe > BAR_MAX;
   const label =
     safe > 1
-      ? `${formatPercent(safe)} of free time: ${formatPercent(safe - 1)} more than fits`
-      : `${formatPercent(safe)} of free time`;
+      ? `${formatLoad(safe)} of free time: ${Math.max(1, Math.round((safe - 1) * 100))}% more than fits`
+      : `${formatLoad(safe)} of free time`;
 
   return (
     <div role="img" aria-label={label} data-status={status} className={`relative h-3 ${className}`}>
@@ -83,13 +80,12 @@ export function LoadBar({
           {safe > 1 || shown > 1 ? (
             <div
               data-testid={safe > 1 ? 'load-overflow' : undefined}
-              className={`absolute inset-y-0 border-l-2 border-paper-raised ${muted ? 'bg-over/50' : 'bg-over'}`}
+              className={`absolute inset-y-0 border-l-2 border-paper-raised bg-caution ${muted ? 'opacity-50' : ''}`}
               style={{
                 ...SLIDE,
                 left: `${LINE_PCT}%`,
                 width: `${OVER_MAX_PCT}%`,
                 transform: `scaleX(${over})`,
-                backgroundImage: OVERFLOW_HATCH,
               }}
             />
           ) : null}
@@ -107,7 +103,7 @@ export function LoadBar({
         </span>
       ) : null}
       {beyond ? (
-        <svg aria-hidden="true" viewBox="0 0 8 12" className="absolute top-1/2 -right-2.5 h-3 w-2 -translate-y-1/2 text-over">
+        <svg aria-hidden="true" viewBox="0 0 8 12" className="absolute top-1/2 -right-2.5 h-3 w-2 -translate-y-1/2 text-ink">
           <path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       ) : null}

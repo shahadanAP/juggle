@@ -165,6 +165,15 @@ describe('POST /api/ai/explain: JSON', () => {
     expect(lastParams(generateContent).config.abortSignal.aborted).toBe(true);
   });
 
+  it('uses the template when the AI claims blocks moved but none did', async () => {
+    const still: ExplainRequest = { ...request, diff: { ...request.diff, moved: [], added: [], removed: [], protectedTouched: false } };
+    generateContent.mockResolvedValue({ text: 'You added an interview, so Juggle adjusted your study blocks to make room. Your protected time was untouched.' });
+    const r = await call(still);
+    expect(r.statusCode).toBe(200);
+    expect(r.body).toEqual(explainTemplate(still));
+    expect(lastParams(generateContent).contents).toContain('No study blocks were moved, added or removed.');
+  });
+
   it('never lets the AI claim protected time was untouched when it was touched', async () => {
     const touched = { ...request, diff: { ...request.diff, protectedTouched: true } };
     generateContent.mockResolvedValue({ text: GOOD });

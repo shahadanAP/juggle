@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PlannerInput, WeekLoad } from '../../types';
-import { computeWeeklyLoad, suggestFixes } from '../index';
-import { course, deliverable, student } from './fixtures';
+import type { PlannerInput, WeekLoad } from '../../types/index.js';
+import { computeWeeklyLoad, suggestFixes } from '../index.js';
+import { course, deliverable, student } from './fixtures.js';
 
 /** Load after applying every suggestion, by week. */
 function loadsAfter(weeks: WeekLoad[], input: PlannerInput) {

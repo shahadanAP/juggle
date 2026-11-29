@@ -3,6 +3,7 @@ import type { ReactNode, SVGProps } from 'react';
 /** Names of the inline icons available to every screen. */
 export type IconName =
   | 'check'
+  | 'clock'
   | 'check-circle'
   | 'tight'
   | 'alert'
@@ -27,6 +28,8 @@ export type IconName =
   | 'link'
   | 'briefcase'
   | 'chart'
+  | 'radar'
+  | 'trend'
   | 'message'
   | 'users'
   | 'compare'
@@ -42,7 +45,8 @@ export type IconName =
   | 'logout'
   | 'flag'
   | 'arrow-up-right'
-  | 'corner-down-left';
+  | 'corner-down-left'
+  | 'book';
 
 const PATHS: Record<IconName, ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -107,6 +111,7 @@ const PATHS: Record<IconName, ReactNode> = {
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
   sparkle: <path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   bolt: <path d="M13 3L5.5 13.5H12L11 21l7.5-10.5H12z" />,
   camera: <><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   upload: <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />,
@@ -114,6 +119,8 @@ const PATHS: Record<IconName, ReactNode> = {
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
   briefcase: <><rect x="3.5" y="7.5" width="17" height="12" rx="2" /><path d="M9 7.5V5h6v2.5M3.5 12.5h17" /></>,
   chart: <path d="M4 20h16M7 16.5V11M12 16.5V5.5M17 16.5V9" />,
+  trend: <path d="M4 17l5.5-5.5 3.5 3.5L20 8M14.5 8H20v5.5" />,
+  radar: <><path d="M19.4 7.5A8.6 8.6 0 1 1 12 3.4M16.1 9.6a4.8 4.8 0 1 1-4.1-2.4" /><path d="M12 12l6-6" /><circle cx="12" cy="12" r="1" /></>,
   message: <path d="M4 5h16v11.5H11L6.5 20v-3.5H4z" />,
   users: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 19.5c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 5.3a3.5 3.5 0 0 1 0 6.4M18 14.4c2 .8 3.2 2.6 3.5 5.1" /></>,
   compare: <path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" />,
@@ -121,6 +128,13 @@ const PATHS: Record<IconName, ReactNode> = {
   bell: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4" />,
   heart: <path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z" />,
   mic: <><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
+  // An open book, for lessons and readings.
+  book: (
+    <>
+      <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" />
+      <path d="M12 6.5v13" />
+    </>
+  ),
   star: <path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.4-4.4" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,

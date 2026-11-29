@@ -4,8 +4,10 @@
  * Days are local dates in the student's zone; all date arithmetic is on calendar days (DST-safe).
  */
 import { DateTime } from 'luxon';
-import { formatDate, formatHours, hoursBetween, toLocalDate, weekStartOf } from '../../lib/format';
-import type { CheckIn, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
+import { applicationName, isPlaceholderCompany } from '../../lib/applications';
+import { formatDate, formatHours, hoursBetween, localToUtcIso, toLocalDate, weekStartOf } from '../../lib/format';
+import { classesOn } from '../../logic';
+import type { CheckIn, ClassAnswer, ISODate, ISODateTime, PlanBlock, PlannerInput, RebalanceResult, ScheduleResult } from '../../types';
 import { itemsByDay, itemsForWeek, tzOf, type WeekItem } from '../week/weekModel';
 
 /** The evening check-in prompt starts at 5 pm local time. */
@@ -42,7 +44,10 @@ export interface DueItem {
   due: ISODateTime;
 }
 
-/** Graded items and unsent applications due on one local day. */
+/**
+ * Graded items and unsent applications due on one local day, plus the day a student chose to apply
+ * by (key `b:<id>`, due at the end of that day) when it comes before the deadline.
+ */
 export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
   const tz = tzOf(input);
   const out: DueItem[] = [];
@@ -55,7 +60,12 @@ export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
   }
   for (const a of input.applications) {
     if (a.stage === 'researching' && !a.submittedAt && toLocalDate(a.deadline, tz) === date) {
-      out.push({ key: `a:${a.id}`, title: `${a.company} application`, due: a.deadline });
+      const title = isPlaceholderCompany(a.company) ? applicationName(a) : `${a.company.trim()} application`;
+      out.push({ key: `a:${a.id}`, title, due: a.deadline });
+    }
+    if (a.stage === 'researching' && !a.submittedAt && a.applyBy === date && a.applyBy < toLocalDate(a.deadline, tz)) {
+      const title = isPlaceholderCompany(a.company) ? `Apply: ${applicationName(a)}` : `Apply to ${a.company.trim()}`;
+      out.push({ key: `b:${a.id}`, title, due: localToUtcIso(a.applyBy, '23:59', tz) });
     }
   }
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
@@ -204,4 +214,33 @@ export function answerCounts(results: Record<string, CheckInAnswer>): string {
     .filter(([c]) => c > 0)
     .map(([c, w]) => `${c} ${w}`)
     .join(' · ');
+}
+
+/** A class that happened today, to ask about in the check-in. */
+export interface ClassToAsk {
+  key: string;                 // '<courseId>@<HH:MM>', as saved in CheckIn.classes
+  courseId: string;
+  code: string;
+  name: string;
+  start: ISODateTime;
+  end: ISODateTime;
+}
+
+/** Today's classes (cancelled ones too, so the answer can be changed), in time order. */
+export function classesToAsk(input: PlannerInput, date: ISODate, tz: string): ClassToAsk[] {
+  return classesOn(input, date, { withCancelled: true }).map((o) => ({
+    key: o.key,
+    courseId: o.course.id,
+    code: o.course.code,
+    name: o.course.name,
+    start: localToUtcIso(date, o.slot.start, tz),
+    end: localToUtcIso(o.slot.end < o.slot.start ? nextDay(date) : date, o.slot.end, tz),
+  }));
+}
+
+const nextDay = (date: ISODate) => DateTime.fromISO(date).plus({ days: 1 }).toISODate() ?? date;
+
+/** What the student said about each class on a day. */
+export function classAnswersOn(input: PlannerInput, date: ISODate): Record<string, ClassAnswer> {
+  return Object.assign({}, ...input.checkins.filter((c) => c.date === date).map((c) => c.classes ?? {})) as Record<string, ClassAnswer>;
 }

@@ -5,7 +5,7 @@ import { ButtonLink, Icon } from '../ui';
 import { Sheet } from '../week/Sheet';
 import { CheckInForm } from './CheckInForm';
 import { CheckInResult } from './CheckInResult';
-import { ComingUp } from './ComingUp';
+import { DayList } from './DayList';
 import { DayDone } from './DayDone';
 import { DayRibbon } from './DayRibbon';
 import { dayRange, focusIndex, mergeRuns, readyToCheckIn, studyProgress, unanswered, withSittings } from './dayPlan';
@@ -14,22 +14,21 @@ import { duePrep } from './duePrep';
 import { DuePicker } from './DuePicker';
 import { DueSheet } from './DueSheet';
 import { DueTiles } from './DueTiles';
-import { NextLater } from './NextLater';
 import { NowCard } from './NowCard';
 import { TodayBanner } from './TodayBanner';
-import { dueOn, dueWithin, itemsOn } from './todayModel';
+import { dueOn, itemsOn } from './todayModel';
 import { useCheckIn } from './useCheckIn';
 import { useNow } from './useNow';
 
 function headline(due: number, left: number, planned: number, allDone: boolean): string {
   if (due === 0 && planned === 0) return 'A free day';
-  const parts = [due > 0 ? `${due} due` : 'Nothing due', planned === 0 ? null : left > 0 ? `${left} left` : allDone ? 'all done' : 'nothing left'];
-  return parts.filter(Boolean).join(' · ');
+  const sessions = left > 0 ? `${left} ${left === 1 ? 'session' : 'sessions'} left today` : allDone ? 'all done' : 'nothing left today';
+  return [due > 0 ? `${due} due today` : 'Nothing due today', planned === 0 ? null : sessions].filter(Boolean).join(' · ');
 }
 
 /**
  * The Today screen: the whole day as one ribbon (tap or drag to look at any part of it), the one
- * thing in focus, what's next, and today's deadlines as tiles. Two columns on a desktop.
+ * thing in focus, and today's deadlines as tiles (later ones live on Home and the Radar). Two columns on a desktop.
  */
 export function DueToday({ state }: { state: UserState }) {
   const { input, schedule } = state;
@@ -42,13 +41,6 @@ export function DueToday({ state }: { state: UserState }) {
   const range = dayRange(runs, today, tz, now);
   const progress = studyProgress(blocks, answers);
   const anyEnded = blocks.some((b) => Date.parse(b.end) <= Date.parse(now));
-  const coming = dueWithin(input, today, 7)
-    .filter((d) => d.daysLeft > 0)
-    .slice(0, 3)
-    .map((d) => ({
-      detail: dueDetail(d, input, schedule, now),
-      daysLeft: d.daysLeft,
-    }));
   const details = items.map((d) => dueDetail(d, input, schedule, now));
   const preps = items.map((d) => duePrep(d, input, schedule, now));
 
@@ -63,7 +55,7 @@ export function DueToday({ state }: { state: UserState }) {
   const pickedIndex = picked === null ? -1 : runs.findIndex((r) => r.key === picked);
   const selected = pickedIndex >= 0 ? pickedIndex : anchor;
   const left = runs.filter((r) => Date.parse(r.end) > Date.parse(now)).length;
-  const open = openKeys?.length === 1 ? [...details, ...coming.map((c) => c.detail)].find((d) => d.due.key === openKeys[0]) : undefined;
+  const open = openKeys?.length === 1 ? details.find((d) => d.due.key === openKeys[0]) : undefined;
   const choosing = openKeys && openKeys.length > 1 ? details.filter((d) => openKeys.includes(d.due.key)) : null;
   const toCheckIn = runs.reduce((n, r) => n + unanswered(r, answers, now), 0);
   const checkIn = flow.canCheckIn ? () => flow.openForm() : undefined;
@@ -99,8 +91,8 @@ export function DueToday({ state }: { state: UserState }) {
         />
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
-        <div className="space-y-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+        <div className="min-w-0 space-y-3">
           {flow.pendingCheckin && flow.pending ? (
             <CheckInResult
               input={input}
@@ -142,19 +134,9 @@ export function DueToday({ state }: { state: UserState }) {
           ) : (
             <DayDone planned={runs.length > 0} allDone={progress.total > 0 && progress.fraction >= 1} toCheckIn={toCheckIn} onCheckIn={checkIn} />
           )}
-          {anchor !== null ? (
-            <NextLater
-              next={runs[anchor + 1] ?? null}
-              later={runs.slice(anchor + 2)}
-              runs={runs}
-              tz={tz}
-              courses={input.courses}
-              onPick={pick}
-              label={Date.parse(runs[anchor].start) > Date.parse(now) ? 'After that' : 'Next'}
-            />
-          ) : null}
+          <DayList runs={runs} now={now} tz={tz} courses={input.courses} selected={selected} onSelect={pick} />
         </div>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {details.length > 0 ? (
             <DueTiles details={details} preps={preps} now={now} tz={tz} onOpen={(key) => setOpenKeys([key])} />
           ) : (
@@ -168,13 +150,22 @@ export function DueToday({ state }: { state: UserState }) {
               </ButtonLink>
             </section>
           )}
-          <ComingUp items={coming} tz={tz} onOpen={(key) => setOpenKeys([key])} />
         </div>
       </div>
 
       {flow.showForm ? (
         <Sheet title="Check in" description="How did today's study go?" onClose={flow.cancel}>
-          <CheckInForm blocks={flow.open} tz={tz} now={now} initial={flow.form?.initial} error={flow.error} onSave={flow.save} onCancel={flow.cancel} />
+          <CheckInForm
+            blocks={flow.open}
+            classes={flow.classes}
+            initialClasses={flow.classAnswers}
+            tz={tz}
+            now={now}
+            initial={flow.form?.initial}
+            error={flow.error}
+            onSave={flow.save}
+            onCancel={flow.cancel}
+          />
         </Sheet>
       ) : null}
 

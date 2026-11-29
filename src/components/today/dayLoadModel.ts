@@ -14,7 +14,7 @@ export interface HourLoad {
   minutes: Record<LoadKind, number>;
 }
 
-const empty = (): Record<LoadKind, number> => ({ class: 0, study: 0, work: 0, apply: 0, event: 0, personal: 0 });
+const empty = (): Record<LoadKind, number> => ({ class: 0, study: 0, work: 0, apply: 0, exam: 0, event: 0, personal: 0 });
 
 /**
  * Minutes booked in each local hour of a day, by kind, from 7 am to 11 pm (wider if something is

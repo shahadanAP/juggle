@@ -75,7 +75,7 @@ describe('This week', () => {
     expect(within(tue).getByText('est.')).toBeInTheDocument();
     expect(within(tue).getByText('5 – 9 pm')).toBeInTheDocument();
     expect(within(day(/^Sat/)).getByText('est.')).toBeInTheDocument();
-    expect(within(day(/^Sun/)).getByText('Sunday family time').querySelector('svg')).not.toBeNull(); // the lock icon
+    expect(within(day(/^Sun/)).getByText('Sunday family time').closest('p')!.querySelector('svg')).not.toBeNull(); // the lock icon
     const thu = day(/^Thu/);
     expect(within(thu).getByText('Midterm prep')).toBeInTheDocument();
     expect(within(thu).getByText('Study')).toBeInTheDocument();
@@ -140,8 +140,7 @@ describe('This week', () => {
     const thu = await screen.findByRole('region', { name: /^Thu/ });
     expect(within(thu).getByText('Midterm prep')).toBeInTheDocument(); // the title once, for the run
     expect(within(thu).getByText('12:30 – 3 pm')).toBeInTheDocument(); // the run's whole span
-    expect(within(thu).getByText('· 2 h 15 min')).toBeInTheDocument(); // its total
-    expect(within(thu).getByText('2 – 3 pm')).toBeInTheDocument(); // the second block's own time
+    expect(thu).toHaveTextContent('2 h 15 min in 2 blocks'); // its total
     expect(within(thu).getByRole('button', { name: 'FNCE 341 midterm prep, 2 – 3 pm: details' })).toBeInTheDocument();
     const pins = within(thu).getAllByRole('button', { name: /^Pin FNCE 341 midterm prep,/ });
     expect(pins).toHaveLength(2);
@@ -164,38 +163,28 @@ describe('This week', () => {
     expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Midterm' })).toBeInTheDocument();
   });
 
-  it('shows unplaced hours with ranked options and a manager message draft', async () => {
+  it('shows unplaced hours with ranked options', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderWeek();
-    const card = (await screen.findByRole('heading', { name: 'Unplaced hours' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: /doesn't fit yet$/ })).closest('section')!;
+    // The options come first; this week's items are folded away under them.
+    expect(within(card).getByText(/^Show the 1 item/)).toBeInTheDocument();
     expect(within(card).getByText('ACCT 323 midterm prep')).toBeInTheDocument();
     expect(within(card).getByText('No free time before Thu, Oct 22, 6 pm')).toBeInTheDocument();
     const options = within(card).getAllByRole('listitem').filter((li) => li.textContent?.includes('Frees'));
     expect(options[0]).toHaveTextContent('Do one fewer application this week');
     expect(options[1]).toHaveTextContent('Ask your manager to swap your Sat Cafe shift');
     expect(options[1]).toHaveTextContent('Frees 7 h');
-
-    fireEvent.click(within(card).getByRole('button', { name: 'Message your manager' }));
-    const draft = within(card).getByRole('textbox', { name: 'Message your manager' }) as HTMLTextAreaElement;
-    expect(draft.value).toContain('Sat, Oct 24 (10 am – 5 pm)');
-    expect(draft.value).toContain('7 h');
-    expect(within(card).getByText(/never sends it/)).toBeInTheDocument();
-    expect(within(card).queryByText(/coming soon/i)).not.toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Get a fuller draft' })).toHaveAttribute('href', '/message?week=2026-10-19');
-
-    fireEvent.change(draft, { target: { value: 'Edited message' } });
-    await act(async () => {
-      fireEvent.click(within(card).getByRole('button', { name: 'Copy message' }));
-    });
-    expect(writeText).toHaveBeenCalledWith('Edited message');
-    expect(within(card).getByText(/Copied\./)).toBeInTheDocument();
+    // The number is said once, on the "Frees" line.
+    expect(options[1]).not.toHaveTextContent(/\(frees/);
   });
 
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {
     mockBuild.mockReturnValueOnce(testSchedule());
     renderWeek(testInput(), null);
-    expect(await screen.findByText('Midterm prep')).toBeInTheDocument();
+    // On the grid, and again in the side panel's "Coming up" list.
+    expect((await screen.findAllByText('Midterm prep')).length).toBeGreaterThan(0);
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ semesterStart: '2026-09-07' }), { from: expect.any(String) });
     cleanup();
 
@@ -224,6 +213,26 @@ describe('Something came up', () => {
       type: 'add_event',
       event: { id: expect.stringMatching(/^event-/), title: 'RBC interview', start: '2026-10-22T20:00:00Z', end: '2026-10-22T21:00:00Z' },
     });
+  });
+
+  it('Tell Juggle opens the form filled in from a sentence, and applies it only when asked', async () => {
+    renderWeek();
+    fireEvent.change(await screen.findByLabelText('Tell Juggle what came up'), { target: { value: 'Dentist tomorrow at 3pm for an hour' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByDisplayValue('Dentist')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Start')).toHaveValue('15:00');
+    expect(mockRebalance).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replan my week' }));
+    expect(mockRebalance.mock.calls[0][2]).toMatchObject({ type: 'add_event', event: { title: 'Dentist', start: '2026-10-21T21:00:00Z' } });
+  });
+
+  it('Tell Juggle says what it could not read', async () => {
+    renderWeek();
+    fireEvent.change(await screen.findByLabelText('Tell Juggle what came up'), { target: { value: 'dentist tomorrow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('What time?');
+    expect(mockRebalance).not.toHaveBeenCalled();
   });
 
   it('validates inline and keeps the panel open', async () => {
@@ -455,5 +464,25 @@ describe('Rebalance card', () => {
       event: { id: firstId, title: 'RBC interview', start: '2026-10-22T20:00:00Z', end: '2026-10-22T22:00:00Z' },
     });
     expect(screen.getByRole('region', { name: 'Your plan changed' })).toBeInTheDocument();
+  });
+
+  it('the Rearrange toggle turns dragging on and off, distinct from the per-item Edit button', async () => {
+    renderWeek();
+    const toggle = await screen.findByRole('button', { name: 'Rearrange' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Rearrange' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('the new-activity tray only shows up while Rearrange is on', async () => {
+    renderWeek();
+    await screen.findByRole('button', { name: 'Rearrange' });
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rearrange' }));
+    expect(screen.getByPlaceholderText('Read Chapter 4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByPlaceholderText('Read Chapter 4')).not.toBeInTheDocument();
   });
 });

@@ -1,117 +1,85 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { extractSyllabus, isApiError } from '../../lib/api';
-import { track } from '../../lib/store';
-import type { ExtractedSyllabus } from '../../types';
+import { useId, useState, type DragEvent } from 'react';
 import { Banner, Button, Icon } from '../ui';
+import { IconButton } from './cells';
+import { newKey } from './model';
+import { megabytes, pickFile, type OutlinePick, type OutlineQueue } from './outlineQueue';
 import { FILE_INPUT, SEGMENTED, controlClass, segmentClass } from './styles';
-import { MAX_PDF_BYTES } from './model';
 
 type Source = 'pdf' | 'text';
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const url = String(reader.result ?? '');
-      resolve(url.slice(url.indexOf(',') + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
-    reader.readAsDataURL(file);
-  });
+interface Picked {
+  key: string;
+  file: File;
+  pick: OutlinePick;
 }
 
-function megabytes(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
-function friendlyError(err: unknown): { title: string; message: string } {
-  if (isApiError(err)) {
-    if (err.code === 'not_found') {
-      return {
-        title: "Reading syllabi isn't switched on yet",
-        message: 'Add the course by hand instead. It takes about 2 minutes with the syllabus open.',
-      };
-    }
-    if (err.code === 'too_large') return { title: 'That file is too big', message: 'Try a PDF under 3 MB, paste the text, or add the course by hand.' };
-    return { title: "Juggle couldn't read that syllabus", message: `${err.message} You can also add the course by hand.` };
-  }
-  return { title: "Juggle couldn't read that syllabus", message: 'Try again, paste the text instead, or add the course by hand.' };
+function readLabel(count: number): string {
+  return count > 1 ? `Read ${count} syllabi` : 'Read syllabus';
 }
 
 /**
- * Upload a syllabus PDF (≤ 3 MB) or paste its text, then read it with `extractSyllabus`.
- * Nothing is saved here: the result opens in the confirm table.
+ * Pick or drop one or several syllabus PDFs (≤ 3 MB each), or paste one syllabus's text. Reading
+ * happens in the onboarding queue, one file at a time. Nothing is saved here: each result opens
+ * in the confirm table.
  */
-export function SyllabusImport({
-  termHint,
-  onExtracted,
-  onManual,
-}: {
-  termHint: string;
-  onExtracted: (x: ExtractedSyllabus) => void;
-  onManual: () => void;
-}) {
+export function SyllabusImport({ termHint, queue, onManual }: { termHint: string; queue: OutlineQueue; onManual: () => void }) {
   const ids = useId();
   const [source, setSource] = useState<Source>('pdf');
-  const [file, setFile] = useState<File | null>(null);
+  const [picked, setPicked] = useState<Picked[]>([]);
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [failure, setFailure] = useState<{ title: string; message: string } | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const loading = queue.busy;
+  // A single read shows its result here; a batch shows each file's result in the list above.
+  const single = queue.jobs.length === 1 ? queue.jobs[0] : null;
+  const failure = single?.status === 'failed' ? single.failure : null;
+  const readable = picked.filter((p) => !p.pick.problem).length;
 
-  useEffect(() => () => controller.current?.abort(), []);
-
-  function pickFile(f: File | null) {
-    setFailure(null);
+  function addFiles(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (files.length === 0) return;
     setInputError(null);
-    setFile(null);
-    if (!f) return;
-    const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf) {
-      setInputError('Choose a PDF file. For a Word document or web page, paste the text instead.');
-      return;
-    }
-    if (f.size > MAX_PDF_BYTES) {
-      setInputError(`That PDF is ${megabytes(f.size)}. Juggle can read files up to 3 MB. Paste the text instead, or add the course by hand.`);
-      return;
-    }
-    setFile(f);
+    queue.clear();
+    setPicked((cur) => [
+      ...cur,
+      ...files.filter((f) => !cur.some((p) => sameFile(p.file, f))).map((file) => ({ key: newKey('pick'), file, pick: pickFile(file) })),
+    ]);
   }
 
-  async function read() {
-    setFailure(null);
+  function read() {
     setInputError(null);
-    if (source === 'pdf' && !file) {
-      setInputError('Choose a syllabus PDF first.');
+    if (source === 'pdf') {
+      if (readable === 0) {
+        setInputError('Choose a syllabus PDF first.');
+        return;
+      }
+      queue.add(
+        picked.map((p) => p.pick),
+        termHint,
+      );
+      setPicked([]);
       return;
     }
-    if (source === 'text' && text.trim().length < 40) {
+    if (text.trim().length < 40) {
       setInputError('Paste the part of the syllabus with the assessments and dates.');
       return;
     }
-    const ac = new AbortController();
-    controller.current = ac;
-    setLoading(true);
-    try {
-      const req = source === 'pdf' && file ? { fileBase64: await fileToBase64(file), termHint } : { text: text.trim(), termHint };
-      const result = await extractSyllabus(req, { signal: ac.signal });
-      if (ac.signal.aborted) return;
-      void track('syllabus_extracted', { ok: true, source });
-      onExtracted(result);
-    } catch (err) {
-      if (ac.signal.aborted || (isApiError(err) && err.code === 'aborted')) return;
-      void track('syllabus_extracted', { ok: false, source });
-      setFailure(friendlyError(err));
-    } finally {
-      if (controller.current === ac) controller.current = null;
-      setLoading(false);
-    }
+    queue.add([{ name: 'Pasted text', source: { kind: 'text', text: text.trim() } }], termHint);
   }
 
-  function cancel() {
-    controller.current?.abort();
-    setLoading(false);
+  function onDragOver(e: DragEvent<HTMLDivElement>) {
+    if (loading || !Array.from(e.dataTransfer.types).includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
+  }
+
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    if (!loading) addFiles(e.dataTransfer.files);
   }
 
   const tab = (value: Source, label: string) => (
@@ -130,37 +98,67 @@ export function SyllabusImport({
   );
 
   const errorId = inputError ? `${ids}-err` : undefined;
+  const batch = source === 'pdf' && (readable > 1 || queue.jobs.length > 1);
 
   return (
     <div className="space-y-4">
       <div className={SEGMENTED} role="group" aria-label="How to add the syllabus">
-        {tab('pdf', 'Upload PDF')}
+        {tab('pdf', 'Upload PDFs')}
         {tab('text', 'Paste text')}
       </div>
 
       {source === 'pdf' ? (
-        <div>
+        <div
+          onDragOver={onDragOver}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={onDrop}
+          className={`rounded-control transition-[background-color,box-shadow] ${dragging ? 'bg-brand-50 ring-2 ring-brand-700 ring-offset-4 ring-offset-paper-raised' : ''}`}
+        >
           <label htmlFor={`${ids}-file`} className="block text-sm font-medium text-ink">
-            Syllabus PDF
+            Syllabus PDFs
           </label>
           <p id={`${ids}-file-hint`} className="text-sm text-ink-muted">
-            Up to 3 MB
+            {dragging ? 'Drop to add them.' : 'Pick one or several, up to 3 MB each.'}
+            <span className="hidden sm:inline">{dragging ? '' : ' You can also drop them here.'}</span>
           </p>
           <input
             id={`${ids}-file`}
             type="file"
+            multiple
             accept="application/pdf,.pdf"
             disabled={loading}
             aria-describedby={[`${ids}-file-hint`, errorId].filter(Boolean).join(' ')}
             aria-invalid={inputError ? true : undefined}
-            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = '';
+            }}
             className={FILE_INPUT}
           />
-          {file ? (
-            <p className="mt-1.5 text-sm text-ink-soft">
-              <Icon name="check" size={16} className="mr-1 inline text-ok" />
-              {file.name} · {megabytes(file.size)}
-            </p>
+          {picked.length > 0 ? (
+            <ul aria-label="Chosen files" className="mt-2 divide-y divide-line rounded-control border border-line bg-paper">
+              {picked.map((p) => (
+                <li key={p.key} className="flex items-start gap-2.5 py-1 pr-1 pl-3">
+                  <Icon name={p.pick.problem ? 'alert' : 'check'} size={16} className={`mt-3.5 shrink-0 ${p.pick.problem ? 'text-over' : 'text-ok'}`} />
+                  <div className="min-w-0 flex-1 py-2.5">
+                    <p className="text-sm font-medium break-words text-ink">
+                      {p.file.name} <span className="nums font-normal text-ink-muted">· {megabytes(p.file.size)}</span>
+                    </p>
+                    {p.pick.problem ? (
+                      <p className="mt-0.5 text-sm text-ink-soft">
+                        <span className="font-semibold text-over">Can&apos;t read: </span>
+                        {p.pick.problem.message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <IconButton label={`Remove ${p.file.name}`} onClick={() => setPicked((cur) => cur.filter((x) => x.key !== p.key))}>
+                    <Icon name="x" size={18} />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </div>
       ) : (
@@ -192,11 +190,11 @@ export function SyllabusImport({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => void read()} loading={loading} loadingText="Reading syllabus…">
-          Read syllabus
+        <Button onClick={read} loading={loading} loadingText={batch ? 'Reading syllabi…' : 'Reading syllabus…'}>
+          {source === 'pdf' ? readLabel(readable) : 'Read syllabus'}
         </Button>
         {loading ? (
-          <Button variant="ghost" onClick={cancel}>
+          <Button variant="ghost" onClick={queue.stop}>
             Cancel
           </Button>
         ) : (
@@ -207,20 +205,29 @@ export function SyllabusImport({
       </div>
       {loading ? (
         <p className="text-sm text-ink-soft" role="status">
-          This can take up to a minute. You'll check every row before anything is saved.
+          {batch
+            ? "Juggle reads them one at a time, and each can take up to a minute. You'll check every course before it's saved."
+            : "This can take up to a minute. You'll check every row before anything is saved."}
         </p>
       ) : (
         <p className="text-sm text-ink-muted">Nothing is added to your plan until you check the table and tap Confirm &amp; save.</p>
       )}
 
-      {failure ? (
+      {failure && single ? (
         <Banner
           tone="warning"
           title={failure.title}
           action={
-            <Button size="sm" variant="secondary" onClick={onManual}>
-              Add manually
-            </Button>
+            <span className="flex flex-wrap gap-2">
+              {single.canRetry ? (
+                <Button size="sm" variant="secondary" onClick={() => queue.retry(single.id)}>
+                  Try again
+                </Button>
+              ) : null}
+              <Button size="sm" variant="secondary" onClick={onManual}>
+                Add manually
+              </Button>
+            </span>
           }
         >
           {failure.message}

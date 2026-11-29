@@ -120,6 +120,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         } catch {
           session = null;
         }
+        // The saved sign-in is only a local copy. Check the account still exists (it may have been
+        // deleted, e.g. a database reset): if Supabase says it doesn't, sign out here and show the
+        // home page. If the check can't reach Supabase (offline), keep the session.
+        if (session) {
+          try {
+            const { error } = await supabase.auth.getUser();
+            if (error && error.status !== undefined && error.status >= 400 && error.status < 500) {
+              await supabase.auth.signOut({ scope: 'local' });
+              session = null;
+            }
+          } catch {
+            // Offline: keep the saved session.
+          }
+        }
       }
       if (cancelled) return;
       dispatch({ type: 'READY', session });

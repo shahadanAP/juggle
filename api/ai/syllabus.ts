@@ -6,6 +6,7 @@ import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
 import { MESSAGES } from './_lib/messages.js';
+import { demoCallAllowed } from './_lib/rateLimit.js';
 import { syllabusRequestSchema } from './_lib/schemas.js';
 import { readSyllabus } from './_lib/syllabus.js';
 
@@ -17,7 +18,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const caller = await getCaller(req, { failOpen: true });
     const body = parseBody(syllabusRequestSchema, req.body, MESSAGES.syllabusBadRequest);
-    // Over the free limit: the screen offers adding the course by hand (the manual path).
+    // Over a limit, the screen offers adding the course by hand (the manual path).
+    if (!caller && !demoCallAllowed(req)) {
+      sendError(res, 429, MESSAGES.demoLimit);
+      return;
+    }
     if (!(await underLimit(caller, 'syllabus'))) {
       sendError(res, 429, MESSAGES.syllabusLimit);
       return;

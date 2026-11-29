@@ -1,8 +1,8 @@
 // Task 1 (FR-02, FR-03): goal templates, defaults and playbooks.
 import { DateTime } from 'luxon';
-import type { ApplicationTask, Goal, ISODate, PlannerInput, Profile } from '../types';
-import type { GoalTemplate } from './types';
-import { DEFAULT_TZ, targetNumber, tzOf, utcIso } from './time';
+import type { ApplicationTask, Goal, ISODate, PlannerInput, Profile } from '../types/index.js';
+import type { GoalTemplate } from './types.js';
+import { DEFAULT_TZ, targetNumber, tzOf, utcIso } from './time.js';
 
 export function goalTemplates(): GoalTemplate[] {
   return [

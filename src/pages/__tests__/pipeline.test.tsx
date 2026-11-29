@@ -12,24 +12,6 @@ vi.mock('../../lib/engine', () => ({
   followUpsDue: vi.fn(),
 }));
 vi.mock('../../lib/api', () => ({ draftMessage: vi.fn(), explainStream: vi.fn() }));
-vi.mock('../../components/packs/PackPicker', () => ({
-  PackPicker: ({ input, onApply }: { input: PlannerInput; onApply: (n: PlannerInput) => void }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onApply({
-          ...input,
-          applications: [
-            ...input.applications,
-            { id: 'pack1', company: 'KPMG', role: 'Audit co-op', deadline: '2026-11-20T06:59:00Z', hours: 2, stage: 'researching', source: 'pack' },
-          ],
-        })
-      }
-    >
-      Add pack
-    </button>
-  ),
-}));
 
 import { draftMessage } from '../../lib/api';
 import { buildPlanSchedule, followUpsDue, moveStage, rebalance } from '../../lib/engine';
@@ -97,11 +79,7 @@ describe('Pipeline board', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.queryByRole('link', { name: /Posting for Shady/ })).not.toBeInTheDocument();
     expect(screen.getAllByText('Follow-up due')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: /Practise interview for TD/ })).toHaveAttribute(
-      'href',
-      '/interview?role=Markets+%26+risk&company=TD',
-    );
-    expect(screen.getByRole('link', { name: 'Add from a posting' })).toHaveAttribute('href', '/import/posting');
+    expect(screen.getByRole('link', { name: 'Use a posting link' })).toHaveAttribute('href', '/import/posting');
   });
 
   it('moves a card with "Move to", frees only its future hours, and undoes exactly', async () => {
@@ -149,9 +127,6 @@ describe('Pipeline board', () => {
     await screen.findByRole('heading', { level: 1 });
     fireEvent.change(stageSelect(/ATB/), { target: { value: 'applied' } });
     expect(ids()).toEqual(['app:atb#0', 'prep:x#1']);
-    fireEvent.click(screen.getByRole('button', { name: 'Add pack' }));
-    expect(screen.getByText(/couldn't replan your study time/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Replan now' })).toBeInTheDocument();
   });
 
   it('shows a calm message when moveStage is not available', async () => {
@@ -262,16 +237,6 @@ describe('Pipeline board', () => {
     await waitFor(() => expect(signal?.aborted).toBe(true));
   });
 
-  it('saves a recruiting pack and replans in one step', async () => {
-    renderPage(<Pipeline />, '/pipeline', input(), schedule());
-    await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Add pack' }));
-    expect(stored('pack1')).toBeTruthy();
-    expect(build).toHaveBeenCalledOnce();
-    expect(screen.getByText(/Added 1 application from a pack/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Undo:/ }));
-    expect(stored('pack1')).toBeUndefined();
-  });
 
   it('pauses editing while a plan change waits for Accept or Undo', async () => {
     vi.mocked(rebalance).mockImplementation((i) => ({ input: structuredClone(i), result: movedResult() }));

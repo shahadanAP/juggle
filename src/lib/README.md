@@ -87,7 +87,7 @@ The direction and rules are in the comment at the top of `src/index.css`. Touch 
 ## API helpers: `api.ts`
 
 Typed helpers for every endpoint; they send the Supabase token and throw `ApiError` (plain `message`, `code`):
-`extractSyllabus`, `extractRoster`, `extractPosting`, `draftMessage`, `interviewQuestions`, `scoreInterview`,
+`extractSyllabus`, `extractRoster`, `extractPosting`, `draftMessage`,
 `explain`, **`explainStream(req, onText, signal?)`**, `checkHealth`, `createCalendarToken`, `recordUpgradeIntent`,
 `startCheckout`, `googleStart`, `googleSync`, `googleDisconnect`, `createCohort`, `joinCohort`, `leaveCohort`,
 `getCohortStats`, `shareWithBuddy`, `getBuddyView`, `revokeBuddy`, `importIcs`, `createMcpToken`.

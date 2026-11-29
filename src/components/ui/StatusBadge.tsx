@@ -3,12 +3,12 @@ import type { LoadStatus } from '../../types';
 
 /**
  * Each status gets its own weight, so the eye lands on trouble first:
- * on track is a quiet green chip, tight is highlighter yellow, overloaded is solid red.
+ * on track is a quiet green chip, tight is highlighter yellow, overloaded is yellow on ink.
  */
 const STYLE: Record<LoadStatus, { level: 1 | 2 | 3; chip: string; on: string; off: string }> = {
   green: { level: 1, chip: 'bg-ok-bg text-ok ring-1 ring-inset ring-ok-line', on: 'fill-ok', off: 'fill-ok/25' },
   amber: { level: 2, chip: 'bg-highlight text-ink', on: 'fill-ink', off: 'fill-ink/25' },
-  red: { level: 3, chip: 'bg-over text-white shadow-[0_4px_12px_-4px_rgb(165_34_34/0.6)]', on: 'fill-white', off: 'fill-white/35' },
+  red: { level: 3, chip: 'bg-ink text-caution shadow-[0_4px_12px_-4px_rgb(22_21_31/0.5)]', on: 'fill-caution', off: 'fill-caution/35' },
 };
 
 /** Three bars that fill up like a meter: 1 on track, 2 tight, 3 overloaded. Readable without colour. */

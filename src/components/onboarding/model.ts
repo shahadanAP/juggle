@@ -3,8 +3,10 @@
  * turns into a PlannerInput. Pure helpers (no React) so they are easy to test.
  */
 import { DateTime } from 'luxon';
+import { noClassDaysOf, officialTerm, UCALGARY_TERMS } from '../../lib/academicCalendar';
 import { defaultProfile, emptyPlannerInput, type Issue } from '../../lib/engine';
 import { courseFromExtraction, slugify } from '../../lib/fromExtraction';
+import { DEFAULT_CUTOFFS, withGoal } from '../../logic/gradePlan';
 import { DEFAULT_TIMEZONE, localToUtcIso } from '../../lib/format';
 import type {
   ApplicationTask,
@@ -52,8 +54,45 @@ export interface TermDraft {
   breakWeeks: ISODate[];
 }
 
-/** Fall 2026 at UCalgary: classes from Mon Sep 7, last day Dec 18, reading week Nov 9. */
-export const DEFAULT_TERM: TermDraft = { start: '2026-09-07', end: '2026-12-18', breakWeeks: ['2026-11-09'] };
+export interface KnownTerm extends TermDraft {
+  label: string;
+}
+
+/**
+ * UCalgary terms Juggle can fill in, from the registrar's official dates (src/lib/academicCalendar.ts):
+ * the plan runs from the Monday of the first week of classes to the last day of final exams.
+ */
+export const KNOWN_TERMS: KnownTerm[] = UCALGARY_TERMS.map((t) => ({ label: t.label, start: t.start, end: t.end, breakWeeks: [...t.breakWeeks] }));
+
+/** A term with fewer days left than this isn't worth planning; suggest the next one. */
+const MIN_DAYS_LEFT = 21;
+
+/**
+ * The term to fill in for someone setting up on `today` (local 'YYYY-MM-DD'): the first known term
+ * with at least three weeks left, so a student signing up in late November plans Winter.
+ */
+export function suggestedTerm(today: ISODate = DateTime.now().toISODate() ?? ''): KnownTerm {
+  const now = DateTime.fromISO(today);
+  const fits = KNOWN_TERMS.find((t) => !now.isValid || DateTime.fromISO(t.end).diff(now, 'days').days >= MIN_DAYS_LEFT);
+  return fits ?? KNOWN_TERMS[KNOWN_TERMS.length - 1];
+}
+
+/** The known term these dates match exactly, if any (for its "Winter 2027" badge). */
+export function knownTermLabel(term: TermDraft): string | null {
+  const hit = KNOWN_TERMS.find(
+    (t) => t.start === term.start && t.end === term.end && t.breakWeeks.join() === term.breakWeeks.join(),
+  );
+  return hit?.label ?? null;
+}
+
+/** Plain dates of the suggested term (no label), as saved in a draft. */
+export function defaultTerm(today?: ISODate): TermDraft {
+  const { start, end, breakWeeks } = suggestedTerm(today);
+  return { start, end, breakWeeks: [...breakWeeks] };
+}
+
+/** The first known term (Fall 2026), kept for code that needs any valid term. */
+export const DEFAULT_TERM: TermDraft = { start: '2026-08-31', end: '2026-12-18', breakWeeks: ['2026-11-09'] };
 
 export interface MeetingRow {
   key: string;
@@ -121,6 +160,11 @@ export interface Draft {
   goals: Goal[];
   courses: Course[];
   editing: CourseDraft | null;
+  /**
+   * Syllabi read while another course was open in the confirm table. They open there one at a
+   * time; none is saved until the student confirms it. Older drafts don't have this field.
+   */
+  pending?: CourseDraft[];
   noWork: boolean;
   shifts: ShiftRow[];
   profile: Profile;
@@ -175,15 +219,18 @@ export function dayLabel(day: Weekday): string {
   return WEEKDAYS.find((d) => d.value === day)?.short ?? day;
 }
 
-/** "Fall 2026, starts 2026-09-07 (Monday), ends 2026-12-18…" for the syllabus reader. */
+/** "Fall 2026, starts 2026-08-31 (Monday), ends 2026-12-18…" for the syllabus reader. */
 export function termHint(term: TermDraft, timezone: string): string {
   const start = DateTime.fromISO(term.start);
-  const month = start.isValid ? start.month : 9;
+  const breaks = term.breakWeeks.filter(isValidDate);
+  const official = officialTerm({ ...term, breakWeeks: breaks });
+  // A term starting in the last days of August is Fall (UCalgary's Fall 2026 starts Mon Aug 31).
+  const month = start.isValid ? (start.month === 8 && start.day >= 20 ? 9 : start.month) : 9;
   const season = month <= 4 ? 'Winter' : month <= 6 ? 'Spring' : month <= 8 ? 'Summer' : 'Fall';
   const year = start.isValid ? start.year : 2026;
-  const breaks = term.breakWeeks.filter(isValidDate);
+  const name = official?.label ?? `${season} ${year}`;
   return (
-    `${season} ${year}, starts ${term.start} (Monday), ends ${term.end}` +
+    `${name}, starts ${term.start} (Monday), ends ${term.end}` +
     (breaks.length ? `, no classes the weeks of ${breaks.join(', ')}` : '') +
     `. Times are ${timezone}.`
   );
@@ -220,10 +267,11 @@ export function createDraft(): Draft {
     version: 1,
     step: 0,
     visited: 0,
-    term: { ...DEFAULT_TERM, breakWeeks: [...DEFAULT_TERM.breakWeeks] },
+    term: defaultTerm(),
     goals: [],
     courses: [],
     editing: null,
+    pending: [],
     noWork: false,
     shifts: [],
     profile: startingProfile(),
@@ -232,16 +280,37 @@ export function createDraft(): Draft {
   };
 }
 
-/** A goal template's "by Nov 30" as a date in the term's year; otherwise the term end. */
+const BY_DATE = /\bby ([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/;
+
+/**
+ * A goal template's "by Nov 30" as a date in the term's year; otherwise the term end. A date that
+ * lands after the term (Nov 30 for a Winter term) becomes the term end, so goals stay in the term.
+ */
 export function defaultGoalEndDate(title: string, term: TermDraft): ISODate {
-  const m = /\bby ([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/.exec(title);
+  const m = BY_DATE.exec(title);
   const start = DateTime.fromISO(term.start);
   if (m && start.isValid) {
     let dt = DateTime.fromFormat(`${m[1]} ${m[2]} ${start.year}`, 'LLL d yyyy', { locale: 'en-US' });
     if (dt.isValid && dt < start) dt = dt.plus({ years: 1 });
+    const end = DateTime.fromISO(term.end);
+    if (dt.isValid && end.isValid && dt > end) return term.end;
     if (dt.isValid) return dt.toISODate() ?? term.end;
   }
   return term.end;
+}
+
+/**
+ * A template's title or description with its "Nov 30" moved to the date the goal really gets in
+ * this term ("10 internship applications by Apr 28" for Winter). Text without a date is unchanged.
+ */
+export function goalTextForTerm(text: string, title: string, term: TermDraft): string {
+  const m = BY_DATE.exec(title);
+  if (!m) return text;
+  const due = DateTime.fromISO(defaultGoalEndDate(title, term));
+  if (!due.isValid) return text;
+  const named = `${m[1]} ${m[2]}`;
+  const actual = due.toFormat('LLL d', { locale: 'en-US' });
+  return named === actual ? text : text.split(named).join(actual);
 }
 
 export function blankCourse(): CourseDraft {
@@ -342,6 +411,18 @@ export function draftFromCourse(course: Course, timezone: string): CourseDraft {
     }),
     warnings: [],
   };
+}
+
+/** A freshly read syllabus: opens in the confirm table, or waits behind the course already open there. */
+export function queueCourseDraft(draft: Draft, cd: CourseDraft): Draft {
+  if (!draft.editing) return { ...draft, editing: cd };
+  return { ...draft, pending: [...(draft.pending ?? []), cd] };
+}
+
+/** Closes the confirm table (after Confirm & save or Discard) and opens the next waiting syllabus. */
+export function closeEditing(draft: Draft): Draft {
+  const [next, ...rest] = draft.pending ?? [];
+  return { ...draft, editing: next ?? null, pending: rest };
 }
 
 /** Rows the syllabus reader was less than 80% sure about: the student must check them. */
@@ -483,8 +564,10 @@ export function addApplicationRows(rows: ApplicationRow[], apps: ApplicationTask
 /** The draft as a PlannerInput built on `emptyPlannerInput(term)`. Throws if the playbooks aren't available. */
 export function draftToInput(draft: Draft): PlannerInput {
   const base = emptyPlannerInput({ start: draft.term.start, end: draft.term.end, breakWeeks: draft.term.breakWeeks.filter(isValidDate) });
+  // Official term dates bring their closures and exam days, when no classes happen.
+  const official = officialTerm({ ...draft.term, breakWeeks: draft.term.breakWeeks.filter(isValidDate) });
   const tz = draft.profile.timezone || DEFAULT_TIMEZONE;
-  return {
+  const input: PlannerInput = {
     ...base,
     profile: { ...base.profile, ...draft.profile },
     goals: draft.goals.map((g, i) => ({ ...g, title: g.title.trim(), target: g.target.trim(), priority: Math.min(i + 1, 4) as Goal['priority'] })),
@@ -492,7 +575,11 @@ export function draftToInput(draft: Draft): PlannerInput {
     shiftPatterns: draft.noWork ? [] : draft.shifts.map(toShiftPattern),
     protectedBlocks: draft.protectedBlocks.map((b) => ({ ...b, label: b.label.trim() })),
     applications: draft.applications.map((a) => toApplication(a, tz)),
+    ...(official ? { noClassDays: noClassDaysOf(official) } : {}),
   };
+  // Each course's confirm table asks "Grade you're aiming for", so Grades starts with that target
+  // set (at the usual cut-offs) instead of "No target".
+  return draft.courses.reduce((acc, c) => withGoal(acc, c.id, { ...DEFAULT_CUTOFFS }), input);
 }
 
 /** Checks the screens make themselves (same `field` paths as validateInput). */
@@ -518,7 +605,15 @@ export function localIssues(draft: Draft): Issue[] {
     if (!isValidDate(g.endDate)) err(`goals[${i}].endDate`, 'Pick a date for this goal.');
   });
 
-  if (draft.editing) err('courses.editing', 'Tap Confirm & save for the course you are checking, or discard it.');
+  const waiting = draft.pending?.length ?? 0;
+  if (draft.editing || waiting > 0) {
+    err(
+      'courses.editing',
+      waiting > 0
+        ? `Check the ${waiting + (draft.editing ? 1 : 0)} courses Juggle read: tap Confirm & save or Discard for each one.`
+        : 'Tap Confirm & save for the course you are checking, or discard it.',
+    );
+  }
 
   if (!draft.noWork) {
     draft.shifts.forEach((s, i) => {
@@ -585,7 +680,10 @@ export function loadDraft(): Draft | null {
     const parsed: unknown = JSON.parse(raw);
     if (!isDraft(parsed)) return null;
     const step = Math.min(Math.max(Math.trunc(parsed.step), 0), STEP_COUNT - 1);
-    return { ...parsed, step, visited: Math.min(Math.max(parsed.visited, step), STEP_COUNT - 1) };
+    const pending = Array.isArray(parsed.pending) ? parsed.pending : [];
+    const draft: Draft = { ...parsed, pending, step, visited: Math.min(Math.max(parsed.visited, step), STEP_COUNT - 1) };
+    // A waiting syllabus is always behind an open one; never leave one stranded.
+    return draft.editing || pending.length === 0 ? draft : closeEditing(draft);
   } catch {
     return null;
   }

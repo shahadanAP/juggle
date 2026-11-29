@@ -1,6 +1,6 @@
 // "See fixes" (FR-05): for each red week, start prep for items due that week or the next in an
 // earlier week that stays green after the move.
-import type { FixSuggestion, ISODate, PlannerInput, WeekLoad } from '../types';
+import type { FixSuggestion, ISODate, PlannerInput, WeekLoad } from '../types/index.js';
 import { buildWorkItems, type WorkItem } from './demand.js';
 import { addDays, mondayOf } from './time.js';
 

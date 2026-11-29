@@ -23,6 +23,7 @@ import type { ChangeEvent, PlanBlock, PlannerInput, ScheduleResult } from '../..
 import { app, renderWithPlan, testInput } from '../../week/__tests__/weekFixture';
 import * as weekModel from '../../week/weekModel';
 import { TodayCard } from '../TodayCard';
+import { Progress } from '../../../pages/Progress';
 
 const mockRebalance = vi.mocked(rebalance);
 
@@ -52,7 +53,9 @@ function carryToThursday() {
 }
 
 const group = (name: RegExp) => screen.getByRole('group', { name });
-const answer = (name: RegExp, label: string) => fireEvent.click(within(group(name)).getByRole('radio', { name: label }));
+const answer = (name: RegExp, label: string) => fireEvent.click(within(group(name)).getByRole('button', { name: label }));
+const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+const chosen = (name: RegExp, label: string) => expect(within(group(name)).getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -68,7 +71,7 @@ afterEach(() => {
 });
 
 describe('Today card', () => {
-  it("shows today's blocks, shifts and what's due, and no check-in before a block is ending", async () => {
+  it("shows what's next and what's due, and no check-in before a block is ending", async () => {
     vi.setSystemTime(new Date('2026-10-20T14:00:00Z')); // 8 am
     const input = testInput();
     input.courses[0].deliverables = [
@@ -76,34 +79,15 @@ describe('Today card', () => {
     ];
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
-    // The next block is shown large at the top; the whole day is the same ribbon as on Today.
-    expect(screen.getAllByText('ACCT quiz prep', { selector: 'p' })[0]).toHaveClass('font-display');
-    const day = screen.getByRole('listbox', { name: 'Your day' });
-    const names = within(day).getAllByRole('option').map((o) => o.getAttribute('aria-label'));
-    expect(names.some((n) => n?.startsWith('FNCE midterm prep'))).toBe(true);
-    expect(names.some((n) => n?.startsWith('Cafe, Shift'))).toBe(true);
-    expect(screen.getByRole('link', { name: /Whole day/ })).toHaveAttribute('href', '/today');
-    // Deadlines show as countdown tiles; tomorrow's gets the "Tomorrow" pill.
-    const due = screen.getByRole('region', { name: 'Due soon' });
+    // The next block is named in the plain date row at the top; the day's timeline lives on Today only.
+    expect(screen.getByText(/^Next: ACCT quiz prep in 1 h$/)).toBeInTheDocument();
+    expect(screen.queryByRole('listbox', { name: 'Your day' })).not.toBeInTheDocument();
+    // Home is a summary: nothing is due today, so the next deadline is named, and counted on its day.
+    const due = screen.getByRole('region', { name: 'Nothing due today' });
+    expect(due).toHaveTextContent('FNCE 341 · Midterm');
     expect(due).toHaveTextContent('Tomorrow');
-    expect(due).toHaveTextContent('Midterm');
-    expect(due).toHaveTextContent('FNCE 341');
     // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
-  });
-
-  it("heads Home's day with study done, ticks checked-in blocks and opens a deadline pin in place", async () => {
-    const input = testInput();
-    input.checkins = [{ date: '2026-10-20', results: { 'prep:a#1': 'done' } }];
-    input.courses[0].deliverables = [
-      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
-    ];
-    renderWithPlan(<TodayCard />, input, plan());
-    expect(await screen.findByText('1 of 3 h study done')).toBeInTheDocument();
-    const day = screen.getByRole('listbox', { name: 'Your day' });
-    expect(within(day).getByRole('option', { name: /^ACCT quiz prep.*, done$/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Due 7 pm: FNCE 341 Quiz' }));
-    expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
   });
 
   it('says there is nothing to check in on a day without blocks', async () => {
@@ -115,11 +99,12 @@ describe('Today card', () => {
   it('checks in, shows "2 h carried to Thu", and accepts without asking again', async () => {
     renderWithPlan(<TodayCard />, testInput(), plan());
     fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
-    // Both blocks are over, so both need an answer.
+    // One block at a time; both are over, so neither can be left for later.
+    expect(screen.queryByRole('group', { name: /FNCE midterm prep/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Not yet' })).not.toBeInTheDocument();
     answer(/ACCT quiz prep/, 'Done');
-    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    expect(screen.getByRole('heading', { name: 'FNCE midterm prep' })).toHaveFocus();
     expect(mockRebalance).not.toHaveBeenCalled();
-    expect(within(group(/FNCE midterm prep/)).getByText('Choose one.')).toBeInTheDocument();
 
     answer(/FNCE midterm prep/, 'Not done');
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
@@ -147,7 +132,10 @@ describe('Today card', () => {
     expect(screen.getByText('All checked off. Nothing to carry over.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change answers' }));
-    expect(within(group(/FNCE midterm prep/)).getByRole('radio', { name: 'Done' })).toBeChecked();
+    chosen(/ACCT quiz prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    chosen(/FNCE midterm prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(app.current?.state?.input.checkins).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
@@ -163,6 +151,7 @@ describe('Today card', () => {
     renderWithPlan(<TodayCard />, testInput(), plan());
     fireEvent.click(await screen.findByRole('button', { name: 'Check in' }));
     answer(/ACCT quiz prep/, 'Done');
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     // The 1–3 pm block can't be checked in yet; at 2:55 pm it can.
@@ -188,7 +177,8 @@ describe('Today card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
     expect(screen.getByRole('alert')).toHaveTextContent("Your check-in wasn't saved");
-    expect(within(group(/ACCT quiz prep/)).getByRole('radio', { name: 'Done' })).toBeChecked();
+    back();
+    chosen(/FNCE midterm prep/, 'Done');
     expect(app.current?.state?.input.checkins).toEqual([]);
   });
 
@@ -231,27 +221,101 @@ describe('Today card', () => {
 });
 
 describe('Home', () => {
-  it('a Today failure leaves the radar working', async () => {
+  it('a Today failure still offers the radar', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(weekModel, 'itemsForWeek').mockImplementation(() => {
       throw new Error('broken');
     });
     renderWithPlan(<Home />, testInput(), plan());
     expect(await screen.findByText("Today didn't load")).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the Crunch Radar' })).toHaveAttribute('href', '/radar');
   });
 
-  it('does not scroll Today out of view, and links to the weekly review only on Sundays', async () => {
+  it('shows what is due today as cards that open', async () => {
+    const input = testInput();
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<Home />, input, plan());
+    const due = await screen.findByRole('region', { name: '1 due today' });
+    fireEvent.click(within(due).getByRole('button', { name: /^FNCE 341 Quiz, due 7 pm$/ }));
+    expect(screen.getByRole('dialog', { name: 'Quiz' })).toBeInTheDocument();
+  });
+
+  it('makes a before-you-submit checklist from a pasted description, and keeps the ticks', async () => {
+    const input = testInput();
+    input.courses[0].deliverables = [
+      { id: 'q', courseId: 'c1', title: 'Quiz', type: 'quiz', due: '2026-10-21T01:00:00Z', weightPct: 5, status: 'scheduled' },
+    ];
+    renderWithPlan(<Home />, input, plan());
+    const due = await screen.findByRole('region', { name: '1 due today' });
+    fireEvent.click(within(due).getByRole('button', { name: /^FNCE 341 Quiz/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make a checklist' }));
+    fireEvent.change(screen.getByLabelText(/Paste the assignment description/), { target: { value: 'You must include a title page.\nSubmit one PDF.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make my checklist' }));
+    expect(await screen.findByText('Include a title page'.replace('Include', 'You must include'))).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('0 of 5 checked');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Submit one PDF/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 5 checked');
+  });
+
+  it('keeps progress off Home, and does not scroll Today out of view', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     renderWithPlan(<Home />, testInput(), plan());
     await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
     await act(async () => {});
     expect(scroll).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: "How you're doing" })).not.toBeInTheDocument();
+  });
+
+  it('offers the weekly review on Progress, only on Sundays', async () => {
+    renderWithPlan(<Progress />, testInput(), plan());
+    await screen.findByRole('heading', { level: 1, name: "How you're getting on" });
     expect(screen.queryByRole('link', { name: 'Review this week' })).not.toBeInTheDocument();
     cleanup();
     vi.setSystemTime(new Date('2026-10-25T18:00:00Z'));
-    renderWithPlan(<Home />, testInput(), plan());
+    renderWithPlan(<Progress />, testInput(), plan());
     await waitFor(() => expect(screen.getByRole('link', { name: 'Review this week' })).toHaveAttribute('href', '/review'));
+  });
+
+  it('asks once about an application still Researching after its deadline, then never again once answered', async () => {
+    const input = testInput();
+    input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-18T18:00:00Z', hours: 2.5, stage: 'researching' }];
+    renderWithPlan(<TodayCard />, input, plan());
+    // One quiet line until the student chooses to answer.
+    expect(await screen.findByText('An application deadline passed. Did you send it?')).toBeInTheDocument();
+    expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(screen.getByText('Did you send this application?')).toBeInTheDocument();
+    expect(screen.getByText(/Acme/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, I sent it' }));
+    await waitFor(() => expect(screen.queryByText('Did you send this application?')).not.toBeInTheDocument());
+    expect(app.current?.state?.input.applications[0]).toMatchObject({ stage: 'applied' });
+  });
+
+  it('never asks about a same-day application deadline, or one already answered', async () => {
+    const input = testInput();
+    input.applications = [{ id: 'a1', company: 'Acme', role: 'Analyst', deadline: '2026-10-20T18:00:00Z', hours: 2.5, stage: 'researching' }];
+    renderWithPlan(<TodayCard />, input, plan());
+    await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' });
+    expect(screen.queryByText(/deadline passed/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Home: coming up', () => {
+  it('names the next deadline, skipping ones already past', async () => {
+    vi.setSystemTime(new Date('2026-10-20T14:00:00Z'));
+    const input = testInput();
+    input.courses[0].targetBand = 'B';
+    input.courses[0].deliverables = [
+      { id: 'q1', courseId: 'c1', title: 'Quiz 1', type: 'quiz', due: '2026-10-01T00:00:00Z', weightPct: 20, status: 'scheduled' },
+      { id: 'a1', courseId: 'c1', title: 'Case 2', type: 'case_report', due: '2026-10-22T00:00:00Z', weightPct: 30, status: 'scheduled' },
+      { id: 'm1', courseId: 'c1', title: 'Midterm', type: 'midterm', due: '2026-10-28T00:00:00Z', weightPct: 50, status: 'scheduled' },
+    ];
+    input.grades = [{ deliverableId: 'q1', scorePct: 80 }];
+    renderWithPlan(<TodayCard />, input, plan());
+    // The summary names the next deadline (the past quiz is skipped).
+    expect(await screen.findByRole('region', { name: 'Nothing due today' })).toHaveTextContent('Case 2');
   });
 });

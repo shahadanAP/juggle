@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { toICS } from '..';
-import { foldLine } from '../ics';
-import type { PlanBlock, ScheduleResult } from '../../types';
-import { baseInput } from './fixture';
+import { foldLine } from '../ics.js';
+import type { PlanBlock, ScheduleResult } from '../../types/index.js';
+import { baseInput } from './fixture.js';
 
 const block = (over: Partial<PlanBlock> & { id: string }): PlanBlock => ({
   taskId: 'prep:d1',

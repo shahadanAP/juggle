@@ -2,11 +2,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/appState';
+import { useReminders } from './reminders/useReminders';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
 import { TAB_DESTINATIONS, isActivePath } from '../lib/nav';
 import { Logo, LogoMark } from './brand/Logo';
 import { SmoothScroll, useReducedMotionSafe } from './motion';
 import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette';
+import { AccountButton, AccountSection } from './nav/AccountMenu';
 import { NavLinks } from './nav/NavLinks';
 import { WellbeingHost } from './wellbeing/WellbeingHost';
 import { Banner, Button, ButtonLink, Icon } from './ui';
@@ -47,52 +49,6 @@ function SearchButton({ className = '' }: { className?: string }) {
   );
 }
 
-/** Who's using Juggle right now: demo (with Exit) or the signed-in account (with Sign out). */
-function SessionCard({ onAction }: { onAction?: () => void }) {
-  const { mode, exitDemo, signOut, user } = useApp();
-  if (mode === 'demo') {
-    return (
-      <div className="flex items-center gap-3 rounded-control border border-dashed border-line-strong px-3 py-2">
-        <p className="min-w-0 flex-1 text-sm leading-snug text-ink-soft">
-          <span className="block font-semibold text-ink">Demo data</span>
-          Priya’s semester, not saved
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            onAction?.();
-            exitDemo();
-          }}
-          className="inline-flex h-9 shrink-0 items-center rounded-control px-2.5 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-50"
-        >
-          Exit demo
-        </button>
-      </div>
-    );
-  }
-  if (mode === 'signedIn') {
-    return (
-      <div className="flex items-center gap-2 px-1">
-        <span className="min-w-0 flex-1 truncate text-sm text-ink-soft" title={user?.email ?? undefined}>
-          {user?.email ?? 'Signed in'}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            onAction?.();
-            void signOut();
-          }}
-          className="inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink"
-        >
-          <Icon name="logout" size={16} />
-          Sign out
-        </button>
-      </div>
-    );
-  }
-  return null;
-}
-
 /**
  * Desktop: every screen in a sidebar, grouped, with search and the main action on top. From 1024 to
  * 1279 px it folds to a 72 px icon rail (labels stay for screen readers and as tooltips), so the
@@ -127,31 +83,10 @@ function Sidebar() {
       <nav aria-label="Main" className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4" data-lenis-prevent>
         <NavLinks variant="sidebar" indicatorId="sidebar-indicator" />
       </nav>
-      <div className="border-t border-line p-3">
-        <div className="hidden xl:block">
-          <SessionCard />
-        </div>
-        <SessionRail />
+      <div className="border-t border-line p-2 xl:p-3">
+        <AccountButton />
       </div>
     </aside>
-  );
-}
-
-/** The icon rail's account button: Exit demo or Sign out. */
-function SessionRail() {
-  const { mode, exitDemo, signOut } = useApp();
-  if (mode !== 'demo' && mode !== 'signedIn') return null;
-  const label = mode === 'demo' ? 'Exit demo' : 'Sign out';
-  return (
-    <button
-      type="button"
-      onClick={() => (mode === 'demo' ? exitDemo() : void signOut())}
-      title={label}
-      aria-label={label}
-      className="grid h-10 w-full place-items-center rounded-control text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink xl:hidden"
-    >
-      <Icon name="logout" size={18} />
-    </button>
   );
 }
 
@@ -211,7 +146,7 @@ function TopBar({ withPlan }: { withPlan: boolean }) {
   );
 }
 
-/** Phones: four main screens and "Menu", which opens every other screen. */
+/** Phones: five main screens and "Menu", which opens every other screen. */
 function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
   const { pathname } = useLocation();
   const inTabs = TAB_DESTINATIONS.some((d) => isActivePath(d.to, pathname));
@@ -220,14 +155,14 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper-raised/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
-      <ul className="mx-auto grid max-w-lg grid-cols-5">
+      <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${TAB_DESTINATIONS.length + 1}, minmax(0, 1fr))` }}>
         {TAB_DESTINATIONS.map((d) => (
           <li key={d.to}>
             <NavLink
               to={d.to}
               end={d.to === '/'}
               className={({ isActive }) =>
-                `relative flex min-h-15 flex-col items-center justify-center gap-1 text-[11.5px] font-medium transition-colors ${
+                `relative flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors max-[359px]:text-[9.5px] ${
                   isActive ? 'text-brand-800' : 'text-ink-muted'
                 }`
               }
@@ -243,7 +178,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
                     />
                   ) : null}
                   <Icon name={d.icon} size={22} />
-                  {d.label === 'This week' ? 'Week' : d.label}
+                  {d.tabLabel ?? d.label}
                 </>
               )}
             </NavLink>
@@ -255,7 +190,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
             onClick={onMenu}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
-            className={`relative flex min-h-15 w-full flex-col items-center justify-center gap-1 text-[11.5px] font-medium transition-colors ${
+            className={`relative flex min-h-15 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors max-[359px]:text-[9.5px] ${
               !inTabs || menuOpen ? 'text-brand-800' : 'text-ink-muted'
             }`}
           >
@@ -346,10 +281,10 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-              <SearchButton className="mb-6 h-12" />
-              <NavLinks variant="menu" onNavigate={onClose} indicatorId="menu-indicator" />
-              <div className="mt-8">
-                <SessionCard onAction={onClose} />
+              <SearchButton className="mb-5 h-12" />
+              <AccountSection onPick={onClose} />
+              <div className="mt-6">
+                <NavLinks variant="menu" skipTabs skipAccount onNavigate={onClose} indicatorId="menu-indicator" />
               </div>
             </div>
           </motion.div>
@@ -364,7 +299,8 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
  * plus search (Ctrl K) everywhere. Without a plan (landing, setup): a slim top bar.
  */
 export function Layout({ children }: { children: ReactNode }) {
-  const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave } = useApp();
+  const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave, state } = useApp();
+  useReminders(state);
   const { pathname, search } = useLocation();
   // The menu belongs to the screen it was opened on, so going anywhere else closes it.
   const here = pathname + search;
@@ -429,7 +365,8 @@ export function Layout({ children }: { children: ReactNode }) {
             id="main"
             tabIndex={-1}
             className={`mx-auto w-full px-4 sm:px-6 ${
-              hasPlan ? 'max-w-5xl pt-5 pb-32 lg:px-10 lg:pt-10 lg:pb-16' : pathname === '/' ? 'max-w-6xl pb-16' : 'max-w-5xl pt-6 pb-16'
+              // This week is a full calendar with its own side panel: it takes the whole screen width.
+              hasPlan ? `${pathname === '/week' ? 'max-w-none lg:px-5' : 'max-w-5xl lg:px-10'} pt-5 pb-32 lg:pt-10 lg:pb-16` : pathname === '/' ? 'max-w-6xl pb-16' : 'max-w-5xl pt-6 pb-16'
             }`}
           >
             {notices}

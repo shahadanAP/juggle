@@ -1,6 +1,6 @@
 // How much of a planned block can be treated as handled. A plan is not proof: the student may have
 // been busy, away, or simply skipped it, so a block that is over counts only if they said so.
-import type { PlanBlock, PlannerInput } from '../types';
+import type { PlanBlock, PlannerInput } from '../types/index.js';
 import { addDays, elapsedHours, instantMs, localDateOf, toIso, zoneOf } from './time.js';
 
 /**

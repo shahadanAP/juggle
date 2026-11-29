@@ -1,5 +1,5 @@
 // What changed between two plans, matched by stable block id.
-import type { MovedBlock, PlanBlock, RebalanceDiff } from '../types';
+import type { MovedBlock, PlanBlock, RebalanceDiff } from '../types/index.js';
 import { instantMs } from './time.js';
 
 const sameTime = (a: PlanBlock, b: PlanBlock) =>

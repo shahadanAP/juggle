@@ -1,5 +1,5 @@
 // The full scheduler's working state: free 30-minute cells, and what each day already holds.
-import type { ISODate } from '../types';
+import type { ISODate } from '../types/index.js';
 import type { Interval } from './busy.js';
 import type { StudySlot } from './slots.js';
 
@@ -8,14 +8,16 @@ const MAX_RUN = 2; // blocks back to back before a break is needed
 
 export interface Grid {
   cells: StudySlot[]; // free cells in time order
+  stepMin: number; // the length of one cell
   taken: Uint8Array;
   dayHours: Map<ISODate, number>;
   taskDays: Map<string, number>; // blocks per task per day
   spans: Interval[]; // every block on the plan, sorted by start
 }
 
-export const newGrid = (cells: StudySlot[]): Grid => ({
+export const newGrid = (cells: StudySlot[], stepMin = 30): Grid => ({
   cells,
+  stepMin,
   taken: new Uint8Array(cells.length),
   dayHours: new Map(),
   taskDays: new Map(),
@@ -48,6 +50,27 @@ export function runLength(spans: Interval[], span: Interval): number {
 }
 
 export const needsBreak = (spans: Interval[], span: Interval) => runLength(spans, span) > MAX_RUN;
+
+/** A stretch of study that may go on for `maxMs` before a break of at least `breakMs`. */
+export interface LongBreak {
+  maxMs: number;
+  breakMs: number;
+}
+
+/** True when adding `span` would make a stretch of study too long without a long break. */
+export function needsLongBreak(spans: Interval[], span: Interval, rule: LongBreak): boolean {
+  const at = lowerBound(spans, span.startMs, (s) => s.startMs);
+  let studied = span.endMs - span.startMs;
+  for (let i = at - 1, edge = span.startMs; i >= 0 && edge - spans[i].endMs < rule.breakMs; i--) {
+    studied += spans[i].endMs - spans[i].startMs;
+    edge = spans[i].startMs;
+  }
+  for (let i = at, edge = span.endMs; i < spans.length && spans[i].startMs - edge < rule.breakMs; i++) {
+    studied += spans[i].endMs - spans[i].startMs;
+    edge = spans[i].endMs;
+  }
+  return studied > rule.maxMs;
+}
 
 const dayKey = (taskId: string, date: ISODate) => `${taskId}|${date}`;
 

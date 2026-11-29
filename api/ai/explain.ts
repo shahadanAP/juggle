@@ -8,11 +8,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { ExplainRequest, ExplainResponse } from '../../src/types/index.js';
 import { getCaller, type Caller } from './_lib/auth.js';
 import { buildExplainPrompt, finalizeExplanation } from './_lib/explain.js';
-import { getGemini, modelId, withRetry, withTimeout } from './_lib/gemini.js';
+import { getGemini, modelId, thinkingConfig, withRetry, withTimeout } from './_lib/gemini.js';
 import { GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
 import { MESSAGES } from './_lib/messages.js';
+import { demoCallAllowed } from './_lib/rateLimit.js';
 import { explainRequestSchema } from './_lib/schemas.js';
 import { explainTemplate } from './_lib/template.js';
 
@@ -23,7 +24,7 @@ function geminiParams(body: ExplainRequest, signal: AbortSignal) {
   return {
     model: modelId(),
     contents: buildExplainPrompt(body),
-    config: { systemInstruction: GUARDRAILS, abortSignal: signal },
+    config: { systemInstruction: GUARDRAILS, thinkingConfig: thinkingConfig(), abortSignal: signal },
   };
 }
 
@@ -109,8 +110,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     handleError(res, 'explain', err);
     return;
   }
-  // Over the free weekly limit: the deterministic template, never an error.
-  const useAi = await underLimit(caller, 'explain');
+  // Over the free weekly limit (or the demo's hourly one): the deterministic template, never an error.
+  const useAi = caller ? await underLimit(caller, 'explain') : demoCallAllowed(req);
   if (wantsStream(req)) {
     await respondWithStream(res, caller, body, useAi);
     return;

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlannerInput, UserState, WeekLoad } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
-import nightly from '../nightly.js';
+import nightly from '../_routes/nightly.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 const { send, loads } = vi.hoisted(() => ({

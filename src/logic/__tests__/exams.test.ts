@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildSchedule, weeklyCapacity } from '../index';
-import { busyTimes, overlaps } from '../busy';
-import { EXAM_SITTING_MIN, examSittings } from '../exams';
-import { instantMs } from '../time';
-import { course, deliverable, student } from './fixtures';
+import { buildSchedule, weeklyCapacity } from '../index.js';
+import { busyTimes, overlaps } from '../busy.js';
+import { EXAM_SITTING_MIN, examSittings } from '../exams.js';
+import { instantMs } from '../time.js';
+import { course, deliverable, student } from './fixtures.js';
 
 const EXAM = '2026-10-29T21:00:00Z'; // Thu Oct 29, 3 pm local: a free afternoon for the default student
 const sitting = { startMs: instantMs(EXAM), endMs: instantMs(EXAM) + EXAM_SITTING_MIN * 60_000 };

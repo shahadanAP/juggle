@@ -27,6 +27,13 @@ export function MethodPicker({ chosen, current, onChoose }: { chosen: StudyMetho
       const t = tile.getBoundingClientRect();
       setCaret(Math.min(Math.max(t.left + t.width / 2 - box.left, 16), box.width - 16));
     };
+    // On a phone the row scrolls: bring the chosen method into view without moving the page.
+    const tile = row?.querySelector<HTMLElement>(`[data-method="${chosen}"]`);
+    if (row && tile && row.scrollWidth > row.clientWidth) {
+      const r = row.getBoundingClientRect();
+      const t = tile.getBoundingClientRect();
+      row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+    }
     place();
     row?.addEventListener('scroll', place, { passive: true });
     window.addEventListener('resize', place);

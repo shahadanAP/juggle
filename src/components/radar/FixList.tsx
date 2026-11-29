@@ -102,16 +102,18 @@ export function FixList({
             const justApplied = status?.kind === 'applied';
             return (
               <li key={key} className="rounded-card border border-line bg-paper-raised px-3 py-3 shadow-card">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                  <FixIcon
-                    name={justApplied || pinned > 0 ? 'check' : 'arrow-left'}
-                    tone={justApplied || pinned > 0 ? 'bg-ok-bg text-ok' : 'bg-course-sky text-course-sky-fg'}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-ink">{fix.text}</p>
-                    <p className="nums mt-0.5 text-sm text-ink-soft">
-                      Moves {formatHours(fix.hoursMoved)} into {target}
-                    </p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-x-4">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <FixIcon
+                      name={justApplied || pinned > 0 ? 'check' : 'arrow-left'}
+                      tone={justApplied || pinned > 0 ? 'bg-ok-bg text-ok' : 'bg-course-sky text-course-sky-fg'}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-ink">{fix.text}</p>
+                      <p className="nums mt-0.5 text-sm text-ink-soft">
+                        Moves {formatHours(fix.hoursMoved)} into {target}
+                      </p>
+                    </div>
                   </div>
                   {pinned > 0 && !justApplied ? (
                     <p className="nums inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ok">
@@ -123,6 +125,7 @@ export function FixList({
                       variant="secondary"
                       size="sm"
                       onClick={() => onApply(fix)}
+                      className="max-sm:w-full"
                       aria-label={`Apply: ${fix.text}`}
                       icon={<Icon name="check" size={16} />}
                     >

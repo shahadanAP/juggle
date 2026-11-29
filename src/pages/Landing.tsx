@@ -8,6 +8,7 @@ import { JuggleScene } from '../components/landing/JuggleScene';
 import { LoadBar } from '../components/radar/LoadBar';
 import { Banner, Button, ButtonLink, Icon, StatusBadge, type IconName } from '../components/ui';
 import { useApp } from '../lib/appState';
+import { formatLoad } from '../lib/format';
 import type { LoadStatus } from '../types';
 
 /* ---------- Sample data: Priya's fall, as the radar shows it ---------- */
@@ -83,7 +84,7 @@ function WeekLine({ w }: { w: SampleWeek }) {
         <LoadBar load={load} status={w.status} />
       </div>
       <p className="nums mt-2 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-soft">
-        <span className="font-semibold text-ink">{Math.round(load * 100)}%</span>
+        <span className="font-semibold text-ink">{formatLoad(load)}</span>
         <span>
           {w.needed} h needed / {w.free} h free
         </span>
@@ -447,7 +448,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'check-circle', title: 'Daily check-in', text: 'Tell Juggle what got done today. Anything unfinished is replanned for you, without the guilt.' },
   { icon: 'briefcase', title: 'Application pipeline', text: 'Every internship application on one board, with follow-up drafts. Sent work stops taking time in your plan.' },
   { icon: 'chart', title: 'Grade tracker', text: 'Add marks as you get them and see what the rest of a course needs for your target.' },
-  { icon: 'mic', title: 'Mock interviews', text: 'Practise answers out loud or in writing and get feedback on a simple rubric.' },
+  { icon: 'compare', title: 'What-if', text: 'Try a change first, like an extra shift, and compare the plan before you save anything.' },
   { icon: 'calendar', title: 'Calendar sync', text: 'Subscribe to your plan from any calendar app, or sync it with Google Calendar.' },
   { icon: 'lock', title: 'Private by default', text: 'Only what the plan needs is stored, and it is never sold. Export or delete everything from Settings.' },
 ];
