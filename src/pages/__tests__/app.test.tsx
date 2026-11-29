@@ -24,7 +24,7 @@ describe('App (no Supabase)', () => {
     expect(await screen.findByText('Demo data.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: /^Today, / })).toBeInTheDocument();
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
-    expect(within(navs[0]).getByRole('link', { name: 'This week' })).toBeInTheDocument();
+    expect(within(navs[0]).getByRole('link', { name: 'Calendar' })).toBeInTheDocument();
     expect(within(navs[1]).getByRole('link', { name: 'Today' })).toBeInTheDocument();
     // The sidebar keeps the student's design: all destinations grouped by purpose.
     expect(within(navs[0]).getByRole('link', { name: 'Weekly review' })).toBeInTheDocument();
