@@ -1,0 +1,320 @@
+import priya from '../../../../seed/priya.json';
+import { describe, expect, it } from 'vitest';
+import { NO_CHOICES, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices } from '../../../logic';
+import type { ISODate, PlannerInput } from '../../../types';
+import { localToUtcIso } from '../../../lib/format';
+import { EMPTY_MEMORY, currentPrompt, reply, tap, type Context, type Effect, type Memory } from '../chatModel';
+import { clashText, toActivity, withDrafts, type ActivityForm } from '../rescueText';
+import { chatState, fromAi } from '../aiActions';
+import { actionOf } from '../liveVoice';
+import type { AiAction } from '../../../lib/api';
+
+const input = structuredClone(priya) as unknown as PlannerInput;
+const now = '2026-10-26T15:00:00Z'; // a Monday
+const tz = input.profile.timezone;
+const tasks = rescueTasks(input, now, 7);
+const until = Date.parse(tasks.at(-1)!.due);
+
+/** The page, as far as the chat sees it. */
+function page() {
+  let memory: Memory = EMPTY_MEMORY;
+  let forms: ActivityForm[] = [];
+  let choices: Choices = NO_CHOICES;
+  let applied = false;
+  const done: Effect[] = [];
+  // Planning is the slow part, so the same state is only planned once.
+  const planned = new Map<string, Context['result']>();
+  const plan = (list: ActivityForm[], c: Choices) => {
+    const mine = list.map((f) => toActivity(f, tz));
+    const key = JSON.stringify([mine, c]);
+    let result = planned.get(key);
+    if (!result) planned.set(key, (result = rescue(input, null, tasks, mine, now, c)));
+    return result;
+  };
+  const context = (): Context => ({
+    today: '2026-10-26',
+    tz,
+    forms,
+    applied,
+    result: plan(forms, choices),
+    preview: (drafts) => {
+      const next = withDrafts(forms, drafts, now, 7, tz);
+      const { clashes } = resolveClashes(itemsBetween(input, Date.parse(now), until, next.forms.map((f) => toActivity(f, tz))), choices.clashes);
+      const fresh = new Set(next.added.map((f) => `added:${f.id}`));
+      return { added: next.added, replaced: next.replaced, clashes: clashes.filter((c) => !c.choice && (fresh.has(c.keep.id) || fresh.has(c.give.id))) };
+    },
+    shortIfFree: (dates: ISODate[], ids) => plan(forms.filter((f) => !ids.includes(f.id)), { ...choices, daysOff: dates }).plan.shortH,
+    checkStudy: (session) => {
+      const trial = (force: boolean) => plan(forms, { ...choices, study: [...(choices.study ?? []), { ...session, force }] }).study.at(-1)!;
+      const plain = trial(false);
+      const forced = plain.problem && plain.canForce ? trial(true) : null;
+      return { problem: plain.problem, canForce: plain.canForce, usually: plain.usually, cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [], cutIds: forced?.cuts.map((c) => c.id) ?? [] };
+    },
+    zoneTimes: (date, start, end) => ({ start: localToUtcIso(date, start, tz), end: localToUtcIso(date, end, tz) }),
+  });
+  const run = (effects: Effect[]) => {
+    for (const e of effects) {
+      done.push(e);
+      if (e.type === 'add') {
+        forms = withDrafts(forms, e.drafts, now, 7, tz).forms;
+        choices = { ...choices, clashes: { ...choices.clashes, ...e.choices } };
+      }
+      if (e.type === 'remove' || e.type === 'freeDays') forms = forms.filter((f) => !(e.type === 'remove' ? e.ids : e.removeIds).includes(f.id));
+      if (e.type === 'freeDays') choices = { ...choices, daysOff: e.dates };
+      if (e.type === 'unfreeDays') choices = { ...choices, daysOff: [] };
+      if (e.type === 'choose') choices = { ...choices, clashes: { ...choices.clashes, [e.id]: e.choice } };
+      if (e.type === 'useSuggested') choices = { ...choices, overrides: context().result.offers.filter((o) => o.state !== 'other' && (!e.only || e.only.includes(o.kind))).map((o) => o.id) };
+      if (e.type === 'apply') applied = true;
+      if (e.type === 'study') choices = { ...choices, study: [...(choices.study ?? []), { taskId: e.taskId, start: e.start, end: e.end, force: e.force }] };
+    }
+  };
+  const take = (t: ReturnType<typeof reply>) => {
+    memory = t.memory;
+    run(t.effects);
+    return t;
+  };
+  const chat = {
+    say: (text: string) => take(reply(text, memory, context())),
+    press: (id: Parameters<typeof tap>[0]) => take(tap(id, memory, context())),
+    prompt: () => currentPrompt(memory, context()),
+    forms: () => forms.map((f) => `${f.title} ${f.date} ${f.start}-${f.end}`),
+    context,
+    done,
+    /** Answers yes until nothing is being asked. */
+    agree() {
+      for (let i = 0; i < 8 && !['idle', 'applied', undefined].includes(chat.prompt()?.kind); i++) chat.press('yes');
+    },
+  };
+  return chat;
+}
+
+describe('the rescue chat', { timeout: 30_000 }, () => {
+  it('builds one thing up over several messages, typos included', () => {
+    const chat = page();
+    chat.say('i need to work on mondary and wednesday');
+    expect(chat.prompt()).toMatchObject({ kind: 'question', text: 'What time is the work, from start to finish?' });
+    chat.say('9 am to 8 pm is what i am pklaning');
+    expect(chat.prompt()!.text).toContain('Work on Monday and Wednesday, 9 am to 8 pm');
+  });
+
+  it('asks only for the part that is missing', () => {
+    const chat = page();
+    chat.say('but i need to attedn a inperson meeting on wednesday 6 pm to');
+    expect(chat.prompt()!.text).toBe('Got 6 pm. What time does the meeting end?');
+    chat.say('8');
+    expect(chat.prompt()!.text).toContain('Meeting on Wednesday, 6 pm to 8 pm (a must)');
+  });
+
+  it('shows what would be cut before adding anything, then adds and cuts in one yes', () => {
+    const chat = page();
+    chat.say('work tuesday 8am to 10pm');
+    chat.agree();
+    chat.say('i have a meeting tuesday 6pm to 8pm');
+    const prompt = chat.prompt()!;
+    expect(prompt.kind).toBe('drafts');
+    expect(prompt.lines.join()).toMatch(/Tuesday: Work gets cut to 8 am – 5:30 pm and 8:30 – 10 pm, so you can make Meeting/);
+    expect(chat.forms()).toHaveLength(1);
+    chat.press('yes');
+    expect(chat.forms()).toHaveLength(2);
+    expect(chat.context().result.clashes.filter((c) => !c.choice && c.give.title === 'Work' && c.keep.title === 'Meeting')).toEqual([]);
+  });
+
+  it('knows what is already added and copies it to another day', () => {
+    const chat = page();
+    chat.say('work wednesday 9 am to 8 pm');
+    chat.agree();
+    expect(chat.say('did you add it in tuesday as wellf for the work').say[0].text).toBe('Not yet, Tuesday isn’t in.');
+    expect(chat.prompt()!.text).toContain('Work on Tuesday, 9 am to 8 pm');
+    chat.press('yes');
+    expect(chat.say('is wednesday added?').say[0].text).toBe('Yes, it’s in:');
+    chat.say('thursday too');
+    expect(chat.prompt()!.text).toContain('Thursday, 9 am to 8 pm');
+  });
+
+  it('changes a time that is already in, replacing it', () => {
+    const chat = page();
+    chat.say('work wednesday 9am to 8pm');
+    chat.agree();
+    chat.say('actually wednesday work ends at 5pm');
+    expect(chat.prompt()!.lines[0]).toMatch(/^This replaces Work/);
+    chat.agree();
+    expect(chat.forms()).toEqual(['Work 2026-10-28 09:00-17:00']);
+  });
+
+  it('makes a day free after saying what it costs', () => {
+    const chat = page();
+    chat.say('work wednesday 9am to 5pm');
+    chat.agree();
+    chat.say('can you make my wednesday entierelly a free day');
+    const prompt = chat.prompt()!;
+    expect(prompt).toMatchObject({ kind: 'free', text: 'Make Wed Oct 28 free?' });
+    expect(prompt.lines).toEqual(expect.arrayContaining(['No study that day', 'Take off Work, 9 am to 5 pm']));
+    chat.press('yes');
+    expect(chat.forms()).toEqual([]);
+    expect(chat.context().result.plan.sessions.every((s) => !s.start.startsWith('2026-10-28T1') && !s.start.startsWith('2026-10-28T2'))).toBe(true);
+    chat.say('use wednesday again');
+    expect(chat.context().result.daysOff).toEqual([]);
+  });
+
+  it('does not push the next step, and does it when asked', () => {
+    const chat = page();
+    chat.say('work wednesday 9am to 5pm');
+    chat.agree();
+    expect(chat.prompt()!.kind).toBe('idle');
+    chat.say('add it to my calendar');
+    expect(chat.prompt()!.kind).toBe('apply');
+    chat.press('no');
+    expect(chat.prompt()!.kind).toBe('idle');
+    chat.say('add it to my calendar');
+    chat.say('yes');
+    expect(chat.prompt()!.kind).toBe('applied');
+  });
+
+  it('asks which work a study session is for, then says what it covers and leaves', () => {
+    const chat = page();
+    chat.say('add a study session on wednesday from 9:00 a.m. to 11:00 a.m.');
+    const ask = chat.prompt()!;
+    expect(ask).toMatchObject({ kind: 'study', text: 'Which work is the Wednesday 9 – 11 am session for?' });
+    const task = chat.context().result.plan.outcomes.find((o) => o.task.needH > 2 && o.task.due > '2026-10-28T18:00:00Z')!.task;
+    chat.press(`task:${task.id}`);
+    const confirm = chat.prompt()!;
+    expect(confirm.text).toContain(`Study ${task.code}`);
+    expect(confirm.lines[0]).toMatch(/^Covers 2 h of the/);
+    chat.press('yes');
+    expect(chat.done.at(-1)).toMatchObject({ type: 'study', taskId: task.id });
+    const mine = chat.context().result.plan.sessions.filter((s) => s.chosen);
+    expect(mine).toHaveLength(1);
+    expect(chat.context().result.study[0].problem).toBeNull();
+  });
+
+  it('picks the work from the words when it is named', () => {
+    const chat = page();
+    const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
+    chat.say(`study ${task.code} wednesday 9am to 11am`);
+    expect(chat.prompt()!.text).toBe(`Study ${task.code} ${task.title} on Wednesday 9 – 11 am?`);
+  });
+
+  it('answers questions, marks progress, removes and admits when lost', () => {
+    const chat = page();
+    chat.say('work wednesday and thursday 9am to 5pm');
+    chat.agree();
+    expect(chat.say('what should I do first?').say[0].text).toMatch(/^Start with /);
+    expect(chat.say('what doesn’t fit?').say[0].text).toMatch(/fit/);
+    const task = chat.context().result.plan.outcomes[0].task;
+    chat.say(`i finished the ${task.code} ${task.title}`);
+    expect(chat.done.at(-1)).toMatchObject({ type: 'progress', done: 1 });
+    chat.say('remove wednesday work');
+    expect(chat.forms()).toEqual(['Work 2026-10-29 09:00-17:00']);
+    expect(chat.say('remove the dentist').say[0].text).toMatch(/couldn’t find/);
+    expect(chat.say('blah blah').say[0].text).toMatch(/didn’t follow/);
+  });
+});
+
+describe('what the AI may do', { timeout: 30_000 }, () => {
+  const blank = { quote: '', title: '', category: 'custom', days: [], dates: [], start: '', end: '', level: 'need', inPerson: true, ids: [], clashId: '', keep: 'suggested', taskId: '', done: 0 } as const;
+  const act = (patch: Partial<AiAction>): AiAction => ({ ...blank, days: [], dates: [], ids: [], ...patch }) as AiAction;
+  const said = 'i need to work wednesday 9am to 8pm';
+
+  it('adds only what the student’s words say, and asks before adding it', () => {
+    const chat = page();
+    const good = fromAi('I can add that.', [act({ type: 'add', quote: said, title: 'Work', category: 'work', days: ['WED'], start: '09:00', end: '20:00' })], said, EMPTY_MEMORY, chat.context());
+    expect(good.memory.drafts).toMatchObject([{ title: 'Work', days: ['WED'], start: '09:00', end: '20:00' }]);
+    expect(good.effects).toEqual([]);
+    const made = fromAi('Added.', [act({ type: 'add', quote: said, title: 'Work', category: 'work', days: ['FRI'], start: '07:00', end: '20:00' })], said, EMPTY_MEMORY, chat.context());
+    expect(made.memory.drafts).toEqual([]);
+    expect(made.say[1].text).toBe('I left this out:');
+  });
+
+  it('finds what “that” meant in the student’s earlier words', () => {
+    const chat = page();
+    const words = 'i work wednesday 9am to 8pm and i must attend a meeting wednesday 6pm to 8pm\nyes do that';
+    const out = fromAi('', [act({ type: 'add', quote: 'that', title: 'Meeting', category: 'custom' })], words, EMPTY_MEMORY, chat.context());
+    expect(out.memory.drafts).toMatchObject([{ title: 'Meeting', start: '18:00', level: 'must' }]);
+    expect(fromAi('', [act({ type: 'add', quote: 'that', title: 'Gym', category: 'exercise' })], words, EMPTY_MEMORY, chat.context()).memory.drafts).toEqual([]);
+  });
+
+  it('ignores ids it made up and never lets a must give way', () => {
+    const chat = page();
+    chat.say('work tuesday 8am to 10pm');
+    chat.agree();
+    chat.say('i must attend a meeting tuesday 6pm to 8pm');
+    chat.press('no');
+    const ctx = chat.context();
+    const out = fromAi('Done.', [act({ type: 'remove', ids: ['nope'] }), act({ type: 'use_time', ids: ['made-up'] }), act({ type: 'progress', taskId: 'prep:none', done: 1 }), act({ type: 'settle_clash', clashId: 'x|y' })], 'x', EMPTY_MEMORY, ctx);
+    expect(out.effects).toEqual([]);
+    const task = ctx.result.plan.outcomes[0].task;
+    expect(fromAi('OK.', [act({ type: 'progress', taskId: task.id, done: 0.5 }), act({ type: 'progress', taskId: task.id, done: 0.3 })], 'x', EMPTY_MEMORY, ctx).effects).toEqual([{ type: 'progress', taskId: task.id, done: 0.5 }]);
+  });
+
+  it('turns a free day into the same yes-or-no question', () => {
+    const chat = page();
+    const out = fromAi('Sure.', [act({ type: 'free_day', dates: ['2026-10-28', '2020-01-01'] })], 'make wednesday free', EMPTY_MEMORY, chat.context());
+    expect(out.memory.freeing).toEqual(['2026-10-28']);
+    expect(currentPrompt(out.memory, chat.context())?.kind).toBe('free');
+  });
+
+  it('gives the model the plan with ids to refer to', () => {
+    const chat = page();
+    const state = chatState(EMPTY_MEMORY, chat.context());
+    expect(state).toContain('prep:');
+    expect(state).toMatch(/Work that doesn’t fit: /);
+  });
+});
+
+describe('voice calls', () => {
+  it('reads loosely filled calls safely', () => {
+    expect(actionOf('answer_question', { answer: 'No' })).toEqual({ type: 'answer', answer: 'no' });
+    expect(actionOf('answer_question', { answer: ' Yes ' })).toEqual({ type: 'answer', answer: 'yes' });
+    expect(actionOf('add_commitment', { quote: 'work monday 9am to 5pm', day: 'Monday' })).toMatchObject({ type: 'add', days: ['MON'], level: '' });
+    expect(actionOf('book_flight', {})).toBeNull();
+  });
+});
+
+describe('AI study sessions', { timeout: 30_000 }, () => {
+  it('asks which work when the AI leaves it out, and ignores a made-up one', () => {
+    const chat = page();
+    const ask = (taskId: string) => fromAi('', [{ ...actionOf('add_study', { date: '2026-10-28', start: '09:00', end: '11:00', taskId })!, type: 'add_study' } as AiAction], '', EMPTY_MEMORY, chat.context());
+    expect(currentPrompt(ask('').memory, chat.context())?.text).toMatch(/^Which work is the Wednesday 9 – 11 am session for\?/);
+    expect(currentPrompt(ask('prep:made-up').memory, chat.context())?.text).toMatch(/^Which work/);
+    const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
+    expect(currentPrompt(ask(task.id).memory, chat.context())?.text).toMatch(/^Study /);
+    expect(fromAi('', [actionOf('add_study', { start: '09:00', end: '11:00' }) as AiAction], '', EMPTY_MEMORY, chat.context()).say[0].text).toBe('I left this out:');
+  });
+});
+
+describe('voice yes after the AI asked first', { timeout: 30_000 }, () => {
+  it('finds “today” in the student’s words when the AI says the weekday', () => {
+    const chat = page();
+    const words = 'So I need to work today around 5:00 p.m. to 9:00 p.m.\nyes';
+    const call = actionOf('add_commitment', { quote: 'yes', title: 'Work', category: 'work', days: ['MON'], start: '17:00', end: '21:00' }) as AiAction;
+    // The page's "today" is Monday Oct 26 in this test.
+    expect(fromAi('', [call], words, EMPTY_MEMORY, chat.context()).memory.drafts).toMatchObject([{ title: 'Work', dates: ['2026-10-26'], start: '17:00', end: '21:00' }]);
+  });
+});
+
+describe('using a busy time anyway', { timeout: 30_000 }, () => {
+  it('asks, shows what it cuts, and on yes puts the session in and cuts the shift', () => {
+    const chat = page();
+    chat.say('i need to work wednesday 9am to 8pm');
+    chat.agree();
+    const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study' && o.task.due > '2026-10-29T00:00:00Z').at(-1)!.task;
+    chat.say(`study ${task.code} wednesday 5pm to 8pm`);
+    const ask = chat.prompt()!;
+    expect(ask.text).toMatch(/^Wednesday 5 – 8 pm isn’t free \(work \(need to\)\)\. Use it for .* anyway\?$/);
+    expect(ask.lines.join()).toMatch(/leave Work at 5 pm/);
+    chat.press('yes');
+    const result = chat.context().result;
+    expect(result.study[0]).toMatchObject({ problem: null, session: { force: true } });
+    expect(result.plan.sessions).toContainEqual(expect.objectContaining({ taskId: task.id, chosen: true }));
+    expect(result.clashes.filter((c) => !c.choice)).toEqual([]);
+    const work = result.items.find((i) => i.kind === 'work')!;
+    expect(work.held.at(-1)!.end < '2026-10-29T00:00:00Z').toBe(true); // cut before 5 pm Calgary (23:00 UTC)
+  });
+
+  it('never forces past a must-do, an exam or the core of the night', () => {
+    const chat = page();
+    const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
+    const night = chat.context().checkStudy({ taskId: task.id, start: '2026-10-28T09:00:00Z', end: '2026-10-28T11:00:00Z' }); // 3 to 5 am
+    expect(night).toMatchObject({ canForce: false, problem: expect.stringMatching(/sleep/) });
+  });
+});

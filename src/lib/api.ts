@@ -236,6 +236,33 @@ export function lessonNotes(req: LessonNotesRequest, opts: RequestOptions = {}) 
   return request<LessonNotesResponse>('POST', '/api/ai/lessons', req, opts);
 }
 
+/** One change the rescue chat's AI proposes. The browser checks it before anything happens. */
+export interface AiAction {
+  type: 'add' | 'add_study' | 'remove' | 'free_day' | 'allow_study' | 'settle_clash' | 'use_time' | 'progress' | 'put_in_calendar' | 'open_page';
+  quote: string;
+  title: string;
+  category: 'work' | 'social' | 'family' | 'health' | 'exercise' | 'club' | 'errand' | 'custom';
+  days: ('MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN')[];
+  dates: string[];
+  start: string;
+  end: string;
+  level: 'must' | 'need' | 'optional';
+  inPerson: boolean;
+  ids: string[];
+  clashId: string;
+  keep: 'suggested' | 'other';
+  taskId: string;
+  done: number;
+  /** open_page: a screen's path, like "/courses". */
+  page?: string;
+  /** open_page: short phrases on that screen to highlight. */
+  focus?: string[];
+}
+
+/** POST /api/ai/chat: one turn of the rescue chat. `reply: null` means answer with the built-in rules. */
+export function aiChat(req: { today: string; state: string; messages: { from: 'me' | 'juggle'; text: string }[] }, opts: RequestOptions = {}) {
+  return request<{ reply: string | null; actions: AiAction[] }>('POST', '/api/ai/chat', req, { timeoutMs: 25_000, ...opts });
+}
 
 // ---------- Explanations (FR-07) ----------
 
