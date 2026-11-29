@@ -1,6 +1,6 @@
 // How long flexible work stays worth doing, and how much of it one week can take on top of its own.
 import type { PlanBlock, PlannerInput } from '../types/index.js';
-import { upkeepHours } from './demand.js';
+import { weeklyStudyHours } from './demand.js';
 import type { SchedulerTask } from './tasks.js';
 import { elapsedHours, instantMs, localDateOf, mondayOf, plusDays, toIso, zoneOf } from './time.js';
 import { isFlexible } from './weights.js';
@@ -43,5 +43,5 @@ export function weekIsFull(input: PlannerInput, blocks: PlanBlock[], due: Readon
     .filter((b) => mondayOf(localDateOf(b.start, zone)) === week)
     .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)), 0);
   // At least one session may always catch up, however light the course.
-  return late > 0 && late + hours > Math.ceil(upkeepHours(input, found, week) * 2) / 2;
+  return late > 0 && late + hours > Math.ceil(weeklyStudyHours(input, found, week) * 2) / 2;
 }

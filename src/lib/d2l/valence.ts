@@ -44,6 +44,7 @@ export class D2lReadError extends Error {
 type Course = D2lSnapshot['courses'][number];
 type Item = D2lSnapshot['items'][number];
 type Grade = NonNullable<D2lSnapshot['grades']>[number];
+type PdfFile = NonNullable<D2lSnapshot['files']>[number];
 type Raw = Record<string, unknown>;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -58,6 +59,34 @@ const MAX_ENROLLMENT_PAGES = 10;
 const MAX_QUIZ_PAGES = 2;
 const PARALLEL_COURSES = 3;
 const MAX_WAIT_S = 30;
+const MAX_FILES_PER_COURSE = 80;
+/** D2L content activity type for an uploaded file (CONTENTACTIVITYTYPE_T). */
+const ACTIVITY_FILE = 1;
+
+/** The PDFs in a course's table of contents: visible, not broken, in module order. */
+export function pdfTopics(toc: unknown, orgUnitId: number): PdfFile[] {
+  const out: PdfFile[] = [];
+  const walk = (modules: unknown, path: string[], opens: string | null) => {
+    for (const m of listOf(modules).map(obj)) {
+      if (!m || m.IsHidden === true) continue;
+      const title = str(m.Title)?.trim() ?? '';
+      const here = title ? [...path, title] : path;
+      const moduleOpens = iso(m.StartDateTime) ?? opens;
+      for (const t of listOf(m.Topics).map(obj)) {
+        const id = num(t?.TopicId) ?? Number(str(t?.Identifier) ?? NaN);
+        const name = str(t?.Title);
+        if (!t || !Number.isInteger(id) || id <= 0 || !name || t.IsHidden === true || t.IsBroken === true) continue;
+        const url = str(t.Url) ?? '';
+        const isFile = t.ActivityType === ACTIVITY_FILE || t.TypeIdentifier === 'File';
+        if (!isFile || !/\.pdf($|[?#])/i.test(url)) continue;
+        out.push({ orgUnitId, topicId: id, title: name.trim(), module: here.join(' › '), available: iso(t.StartDateTime) ?? moduleOpens, modified: iso(t.LastModifiedDate) });
+      }
+      walk(m.Modules, here, moduleOpens);
+    }
+  };
+  walk(obj(toc)?.Modules, [], null);
+  return out.slice(0, MAX_FILES_PER_COURSE);
+}
 
 const obj = (v: unknown): Raw | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
@@ -162,7 +191,7 @@ function currentCourses(list: Enrolled[], now: Date, max: number): Course[] {
 const isCourseOffering = (e: Enrolled) => (e.typeCode ? /course\s*offering/i.test(e.typeCode) : e.typeId === 3);
 
 /**
- * Reads everything for one snapshot. Throws D2lReadError when D2L can't be read at all (signed out,
+ * Reads everything for one snapshot (and lists each course's PDFs). Throws D2lReadError when D2L can't be read at all (signed out,
  * no API); a single route that fails (403, 404, 429 twice) is skipped and listed in `skipped`.
  */
 export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D2lSnapshot> {
@@ -223,6 +252,7 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   // 3. Per course: assignments, quizzes, calendar (and marks when asked).
   const items: Item[] = [];
   const grades: Grade[] = [];
+  const files: PdfFile[] = [];
   const from = new Date(now.getTime() - CAL_BACK_DAYS * DAY).toISOString(); // D2L wants the milliseconds
   const to = new Date(now.getTime() + CAL_AHEAD_DAYS * DAY).toISOString();
 
@@ -274,6 +304,9 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
       }
     }
 
+    const toc = await call(`/d2l/api/le/${le}/${ou}/content/toc`, `content/${ou}`);
+    if (ok(toc)) files.push(...pdfTopics(toc.body, ou));
+
     if (opts.marks) {
       const values = await call(`/d2l/api/le/${le}/${ou}/grades/values/myGradeValues/`, `grades/${ou}`);
       if (ok(values)) {
@@ -315,6 +348,7 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   const byDue = (a: Item, b: Item) => (a.due === b.due ? 0 : a.due === null ? 1 : b.due === null ? -1 : a.due < b.due ? -1 : 1); // undated last
   items.sort((a, b) => (order.get(a.orgUnitId) ?? 0) - (order.get(b.orgUnitId) ?? 0) || byDue(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   grades.sort((a, b) => (order.get(a.orgUnitId) ?? 0) - (order.get(b.orgUnitId) ?? 0) || a.gradeObjectId - b.gradeObjectId);
+  files.sort((a, b) => (order.get(a.orgUnitId) ?? 0) - (order.get(b.orgUnitId) ?? 0));
   skipped.sort((a, b) => a.route.localeCompare(b.route));
 
   return {
@@ -325,6 +359,7 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
     courses,
     items,
     ...(opts.marks ? { grades } : {}),
+    files,
     skipped,
   };
 }

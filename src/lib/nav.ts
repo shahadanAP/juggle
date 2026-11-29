@@ -119,6 +119,14 @@ export const DESTINATIONS: Destination[] = [
     keywords: ['sunday', 'pace', 'done', 'estimates'],
   },
   {
+    to: '/lessons',
+    label: 'Lessons',
+    hint: 'How hard each lecture is, and how to learn it',
+    icon: 'book',
+    group: 'tools',
+    keywords: ['lecture', 'slides', 'reading', 'pdf', 'notes', 'difficulty', 'study plan', 'd2l content'],
+  },
+  {
     to: '/study',
     label: 'Study style',
     hint: 'Pick a study method for your plan',

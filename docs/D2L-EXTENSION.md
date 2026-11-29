@@ -7,6 +7,12 @@ screens and onboarding). It was written against Valence's documented shapes befo
 handles missing routes, both list shapes and a non-standard course type. Run the probe anyway and fix any
 field names it shows are different. Install steps: `extension/README.md`.
 
+**Lessons (Nov 28, extension 0.2.0):** the read also lists each course's PDFs (`content/toc`, ActivityType 1,
+`.pdf` URL), and `juggle:file` downloads one through the D2L tab (`content/topics/{id}/file`). Juggle reads
+the text with pdf.js in the browser; `src/lib/lessons/estimate.ts` sets level, hours and study steps;
+`/api/ai/lessons` names topics from a 2,500-character excerpt (signed in only). Lesson hours replace a
+course's weekly coursework when larger (`weeklyStudyHours` in `src/logic/demand.ts`).
+
 **How to use this file:** each session below has a prompt to paste after `/clear`. Do the sessions in
 order. Work on main, run the tests and typecheck, then push.
 

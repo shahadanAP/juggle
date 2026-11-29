@@ -7,6 +7,7 @@ import type {
   Deliverable,
   DeliverableType,
   ISODate,
+  Lesson,
   ISODateTime,
   PaceKey,
   PlannerInput,
@@ -129,14 +130,36 @@ function prepItems(input: PlannerInput): WorkItem[] {
   );
 }
 
+/** The lessons a course has planned for one week (a lesson's `week` is that week's Monday). */
+export function lessonsInWeek(input: PlannerInput, courseId: string, weekStart: ISODate): Lesson[] {
+  return (input.lessons ?? []).filter((l) => l.courseId === courseId && l.status === 'planned' && l.week === weekStart);
+}
+
+/**
+ * Weekly study for one course: the usual reading and review, or the week's lessons when they need
+ * more (at the student's learned pace). Never less than the usual amount.
+ */
+export function weeklyStudyHours(input: PlannerInput, course: Course, weekStart: ISODate): number {
+  const usual = upkeepHours(input, course, weekStart);
+  const lessons = lessonsInWeek(input, course.id, weekStart).reduce((h, l) => h + l.hours, 0) * paceFor(input, 'upkeep');
+  return Math.max(usual, Math.round(lessons * 4) / 4);
+}
+
+/** "FNCE 341 study: Lecture 7 slides", "… + 2 more", or "FNCE 341 weekly coursework". */
+export function weeklyStudyLabel(input: PlannerInput, course: Course, weekStart: ISODate): string {
+  const lessons = lessonsInWeek(input, course.id, weekStart);
+  if (lessons.length === 0) return `${course.code} weekly coursework`;
+  return `${course.code} study: ${lessons[0].title}${lessons.length > 1 ? ` + ${lessons.length - 1} more` : ''}`;
+}
+
 function upkeepItems(input: PlannerInput): WorkItem[] {
   return termWeeks(input).flatMap((week) =>
     input.courses.map((course): WorkItem => {
-      const hours = upkeepHours(input, course, week);
+      const hours = weeklyStudyHours(input, course, week);
       return {
         taskId: `upkeep:${course.id}:${week}`,
         kind: 'upkeep',
-        label: `${course.code} weekly coursework`,
+        label: weeklyStudyLabel(input, course, week),
         hours,
         dueDate: addDays(week, WEEKLY_LEAD_DAYS),
         dueAt: null,

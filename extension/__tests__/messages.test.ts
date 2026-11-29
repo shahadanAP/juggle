@@ -73,6 +73,38 @@ describe('messages from the Juggle page', () => {
   });
 });
 
+describe('course PDFs', () => {
+  it('asks an open D2L tab for the file and passes its answer back', async () => {
+    const { deps } = fake({}, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home/101' }]);
+    deps.tabs.sendMessage.mockResolvedValueOnce({ ok: true, base64: 'JVBERi0=', bytes: 5 });
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 201 }, JUGGLE, deps)).toEqual({ ok: true, base64: 'JVBERi0=', bytes: 5 });
+    expect(deps.tabs.sendMessage).toHaveBeenCalledWith(4, { type: 'juggle:get-file', orgUnitId: 101, topicId: 201 });
+  });
+
+  it('opens D2L behind Juggle and waits for it to load', async () => {
+    const { deps } = fake();
+    const sleep = vi.fn(async () => {});
+    deps.tabs.sendMessage.mockRejectedValueOnce(new Error('no listener')).mockRejectedValueOnce(new Error('no listener')).mockResolvedValueOnce({ ok: true, base64: 'x', bytes: 1 });
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 201 }, JUGGLE, { ...deps, sleep })).toMatchObject({ ok: true });
+    expect(deps.tabs.create).toHaveBeenCalledWith({ url: 'https://d2l.ucalgary.ca/d2l/home', active: false });
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up when the tab never answers', async () => {
+    const { deps } = fake({}, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home' }]);
+    deps.tabs.sendMessage.mockRejectedValue(new Error('no listener'));
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 201 }, JUGGLE, { ...deps, sleep: async () => {} })).toEqual({ ok: false, error: 'no-tab' });
+  });
+
+  it('takes only numeric IDs, and only from Juggle', async () => {
+    const { deps } = fake({}, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home' }]);
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: '101/../../x', topicId: 2 }, JUGGLE, deps)).toEqual({ ok: false, error: 'bad-request' });
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 1.5, topicId: 2 }, JUGGLE, deps)).toEqual({ ok: false, error: 'bad-request' });
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 2 }, { origin: 'https://evil.example' }, deps)).toBeUndefined();
+    expect(deps.tabs.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe('messages from the popup', () => {
   it('only takes "read now" from the extension itself, not from a tab', async () => {
     const { deps } = fake();

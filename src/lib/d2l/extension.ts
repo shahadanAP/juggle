@@ -11,7 +11,11 @@ export const EXT_ID = 'alknekgkhccamkahfkiljemcfhoagkei';
 export const EXT_INSTALL_URL = 'https://github.com/shahadanAP/juggle/tree/main/extension#install';
 const TIMEOUT_MS = 1500;
 
-export type ExtensionMessage = { type: 'juggle:hello' } | { type: 'juggle:snapshot' } | { type: 'juggle:refresh' };
+export type ExtensionMessage =
+  | { type: 'juggle:hello' }
+  | { type: 'juggle:snapshot' }
+  | { type: 'juggle:refresh' }
+  | { type: 'juggle:file'; orgUnitId: number; topicId: number };
 
 /** Why the last read in D2L didn't work, as the extension reports it. */
 export type ExtensionReadError = 'signed-out' | 'no-api' | 'failed';
@@ -69,7 +73,11 @@ export function isSnapshot(v: unknown): v is D2lSnapshot {
     v.grades === undefined ||
     (Array.isArray(v.grades) &&
       v.grades.every((g) => isObj(g) && typeof g.orgUnitId === 'number' && typeof g.gradeObjectId === 'number' && isStr(g.name) && isNumOrNull(g.pointsNumerator) && isNumOrNull(g.pointsDenominator) && isNumOrNull(g.weight)));
-  return courses && items && grades;
+  const files =
+    v.files === undefined ||
+    (Array.isArray(v.files) &&
+      v.files.every((f) => isObj(f) && typeof f.orgUnitId === 'number' && typeof f.topicId === 'number' && isStr(f.title) && isStr(f.module) && (f.available === null || isStr(f.available))));
+  return courses && items && grades && files;
 }
 
 /** Is the extension installed (and does it know this site)? Returns its version, or null. */
@@ -90,4 +98,39 @@ export async function getExtensionStatus(): Promise<ExtensionStatus | null> {
 export async function askExtensionToRead(): Promise<boolean> {
   const r = await sendToExtension({ type: 'juggle:refresh' }, 3000);
   return isObj(r) && r.ok === true;
+}
+
+/** The first extension version that can hand over course PDFs. */
+export const FILES_VERSION = '0.2.0';
+
+/** Is `version` at least `min` ("0.10.0" > "0.9.1")? */
+export function atLeast(version: string, min: string): boolean {
+  const a = version.split('.').map(Number);
+  const b = min.split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] || 0) - (b[i] || 0);
+    if (d !== 0) return d > 0;
+  }
+  return true;
+}
+
+export type FileError = 'no-extension' | 'signed-out' | 'too-big' | 'not-pdf' | 'no-tab' | 'failed';
+export type CourseFile = { ok: true; bytes: Uint8Array } | { ok: false; error: FileError };
+
+/** One course PDF, downloaded by the extension in a D2L tab as the student. Up to ~45 s (it may open D2L first). */
+export async function getCourseFile(orgUnitId: number, topicId: number): Promise<CourseFile> {
+  const r = await sendToExtension({ type: 'juggle:file', orgUnitId, topicId }, 45_000);
+  if (!isObj(r)) return { ok: false, error: 'no-extension' };
+  if (r.ok === true && isStr(r.base64)) {
+    try {
+      const bin = atob(r.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { ok: true, bytes };
+    } catch {
+      return { ok: false, error: 'failed' };
+    }
+  }
+  const e = r.error;
+  return { ok: false, error: e === 'signed-out' || e === 'too-big' || e === 'not-pdf' || e === 'no-tab' ? e : 'failed' };
 }

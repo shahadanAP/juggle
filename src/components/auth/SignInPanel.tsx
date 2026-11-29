@@ -48,6 +48,7 @@ export function SignInPanel() {
   function switchTo(next: Mode) {
     setMode(next);
     setFormError(null);
+    setEmailError(null);
     setPasswordError(null);
   }
 

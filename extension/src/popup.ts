@@ -33,7 +33,7 @@ function show(s: Stored) {
   else if (s.snapshot) status.textContent = `Last read ${ago(s.snapshot.readAt)}`;
   else status.textContent = 'Not read yet';
   detail.textContent = s.snapshot
-    ? `${plural(s.snapshot.courses.length, 'course')}, ${plural(s.snapshot.items.filter((i) => i.due).length, 'due date')}.`
+    ? `${plural(s.snapshot.courses.length, 'course')}, ${plural(s.snapshot.items.filter((i) => i.due).length, 'due date')}${s.snapshot.files ? `, ${plural(s.snapshot.files.length, 'lecture PDF')}` : ''}.`
     : 'Open D2L, signed in, and the extension reads your courses.';
   const text = s.error ? PROBLEMS[s.error] : null;
   problem.hidden = !text || reading;

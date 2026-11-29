@@ -137,6 +137,36 @@ export interface PlannerInput {
   weeklyReviews: WeeklyReview[]; // Sunday reviews (FR-10)
   pace: Partial<Record<PaceKey, number>>; // learned pace multipliers, 0.6..1.8 (FR-10)
   grades: GradeEntry[];        // marks entered so far (FR-13)
+  /** Lecture notes and readings the student added, each with its own study plan. Optional: older plans have none. */
+  lessons?: Lesson[];
+}
+
+/** One step of studying a lesson, e.g. "Work through the slides and write notes", 40 min. */
+export interface LessonSession {
+  label: string;
+  minutes: number;
+}
+
+/**
+ * A lecture deck or reading (usually a PDF from D2L). Code measures it and sets the hours and level;
+ * the AI only names its topics and suggests an approach. Its hours go into that week's study time.
+ */
+export interface Lesson {
+  id: string;                  // 'd2l:<orgUnitId>:<topicId>' for D2L files
+  courseId: string;
+  title: string;
+  module: string;              // D2L module, e.g. 'Week 7: Options'; '' when none
+  week: ISODate;               // Monday of the week the plan studies it
+  kind: 'slides' | 'reading' | 'scanned';
+  pages: number;
+  words: number;
+  level: 1 | 2 | 3 | 4 | 5;    // 1 easy … 5 very hard
+  hours: number;               // study time the plan gives it
+  reasons: string[];           // why that level, from the measurements
+  topics: string[];            // from the AI; [] when it didn't answer
+  approach: string | null;     // one sentence from the AI on how to study it
+  sessions: LessonSession[];   // the study plan for this lesson
+  status: 'planned' | 'done';
 }
 
 export type PaceKey = DeliverableType | 'upkeep' | 'application';
@@ -441,6 +471,25 @@ export interface D2lSnapshot {
     pointsDenominator: number | null;
     weight: number | null;            // from grade items, when readable
   }[];
+  /** PDFs in each course's Content (lecture notes, readings). Optional: older snapshots have none. */
+  files?: {
+    orgUnitId: number;
+    topicId: number;
+    title: string;
+    module: string;
+    /** When D2L opens it to students, if set. */
+    available: ISODateTime | null;
+    modified: ISODateTime | null;
+  }[];
   /** Routes that failed (403/404/429), so the UI can say "quizzes couldn't be read". */
   skipped: { route: string; status: number }[];
+}
+
+/** POST /api/ai/lessons: the AI names each lesson's topics. Only a short excerpt of each is sent. */
+export interface LessonNotesRequest {
+  courseCode: string;
+  lessons: { key: string; title: string; excerpt: string }[];   // up to 6, excerpt up to 2,500 chars
+}
+export interface LessonNotesResponse {
+  lessons: { key: string; topics: string[]; approach: string | null }[];
 }

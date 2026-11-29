@@ -35,6 +35,7 @@ export const MESSAGES = {
   postingTimeout: 'Reading that posting took too long.',
 
   draftBadRequest: "Juggle couldn't use that request for a draft.",
+  lessonsBadRequest: "Juggle couldn't use that request for lesson notes.",
 
   emailBadRequest: 'Paste the email text, with your time zone and courses.',
   emailTextTooLong: 'That email is too long to read in one go. Paste just the message, without the earlier replies.',

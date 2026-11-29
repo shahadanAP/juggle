@@ -43,10 +43,50 @@ async function maybeRead(force: boolean) {
   }
 }
 
+/** Biggest course file Juggle will read. */
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** One course PDF, read as the student with a same-origin GET. Answers with its bytes as base64. */
+async function getFile(orgUnitId: number, topicId: number) {
+  const { snapshot } = await chrome.storage.local.get(STORED_KEYS);
+  const le = snapshot?.api.le;
+  if (!le) return { ok: false, error: 'not-read' };
+  try {
+    const r = await fetch(`/d2l/api/le/${le}/${orgUnitId}/content/topics/${topicId}/file?stream=false`, { credentials: 'same-origin' });
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'signed-out', status: r.status };
+    if (!r.ok) return { ok: false, error: 'failed', status: r.status };
+    const blob = await r.blob();
+    if (blob.size > MAX_FILE_BYTES) return { ok: false, error: 'too-big', bytes: blob.size };
+    const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+    if (String.fromCharCode(...head) !== '%PDF-') return { ok: false, error: 'not-pdf' };
+    return { ok: true, base64: await toBase64(blob), bytes: blob.size };
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+}
+
+const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if ((message as { type?: unknown } | null)?.type !== 'juggle:read-now') return;
-  void maybeRead(true);
-  sendResponse({ ok: true });
+  const m = message as { type?: unknown; orgUnitId?: unknown; topicId?: unknown } | null;
+  if (m?.type === 'juggle:read-now') {
+    void maybeRead(true);
+    sendResponse({ ok: true });
+    return;
+  }
+  if (m?.type === 'juggle:get-file' && isId(m.orgUnitId) && isId(m.topicId)) {
+    void getFile(m.orgUnitId, m.topicId).then(sendResponse);
+    return true; // answering later
+  }
 });
 
 // Only in the top page, not in D2L's many frames.

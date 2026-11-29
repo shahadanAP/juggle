@@ -1,13 +1,20 @@
 # Juggle for D2L (Chrome extension)
 
-Reads your own D2L courses and due dates so Juggle can add them to your plan. In Juggle, open
-**Add to your plan → D2L calendar** and press **Read from D2L**. You tick what to keep in the usual
-check table, and nothing is saved until you confirm.
+Reads your own D2L courses, due dates and lecture PDFs so Juggle can add them to your plan.
+
+- **Due dates:** in Juggle, open **Add to your plan → D2L calendar** and press **Read from D2L**.
+- **Lessons:** open **Add to your plan → Lessons from D2L**, tick the lecture PDFs, and Juggle reads
+  each one in your browser, rates how hard it is (Easy to Very hard), sets the hours to learn it and
+  writes a study plan. They go into that week's study time. See them under **More → Lessons**.
+
+You tick what to keep, and nothing is saved until you confirm.
 
 - **Read-only.** It only makes GET requests to D2L, from your own signed-in D2L tab, as you. It sees
   only what you can see.
 - **Your sign-in stays in your browser.** Cookies and tokens never leave the D2L tab. Only the
-  courses and due dates go to the Juggle page, and only when you ask.
+  courses, due dates and the PDFs you pick go to the Juggle page, and only when you ask. PDFs are read
+  in the browser; when you're signed in, a short opening of each (about 2,500 characters) goes to
+  Gemini so it can name the topics. Code, not AI, sets each level and its hours.
 - **No marks yet.** Reading marks will be opt-in and off by default.
 - Works in **Chrome and Edge** on a computer. Firefox, Safari and phones keep the calendar link and
   file options.
@@ -23,6 +30,9 @@ You need Node 22 and this repo.
    (about 5 seconds; at most every 6 hours unless you ask).
 5. Open Juggle, go to **Add to your plan → D2L calendar**, and press **Read from D2L**.
 
+**Updating:** after `git pull`, run `npm run build:extension` again and press the reload arrow on
+the extension's card in `chrome://extensions`. Version 0.2.0 or later is needed for lessons.
+
 The extension ID is always `alknekgkhccamkahfkiljemcfhoagkei` (the `key` in `manifest.json` pins it),
 so Juggle can find it. After you change the code, run `npm run build:extension` again and press the
 reload arrow on the extension's card.
@@ -36,8 +46,8 @@ Juggle page ── chrome.runtime.sendMessage(EXT_ID) ──> background.ts ─�
 
 | File | What it does |
 |---|---|
-| `src/content.ts` | Runs on D2L pages. Reads with `src/lib/d2l/valence.ts` and stores the snapshot. |
-| `src/background.ts`, `src/messages.ts` | Answers Juggle (`juggle:hello`, `juggle:snapshot`, `juggle:refresh`) and the popup. Ignores every other site. |
+| `src/content.ts` | Runs on D2L pages. Reads with `src/lib/d2l/valence.ts` and stores the snapshot (courses, due dates, the list of lecture PDFs). Downloads one PDF when asked. |
+| `src/background.ts`, `src/messages.ts` | Answers Juggle (`juggle:hello`, `juggle:snapshot`, `juggle:refresh`, `juggle:file` with numeric IDs) and the popup. Ignores every other site. |
 | `src/popup.html`, `src/popup.ts` | Toolbar popup: when D2L was last read, **Read D2L now**, **Open Juggle**. |
 | `src/shared.ts` | The D2L host and the Juggle sites allowed to ask. Keep it in step with `manifest.json`. |
 | `build.mjs` | Builds each part into `dist/` with Vite. |

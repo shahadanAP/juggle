@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { D2lReadError, readD2l, sameTitleKey, type D2lResponse } from '../valence';
+import { D2lReadError, pdfTopics, readD2l, sameTitleKey, type D2lResponse } from '../valence';
 
 // Shapes follow D2L's Valence docs; every value is made up.
 const NOW = new Date('2026-11-28T18:00:00.000Z');
@@ -60,9 +60,31 @@ function oneCourse(extra: Routes = {}): Routes {
       ],
       Next: null,
     }),
+    [`${base(101)}/content/toc`]: ok(TOC),
     ...extra,
   };
 }
+
+const topic = (id: number, title: string, url: string, extra: Record<string, unknown> = {}) => ({ TopicId: id, Identifier: String(id), TypeIdentifier: 'File', Title: title, Url: url, ActivityType: 1, IsHidden: false, IsBroken: false, StartDateTime: null, LastModifiedDate: '2026-10-01T12:00:00.000Z', ...extra });
+const TOC = {
+  Modules: [
+    {
+      ModuleId: 1,
+      Title: 'Week 7: Options',
+      StartDateTime: '2026-10-19T06:00:00.000Z',
+      IsHidden: false,
+      Topics: [
+        topic(201, 'Lecture 7 slides', '/content/enforced/101-ABCD511/Lecture7.pdf'),
+        topic(202, 'Course site', 'https://example.com', { ActivityType: 2, TypeIdentifier: 'Link' }),
+        topic(203, 'Lecture 7 recording notes', '/content/enforced/101-ABCD511/notes.docx'),
+        topic(204, 'Old draft', '/content/enforced/101-ABCD511/old.PDF', { IsHidden: true }),
+      ],
+      Modules: [{ ModuleId: 2, Title: 'Readings', IsHidden: false, Topics: [topic(205, 'Chapter 12', '/content/enforced/101-ABCD511/ch12.PDF?ou=101', { StartDateTime: '2026-10-21T06:00:00.000Z' })], Modules: [] }],
+    },
+    { ModuleId: 3, Title: 'Hidden module', IsHidden: true, Topics: [topic(206, 'Secret', '/x.pdf')], Modules: [] },
+    { ModuleId: 4, Title: 'Week 8', IsHidden: false, Topics: [topic(207, 'Broken', '/y.pdf', { IsBroken: true })], Modules: [] },
+  ],
+};
 
 describe('readD2l', () => {
   it('reads courses, assignments, quizzes and calendar events, without repeats', async () => {
@@ -131,7 +153,7 @@ describe('readD2l', () => {
     const { get, calls } = fakeD2l(oneCourse());
     await readD2l(get, { now: NOW });
     expect(calls.some((c) => c.includes('/grades/'))).toBe(false);
-    expect(calls.length).toBeLessThanOrEqual(2 + 1 + 3); // versions, enrollments, 3 per course
+    expect(calls.length).toBeLessThanOrEqual(2 + 4); // versions, enrollments, 4 per course
   });
 
   it('reads marks and weights when asked', async () => {
@@ -190,6 +212,22 @@ describe('readD2l', () => {
     await readD2l(get, { now: NOW, marks: true });
     expect(get.mock.calls.every((c) => c.length === 1)).toBe(true);
     expect(calls.every((c) => c.startsWith('/d2l/api/'))).toBe(true);
+  });
+});
+
+describe('course PDFs', () => {
+  it('lists visible, unbroken PDFs with their module and when they open', async () => {
+    const { get } = fakeD2l(oneCourse());
+    const s = await readD2l(get, { now: NOW });
+    expect(s.files).toEqual([
+      { orgUnitId: 101, topicId: 201, title: 'Lecture 7 slides', module: 'Week 7: Options', available: '2026-10-19T06:00:00.000Z', modified: '2026-10-01T12:00:00.000Z' },
+      { orgUnitId: 101, topicId: 205, title: 'Chapter 12', module: 'Week 7: Options › Readings', available: '2026-10-21T06:00:00.000Z', modified: '2026-10-01T12:00:00.000Z' },
+    ]);
+  });
+
+  it('copes with an empty or odd table of contents', () => {
+    expect(pdfTopics(null, 1)).toEqual([]);
+    expect(pdfTopics({ Modules: [{ Title: 'x', Topics: [{ Title: 'No id', Url: '/a.pdf', ActivityType: 1 }] }] }, 1)).toEqual([]);
   });
 });
 

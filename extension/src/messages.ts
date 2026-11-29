@@ -1,12 +1,19 @@
 /**
  * The extension's message handling, kept apart from `chrome` so it can be tested with a fake one.
- * Juggle's page may only: say hello, get the last snapshot, and ask for a fresh read. Anything else,
- * or anything from another site, gets no answer.
+ * Juggle's page may only: say hello, get the last snapshot, ask for a fresh read, and get one course
+ * PDF by its numeric IDs. Anything else, or anything from another site, gets no answer.
  */
 import type { ChromeApi, MessageSender } from './chrome';
 import { D2L_HOME, D2L_HOST, JUGGLE_ORIGINS, STORED_KEYS, isReading } from './shared';
 
-type Deps = Pick<ChromeApi, 'storage' | 'tabs'> & { version: string; now?: () => number };
+type Deps = Pick<ChromeApi, 'storage' | 'tabs'> & { version: string; now?: () => number; sleep?: (ms: number) => Promise<void> };
+
+/** How long a D2L tab Juggle opened gets to load before a file request gives up. */
+const TAB_READY_MS = 20_000;
+const TAB_POLL_MS = 1000;
+const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
+/** A D2L tab that's signed in (not the login or logout page). */
+const usableTab = (t: { id?: number; url?: string }) => typeof t.id === 'number' && !/\/d2l\/(login|logout)/.test(t.url ?? '');
 
 function originOf(sender: MessageSender): string | null {
   if (sender.origin) return sender.origin;
@@ -31,7 +38,7 @@ export async function requestRead(deps: Deps): Promise<{ opened: boolean }> {
   const stored = await deps.storage.local.get(STORED_KEYS);
   await deps.storage.local.set({ askedAt: now });
   const tabs = await deps.tabs.query({ url: `https://${D2L_HOST}/d2l/*` });
-  const tab = tabs.find((t) => typeof t.id === 'number' && !/\/d2l\/(login|logout)/.test(t.url ?? ''));
+  const tab = tabs.find(usableTab);
   if (tab?.id !== undefined) {
     try {
       await deps.tabs.sendMessage(tab.id, { type: 'juggle:read-now' });
@@ -43,6 +50,29 @@ export async function requestRead(deps: Deps): Promise<{ opened: boolean }> {
   }
   await deps.tabs.create({ url: D2L_HOME, active: !stored.snapshot });
   return { opened: true };
+}
+
+/**
+ * Downloads one course PDF through a D2L tab (its content script fetches it, as the student), opening
+ * D2L behind Juggle when no tab is open. Only numeric IDs come in; the D2L path is built in the tab.
+ */
+export async function fetchFile(orgUnitId: number, topicId: number, deps: Deps): Promise<unknown> {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const ask = { type: 'juggle:get-file', orgUnitId, topicId };
+  const tabs = await deps.tabs.query({ url: `https://${D2L_HOST}/d2l/*` });
+  let tabId = tabs.find(usableTab)?.id;
+  if (tabId === undefined) tabId = (await deps.tabs.create({ url: D2L_HOME, active: false })).id;
+  if (tabId === undefined) return { ok: false, error: 'no-tab' };
+  for (let waited = 0; waited <= TAB_READY_MS; waited += TAB_POLL_MS) {
+    try {
+      const reply = await deps.tabs.sendMessage(tabId, ask);
+      if (reply) return reply;
+    } catch {
+      // The tab is still loading, so its content script isn't listening yet.
+    }
+    await sleep(TAB_POLL_MS);
+  }
+  return { ok: false, error: 'no-tab' };
 }
 
 /** Juggle's page → extension. Resolves with the reply, or undefined for "don't answer". */
@@ -58,6 +88,11 @@ export async function handleExternal(message: unknown, sender: MessageSender, de
     }
     case 'juggle:refresh':
       return { ok: true, ...(await requestRead(deps)) };
+    case 'juggle:file': {
+      const { orgUnitId, topicId } = message as { orgUnitId?: unknown; topicId?: unknown };
+      if (!isId(orgUnitId) || !isId(topicId)) return { ok: false, error: 'bad-request' };
+      return fetchFile(orgUnitId, topicId, deps);
+    }
     default:
       return undefined;
   }
