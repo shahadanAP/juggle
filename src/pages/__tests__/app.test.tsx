@@ -28,7 +28,8 @@ describe('App (no Supabase)', () => {
     expect(within(navs[1]).getByRole('link', { name: 'Today' })).toBeInTheDocument();
     // The sidebar keeps the student's design: all destinations grouped by purpose.
     expect(within(navs[0]).getByRole('link', { name: 'Weekly review' })).toBeInTheDocument();
-    expect(within(navs[0]).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    // Settings, Pricing and Privacy live behind the account button, not in the sidebar list.
+    expect(within(navs[0]).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     // The radar has its own screen.
     fireEvent.click(within(navs[0]).getByRole('link', { name: /Radar/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();

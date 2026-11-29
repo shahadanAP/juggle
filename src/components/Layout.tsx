@@ -82,7 +82,7 @@ function Sidebar() {
         </ButtonLink>
       </div>
       <nav aria-label="Main" className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4" data-lenis-prevent>
-        <NavLinks variant="sidebar" indicatorId="sidebar-indicator" />
+        <NavLinks variant="sidebar" skipAccount indicatorId="sidebar-indicator" />
       </nav>
       <div className="border-t border-line p-2 xl:p-3">
         <AccountButton />
