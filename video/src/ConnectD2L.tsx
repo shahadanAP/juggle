@@ -61,7 +61,7 @@ function Download() {
   const bubble = ease(frame, 62, 76);
   return (
     <Backdrop>
-      <Caption step={1} text="In Juggle setup, click Download Juggle for D2L" hint="It's on the Courses step. The file lands in your Downloads folder." />
+      <Caption step={1} text="In Juggle, click Download Juggle for D2L" hint="It's the first screen after you sign in. The file lands in Downloads." />
       <Chrome
         tab="Juggle · Build your plan"
         url={JUGGLE}
@@ -69,7 +69,7 @@ function Download() {
         active={frame > 60 ? 'download' : undefined}
         overlay={
           <>
-            <Ring b={around(JUGGLE_DOWNLOAD, 270, 46)} at={18} />
+            <Ring b={around(JUGGLE_DOWNLOAD, 346, 44)} at={18} />
             <DownloadBubble show={bubble} />
             <Path legs={[{ to: JUGGLE_DOWNLOAD, at: 8, click: 50 }]} />
           </>
@@ -266,7 +266,7 @@ function BackInJuggle() {
   const frame = useCurrentFrame();
   return (
     <Backdrop>
-      <Caption step={8} text="Back in Juggle: your courses are already there" hint="No typing. Check them, then go on to Work." />
+      <Caption step={8} text="Back in Juggle: setup carries on by itself" hint="Your term, courses and due dates are already in. No typing." />
       <Chrome tab="Juggle · Build your plan" url={JUGGLE} pinned={1} overlay={<Path legs={[{ to: JUGGLE_NEXT, at: 70, dur: 24, click: 112 }]} />}>
         <JuggleDone show={ease(frame, 8, 60)} />
       </Chrome>

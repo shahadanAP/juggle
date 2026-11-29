@@ -1,80 +1,109 @@
-// Juggle's setup screen as the video shows it: the Courses step with Connect D2L, and the same step
-// after D2L was read. Drawn to match the app (src/components/onboarding), in window pixels.
+// Juggle's setup as the video shows it, drawn to match the app (src/pages/Start.tsx and
+// src/components/onboarding): "First, connect D2L", then setup carrying on with D2L's courses in.
+// Laid out in window pixels (the page area is WIN.w × PAGE_H).
 import { Img, staticFile } from 'remotion';
 import { PAGE_H, WIN } from './chrome';
 import { C, fontFamily } from './ui';
 
-const page = { position: 'absolute' as const, inset: 0, background: C.paper, fontFamily, color: C.ink };
+const page = { position: 'absolute' as const, inset: 0, background: 'white', fontFamily, color: C.ink };
+const PAD = 120;
 
-function Top({ steps }: { steps: 4 | 5 }) {
-  const names = steps === 5 ? ['Goals', 'Courses', 'Work', 'Life', 'Recruiting'] : ['Goals', 'Work', 'Life', 'Recruiting'];
-  const current = 1;
+function TopBar() {
   return (
-    <>
-      <div style={{ height: 56, background: C.brand, display: 'flex', alignItems: 'center', padding: '0 28px', color: 'white' }}>
-        <Img src={staticFile('juggle-mark-white.svg')} style={{ width: 28, height: 28 }} />
-        <div style={{ fontWeight: 800, fontSize: 20, marginLeft: 10 }}>Juggle</div>
-        <div style={{ flex: 1 }} />
-        <div style={{ fontSize: 14, opacity: 0.85, marginRight: 18 }}>Pricing</div>
-        <div style={{ fontSize: 14, opacity: 0.85, marginRight: 18 }}>Home</div>
-        <div style={{ background: C.sun, color: C.ink, fontWeight: 700, fontSize: 14, padding: '8px 16px', borderRadius: 8 }}>Sign out</div>
-      </div>
-      <div style={{ padding: '16px 28px 0' }}>
-        <div style={{ background: C.brandDark, color: 'white', borderRadius: 14, padding: '12px 20px' }}>
-          <div style={{ fontWeight: 800, fontSize: 20 }}>Build your plan</div>
-          <div style={{ fontSize: 13, color: '#c3c8fe' }}>About 10 minutes. Your answers are kept as you go.</div>
-        </div>
-        <div style={{ marginTop: 12, fontSize: 14 }}>
-          <b>
-            Step {current + 1} of {steps}
-          </b>{' '}
-          · {names[current]}
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-          {names.map((n, i) => (
-            <div key={n} style={{ flex: 1, height: 7, borderRadius: 4, background: i <= current ? C.brand : C.line }} />
-          ))}
-        </div>
-      </div>
-    </>
+    <div style={{ height: 52, background: C.brand, display: 'flex', alignItems: 'center', padding: `0 ${PAD - 20}px`, color: 'white' }}>
+      <Img src={staticFile('juggle-mark-white.svg')} style={{ width: 24, height: 24 }} />
+      <div style={{ fontWeight: 800, fontSize: 19, marginLeft: 8 }}>Juggle</div>
+      <div style={{ flex: 1 }} />
+      <div style={{ fontSize: 14, color: '#c3c8fe', marginRight: 22 }}>Pricing</div>
+      <div style={{ fontSize: 14, color: '#c3c8fe', marginRight: 22 }}>Home</div>
+      <div style={{ background: C.sun, color: C.ink, fontWeight: 700, fontSize: 14, padding: '8px 16px', borderRadius: 10 }}>Sign out</div>
+    </div>
   );
 }
 
-/** The Courses step with Connect D2L: video, Download Juggle for D2L, and the live status. */
+/** Setup's banner: indigo, the yellow corner, a big title, then a line or the progress. */
+function Hero({ title, line, steps }: { title: string; line?: string; steps?: { names: string[]; current: number } }) {
+  return (
+    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 26, background: C.brand, color: 'white', padding: '22px 28px', boxShadow: '0 22px 40px -26px #4744c9' }}>
+      <div style={{ position: 'absolute', top: -70, right: -52, width: 130, height: 130, borderRadius: 65, background: C.sun }} />
+      <div style={{ position: 'relative', fontWeight: 800, fontSize: 32, letterSpacing: -0.8, lineHeight: 1.1 }}>{title}</div>
+      {line ? <div style={{ position: 'relative', marginTop: 6, fontSize: 15, color: '#c3c8fe' }}>{line}</div> : null}
+      {steps ? (
+        <div style={{ position: 'relative', marginTop: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1, display: 'flex', gap: 6 }}>
+              {steps.names.map((n, i) => (
+                <div key={n} style={{ flex: 1, height: 6, borderRadius: 3, background: i <= steps.current ? C.sun : 'rgba(255,255,255,.2)' }} />
+              ))}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>
+              Step {steps.current + 1} of {steps.names.length}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 10, fontSize: 13 }}>
+            {steps.names.map((n, i) => (
+              <div key={n} style={{ flex: 1, fontWeight: i === steps.current ? 800 : 400, color: i === steps.current ? 'white' : 'rgba(255,255,255,.55)' }}>
+                {n}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Num({ n }: { n: number }) {
+  return <div style={{ width: 26, height: 26, borderRadius: 13, background: C.sun, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{n}</div>;
+}
+
+/** "First, connect D2L": the video, and Download / Add to Chrome / Open D2L. */
 export function JuggleConnect({ pressed = 0 }: { pressed?: number }) {
   return (
     <div style={{ ...page, height: PAGE_H }}>
-      <Top steps={5} />
-      <div style={{ padding: '14px 28px' }}>
-        <div style={{ fontWeight: 800, fontSize: 20 }}>Your courses and due dates</div>
-        <div style={{ marginTop: 10, background: 'white', borderRadius: 16, border: `1px solid ${C.line}`, padding: 20 }}>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>Connect D2L</div>
-          <div style={{ fontSize: 13, color: C.soft, marginTop: 4 }}>Add Juggle for D2L to Chrome once. Then open D2L, and your courses and due dates show up here on their own.</div>
-          <div style={{ display: 'flex', gap: 22, marginTop: 14 }}>
-            <div style={{ width: 560, height: 230, borderRadius: 12, background: C.brandDeep, display: 'grid', placeItems: 'center' }}>
-              <div style={{ width: 56, height: 56, borderRadius: 28, background: 'rgba(255,255,255,.2)', display: 'grid', placeItems: 'center', color: 'white', fontSize: 24 }}>▶</div>
+      <TopBar />
+      <div style={{ padding: `18px ${PAD}px 0` }}>
+        <Hero title="First, connect D2L" line="Your term, courses and due dates come in by themselves. No typing." />
+        <div style={{ display: 'flex', gap: 22, marginTop: 20 }}>
+          <div style={{ width: 520, height: 292, borderRadius: 14, background: C.brandDeep, display: 'grid', placeItems: 'center' }}>
+            <div style={{ width: 54, height: 54, borderRadius: 27, background: 'rgba(255,255,255,.2)', display: 'grid', placeItems: 'center', color: 'white', fontSize: 22 }}>▶</div>
+          </div>
+          <div style={{ flex: 1, background: '#f3f6f4', borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Num n={1} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginTop: 3 }}>Download it</div>
+                <div
+                  style={{
+                    marginTop: 8,
+                    height: 42,
+                    borderRadius: 10,
+                    background: pressed > 0.5 ? C.brandDark : C.brand,
+                    color: 'white',
+                    fontWeight: 700,
+                    fontSize: 15,
+                    display: 'grid',
+                    placeItems: 'center',
+                    transform: `scale(${1 - 0.04 * pressed})`,
+                  }}
+                >
+                  ⤓ Download Juggle for D2L
+                </div>
+              </div>
             </div>
-            <div style={{ flex: 1 }}>
-              <div
-                style={{
-                  height: 46,
-                  borderRadius: 10,
-                  background: pressed > 0.5 ? C.brandDark : C.brand,
-                  color: 'white',
-                  fontWeight: 700,
-                  fontSize: 16,
-                  display: 'grid',
-                  placeItems: 'center',
-                  transform: `scale(${1 - 0.04 * pressed})`,
-                }}
-              >
-                ⤓ Download Juggle for D2L
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Num n={2} />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginTop: 3 }}>Add it to Chrome</div>
+                <div style={{ fontSize: 13, color: C.soft, marginTop: 4 }}>The video shows each click. About a minute.</div>
               </div>
-              <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>A small Chrome extension. It only reads your own D2L pages.</div>
-              <div style={{ marginTop: 12, border: '2px solid #c3c8fe', background: C.brandSoft, borderRadius: 12, padding: 14, fontSize: 13, color: C.soft }}>
-                Not added yet. When it shows in chrome://extensions, press Check again.
+            </div>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <Num n={3} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginTop: 3 }}>Open D2L and sign in</div>
+                <div style={{ marginTop: 8, border: `1px solid ${C.line}`, background: 'white', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: C.soft }}>Not added yet.</div>
               </div>
-              <div style={{ marginTop: 14, display: 'inline-block', border: `1px solid ${C.line}`, borderRadius: 10, padding: '8px 14px', fontSize: 14, fontWeight: 600 }}>Add courses another way</div>
             </div>
           </div>
         </div>
@@ -82,41 +111,50 @@ export function JuggleConnect({ pressed = 0 }: { pressed?: number }) {
     </div>
   );
 }
-/** The Download button's centre (window pixels). */
-export const JUGGLE_DOWNLOAD = { x: 890, y: 416 };
+/** The Download button's centre (window pixels); checked against a rendered still. */
+export const JUGGLE_DOWNLOAD = { x: 890, y: 349 };
 
-/** The same step after D2L was read: every course is in, ready for Next. */
+/** Setup carrying on by itself: Courses is done, the term and courses came from D2L. */
 export function JuggleDone({ show }: { show: number }) {
-  const courses = [
-    ['FNCE 341', 'Corporate Finance', 5],
-    ['ACCT 323', 'Intermediate Accounting', 4],
-    ['MKTG 317', 'Marketing Research', 4],
-    ['SGMA 391', 'Strategy', 4],
-    ['ENTI 333', 'Entrepreneurial Thinking', 4],
-  ] as const;
   return (
     <div style={{ ...page, height: PAGE_H }}>
-      <Top steps={5} />
-      <div style={{ padding: '14px 28px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: C.brandSoft, borderRadius: 10, padding: '10px 14px', fontSize: 15 }}>
+      <TopBar />
+      <div style={{ padding: `18px ${PAD}px 0` }}>
+        <Hero title="Your term and goals" steps={{ names: ['Goals', 'Work', 'Life', 'Recruiting'], current: 0 }} />
+        <div
+          style={{
+            marginTop: 18,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            background: C.brandSoft,
+            borderRadius: 14,
+            padding: '12px 16px',
+            fontSize: 15,
+            opacity: show,
+            transform: `translateY(${(1 - show) * 10}px)`,
+          }}
+        >
           <span style={{ color: C.brand, fontWeight: 800 }}>✓</span>
-          <span>
-            <b>D2L is connected.</b> 5 courses and 21 due dates came in. Nothing to type.
+          <span style={{ flex: 1 }}>
+            <b>5 courses and 21 due dates</b> <span style={{ color: C.soft }}>from D2L, with class times and weights.</span>
           </span>
+          <span style={{ border: `1px solid ${C.line}`, background: 'white', borderRadius: 10, padding: '6px 12px', fontSize: 13, fontWeight: 700 }}>Check courses</span>
         </div>
-        <div style={{ fontWeight: 800, fontSize: 18, marginTop: 14 }}>Saved courses</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-          {courses.map(([code, name, due], i) => (
-            <div key={code} style={{ width: 352, background: 'white', borderRadius: 12, border: `1px solid ${C.line}`, borderLeft: `5px solid ${C.brand}`, padding: '10px 14px', opacity: Math.min(1, Math.max(0, show * 6 - i)) }}>
-              <span style={{ background: C.brandSoft, color: C.brandDark, fontWeight: 700, fontSize: 13, padding: '2px 8px', borderRadius: 6 }}>{code}</span>{' '}
-              <span style={{ fontSize: 14, color: C.soft }}>{name}</span>
-              <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{due} due dates from D2L</div>
+        <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: -0.4, marginTop: 20 }}>Is this your term?</div>
+        <div style={{ marginTop: 10, border: `2px solid ${C.brand}`, background: C.brandSoft, borderRadius: 16, padding: '14px 18px', display: 'flex', gap: 14, alignItems: 'center' }}>
+          <div style={{ width: 36, height: 36, borderRadius: 18, background: C.brand, color: 'white', display: 'grid', placeItems: 'center', fontWeight: 800 }}>✓</div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>
+              Jan 11 to Apr 27{' '}
+              <span style={{ marginLeft: 6, background: '#e0e3ff', color: C.brandDark, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10 }}>Winter 2027</span>
             </div>
-          ))}
+            <div style={{ fontSize: 13, color: C.soft, marginTop: 4 }}>Break week of Feb 15 · Exams Apr 16 to Apr 27</div>
+          </div>
         </div>
-        <div style={{ position: 'absolute', right: 28, bottom: 22, background: C.brand, color: 'white', fontWeight: 700, padding: '12px 20px', borderRadius: 10, fontSize: 15 }}>Next: Work →</div>
+        <div style={{ position: 'absolute', right: PAD, bottom: 22, background: C.brand, color: 'white', fontWeight: 700, padding: '11px 20px', borderRadius: 10, fontSize: 15 }}>Next →</div>
       </div>
     </div>
   );
 }
-export const JUGGLE_NEXT = { x: WIN.w - 98, y: 574 };
+export const JUGGLE_NEXT = { x: WIN.w - PAD - 46, y: 86 + PAGE_H - 22 - 21 };
