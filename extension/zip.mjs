@@ -1,5 +1,7 @@
 // A tiny zip writer (stored, no compression) so the extension can be downloaded from Juggle without
-// adding a zip library. Each file goes in under one folder, so unzipping gives `juggle-for-d2l/`.
+// adding a zip library. The files sit at the top of the zip: Windows' Extract All (and macOS)
+// then makes one `juggle-for-d2l` folder with manifest.json straight inside, which is the folder
+// Chrome's Load unpacked needs. A folder inside the zip gave a folder inside a folder, which Chrome rejects.
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -19,8 +21,8 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Zips every file directly inside `dir` under `folder/` and returns the zip bytes. */
-export async function zipFolder(dir, folder) {
+/** Zips every file directly inside `dir` (under `folder/` when one is given) and returns the zip bytes. */
+export async function zipFolder(dir, folder = '') {
   const names = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile()).map((e) => e.name).sort();
   const locals = [];
   const centrals = [];
@@ -30,7 +32,7 @@ export async function zipFolder(dir, folder) {
   const date = ((2026 - 1980) << 9) | (1 << 5) | 1;
   for (const name of names) {
     const data = await readFile(join(dir, name));
-    const path = Buffer.from(`${folder}/${name}`, 'utf8');
+    const path = Buffer.from(folder ? `${folder}/${name}` : name, 'utf8');
     const crc = crc32(data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);

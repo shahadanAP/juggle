@@ -32,5 +32,5 @@ await copyFile(join(here, '..', 'public', 'pwa-192x192.png'), join(out, 'icon.pn
 // A download for students: Juggle serves it at /downloads/juggle-for-d2l.zip.
 const downloads = join(here, '..', 'public', 'downloads');
 await mkdir(downloads, { recursive: true });
-await writeFile(join(downloads, 'juggle-for-d2l.zip'), await zipFolder(out, 'juggle-for-d2l'));
+await writeFile(join(downloads, 'juggle-for-d2l.zip'), await zipFolder(out));
 console.log(`Built the extension in ${out} and public/downloads/juggle-for-d2l.zip`);
