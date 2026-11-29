@@ -352,10 +352,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
 
   return (
     // This week carries its own sidebar now, so it needs more room than the page's shared max-w-5xl
-    // leaves it (every other screen still uses that width as-is). A negative margin undoes the
-    // page's own centring (rather than sizing off 100vw, which runs a scrollbar's width too wide),
-    // out to a wider cap, with its own gutter replacing the page's.
-    <div className="mx-[calc(50%-50vw+1px)] max-w-[88rem] px-4 sm:px-6 lg:px-10">
+    // leaves it (every other screen still uses that width as-is). A negative margin here is a
+    // percentage of this element's own parent (<main>, already placed correctly beside the app's
+    // own left nav) rather than the viewport, so it can only ever widen within that parent's real
+    // box -- ~100vw math looked right in isolation but actually measures from the viewport's own
+    // edge, which drifts from <main>'s edge by exactly the nav's width and shoved this under it.
+    <div className="-mx-[11%] lg:-mx-[14%]">
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="mr-auto min-w-0">
@@ -487,7 +489,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       ) : (
         <>
       {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
-      <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
+      {/* Off on desktop so the calendar gets the room (the nav's "Something came up" covers it there). */}
+      <div className="lg:hidden">
+        <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
+      </div>
       <SomethingCameUp
         ref={sheet}
         weekStart={weekStart}
@@ -610,6 +615,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             onMoveBlock={pending ? undefined : onMoveBlock}
             onDeleteBlock={pending ? undefined : onDeleteBlock}
             forceDay={view === 'day'}
+            onAddHere={() => sheet.current?.openKind('add_event')}
           />
         </div>
         {editing && !pending ? (

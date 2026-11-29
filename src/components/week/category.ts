@@ -21,13 +21,19 @@ export interface CategoryStyle {
   stripe: string;
   /** Thin lines on white (work uses its darker edge). */
   line: string;
-  /** A box on the week grid: its soft fill, text and left stripe, so boxes that follow each other read apart. */
+  /** A box on the week grid: a bolder, fuller colour than `.soft` -- a whole-card wash in the
+   * category's own hue plus a matching full border, the look a calendar app's own event chips use,
+   * rather than a pale tint with a thin accent. Still readable text, never colour-only. */
   block: string;
 }
 
+// `.block`'s fill/border below are sampled directly from the reference calendar screenshot (its own
+// pastel family is a bit more saturated than this app's shared --color-load-*-soft tokens), kept as
+// arbitrary values scoped to just the week grid card rather than edited into index.css -- that file
+// is Shahadan's, and its soft tokens are already colour-blind-checked for their own, wider use.
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-load-class-soft text-load-class-ink border-l-load-class' },
-  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-load-study-soft text-load-study-ink border-l-load-study' },
+  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#c9defc] text-[#1a5fd0] border-[#1a5fd0]' },
+  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#e1cdef] text-[#7b2cbf] border-[#7b2cbf]' },
   work: {
     label: 'Work',
     icon: 'briefcase',
@@ -35,12 +41,12 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
     soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
     line: 'bg-load-work-edge',
-    block: 'bg-load-work-soft text-load-work-ink border-l-load-work',
+    block: 'bg-[#feeccf] text-[#d97f06] border-[#f0960e]',
   },
-  apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-load-apply-soft text-load-apply-ink border-l-load-apply' },
-  exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-load-exam-soft text-load-exam-ink border-l-load-exam' },
-  event: { label: 'Event', icon: 'calendar', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-load-event-soft text-load-event-ink border-l-load-event' },
-  personal: { label: 'Personal', icon: 'heart', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-l-load-personal' },
+  apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#cdf2dc] text-[#15964a] border-[#15a34a]' },
+  exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fdc9dc] text-[#d6195a] border-[#d6195a]' },
+  event: { label: 'Event', icon: 'calendar', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#d6f3fb] text-[#0b93ad] border-[#0ea5c0]' },
+  personal: { label: 'Personal', icon: 'heart', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong' },
 };
 
 /** What kind of time one item on the plan is. Study blocks for an application count as applications. */

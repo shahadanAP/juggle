@@ -49,9 +49,13 @@ export function BlockText({
   const showSecond = more !== null && px >= TWO_LINES;
   // A short box in a wide column has room beside the name instead.
   const inline = detail && !showSecond ? more : null;
+  // A tall-enough box leads with the time, bold, above the title -- the reference's own card order
+  // -- rather than a muted line underneath; a short box has no room for that and stays as it was.
+  const leadWithTime = px >= TWO_LINES;
   return (
-    <div className={`pointer-events-none flex h-full flex-col overflow-hidden px-1.5 ${short ? 'justify-center leading-none' : 'py-0.5 leading-tight'}`}>
-      <p className={`truncate font-bold ${short ? 'text-[10px]' : 'text-[11px] sm:text-xs'}`}>
+    <div className={`pointer-events-none flex h-full flex-col overflow-hidden ${short ? 'justify-center px-1.5 leading-none' : 'gap-0.5 px-2 pt-1.5 leading-tight'}`}>
+      {leadWithTime ? <p className="nums truncate text-[11px] font-medium">{time}</p> : null}
+      <p className={`truncate font-semibold ${short ? 'text-[10px]' : 'text-[11px] sm:text-xs'}`}>
         {allDone ? <Icon name="check" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
         {item.kind === 'protected' ? <Icon name="lock" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
         {isSitting(item) ? <Icon name="flag" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
@@ -60,11 +64,9 @@ export function BlockText({
         {inline ? <span className="font-semibold opacity-85"> · {inline}</span> : null}
       </p>
       {showSecond ? <p className="truncate text-[11px] font-semibold">{more}</p> : second && !inline ? <span className="sr-only">{second}</span> : null}
-      {detail && px >= THREE_LINES ? (
-        <p className="nums truncate text-[11px] opacity-85">{time}</p>
-      ) : (
-        <span className="sr-only">{time}</span>
-      )}
+      {!leadWithTime ? (
+        detail && px >= THREE_LINES ? <p className="nums truncate text-[11px] opacity-85">{time}</p> : <span className="sr-only">{time}</span>
+      ) : null}
       {tags.length ? (px >= THREE_LINES ? <p className="mt-0.5 flex flex-wrap gap-1 text-[10px] font-bold">{tags}</p> : <span className="sr-only">{tags}</span>) : null}
       {movedFrom ? <span className="sr-only">Was {formatDayTime(movedFrom, tz)}</span> : null}
       <span className="sr-only">

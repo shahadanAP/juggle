@@ -6,6 +6,7 @@ import type { DueDetail } from '../today/dueDetails';
 import { DueCell } from './DueCell';
 import { isSitting, sittingItem, type ExamSitting } from './exams';
 import { GridBlock, type GridBlockProps } from './GridBlock';
+import { GridEmptyAdd } from './GridEmptyAdd';
 import { placeDay } from './gridModel';
 import { LifeLayer } from './LifeLayer';
 import type { WeekItem } from './weekModel';
@@ -19,6 +20,8 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
   /** Dropped on the delete zone: remove the block entirely. Only offered alongside onMoveBlock. */
   onDeleteBlock?: (blockId: string) => void;
   onDragStateChange?: (state: { dragging: boolean; armed: boolean }) => void;
+  /** Rearrange mode, desktop only: shows the dashed "+" quick-add cell over empty grid space. */
+  onAddHere?: () => void;
   date: ISODate;
   items: WeekItem[];
   /** Midterms and finals written this day, drawn as blocks (tap opens the deadline). */
@@ -56,14 +59,14 @@ export function GridDay(props: GridDayProps) {
     <section
       aria-labelledby={headId}
       data-date={date}
-      className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : isToday ? 'lg:bg-brand-50/40' : ''}`}
+      className={`min-w-0 flex-col lg:flex lg:border-l lg:border-line ${chosen ? 'flex' : 'hidden'} ${focused ? 'lg:bg-brand-50/60' : ''}`}
     >
-      <h3 id={headId} className="hidden h-11 lg:block">
-        <button type="button" aria-pressed={focused} onClick={props.onFocus} title={focused ? 'Back to the whole week' : 'Widen this day'} className="flex size-full items-center justify-center gap-1.5 transition-colors hover:bg-paper-sunk">
-          <span className="text-xs font-semibold text-ink-muted">{day.toFormat('ccc', { locale: 'en-US' })}</span>
-          <span className={`nums grid size-7 place-items-center rounded-full font-display text-base leading-none font-bold ${isToday ? 'bg-brand-700 text-white' : 'text-ink'}`}>{day.day}</span>
+      <h3 id={headId} className="hidden h-14 lg:block">
+        <button type="button" aria-pressed={focused} onClick={props.onFocus} title={focused ? 'Back to the whole week' : 'Widen this day'} className={`flex size-full flex-col items-start justify-center gap-0.5 px-2.5 transition-colors hover:bg-paper-sunk ${isToday ? 'bg-paper-sunk' : ''}`}>
+          <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">{day.toFormat('ccc', { locale: 'en-US' })}</span>
+          <span className="nums font-display text-xl leading-none font-semibold text-ink">{day.day}</span>
           <span className="sr-only">{formatDate(date, tz, { weekday: false })}</span>
-          {items.length === 0 ? <span className="text-[11px] text-ink-muted">Free</span> : null}
+          {items.length === 0 ? <span className="sr-only">Free</span> : null}
         </button>
       </h3>
       {isToday ? <span className="sr-only">Today</span> : null}
@@ -74,9 +77,10 @@ export function GridDay(props: GridDayProps) {
       ) : null}
       <div data-grid-body className="relative isolate border-t border-line has-[[data-testid=peek]]:z-20" style={{ height: (last - first) * hourPx }}>
         {Array.from({ length: last - first - 1 }, (_, i) => (
-          <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line/60" style={{ top: (i + 1) * hourPx }} />
+          <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: (i + 1) * hourPx }} />
         ))}
         {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
+        {props.onAddHere ? <GridEmptyAdd hourPx={hourPx} hours={last - first} onAdd={props.onAddHere} /> : null}
         {props.life.length > 0 ? <LifeLayer blocks={props.life} date={date} tz={tz} range={props.range} hourPx={hourPx} /> : null}
         {placed.length === 0 ? (
           <p className="absolute inset-x-0 top-6 text-center text-xs text-ink-muted lg:sr-only">Nothing planned</p>

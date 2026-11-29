@@ -39,6 +39,8 @@ export interface WeekTimetableProps {
   onDeleteBlock?: (blockId: string) => void;
   /** Day view: show one column even on desktop, same narrow layout phones already use. */
   forceDay?: boolean;
+  /** Rearrange mode, desktop only: opens the add-event form from a hovered empty slot. */
+  onAddHere?: () => void;
 }
 
 const SWIPE_PX = 48;
@@ -51,7 +53,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
@@ -75,7 +77,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const focused = wide && focus && dates.includes(focus) ? focus : null;
   const [first, last] = hourRange(days, tz);
   const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 1000 });
-  const hourPx = height / (last - first);
+  // On desktop, never squeeze an hour below a readable calendar-app height; the page scrolls instead.
+  const hourPx = Math.max(height / (last - first), reallyWide ? 64 : 0);
   // A label on every hour when there is room, else every other hour.
   const step = hourPx >= 30 ? 1 : 2;
   const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
@@ -141,7 +144,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         className={`relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none ${canDrag ? 'select-none' : ''}`}
       >
         <div aria-hidden="true" className="nums flex flex-col text-right text-[11px] text-ink-muted">
-          <div className="hidden h-11 lg:block" />
+          {/* Matches GridDay's own header height exactly, so the hour grid still lines up. */}
+          <div className="hidden h-14 lg:block" />
           {dueRow ? <div className="flex h-[33px] items-center justify-end pr-1.5 font-semibold">Due</div> : null}
           <div ref={body} className="relative border-t border-transparent" style={{ height: (last - first) * hourPx }}>
             {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => (
@@ -181,6 +185,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             onMoveBlock={onCheckMove}
             onDropBlock={onDropMove}
             onDeleteBlock={onDeleteDrop}
+            onAddHere={canDrag ? onAddHere : undefined}
             onDragStateChange={({ dragging: d, armed }) => {
               setDragging(d);
               setDeleteArmed(armed);
