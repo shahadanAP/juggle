@@ -10,7 +10,9 @@ import { thisWeekOverview } from './thisWeekModel';
 import { useNow } from './useNow';
 
 function termLabel(start: string): string {
-  const month = Number(start.slice(5, 7));
+  const raw = Number(start.slice(5, 7));
+  // A term starting in the last days of August is Fall (UCalgary's Fall 2026 starts Aug 31).
+  const month = raw === 8 && Number(start.slice(8, 10)) >= 20 ? 9 : raw;
   const season = month >= 1 && month <= 4 ? 'Winter' : month >= 5 && month <= 8 ? 'Summer' : 'Fall';
   return `${season} ${start.slice(0, 4)}`;
 }
@@ -47,7 +49,7 @@ function CourseTile({ course, input }: { course: PlannerInput['courses'][number]
           </span>
         </span>
         <span className="mt-2.5 block w-full truncate text-[15px] font-semibold text-ink">{course.code}</span>
-        <span className="block w-full truncate text-xs text-ink-muted">{course.name}</span>
+        {course.name !== course.code ? <span className="block w-full truncate text-xs text-ink-muted">{course.name}</span> : null}
         <span className={`nums mt-2 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${chip}`}>{label}</span>
       </Link>
     </li>

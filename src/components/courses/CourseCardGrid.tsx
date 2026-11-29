@@ -3,6 +3,7 @@ import { projectByCourse } from '../../logic/semesterStats';
 import { formatPercent } from '../../lib/format';
 import type { Course, PlannerInput, ScheduleResult } from '../../types';
 import { EmptyState } from '../ui';
+import { spotKey } from '../rescue/spotKeys';
 
 /** Hours already done, by course, from the schedule's own blocks — never a guess. */
 function doneHoursByCourse(input: PlannerInput, schedule: ScheduleResult | null): Map<string, number> {
@@ -20,7 +21,7 @@ function doneHoursByCourse(input: PlannerInput, schedule: ScheduleResult | null)
  * Nothing else competes for attention here — the detail view is where the rest lives. */
 function Card({ course, pct, onOpen }: { course: Course; pct: number | null; onOpen: () => void }) {
   return (
-    <li>
+    <li data-spot={spotKey('course', course.code)}>
       <button
         type="button"
         onClick={onOpen}

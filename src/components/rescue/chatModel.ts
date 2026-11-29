@@ -1,0 +1,669 @@
+// What the rescue chat says and does. Fixed rules, no AI. It keeps hold of what the student is
+// talking about: it fills in the missing day or time from later messages, understands corrections and
+// "Monday too", shows what a new thing would clash with before adding it, and never pushes the next
+// step. The plan itself comes from the planner; the chat only asks, answers and passes choices on.
+import { DateTime } from 'luxon';
+import { formatHours, toLocalDate } from '../../lib/format';
+import { defaultLevel, endFrom, readCommitments, slotsIn, type Clash, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type Slots } from '../../logic';
+import type { ISODate, ISODateTime, Weekday } from '../../types';
+import { at, clashText, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
+
+export interface Memory {
+  /** Complete, waiting for the student's yes. */
+  drafts: CommitmentDraft[];
+  /** Still missing a day or a time, oldest first. */
+  partials: Partial_[];
+  /** Dates the student asked to have free, waiting for their yes. */
+  freeing: ISODate[];
+  /** A study session being set up: the time, and the work once the student says which. */
+  studying: StudyAsk | null;
+  wantRoom: boolean;
+  wantApply: boolean;
+}
+
+/** A commitment being put together over several messages. */
+export type Partial_ = Slots & { quote: string };
+
+/** Whether a chosen session fits, and what using the time anyway would mean. */
+export interface StudyCheck {
+  problem: string | null;
+  canForce: boolean;
+  usually: string[];
+  /** What using it anyway cuts, in words, and the clashes to settle with the student's yes. */
+  cuts: string[];
+  cutIds: string[];
+}
+
+export interface StudyAsk {
+  start: ISODateTime;
+  end: ISODateTime;
+  taskId?: string;
+}
+
+export const EMPTY_MEMORY: Memory = { drafts: [], partials: [], freeing: [], studying: null, wantRoom: false, wantApply: false };
+
+/** What adding some drafts would do to the plan. */
+export interface Preview {
+  added: ActivityForm[];
+  replaced: ActivityForm[];
+  clashes: Clash[];
+}
+
+export interface Upcoming {
+  /** What to name to light it up (spotKeys.ts). */
+  key?: string;
+  code: string;
+  title: string;
+  kind: string;
+  /** Null when the date isn't known yet. */
+  due: ISODateTime | null;
+  weightPct: number;
+  /** Already passed (in the last four weeks). */
+  past?: boolean;
+}
+
+export interface Context {
+  today: ISODate;
+  tz: string;
+  result: Rescue;
+  forms: ActivityForm[];
+  applied: boolean;
+  /** The screen the student is looking at, in words ("the calendar (This week)"). */
+  page?: string;
+  /** Its path, like "/week". */
+  path?: string;
+  /** False on other screens, where the plan itself isn't shown. */
+  onRescuePage?: boolean;
+  /** How many days ahead the plan looks (the study plan only covers these). */
+  planDays?: number;
+  /** Every deadline left this term, beyond the plan's days too, soonest first. */
+  deadlines?: Upcoming[];
+  /** Everything else Juggle knows (courses, marks, weeks, keeping up, applications…), as text. */
+  facts?: string;
+  preview: (drafts: CommitmentDraft[]) => Preview;
+  /** Hours that wouldn't fit with these days free and these added things taken off. */
+  shortIfFree: (dates: ISODate[], removeIds: string[]) => number;
+  /** Why a chosen session can't go in, or null when it can. */
+  checkStudy: (session: { taskId: string; start: ISODateTime; end: ISODateTime }) => StudyCheck;
+  zoneTimes: (date: ISODate, start: string, end: string) => { start: ISODateTime; end: ISODateTime };
+}
+
+export type Effect =
+  | { type: 'add'; drafts: CommitmentDraft[]; choices: Record<string, ClashChoice> }
+  | { type: 'remove'; ids: string[] }
+  | { type: 'freeDays'; dates: ISODate[]; removeIds: string[] }
+  | { type: 'unfreeDays'; dates: ISODate[] }
+  | { type: 'progress'; taskId: string; done: number }
+  | { type: 'toggleTime'; id: string }
+  | { type: 'study'; taskId: string; start: ISODateTime; end: ISODateTime; force?: boolean }
+  | { type: 'choose'; id: string; choice: ClashChoice }
+  | { type: 'useSuggested'; only?: OverrideKind[] }
+  | { type: 'apply' }
+  | { type: 'undo' }
+  | { type: 'showRoom' }
+  | { type: 'openCalendar' }
+  /** Go to a screen (if not there already) and light up these phrases on it. */
+  | { type: 'show'; to: string; focus: string[] }
+  /** Show the Rescue page, where the plan is drawn. */
+  | { type: 'openRescue' }
+  /** Move on from "it's on your calendar" to something new. */
+  | { type: 'resume' };
+
+export interface Message {
+  text: string;
+  lines?: string[];
+  /** A button to open another screen, offered rather than opened. */
+  link?: { to: string; label: string };
+}
+
+export interface Reply {
+  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | `task:${string}`;
+  label: string;
+}
+
+/** Where the conversation stands: the question being asked, or what could be done next. */
+export interface Prompt extends Message {
+  kind: 'question' | 'drafts' | 'free' | 'study' | 'clash' | 'room' | 'apply' | 'applied' | 'idle';
+  lines: string[];
+  replies: Reply[];
+}
+
+export interface Turn {
+  memory: Memory;
+  say: Message[];
+  effects: Effect[];
+}
+
+export const GREETING: Message = { text: 'Hi! Tell me what’s taking your time this week, like “I work Monday 9 to 5”. I’ll fit your study around it.' };
+
+const HELP: Message = {
+  text: 'You can say things like:',
+  lines: ['“I must attend a meeting Monday 6 to 8pm”', '“Wednesday too” or “Monday work ends at 7pm”', '“Make Wednesday a free day” or “Remove Wednesday work”', '“I’m half done with CPSC 482” or “Skip Friday’s class”', '“What should I do first?” or “What doesn’t fit?”'],
+};
+
+const WEEK: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const weekdayOf = (date: ISODate): Weekday => WEEK[DateTime.fromISO(date).weekday - 1];
+const dateName = (date: ISODate) => DateTime.fromISO(date).toFormat('ccc LLL d', { locale: 'en-US' });
+const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+const time = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}${m ? `:${t.slice(3)}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+};
+const named = (d: { days: Weekday[]; dates: ISODate[] }) => list([...d.days.map((x) => DAY_NAMES[WEEK.indexOf(x)]), ...d.dates.map(dateName)]);
+
+export const describeDraft = (d: CommitmentDraft) => `${d.title} on ${named(d)}, ${time(d.start)} to ${time(d.end)}${d.level === 'must' ? ' (a must)' : ''}${d.inPerson ? '' : ', online'}`;
+
+const nameOf = (p: Slots) => (p.title ? `the ${p.title.toLowerCase()}` : 'it');
+function missing(p: Slots): string {
+  if (p.days.length + p.dates.length === 0) return `Which day is ${nameOf(p)}?`;
+  if (!p.start) return p.end ? `What time does ${nameOf(p)} start?` : `What time is ${nameOf(p)}, from start to finish?`;
+  return `Got ${time(p.start)}. What time does ${nameOf(p)} end?`;
+}
+
+function completed(p: Partial_): CommitmentDraft | null {
+  if (p.days.length + p.dates.length === 0 || !p.start || !p.end || p.end <= p.start) return null;
+  const category = p.category ?? 'custom';
+  return { quote: p.quote, title: p.title ?? 'Busy', category, days: p.days, dates: p.dates, start: p.start, end: p.end, level: p.level ?? defaultLevel(category), inPerson: !p.online };
+}
+
+/** A later message fills in, or corrects, what is being put together. */
+function fill(p: Partial_, s: Slots, text: string): Partial_ {
+  let { start, end } = s;
+  // "8pm" in answer to "what time does it end?" is the end, not a new start.
+  if (p.start && !p.end) {
+    if (start && !end) [start, end] = [undefined, endFrom(p.start, text) ?? undefined];
+    else if (!start && !end && /^\W*(at |until |till )?\d{1,2}(:\d\d)?\W*$/.test(text)) end = endFrom(p.start, text) ?? undefined;
+  }
+  const newDay = s.days.length + s.dates.length > 0;
+  return {
+    quote: p.quote,
+    days: newDay ? s.days : p.days,
+    dates: newDay ? s.dates : p.dates,
+    start: start ?? p.start,
+    end: end ?? p.end,
+    category: p.category ?? s.category,
+    title: p.title ?? s.title,
+    level: s.level ?? p.level,
+    online: p.online || s.online,
+  };
+}
+
+/** New drafts replace unconfirmed ones for the same thing on the same days. */
+function withNew(drafts: CommitmentDraft[], fresh: CommitmentDraft[]): CommitmentDraft[] {
+  const overlap = (a: CommitmentDraft, b: CommitmentDraft) => a.title === b.title && (a.days.some((d) => b.days.includes(d)) || a.dates.some((d) => b.dates.includes(d)));
+  return [...drafts.filter((d) => !fresh.some((f) => overlap(d, f))), ...fresh];
+}
+
+/** What a set of clashes would do, one line for each thing that gives way. */
+function consequences(clashes: Clash[], tz: string): string[] {
+  const gives = [...new Set(clashes.map((c) => c.give.id))];
+  return gives.map((id) => {
+    const mine = clashes.filter((c) => c.give.id === id);
+    const { give } = mine[0];
+    const left = suggestedPieces(give, mine);
+    const keeps = list([...new Set(mine.map((c) => c.keep.title))]);
+    const day = at(give.start, tz, 'cccc');
+    return left.length
+      ? `${day}: ${give.title} gets cut to ${list(left.map((p) => range(p.start, p.end, tz)))}, so you can make ${keeps}`
+      : `${day}: you’d miss ${give.title} (${range(give.start, give.end, tz)}) for ${keeps}`;
+  });
+}
+
+function confirmDrafts(memory: Memory, ctx: Context): Prompt {
+  const { added, replaced, clashes } = ctx.preview(memory.drafts);
+  const said = `${list(memory.drafts.map(describeDraft))}.`;
+  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz)];
+  const one = clashes.length === 1 && clashes[0].canSwap ? clashes[0] : null;
+  return {
+    kind: 'drafts',
+    text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That clashes, so here is what I’d do. OK?` : `${said} Shall I add it?`,
+    lines,
+    replies: [{ id: 'yes', label: clashes.length ? 'Yes, do that' : 'Yes' }, ...(one ? [{ id: 'swap' as const, label: `Keep ${one.give.title} instead` }] : []), { id: 'no', label: 'No' }],
+  };
+}
+
+/** "study on Sunday and Friday, stay up 2 nights and skip 1 class" */
+function offerWords(result: Rescue, tz: string): string {
+  const suggested = result.offers.filter((o) => o.state === 'suggested');
+  const of = (kind: OverrideKind) => suggested.filter((o) => o.kind === kind);
+  const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  return list([
+    ...(of('optional').length ? [`skip ${list([...new Set(of('optional').map((o) => o.label))])}`] : []),
+    ...(of('free').length ? [`study on ${list([...new Set(of('free').map((o) => at(o.start, tz, 'cccc')))])}`] : []),
+    ...(of('class').length ? [`skip ${many(of('class').length, 'class', 'classes')}`] : []),
+    ...(of('sleep').length ? [`have ${many(of('sleep').length, 'short night', 'short nights')} (6 h sleep)`] : []),
+  ]);
+}
+
+function confirmFree(memory: Memory, ctx: Context): Prompt {
+  const dates = memory.freeing;
+  const mine = ctx.forms.filter((f) => dates.includes(f.date));
+  const days = list(dates.map(dateName));
+  const classes = [...new Set(ctx.result.items.filter((i) => i.kind === 'class' && i.held.length && dates.includes(toLocalDate(i.start, ctx.tz))).map((i) => i.title))];
+  const now = ctx.result.plan.shortH;
+  const short = ctx.shortIfFree(dates, mine.map((f) => f.id));
+  return {
+    kind: 'free',
+    text: `Make ${days} free?`,
+    lines: [
+      'No study that day',
+      ...mine.map((f) => `Take off ${f.title}, ${time(f.start)} to ${time(f.end)}`),
+      ...(classes.length ? [`${list(classes)} stays on your calendar`] : []),
+      short > now ? `${formatHours(short)} of work then won’t fit (${formatHours(short - now)} more)` : short ? `${formatHours(short)} of work still won’t fit` : 'Everything still fits',
+    ],
+    replies: [{ id: 'yes', label: 'Yes, make it free' }, ...(mine.length ? [{ id: 'swap' as const, label: 'Only stop study' }] : []), { id: 'no', label: 'No' }],
+  };
+}
+
+/** Asks which work a session is for, then what it covers and leaves, before adding it. */
+function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
+  const when = `${at(ask.start, ctx.tz, 'cccc')} ${range(ask.start, ask.end, ctx.tz)}`;
+  const open = ctx.result.plan.outcomes.filter((o) => o.task.needH > 0 && Date.parse(o.task.due) >= Date.parse(ask.end));
+  const outcome = ask.taskId ? ctx.result.plan.outcomes.find((o) => o.task.id === ask.taskId) : undefined;
+  if (!outcome) {
+    return {
+      kind: 'study',
+      text: open.length ? `Which work is the ${when} session for?` : `Nothing that’s due after ${when} still needs work.`,
+      lines: [],
+      replies: [...open.map((o) => ({ id: `task:${o.task.id}` as const, label: `${o.task.code} ${o.task.title.length > 28 ? `${o.task.title.slice(0, 26)}…` : o.task.title}` })), { id: 'no', label: open.length ? 'Never mind' : 'OK' }],
+    };
+  }
+  const check = ctx.checkStudy({ taskId: outcome.task.id, start: ask.start, end: ask.end });
+  const hours = (Date.parse(ask.end) - Date.parse(ask.start)) / 3_600_000;
+  const left = Math.max(0, outcome.task.needH - hours);
+  const covers = `Covers ${formatHours(Math.min(hours, outcome.task.needH))} of the ${formatHours(outcome.task.needH)} left${left ? `; I’ll plan the other ${formatHours(left)}` : ''}`;
+  if (check.problem && check.canForce) {
+    return {
+      kind: 'study',
+      text: `${when} isn’t free (${list(check.usually.map((u) => u.toLowerCase()))}). Use it for ${taskName(outcome.task)} anyway?`,
+      lines: [...check.cuts, covers],
+      replies: [{ id: 'yes', label: 'Use it anyway' }, { id: 'no', label: 'No' }],
+    };
+  }
+  if (check.problem) return { kind: 'study', text: `I can’t put ${taskName(outcome.task)} on ${when}. ${check.problem} Which time instead?`, lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
+  return { kind: 'study', text: `Study ${taskName(outcome.task)} on ${when}?`, lines: [covers], replies: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }] };
+}
+
+export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
+  const { result, tz } = ctx;
+  if (ctx.applied) return { kind: 'applied', text: 'Done, it’s on your calendar.', lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
+  const partial = memory.partials[0];
+  if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
+  if (memory.drafts.length) return confirmDrafts(memory, ctx);
+  if (memory.freeing.length) return confirmFree(memory, ctx);
+  if (memory.studying) return confirmStudy(memory.studying, ctx);
+  const clash = result.clashes.find((c) => !c.choice);
+  if (clash) {
+    const words = clashText(clash, tz);
+    return { kind: 'clash', text: `${words.title}. Is that OK?`, lines: [words.detail], replies: [{ id: 'yes', label: 'Yes' }, ...(clash.canSwap ? [{ id: 'swap' as const, label: words.swap }] : [])] };
+  }
+  const { shortH } = result.plan;
+  const suggested = result.offers.filter((o) => o.state === 'suggested');
+  if (memory.wantRoom && shortH > 0 && suggested.length) {
+    const left = result.shortIfSuggestedH;
+    const free = suggested.some((o) => o.kind === 'free') && suggested.some((o) => o.kind === 'class' || o.kind === 'sleep');
+    return {
+      kind: 'room',
+      text: `To fit more in you could ${offerWords(result, tz)}. ${left ? `Even then ${formatHours(left)} won’t fit.` : 'Then everything fits.'} Want that?`,
+      lines: [],
+      replies: [{ id: 'yes', label: 'Use all of it' }, ...(free ? [{ id: 'free' as const, label: 'Free time only' }] : []), { id: 'pick', label: 'Let me pick' }, { id: 'no', label: 'No' }],
+    };
+  }
+  if (memory.wantApply) {
+    const n = result.plan.sessions.length;
+    return { kind: 'apply', text: `I’ll add ${n} study session${n === 1 ? '' : 's'}${ctx.forms.length ? ' and what you told me' : ''} to your calendar.${shortH ? ` ${formatHours(shortH)} still won’t fit.` : ''} Go ahead?`, lines: [], replies: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'Not yet' }] };
+  }
+  if (ctx.forms.length === 0 && !result.study.length && !result.daysOff.length) return null;
+  return {
+    kind: 'idle',
+    text: shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit. Anything else going on?` : 'Everything fits now. Anything else going on?',
+    lines: [],
+    replies: [
+      ...(shortH && suggested.length ? [{ id: 'find' as const, label: 'Find me more time' }] : []),
+      // Away from the Rescue page the plan isn't drawn, so it can be looked at first.
+      ...(ctx.onRescuePage === false ? [{ id: 'rescue' as const, label: 'See the plan' }] : []),
+      { id: 'calendar', label: 'Add to calendar' },
+    ],
+  };
+}
+
+const turn = (memory: Memory, say: string | Message[] = [], effects: Effect[] = []): Turn => ({ memory, say: typeof say === 'string' ? [{ text: say }] : say, effects });
+const settled: Memory = EMPTY_MEMORY;
+
+/** A reply button was pressed (or typed as a word that means the same). */
+export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
+  if (id.startsWith('task:') && memory.studying) return turn({ ...memory, studying: { ...memory.studying, taskId: id.slice(5) } });
+  if (id === 'find') {
+    return ctx.result.offers.some((o) => o.state === 'suggested') ? turn({ ...memory, wantRoom: true, wantApply: false }) : turn(memory, 'I have no more time to offer. “What doesn’t fit?” shows what is short.');
+  }
+  if (id === 'calendar') return turn({ ...memory, wantApply: true, wantRoom: false });
+  if (id === 'rescue') return turn(memory, [], [{ type: 'openRescue' }]);
+  const prompt = currentPrompt(memory, ctx);
+  switch (prompt?.kind) {
+    case 'question':
+      return turn({ ...memory, partials: memory.partials.slice(1) }, 'No problem, I left that out.');
+    case 'drafts': {
+      if (id === 'no') return turn({ ...memory, drafts: [] }, 'OK, nothing added. What should it be?');
+      const { clashes } = ctx.preview(memory.drafts);
+      const swapped = id === 'swap' ? clashes[0] : null;
+      const choices = Object.fromEntries(clashes.map((c): [string, ClashChoice] => [c.id, c === swapped ? 'swap' : 'accept']));
+      return turn(settled, 'Added.', [{ type: 'add', drafts: memory.drafts, choices }]);
+    }
+    case 'study': {
+      const ask = memory.studying!;
+      if (id !== 'yes' || !ask.taskId) return turn({ ...memory, studying: null }, 'OK, no session added.');
+      const check = ctx.checkStudy({ taskId: ask.taskId, start: ask.start, end: ask.end });
+      if (check.problem && !check.canForce) return turn({ ...memory, studying: null }, 'OK, no session added.');
+      const force = !!check.problem;
+      return turn({ ...memory, studying: null }, 'Added. The rest is planned around it.', [
+        { type: 'study', taskId: ask.taskId, start: ask.start, end: ask.end, force },
+        // The student saw what it cuts and said yes, so those clashes are settled.
+        ...check.cutIds.map((id): Effect => ({ type: 'choose', id, choice: 'accept' })),
+      ]);
+    }
+    case 'free': {
+      if (id === 'no') return turn({ ...memory, freeing: [] }, 'OK, I left it as it was.');
+      const removeIds = id === 'swap' ? [] : ctx.forms.filter((f) => memory.freeing.includes(f.date)).map((f) => f.id);
+      return turn({ ...memory, freeing: [] }, `${list(memory.freeing.map(dateName))} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds }]);
+    }
+    case 'clash': {
+      const clash = ctx.result.clashes.find((c) => !c.choice)!;
+      const swap = id === 'swap' && clash.canSwap;
+      return turn(memory, swap ? `OK, keeping ${clash.give.title}.` : 'Done.', [{ type: 'choose', id: clash.id, choice: swap ? 'swap' : 'accept' }]);
+    }
+    case 'room':
+      if (id === 'yes') return turn({ ...memory, wantRoom: false }, 'Using that time.', [{ type: 'useSuggested' }]);
+      if (id === 'free') return turn({ ...memory, wantRoom: false }, 'Using your free time only.', [{ type: 'useSuggested', only: ['optional', 'free'] }]);
+      if (id === 'pick') return turn({ ...memory, wantRoom: false }, 'Tick what you want under “Make room”.', [{ type: 'showRoom' }]);
+      return turn({ ...memory, wantRoom: false }, 'OK, I won’t use any extra time.');
+    case 'apply':
+      return id === 'yes' ? turn(settled, [], [{ type: 'apply' }]) : turn({ ...memory, wantApply: false }, 'Sure. Nothing has changed on your calendar.');
+    case 'applied':
+      return id === 'open' ? turn(memory, [], [{ type: 'openCalendar' }]) : turn(settled, 'Undone.', [{ type: 'undo' }]);
+    default:
+      return turn(memory, 'OK.');
+  }
+}
+
+const YES = /^(yes|y|yeah|yea|yep|yup|ok|okay|k|sure|confirm|confirmed|correct|right|go ahead|do it|do that|use it|use all|add it|sounds good|fine)( please| thanks| do it| add it| do that)?[.! ]*$/;
+const NO = /^(no|n|nope|nah|not now|not yet|skip|skip this|skip it|wrong|never ?mind|cancel)( thanks)?[.! ]*$/;
+const QUESTION = /^(what|which|when|how|where|why|show|tell|is|are|am|will|does|do i|can i|did|have you|has)\b|\?$/;
+/** "Did you add Monday as well?" "Is Wednesday in?" */
+const IS_IT_IN = /\b(did you|have you|has|is|are|was)\b.*\b(add(ed)?|includ(e|ed)|put|in( there)?)\b/;
+const AGAIN = /\b(too|as well|same( time)?|also|aswell)\b/;
+const CHANGE = /\b(actually|change|make it|instead|move|ends?|ending|finish(es)?|starts?|until|till)\b/;
+
+const asDraft = (f: ActivityForm, days: Weekday[], dates: ISODate[]): CommitmentDraft => ({ quote: f.title.toLowerCase(), title: f.title, category: f.category, days, dates, start: f.start, end: f.end, level: f.level, inPerson: f.inPerson });
+
+/** Whether something is on the plan for the days asked about, and an offer to copy it if not. */
+function sameOnOtherDays(s: Slots, memory: Memory, ctx: Context, asked: boolean): Turn | null {
+  const known = [...ctx.forms, ...memory.drafts.map((d) => ({ ...d, id: '', date: d.dates[0] ?? '' }))].filter((f) => !s.category || f.category === s.category);
+  const like = known.at(-1);
+  const wanted = [...s.days, ...s.dates.map(weekdayOf)];
+  if (wanted.length === 0) return null;
+  const has = (day: Weekday) => ctx.forms.some((f) => (!s.category || f.category === s.category) && weekdayOf(f.date) === day) || memory.drafts.some((d) => (!s.category || d.category === s.category) && d.days.includes(day));
+  const absent = wanted.filter((d) => !has(d));
+  if (absent.length === 0) {
+    if (!asked) return null;
+    const there = ctx.forms.filter((f) => wanted.includes(weekdayOf(f.date)) && (!s.category || f.category === s.category));
+    return turn(memory, there.length ? [{ text: 'Yes, it’s in:', lines: there.map((f) => `${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`) }] : 'It’s waiting for your yes below.');
+  }
+  const names = list(absent.map((d) => DAY_NAMES[WEEK.indexOf(d)]));
+  const say = asked ? `Not yet, ${names} isn’t in.` : [];
+  if (!like) return turn({ ...memory, partials: [...memory.partials, { ...s, days: absent, dates: [], quote: names.toLowerCase() }] }, say);
+  const copy: CommitmentDraft = { ...like, quote: names.toLowerCase(), days: absent, dates: [] };
+  const draft = 'id' in like ? asDraft(like as ActivityForm, absent, []) : copy;
+  return turn({ ...memory, drafts: withNew(memory.drafts, [draft]), partials: [], wantApply: false, wantRoom: false }, say);
+}
+
+/** "Monday work ends at 7pm": the same thing with one time changed, to confirm. */
+function correction(s: Slots, text: string, memory: Memory, ctx: Context): Turn | null {
+  if (!s.start && !s.end) return null;
+  const days = [...s.days, ...s.dates.map(weekdayOf)];
+  const fits = (category: string, title: string, on: Weekday[]) => (!s.category || category === s.category || title === s.title) && (days.length === 0 || on.some((d) => days.includes(d)));
+  const retime = <T extends { start: string; end: string }>(x: T): T => {
+    // "make it 7" after a start time means the end.
+    const end = s.end ?? (s.start && /\b(ends?|finish)/.test(text) ? s.start : x.end);
+    const start = s.start && !(/\b(ends?|finish)/.test(text) && !s.end) ? s.start : x.start;
+    return { ...x, start, end };
+  };
+  const ok = (x: { start: string; end: string }) => x.end > x.start;
+  const pending = memory.drafts.filter((d) => fits(d.category, d.title, d.days));
+  if (pending.length === 1 || (pending.length && (s.category || days.length))) {
+    const drafts = memory.drafts.map((d) => (pending.includes(d) ? retime(d) : d));
+    return drafts.every(ok) ? turn({ ...memory, drafts }, 'Changed.') : null;
+  }
+  const there = ctx.forms.filter((f) => fits(f.category, f.title, [weekdayOf(f.date)]));
+  if (there.length === 0 || (there.length > 1 && !s.category && days.length === 0)) return null;
+  const drafts = there.map((f) => retime(asDraft(f, [], [f.date])));
+  return drafts.every(ok) ? turn({ ...memory, drafts, wantApply: false, wantRoom: false }) : null;
+}
+
+const KIND_WORDS: [RegExp, (title: string, category: string) => boolean][] = [
+  [/\b(work|shifts?|job)\b/, (_, category) => category === 'work'],
+  [/\bmeetings?\b/, (title) => /meeting/i.test(title)],
+];
+
+/** "Remove Wednesday work": the added things (or unconfirmed ones) the words point at. */
+function remove(text: string, memory: Memory, ctx: Context): Turn {
+  const said = slotsIn(text, ctx.today);
+  const everything = /\b(all|everything)\b/.test(text);
+  const kinds = KIND_WORDS.filter(([re]) => re.test(text));
+  const isNamed = (title: string, category: string) => kinds.some(([, is]) => is(title, category)) || text.includes(title.toLowerCase());
+  const anyNamed = kinds.length > 0 || [...ctx.forms, ...memory.drafts].some((x) => text.includes(x.title.toLowerCase()));
+  const hasDay = said.days.length + said.dates.length > 0;
+  const onDay = (date: ISODate) => said.dates.includes(date) || said.days.includes(weekdayOf(date));
+  const picks = (title: string, category: string, dayMatches: boolean) => everything || ((hasDay || anyNamed) && (!hasDay || dayMatches) && (!anyNamed || isNamed(title, category)));
+
+  const gone = ctx.forms.filter((f) => picks(f.title, f.category, onDay(f.date)));
+  const drafts = memory.drafts.filter((d) => !picks(d.title, d.category, d.days.some((day) => said.days.includes(day)) || d.dates.some((x) => said.dates.includes(x))));
+  if (gone.length === 0 && drafts.length === memory.drafts.length) return turn(memory, 'I couldn’t find that one. Try “remove Wednesday work”.');
+  const names = gone.map((f) => `${f.title}, ${dateName(f.date)}`);
+  return turn({ ...memory, drafts, partials: [] }, [{ text: gone.length ? 'Removed.' : 'OK, left out.', lines: names }], gone.length ? [{ type: 'remove', ids: gone.map((f) => f.id) }] : []);
+}
+
+/** Answers about the plan as it stands. */
+function answer(text: string, ctx: Context): Message | null {
+  const { result, tz } = ctx;
+  const { plan } = result;
+  const name = new Map(plan.outcomes.map((o) => [o.task.id, taskName(o.task)]));
+  const line = (s: (typeof plan.sessions)[number]) => `${range(s.start, s.end, tz)} ${name.get(s.taskId)}`;
+  if (/\b(clash|clashes|conflict|overlap)/.test(text)) {
+    return result.clashes.length ? { text: 'Here is what clashes:', lines: result.clashes.map((c) => `${clashText(c, tz).title}${c.choice ? '' : ' (not confirmed)'}`) } : { text: 'Nothing clashes.' };
+  }
+  if (/\b(fit|fits|short|miss|risk|behind|finish|enough|make it)\b/.test(text)) {
+    const short = plan.outcomes.filter((o) => o.shortH > 0);
+    return short.length
+      ? { text: `${formatHours(plan.shortH)} doesn’t fit:`, lines: short.map((o) => `${taskName(o.task)}: ${formatHours(o.shortH)} short, due ${at(o.task.due, tz, 'cccc')}`) }
+      : { text: 'Everything fits before its deadline.' };
+  }
+  const said = slotsIn(text, ctx.today);
+  if (said.days.length + said.dates.length > 0) {
+    const mine = plan.sessions.filter((s) => {
+      const date = toLocalDate(s.start, tz);
+      return said.dates.includes(date) || said.days.includes(weekdayOf(date));
+    });
+    return mine.length ? { text: `Your study for ${named(said)}:`, lines: mine.map(line) } : { text: `No study is planned for ${named(said)}.` };
+  }
+  if (/\b(first|next|start|now|do)\b/.test(text)) {
+    const next = plan.sessions[0];
+    if (!next) return { text: 'There is no study time to plan yet.' };
+    const waiting = result.clashes.some((c) => !c.choice);
+    return { text: `Start with ${name.get(next.taskId)}, ${toLocalDate(next.start, tz) === ctx.today ? 'today' : at(next.start, tz, 'cccc')} ${range(next.start, next.end, tz)}.${waiting ? ' That may change once the clash is settled.' : ''}` };
+  }
+  return null;
+}
+
+/** The dates meant by the days in a message: the next time each weekday comes round. */
+function datesMeant(s: Slots, today: ISODate): ISODate[] {
+  const next = s.days.map((day) => DateTime.fromISO(today).plus({ days: (WEEK.indexOf(day) - WEEK.indexOf(weekdayOf(today)) + 7) % 7 }).toISODate()!);
+  return [...new Set([...next, ...s.dates])].sort();
+}
+
+const FREE = /\b(free|day off|off|no study(ing)?|clear|rest day|nothing (on|planned))\b/;
+/** "Make Wednesday free", "I want Friday off", "no study Sunday", "use Wednesday again". */
+function freeDay(s: Slots, text: string, memory: Memory, ctx: Context): Turn | null {
+  const dates = datesMeant(s, ctx.today);
+  if (dates.length === 0) return null;
+  const taken = dates.filter((d) => ctx.result.daysOff.includes(d));
+  if (taken.length && /\b(not free|study|use|again|undo|back|remove|cancel|delete)\b/.test(text) && !/\bno study/.test(text)) {
+    return turn(memory, `OK, study can go on ${list(taken.map(dateName))} again.`, [{ type: 'unfreeDays', dates: taken }]);
+  }
+  if (!FREE.test(text)) return null;
+  if (dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
+  return turn({ ...memory, freeing: dates, partials: [], wantApply: false, wantRoom: false });
+}
+
+/** The deliverables a message names, best match first ("CPSC 399", "the portfolio"). Ties are all kept. */
+export function tasksMentioned(text: string, ctx: Context) {
+  const said = text.toLowerCase().replace(/\b([a-z]{3,5}) ?(\d{3})/g, '$1 $2');
+  const words = new Set(said.match(/[a-z0-9]{3,}/g) ?? []);
+  const common = new Set(['final', 'project', 'assignment', 'the', 'and', 'with', 'done', 'half', 'finished', 'study', 'session']);
+  const score = (code: string, title: string) =>
+    (code.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => words.has(w)).length * 3 + (title.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).reduce((sum, w) => sum + (words.has(w) ? (common.has(w) ? 0.5 : 2) : 0), 0);
+  const ranked = ctx.result.plan.outcomes.map((o) => ({ task: o.task, score: score(o.task.code, o.task.title) })).filter((r) => r.score >= 1).sort((a, b) => b.score - a.score);
+  return ranked.filter((r) => r.score === ranked[0]?.score).map((r) => r.task);
+}
+
+/** "I finished the SENG assignment", "half done with CPSC 482". */
+function progressSaid(text: string, ctx: Context): Turn | null {
+  const done = /\b(not started|haven'?t started)\b/.test(text) ? 0 : /\b(almost|nearly) (done|finished)\b/.test(text) ? 0.75 : /\bhalf(way)?\b/.test(text) ? 0.5 : /\b(a bit|started|a quarter)\b/.test(text) ? 0.25 : /\b(finished|done|completed|submitted|handed in)\b/.test(text) ? 1 : null;
+  if (done === null) return null;
+  const found = tasksMentioned(text, ctx);
+  const ranked = found.map((task) => ({ task }));
+  if (!ranked.length) return null;
+  if (ranked.length > 1) return turn(EMPTY_MEMORY, [{ text: 'Which one do you mean?', lines: ranked.map((r) => taskName(r.task)) }]);
+  const word = done === 1 ? 'finished' : done === 0 ? 'not started' : `${done * 100}% done`;
+  return turn(EMPTY_MEMORY, `Marked ${taskName(ranked[0].task)} as ${word}. The plan is updated.`, [{ type: 'progress', taskId: ranked[0].task.id, done }]);
+}
+
+/** "Skip Friday's class": the student chooses to study through it. */
+function skipClass(s: Slots, text: string, memory: Memory, ctx: Context): Turn | null {
+  if (!/\b(skip|miss)\b/.test(text) || !/\b(class|classes|lecture|lab)\b/.test(text)) return null;
+  const dates = datesMeant(s, ctx.today);
+  const classes = ctx.result.offers.filter((o) => o.kind === 'class' && (dates.length === 0 || dates.includes(o.date)));
+  const named = classes.filter((o) => (o.label.toLowerCase().match(/[a-z0-9.]{3,}/g) ?? []).some((w) => w !== 'class' && text.includes(w)));
+  const meant = named.length ? named : classes;
+  if (meant.length === 0) return turn(memory, 'I can’t find a class to skip there. A class with something due in it always stays.');
+  if (meant.length > 1) return turn(memory, [{ text: 'Which class? Say the course and day.', lines: meant.map((o) => `${o.label}, ${at(o.start, ctx.tz, 'cccc h:mm a')}`) }]);
+  const using = meant[0].state === 'confirmed';
+  return turn(memory, using ? `${meant[0].label} is already skipped.` : `OK, study can use the time of ${meant[0].label} on ${at(meant[0].start, ctx.tz, 'cccc')}.`, using ? [] : [{ type: 'toggleTime', id: meant[0].id }]);
+}
+
+/** The student typed something. */
+export function reply(typed: string, memory: Memory, ctx: Context): Turn {
+  const text = typed.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+  if (!text) return turn(memory);
+  const prompt = currentPrompt(memory, ctx);
+
+  if (YES.test(text)) {
+    if (!prompt || prompt.kind === 'question') return turn(memory, prompt ? prompt.text : 'Tell me what’s taking your time.');
+    if (prompt.kind === 'idle') return tap(prompt.replies[0].id, memory, ctx);
+    return prompt.kind === 'applied' ? turn(memory, 'Great.') : tap('yes', memory, ctx);
+  }
+  if (NO.test(text)) {
+    if (!prompt || prompt.kind === 'idle' || prompt.kind === 'applied') return turn(memory, 'OK. I’m here if anything changes.');
+    if (prompt.kind === 'clash') {
+      const clash = ctx.result.clashes.find((c) => !c.choice)!;
+      return turn(memory, clash.canSwap ? `Say “keep ${clash.give.title}” to do it the other way.` : `${clash.keep.title} is a must, so it stays. If it isn’t happening, say “remove ${clash.keep.title.toLowerCase()}”.`);
+    }
+    return tap('no', memory, ctx);
+  }
+  if (/^(hi|hey|hello|yo)\b[.! ]*$/.test(text)) return turn(memory, 'Hi! What’s taking your time this week?');
+  if (/^(thanks|thank you|thx|great|cool|nice)\b[.! ]*$/.test(text)) return turn(memory, 'Any time.');
+  if (/^(help|what can you do)\b/.test(text)) return turn(memory, [HELP]);
+  if (/^(please )?(remove|delete|cancel|drop|forget)\b/.test(text) && !/\b(class|lecture)\b/.test(text)) return remove(text, memory, ctx);
+  if (/\bundo\b/.test(text) && ctx.applied) return tap('undo', memory, ctx);
+  if (/\b(add|put|save|apply)\b.*\bcalendar\b/.test(text) && !ctx.applied) {
+    return memory.drafts.length || memory.partials.length || ctx.result.clashes.some((c) => !c.choice) ? turn(memory, 'Let’s finish the question below first.') : tap('calendar', memory, ctx);
+  }
+  if (/\b(find|make|free up|need)\b.*\b(more )?(time|room)\b/.test(text) && !/\d/.test(text)) return tap('find', memory, ctx);
+  if (prompt && (prompt.kind === 'clash' || prompt.kind === 'drafts') && /^(please )?keep\b|\binstead\b/.test(text) && !/\d/.test(text)) {
+    return prompt.replies.some((r) => r.id === 'swap') ? tap('swap', memory, ctx) : turn(memory, 'That one can’t be swapped. A must always stays.');
+  }
+
+  const said = slotsIn(typed, ctx.today);
+  const hasDay = said.days.length + said.dates.length > 0;
+  const hasTime = !!(said.start || said.end);
+
+  // A study session the student wants at a set time: ask which work, unless they said.
+  const STUDY = /\b(study|studying|revise|revision|session|work on (?!(mon|tue|wed|thu|fri|sat|sun|today|tomorrow)))/;
+  if (prompt?.kind === 'study' && memory.studying && !memory.studying.taskId) {
+    const found = tasksMentioned(text, ctx);
+    if (found.length === 1) return turn({ ...memory, studying: { ...memory.studying, taskId: found[0].id } });
+    if (found.length > 1) return turn(memory, [{ text: 'Which one exactly?', lines: found.map(taskName) }]);
+  }
+  if (STUDY.test(text) && said.start && said.end && said.category !== 'work') {
+    const date = datesMeant(said, ctx.today)[0] ?? ctx.today;
+    const found = tasksMentioned(text, ctx);
+    return turn({ ...memory, studying: { ...ctx.zoneTimes(date, said.start, said.end), taskId: found.length === 1 ? found[0].id : undefined }, partials: [], wantApply: false, wantRoom: false });
+  }
+  if (prompt?.kind === 'study' && memory.studying?.taskId && (said.start || hasDay)) {
+    // "make it 10 to 12" moves the session being set up.
+    const first = memory.studying;
+    const date = datesMeant(said, ctx.today)[0] ?? at(first.start, ctx.tz, 'yyyy-MM-dd');
+    if (said.start && said.end) return turn({ ...memory, studying: { ...first, ...ctx.zoneTimes(date, said.start, said.end) } });
+  }
+
+  if (!hasTime) {
+    const done = skipClass(said, text, memory, ctx) ?? (QUESTION.test(text) && !/^(can|could|will) (you|u)\b/.test(text) ? null : (freeDay(said, text, memory, ctx) ?? progressSaid(text, ctx)));
+    if (done) return done;
+  } else if (/\bfree\b/.test(text) && hasDay && said.start && said.end) {
+    // "Keep Friday 6 to 9 free" is time nothing may use.
+    return turn({ ...memory, drafts: withNew(memory.drafts, [{ quote: text, title: 'Kept free', category: 'custom', days: said.days, dates: said.dates, start: said.start, end: said.end, level: 'must', inPerson: false }]) });
+  }
+
+  if (IS_IT_IN.test(text) && !hasTime) {
+    const found = sameOnOtherDays(said, memory, ctx, true);
+    if (found) return found;
+    return turn(memory, ctx.forms.length ? [{ text: 'Here is what I have:', lines: ctx.forms.map((f) => `${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`) }] : 'Nothing is added yet.');
+  }
+
+  const read = readCommitments(typed, ctx.today);
+  const partial = memory.partials[0];
+  // An answer to what was asked, unless the message is clearly about something else.
+  if (partial && (!said.category || !partial.category || said.category === partial.category) && (hasDay || hasTime || /^\W*(at |until |till )?\d{1,2}(:\d\d)?\W*$/.test(text))) {
+    const next = fill(partial, said, text);
+    const done = completed(next);
+    const rest = memory.partials.slice(1);
+    if (done) return turn({ ...memory, partials: rest, drafts: withNew(memory.drafts, [done]) });
+    if (next.start && next.end && next.end <= next.start) return turn(memory, 'That ends before it starts. What are the two times?');
+    return turn({ ...memory, partials: [next, ...rest] });
+  }
+  if (read.items.length) {
+    const unfinished = read.unread.map((u) => ({ ...slotsIn(u.quote, ctx.today), quote: u.quote }));
+    return turn({ ...memory, drafts: withNew(memory.drafts, read.items), partials: [...memory.partials, ...unfinished], wantApply: false, wantRoom: false });
+  }
+  if (AGAIN.test(text) && hasDay && !hasTime) {
+    const copied = sameOnOtherDays(said, memory, ctx, false);
+    if (copied) return copied;
+  }
+  if (hasTime && CHANGE.test(text)) {
+    const changed = correction(said, text, memory, ctx);
+    if (changed) return changed;
+  }
+  if (QUESTION.test(text) && !hasTime) {
+    const told = answer(text, ctx);
+    if (told) return turn(memory, [told]);
+  }
+  // A bare time while something waits for a yes is a correction of it.
+  if (hasTime && !hasDay && !said.category) {
+    const changed = correction(said, text, memory, ctx);
+    if (changed) return changed;
+  }
+  // The start of something new: keep what was said and ask for the rest.
+  if (said.category || (hasDay && hasTime)) {
+    const fresh: Partial_ = { ...said, quote: text };
+    const done = completed(fresh);
+    return done ? turn({ ...memory, drafts: withNew(memory.drafts, [done]) }) : turn({ ...memory, partials: [fresh, ...memory.partials], wantApply: false, wantRoom: false });
+  }
+  if (hasDay) {
+    const copied = sameOnOtherDays(said, memory, ctx, false);
+    if (copied) return copied;
+    return turn({ ...memory, partials: [{ ...said, quote: text }, ...memory.partials] });
+  }
+  const told = answer(text, ctx);
+  if (told) return turn(memory, [told]);
+  return turn(memory, [{ text: 'Sorry, I didn’t follow that.' }, HELP]);
+}

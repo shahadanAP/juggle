@@ -24,6 +24,7 @@ const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy
 const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
 const Exams = lazy(() => import('./pages/Exams').then((m) => ({ default: m.Exams })));
 const Deadlines = lazy(() => import('./pages/Deadlines').then((m) => ({ default: m.Deadlines })));
+const Rescue = lazy(() => import('./pages/Rescue').then((m) => ({ default: m.Rescue })));
 const Meet = lazy(() => import('./pages/Meet').then((m) => ({ default: m.Meet })));
 const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })));
 const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="/retro" element={<Retro />} />
                 <Route path="/pipeline" element={<Pipeline />} />
                 <Route path="/meet" element={<Meet />} />
+                <Route path="/rescue" element={<Rescue />} />
                 <Route path="/deadlines" element={<Deadlines />} />
                 {/* Grades now live in each course (marks, what's needed, the target check). */}
                 <Route path="/grades" element={<Navigate to="/courses" replace />} />

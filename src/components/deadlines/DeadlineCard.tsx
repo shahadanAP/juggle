@@ -2,6 +2,7 @@ import { Icon } from '../ui';
 import { DUE_STYLE, CATEGORY } from '../week/category';
 import { TYPE } from '../today/dueDetails';
 import type { Deadline } from './deadlinesModel';
+import { spotKey } from '../rescue/spotKeys';
 
 /** The calendar's own colours: exams pink, every other deadline magenta. The type is always written. */
 export const toneOf = (d: Deadline) => (d.exam ? CATEGORY.exam.block : DUE_STYLE.block);
@@ -14,6 +15,7 @@ export function DeadlineCard({ item, onOpen }: { item: Deadline; onOpen: (id: st
   return (
     <button
       type="button"
+      data-spot={spotKey('deadline', item.id)}
       onClick={() => onOpen(item.id)}
       aria-label={describe(item)}
       className={`w-full rounded-[8px] border-l-[3px] px-2 py-1.5 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${toneOf(item)} ${faded ? 'opacity-55' : ''}`}

@@ -74,8 +74,13 @@ export function upkeepHours(input: PlannerInput, course: Course, weekStart: ISOD
   return isBreakWeek(input, weekStart) ? hours * BREAK_UPKEEP_FACTOR : hours;
 }
 
+/** The student's own hour estimates by deliverable id, used instead of the usual figures. */
+export type PlannerInputWithEstimates = PlannerInput & { prepEstimates?: Record<string, number> };
+
 /** Total preparation for one deliverable. */
 export function prepHours(input: PlannerInput, course: Course, d: Deliverable): number {
+  const own = (input as PlannerInputWithEstimates).prepEstimates?.[d.id];
+  if (own !== undefined) return own;
   return (
     BASE_PREP_H[d.type] *
     weightFactor(d.weightPct) *

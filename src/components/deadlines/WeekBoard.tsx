@@ -28,6 +28,7 @@ function Week({ week, today, onOpen }: { week: DeadlineWeek; today: ISODate; onO
           return (
             <li
               key={day.date}
+              data-date={day.date}
               aria-current={isToday ? 'date' : undefined}
               className={`gap-3 border-line p-2 not-first:border-t lg:flex lg:flex-col lg:gap-1.5 lg:not-first:border-t-0 lg:not-first:border-l ${count === 0 ? 'lg:min-h-16' : 'lg:min-h-28'} ${empty && !isToday ? 'hidden' : 'flex'} ${isToday ? 'bg-brand-50' : ''}`}
             >
