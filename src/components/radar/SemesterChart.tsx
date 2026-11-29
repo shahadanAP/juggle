@@ -3,6 +3,7 @@ import { formatLoad } from '../../lib/format';
 import type { ISODate } from '../../types';
 import { shortDay, weekName } from './chartText';
 import { KIND } from './kinds';
+import { LOW_MAX, MODERATE_MAX, TIER, tierOf } from './workloadTier';
 import type { Semester, SemesterWeek } from './semesterModel';
 
 /** Width of the left column, where the rows are named (wider once there is room for whole words). */
@@ -13,19 +14,22 @@ const pct = (value: number) => `${(value * 100).toFixed(2)}%`;
 /** A week belongs to the month most of it falls in (its Thursday's, three days on). */
 const monthOf = (w: SemesterWeek) => shortDay(new Date(Date.parse(w.weekStart) + 3 * 86_400_000).toISOString().slice(0, 10), 'LLL');
 
-/** Colour says only how full a week is (see the legend); the picked week is marked by its label. */
-const BAR = { green: 'bg-line-strong', amber: 'bg-tight', red: 'bg-over' } as const;
+/**
+ * Colour is the week's workload tier, in the theme's indigo from light (low) to deep (high); red only
+ * when a week holds more work than free time. A week that is over keeps its colour, faded.
+ */
 function barColour(w: SemesterWeek): string {
-  // A week that is over keeps its colour, faded: it is done.
-  return `${BAR[w.status]}${w.timing === 'past' ? ' opacity-50' : ''}`;
+  const colour = w.load > 1 ? 'bg-over' : TIER[tierOf(w.load)].bar;
+  return `${colour}${w.timing === 'past' ? ' opacity-45' : ''}`;
 }
 
 /** The key under the chart: every colour also has its word. */
 const LEGEND = [
-  { swatch: 'bg-line-strong', word: 'Fits' },
-  { swatch: 'bg-tight', word: 'Tight' },
+  { swatch: TIER.low.bar, word: 'Low' },
+  { swatch: TIER.moderate.bar, word: 'Moderate' },
+  { swatch: TIER.high.bar, word: 'High' },
   { swatch: 'bg-over', word: 'Overloaded' },
-  { swatch: 'bg-line-strong opacity-50', word: 'Done' },
+  { swatch: 'bg-brand-200 opacity-45', word: 'Done' },
 ];
 
 /**
@@ -95,6 +99,13 @@ export function SemesterChart({
       <div aria-hidden="true">
         {/* How full each week is */}
         <div className="relative grid h-44 sm:h-56" style={cols}>
+          {/* Faint tier zones behind the bars: a bar's height reads as its tier. */}
+          <span className="pointer-events-none absolute right-0 left-0 bottom-0 bg-brand-50/40" style={{ height: pct(LOW_MAX / max) }}>
+          </span>
+          <span className="pointer-events-none absolute right-0 left-0 bg-brand-100/40" style={{ bottom: pct(LOW_MAX / max), height: pct((MODERATE_MAX - LOW_MAX) / max) }}>
+          </span>
+          <span className="pointer-events-none absolute right-0 left-0 bg-brand-200/30" style={{ bottom: pct(MODERATE_MAX / max), height: pct((1 - MODERATE_MAX) / max) }}>
+          </span>
           <span className="absolute right-0 left-0 border-t-2 border-dashed border-ink/35" style={{ bottom: pct(1 / max) }}>
             <span className="absolute -top-2.5 left-0 bg-paper-raised pr-1.5 text-xs font-bold text-ink-soft">Full</span>
           </span>

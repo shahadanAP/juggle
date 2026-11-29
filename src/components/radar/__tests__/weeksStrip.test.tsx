@@ -48,7 +48,7 @@ describe('WeeksStrip', () => {
     expect(screen.getByText('Week of Nov 2 looks overloaded')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See fixes' })).toHaveAttribute('href', '/radar?week=2026-11-02');
     expect(screen.getByRole('link', { name: 'All weeks' })).toHaveAttribute('href', '/radar');
-    expect(screen.getByText(/6 h not placed yet/)).toBeInTheDocument();
+    expect(screen.getByText(/6 h not placed in the plan yet/)).toBeInTheDocument();
   });
 
   it('stays out of the way before there is anything to forecast', () => {
