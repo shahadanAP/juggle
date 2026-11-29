@@ -122,8 +122,10 @@ export function durationText(hours: number): string {
  * Positions one day's items, merged into runs. Overlaps cascade like a desktop calendar: a later
  * overlapping run is inset one step per earlier run still going (see `cascadeBox`).
  */
-export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number): Placed[] {
-  const spans = mergeRuns(items)
+export function placeDay(items: WeekItem[], date: ISODate, tz: string, first: number, last: number, merge = true): Placed[] {
+  // Rearrange mode passes merge = false: every block is its own card, so each can be dragged and resized.
+  const runs = merge ? mergeRuns(items) : items.map((i) => ({ key: i.id, items: [i], start: i.start, end: i.end }));
+  const spans = runs
     .map((run) => {
       const start = Math.max(first, hourOn(date, run.start, tz));
       const end = Math.min(last, Math.max(start + 0.25, hourOn(date, run.end, tz)));

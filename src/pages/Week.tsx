@@ -6,13 +6,13 @@ import { useApp, usePlanKey } from '../lib/appState';
 export function Week() {
   const { ready, stateLoading, loadError, reloadState, state } = useApp();
   const planKey = usePlanKey();
-  if (!ready || stateLoading) return <LoadingState label="Loading your week…" />;
-  if (loadError) return <ErrorState title="Your week didn't load" message={loadError} onRetry={() => void reloadState()} />;
+  if (!ready || stateLoading) return <LoadingState label="Loading your calendar…" />;
+  if (loadError) return <ErrorState title="Your calendar didn't load" message={loadError} onRetry={() => void reloadState()} />;
 
   if (!state) {
     return (
       <div>
-        <PageHeader kicker="This week" title="Your week" />
+        <PageHeader kicker="Calendar" title="Your calendar" />
         <EmptyState
           title="No plan yet"
           description="Set up your semester, or try the demo, to see your study blocks, classes and shifts for the week."

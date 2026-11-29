@@ -41,6 +41,12 @@ export interface WeekTimetableProps {
   forceDay?: boolean;
   /** Rearrange mode, desktop only: opens the add-event form from a hovered empty slot. */
   onAddHere?: () => void;
+  /** Edit an item (any kind; fixed ones ask to be unlocked first). In Rearrange mode a click goes straight here. */
+  onEditItem?: (item: WeekItem) => void;
+  /** Fixed items the student unlocked to drag (ids). */
+  unlocked?: ReadonlySet<string>;
+  /** An unlocked item was dropped at a new time: confirm before saving. */
+  onDropItem?: (item: WeekItem, start: ISODateTime, end: ISODateTime) => void;
   /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
   toolbar?: ReactNode;
   /** The day shown in Day view (and on phones), when the page controls it; else it is kept here. */
@@ -58,7 +64,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, toolbar, day, onDay }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, onEditItem, unlocked, onDropItem, toolbar, day, onDay }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
@@ -115,6 +121,10 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   function moveTarget(blockId: string, deltaMinutes: number, date: ISODate): { start: ISODateTime; end: ISODateTime } | null {
     const block = schedule?.blocks.find((b) => b.id === blockId);
     if (!block) return null;
+    return shiftTo(block, deltaMinutes, date);
+  }
+  function shiftTo(span: { start: ISODateTime; end: ISODateTime }, deltaMinutes: number, date: ISODate): { start: ISODateTime; end: ISODateTime } {
+    const block = span;
     // Move to the target day first (keeping wall-clock time, so DST shifts are handled the way
     // Luxon handles any other local-time arithmetic), then apply the vertical (same-day) offset.
     const shiftDay = (iso: ISODateTime) => DateTime.fromISO(iso, { zone: tz }).set({ year: DateTime.fromISO(date).year, month: DateTime.fromISO(date).month, day: DateTime.fromISO(date).day });
@@ -136,6 +146,27 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
       }
     : undefined;
   const onDeleteDrop = canDrag && onDeleteBlock ? (blockId: string) => onDeleteBlock(blockId) : undefined;
+  const plus = (iso: ISODateTime, minutes: number) => DateTime.fromISO(iso).plus({ minutes }).toUTC().toISO() as ISODateTime;
+  const onResizeBlock = canDrag
+    ? {
+        check: (blockId: string, d: number) => {
+          const b = schedule!.blocks.find((x) => x.id === blockId);
+          return b ? canPlaceAt(input, schedule!, blockId, b.start, plus(b.end, d)) : { ok: false };
+        },
+        commit: (blockId: string, d: number) => {
+          const b = schedule!.blocks.find((x) => x.id === blockId);
+          if (b) onMoveBlock!(blockId, b.start, plus(b.end, d));
+        },
+      }
+    : undefined;
+  const onResizeUnlocked = reallyWide && editing && onDropItem ? (item: WeekItem, d: number) => onDropItem(item, item.start, plus(item.end, d)) : undefined;
+  const onDropUnlocked =
+    reallyWide && editing && onDropItem
+      ? (item: WeekItem, deltaMinutes: number, date: ISODate) => {
+          const t = shiftTo(item, deltaMinutes, date);
+          onDropItem(item, t.start, t.end);
+        }
+      : undefined;
 
   return (
     <div className="space-y-2">
@@ -217,19 +248,23 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             onMoveBlock={onCheckMove}
             onDropBlock={onDropMove}
             onDeleteBlock={onDeleteDrop}
+            unlocked={unlocked}
+            onDropItem={onDropUnlocked}
+            onResizeBlock={onResizeBlock}
+            onResizeItem={onResizeUnlocked}
             onAddHere={canDrag ? onAddHere : undefined}
             onDragStateChange={({ dragging: d, armed }) => {
               setDragging(d);
               setDeleteArmed(armed);
             }}
-            onOpenItem={(item) => setOpenItem(item.id)}
+            onOpenItem={(item) => (editing && onEditItem ? onEditItem(item) : setOpenItem(item.id))}
             onOpenDue={setOpenDue}
             onOpenManyDue={setChoosing}
           />
         ))}
       </div>
       {onDeleteBlock ? <DeleteZone active={dragging} armed={deleteArmed} /> : null}
-      {open ? <ItemSheet item={open} tz={tz} courses={input.courses} pinDisabled={pinDisabled} onTogglePin={onTogglePin} onClose={() => setOpenItem(null)} /> : null}
+      {open ? <ItemSheet item={open} tz={tz} courses={input.courses} pinDisabled={pinDisabled} onTogglePin={onTogglePin} onEdit={onEditItem ? () => { setOpenItem(null); onEditItem(open); } : undefined} onClose={() => setOpenItem(null)} /> : null}
       {openDue ? <DueSheet detail={openDue} input={input} now={now} tz={tz} onClose={() => setOpenDue(null)} /> : null}
       {choosing ? (
         <DuePicker
