@@ -3,6 +3,7 @@
  * turns into a PlannerInput. Pure helpers (no React) so they are easy to test.
  */
 import { DateTime } from 'luxon';
+import type { D2lUnit, OutlineState } from './outlines';
 import { noClassDaysOf, officialTerm, UCALGARY_TERMS } from '../../lib/academicCalendar';
 import { defaultProfile, emptyPlannerInput, type Issue } from '../../lib/engine';
 import { courseFromExtraction, slugify } from '../../lib/fromExtraction';
@@ -166,7 +167,16 @@ export interface Draft {
    */
   pending?: CourseDraft[];
   /** Set when the term and courses came straight from the extension's D2L read (Courses is skipped). */
-  fromD2l?: { readAt: string; courses: number; due: number; term: string | null };
+  fromD2l?: {
+    readAt: string;
+    courses: number;
+    due: number;
+    term: string | null;
+    /** Each course's D2L org unit and the sections D2L names, by course code (for its outline). */
+    units?: Record<string, D2lUnit>;
+  };
+  /** What each D2L course's outline gave (class times, weights) and the student's section answers, by course code. */
+  outlines?: Record<string, OutlineState>;
   noWork: boolean;
   shifts: ShiftRow[];
   profile: Profile;

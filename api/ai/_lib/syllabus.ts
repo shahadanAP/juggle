@@ -30,7 +30,8 @@ Rules:
 - If an item has no single fixed date (ongoing, weekly, participation), set due_local to null and tba to false.
 - weight_pct is the percent of the final grade. Copy it; don't adjust weights to make them add up.
 - confidence is how sure you are about the row. Use below 0.8 when the text is ambiguous or hard to read.
-- class_meetings are the regular weekly lectures, labs and tutorials, with 24-hour HH:mm times.`;
+- class_meetings are the regular weekly lectures, labs and tutorials, with 24-hour HH:mm times.
+- If the outline lists several sections (e.g. L01, L02, T01, T02), give every section's meetings, each with its section code and kind. Never pick one section yourself.`;
 }
 
 export function toExtractedSyllabus(raw: ModelSyllabus): ExtractedSyllabus {
@@ -40,7 +41,7 @@ export function toExtractedSyllabus(raw: ModelSyllabus): ExtractedSyllabus {
   for (const m of raw.class_meetings) {
     const start = normaliseHHMM(m.start);
     const end = normaliseHHMM(m.end);
-    if (start && end) class_meetings.push({ day: m.day, start, end, recurrence: m.recurrence });
+    if (start && end) class_meetings.push({ day: m.day, start, end, recurrence: m.recurrence, kind: m.kind, ...(m.section.trim() ? { section: m.section.trim().toUpperCase() } : {}) });
     else warnings.push(SYLLABUS_WARNINGS.badMeeting(m.day));
   }
 

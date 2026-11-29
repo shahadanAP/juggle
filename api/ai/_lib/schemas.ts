@@ -55,9 +55,11 @@ export const modelSyllabusSchema = z.object({
         start: z.string().describe('24-hour local start time, HH:mm'),
         end: z.string().describe('24-hour local end time, HH:mm'),
         recurrence: z.enum(['weekly', 'biweekly']).describe('biweekly only if it meets every other week'),
+        kind: z.enum(['lecture', 'tutorial', 'lab', 'other']).describe('What this meeting is.'),
+        section: z.string().describe('Section code as written, e.g. "L01", "T03", "B02". Empty string when the outline gives none.'),
       }),
     )
-    .describe('Regular lectures, labs and tutorials that repeat every week.'),
+    .describe("Regular lectures, labs and tutorials that repeat every week. Every section's times when several are listed."),
   deliverables: z
     .array(
       z.object({

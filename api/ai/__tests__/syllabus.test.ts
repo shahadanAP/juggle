@@ -24,7 +24,10 @@ const modelOutput = {
   course_code: ' FNCE 341 ',
   course_name: 'Corporate Finance',
   credits: 3,
-  class_meetings: [{ day: 'TUE', start: '9:30', end: '10:45', recurrence: 'weekly' }],
+  class_meetings: [
+    { day: 'TUE', start: '9:30', end: '10:45', recurrence: 'weekly', kind: 'lecture', section: 'l01' },
+    { day: 'FRI', start: '13:00', end: '13:50', recurrence: 'weekly', kind: 'tutorial', section: '' },
+  ],
   deliverables: [
     { title: 'Assignment 1', type: 'assignment', due_local: '2026-10-20', tba: false, weight_pct: 20, confidence: 0.95 },
     { title: 'Midterm', type: 'midterm', due_local: '2026-10-27T18:00', tba: false, weight_pct: 30, confidence: 0.9 },
@@ -110,7 +113,11 @@ describe('POST /api/ai/syllabus: extraction', () => {
     expect(r.statusCode).toBe(200);
     const out = r.body as ExtractedSyllabus;
     expect(out.course_code).toBe('FNCE 341');
-    expect(out.class_meetings).toEqual([{ day: 'TUE', start: '09:30', end: '10:45', recurrence: 'weekly' }]);
+    // Sections come back upper-case; a meeting with no section has none.
+    expect(out.class_meetings).toEqual([
+      { day: 'TUE', start: '09:30', end: '10:45', recurrence: 'weekly', kind: 'lecture', section: 'L01' },
+      { day: 'FRI', start: '13:00', end: '13:50', recurrence: 'weekly', kind: 'tutorial' },
+    ]);
     expect(out.deliverables).toEqual([
       { title: 'Assignment 1', type: 'assignment', due: '2026-10-21T05:59:00Z', weight_pct: 20, confidence: 0.95 },
       { title: 'Midterm', type: 'midterm', due: '2026-10-28T00:00:00Z', weight_pct: 30, confidence: 0.9 },

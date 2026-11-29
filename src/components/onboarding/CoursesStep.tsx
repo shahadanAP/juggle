@@ -11,6 +11,7 @@ import { D2lCourses } from './D2lCourses';
 import { D2lSetup } from './D2lSetup';
 import { skippedThisSignIn } from '../../lib/connectD2l';
 import { withD2lSemester } from './fromD2l';
+import { OutlinesPanel } from './OutlinesPanel';
 import { ConnectD2lPanel } from './GetStarted';
 import { todayIso } from '../../lib/format';
 import { plural } from '../imports/rows';
@@ -210,6 +211,17 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
   return (
     <div className="space-y-6">
       <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
+      {draft.fromD2l ? (
+        <OutlinesPanel
+          draft={draft}
+          update={update}
+          onEdit={(c) => {
+            setSaved(null);
+            setEditing(draftFromCourse(c, tz));
+            focusEditor();
+          }}
+        />
+      ) : null}
 
       <section aria-labelledby="courses-list-title">
         <h3 id="courses-list-title" className="text-lg leading-snug font-semibold text-ink">

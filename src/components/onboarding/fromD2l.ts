@@ -6,7 +6,10 @@ import type { D2lSnapshot, ISODate } from '../../types';
 import { semesterFromSnapshot, termFromSnapshot } from '../imports/d2lSemester';
 import { courseFromDraft, knownTermLabel, type Draft } from './model';
 
+import { outlineCounts, type D2lUnit } from './outlines';
+
 export interface FromD2l {
+  units?: Record<string, D2lUnit>;
   readAt: string;
   courses: number;
   due: number;
@@ -27,18 +30,20 @@ export function withD2lSemester(draft: Draft, snapshot: D2lSnapshot, today: ISOD
   const fresh = draft.visited === 0;
   const known = fresh ? termFromSnapshot(snapshot, today) : null;
   const term = known ? { start: known.start, end: known.end, breakWeeks: [...known.breakWeeks] } : draft.term;
-  const { drafts, due } = semesterFromSnapshot(snapshot, term, tz);
+  const { drafts, due, units } = semesterFromSnapshot(snapshot, term, tz);
   if (drafts.length === 0) return null;
   const courses = [...draft.courses];
   for (const cd of drafts) courses.push(courseFromDraft(cd, courses, tz));
-  const fromD2l: FromD2l = { readAt: snapshot.readAt, courses: courses.length, due, term: knownTermLabel(term) };
+  const fromD2l: FromD2l = { readAt: snapshot.readAt, courses: courses.length, due, term: knownTermLabel(term), units };
   return { ...draft, term, courses, fromD2l };
 }
 
 /**
- * Courses came from D2L and need nothing from the student, so the step is left out of the track.
+ * Courses came from D2L, every outline is read and nothing is left to ask, so the step is left out
+ * of the track.
  * Still shown while the student is on it (they opened it to check).
  */
 export function skipsCourses(draft: Draft, courseErrors: number): boolean {
-  return !!draft.fromD2l && draft.courses.length > 0 && courseErrors === 0 && !draft.editing && draft.step !== COURSES_STEP;
+  const { reading, attention } = outlineCounts(draft);
+  return !!draft.fromD2l && draft.courses.length > 0 && courseErrors === 0 && !draft.editing && reading === 0 && attention === 0 && draft.step !== COURSES_STEP;
 }

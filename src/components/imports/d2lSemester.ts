@@ -5,6 +5,7 @@
 import { DateTime } from 'luxon';
 import type { D2lSnapshot, ISODate } from '../../types';
 import { blankCourse, newKey, suggestedTerm, KNOWN_TERMS, type CourseDraft, type KnownTerm, type TermDraft } from '../onboarding/model';
+import { sectionsFromD2l, type D2lUnit } from '../onboarding/outlines';
 import { coursesFromCalendar, parseCourseLocation } from './d2lCourses';
 import { courseLocation, eventsFromSnapshot } from './d2lSnapshot';
 
@@ -48,6 +49,8 @@ export interface SemesterFromD2l {
   drafts: CourseDraft[];
   /** Due dates that came in with them. */
   due: number;
+  /** Each course's D2L org unit and sections, by course code, so its outline can be found. */
+  units: Record<string, D2lUnit>;
 }
 
 /**
@@ -70,5 +73,13 @@ export function semesterFromSnapshot(snapshot: D2lSnapshot, term: TermDraft, tz:
     drafts.push({ ...blankCourse(), key: newKey('course'), code: parsed.code, name: parsed.name, rows: [], warnings: [] });
   }
   drafts.sort((a, b) => a.code.localeCompare(b.code));
-  return { drafts, due: drafts.reduce((n, d) => n + d.rows.length, 0) };
+  // This term's D2L shell for each course (an older shell with the same code comes second).
+  const units: Record<string, D2lUnit> = {};
+  const ranked = [...snapshot.courses].sort((a, b) => Number(termOf(b)?.start === term.start) - Number(termOf(a)?.start === term.start));
+  for (const c of ranked) {
+    const parsed = parseCourseLocation(courseLocation(c));
+    if (!parsed || units[parsed.code] || !drafts.some((d) => d.code === parsed.code)) continue;
+    units[parsed.code] = { orgUnitId: c.orgUnitId, sections: sectionsFromD2l(c) };
+  }
+  return { drafts, due: drafts.reduce((n, d) => n + d.rows.length, 0), units };
 }

@@ -31,6 +31,8 @@ vi.mock('../../../lib/d2l/extension', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../lib/d2l/extension')>()),
   getExtensionStatus: vi.fn(async () => ext.status),
   askExtensionToRead: vi.fn(async () => ext.status !== null),
+  // Outlines download as a (fake) PDF; what's in them comes from the extractSyllabus mock.
+  getCourseFile: vi.fn(async () => ({ ok: true, bytes: new Uint8Array([37, 80, 68, 70, 45]) })),
 }));
 vi.mock('../../../lib/engine', async () => {
   const m = await import('../../../lib/__preview__/mocks');
@@ -471,6 +473,12 @@ describe('Connect D2L in setup', () => {
       { orgUnitId: 1, source: 'quiz', id: 'quiz:2', title: 'Quiz 1', due: '2026-10-16T22:30:00Z' },
       { orgUnitId: 3, source: 'dropbox', id: 'dropbox:3', title: 'Essay', due: '2026-04-10T05:59:00Z' },
     ],
+    // ABCD 511 has its outline in Content; WXYZ 399 has only slides.
+    files: [
+      { orgUnitId: 1, topicId: 11, title: 'Week 1 slides', module: 'Lectures', available: null, modified: null },
+      { orgUnitId: 1, topicId: 12, title: 'ABCD 511 Course Outline', module: 'Course Information', available: null, modified: null },
+      { orgUnitId: 2, topicId: 21, title: 'Lecture 1', module: 'Lectures', available: null, modified: null },
+    ],
     skipped: [],
   });
 
@@ -505,25 +513,58 @@ describe('Connect D2L in setup', () => {
     expect(screen.getByRole('heading', { name: 'How do you want to add your courses?' })).toBeInTheDocument();
   });
 
-  it('brings in the term and every course from the extension, and leaves Courses out of the steps', async () => {
+  it('brings in the term and courses, reads the outlines for class times and weights, and asks what it cannot know', async () => {
     app.mode = 'signedIn';
     app.user = { id: 'user-3' };
+    // ABCD 511's outline: two lectures (D2L says L01) and two tutorials (D2L can't say).
+    vi.mocked(extractSyllabus).mockResolvedValue({
+      ...syllabus('ABCD 511', 'Project Work'),
+      class_meetings: [
+        { day: 'MON', start: '09:00', end: '10:15', recurrence: 'weekly', kind: 'lecture', section: 'L01' },
+        { day: 'WED', start: '09:00', end: '10:15', recurrence: 'weekly', kind: 'lecture', section: 'L01' },
+        { day: 'TUE', start: '14:00', end: '15:15', recurrence: 'weekly', kind: 'lecture', section: 'L02' },
+        { day: 'FRI', start: '10:00', end: '10:50', recurrence: 'weekly', kind: 'tutorial', section: 'T01' },
+        { day: 'FRI', start: '12:00', end: '12:50', recurrence: 'weekly', kind: 'tutorial', section: 'T02' },
+      ],
+      deliverables: [
+        { title: 'Assignment 1', type: 'assignment', due: '2026-10-30T05:59:00Z', weight_pct: 20, confidence: 0.95 },
+        { title: 'Final exam', type: 'final', due: null, status: 'TBA', weight_pct: 40, confidence: 0.95 },
+      ],
+    });
     ext.status = { version: '0.3.0', snapshot: snapshot(), error: null, reading: false, triedAt: null };
     renderStart();
     await waitFor(() => expect(savedDraft().courses).toHaveLength(2), { timeout: 4000 });
-    const draft = savedDraft();
-    expect(draft.courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
-    expect(draft.courses[0].deliverables.map((d) => d.title).sort()).toEqual(['Assignment 1', 'Quiz 1']);
-    expect(draft.term.start).toBe('2026-08-31'); // Fall 2026, from D2L's course dates
+    expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
+    expect(savedDraft().term.start).toBe('2026-08-31'); // Fall 2026, from D2L's course dates
     expect(d2lConnected('user-3')).toBe(true);
-
-    // Four steps: Courses is done already.
-    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
     expect(screen.getByText(/From D2L:/)).toBeInTheDocument();
     expect(screen.getByText('2 courses and 2 due dates')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Check courses' }));
+
+    // Only ABCD 511 had an outline to read.
+    expect(await screen.findByText(/2 courses need a quick answer about class times/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(extractSyllabus).toHaveBeenCalledTimes(1);
+    const abcd = () => savedDraft().courses[0];
+    expect(abcd().deliverables.map((d) => [d.title, d.weightPct])).toEqual(
+      expect.arrayContaining([
+        ['Assignment 1', 20],
+        ['Final exam', 40],
+      ]),
+    );
+    expect(screen.getByText('Step 1 of 5')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(stepHeading()).toHaveTextContent('Your courses and due dates');
-    expect(screen.getByText('Saved courses')).toBeInTheDocument();
+    expect(screen.getByText('Which tutorial are you in?')).toBeInTheDocument();
+    expect(screen.queryByText('Which lecture are you in?')).not.toBeInTheDocument(); // D2L said L01
+    fireEvent.click(screen.getByRole('button', { name: /^T02/ }));
+    expect(abcd().classMeetings.map((m) => `${m.day} ${m.start}`)).toEqual(['MON 09:00', 'WED 09:00', 'FRI 12:00']);
+    expect(screen.getByText('No course outline found in D2L. Upload the outline, or type the class times.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+
+    // Nothing left to ask: Courses leaves the steps again.
+    fireEvent.click(screen.getAllByRole('button', { name: /Goals/ })[0]);
+    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    expect(screen.getByText(/Class times and weights came from the outlines/)).toBeInTheDocument();
   });
 
   it('carries on into setup by itself once D2L is read, with the term and courses filled in', async () => {
@@ -537,7 +578,7 @@ describe('Connect D2L in setup', () => {
     await waitFor(() => expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']), { timeout: 4000 });
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
     expect(track).toHaveBeenCalledWith('get_started_done', { connected: true });
-    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    expect(screen.getByText(/From D2L:/)).toBeInTheDocument();
     expect(savedDraft().term.start).toBe('2026-08-31');
   });
 });

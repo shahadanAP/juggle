@@ -12,6 +12,9 @@ import { Banner, Button, ButtonLink, Card, ErrorState, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CoursesStep } from './CoursesStep';
 import { COURSES_STEP, skipsCourses, withD2lSemester } from './fromD2l';
+import { outlineCounts } from './outlines';
+import { OutlineReadingContext } from './OutlinesPanel';
+import { useOutlineReader } from './useOutlineReader';
 import { GoalsStep } from './GoalsStep';
 import { STEP_PARTS, issuePart, placeIssues, sortBySeverity, type Issue } from './issues';
 import { LifeStep } from './LifeStep';
@@ -137,6 +140,9 @@ export function OnboardingWizard() {
     markD2lConnected(scope);
     setDraft((d) => (d.fromD2l ? d : (withD2lSemester(d, snapshot, todayIso(d.profile.timezone)) ?? d)));
   }, [scope, snapshot]);
+  // Then each course's outline, in the background: class times, weights, and what to ask.
+  const outlineReading = useOutlineReader(draft, setDraft, snapshot, !!scope);
+  const outlineStatus = outlineCounts(draft);
 
   useEffect(() => {
     if (started.current) return;
@@ -368,10 +374,15 @@ export function OnboardingWizard() {
             <span className="nums">
               {plural(draft.courses.length, 'course')} and {plural(draft.fromD2l.due, 'due date')}
             </span>
-            . Nothing to type.
+            .{' '}
+            {outlineStatus.reading > 0
+              ? `Reading course outlines for class times (${draft.courses.length - outlineStatus.reading} of ${draft.courses.length})…`
+              : outlineStatus.attention > 0
+                ? `${outlineStatus.attention === 1 ? 'One course needs' : `${outlineStatus.attention} courses need`} a quick answer about class times.`
+                : 'Class times and weights came from the outlines.'}
           </span>
           <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-800 sm:min-h-0" onClick={() => goTo(COURSES_STEP)}>
-            Check courses
+            {outlineStatus.attention > 0 ? 'Answer' : 'Check courses'}
           </button>
         </p>
       ) : null}
@@ -416,7 +427,9 @@ export function OnboardingWizard() {
         {parts > 1 ? <div className="h-3" /> : <p className="mt-1 mb-4 text-sm text-ink-soft">{STEPS[step].lead}</p>}
         <div ref={stepBody}>
           <OutlineQueueContext.Provider value={outlines}>
-            <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} part={part} />
+            <OutlineReadingContext.Provider value={outlineReading}>
+              <Step draft={draft} update={update} issues={sortBySeverity(visibleFor(step))} part={part} />
+            </OutlineReadingContext.Provider>
           </OutlineQueueContext.Provider>
         </div>
       </section>

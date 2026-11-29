@@ -364,7 +364,16 @@ export interface ExtractedSyllabus {
   course_code: string;
   course_name: string;
   credits: number;
-  class_meetings: { day: Weekday; start: HHMM; end: HHMM; recurrence: 'weekly' | 'biweekly' }[];
+  class_meetings: {
+    day: Weekday;
+    start: HHMM;
+    end: HHMM;
+    recurrence: 'weekly' | 'biweekly';
+    /** Lecture, tutorial or lab, when the outline says (older reads have none). */
+    kind?: 'lecture' | 'tutorial' | 'lab' | 'other';
+    /** The section it belongs to, e.g. 'L01' or 'T03', when the outline lists sections. */
+    section?: string;
+  }[];
   deliverables: {
     title: string;
     type: DeliverableType;
