@@ -1,0 +1,3 @@
+# extension/manifest.json "key" is the extension's PUBLIC key (Chrome reads it to keep the extension
+# ID fixed; it is meant to be published). The private key was never kept. Not a secret.
+8d8bd91ca3259034fdad80782da1579d02eb1923:extension/manifest.json:generic-api-key:7

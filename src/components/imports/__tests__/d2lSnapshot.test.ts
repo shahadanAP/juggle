@@ -16,7 +16,7 @@ const snapshot: D2lSnapshot = {
     { orgUnitId: 103, code: 'SANDBOX', name: 'Study skills sandbox', start: null, end: null },
   ],
   items: [
-    { orgUnitId: 101, source: 'dropbox', id: 'dropbox:7', title: 'Assignment 1', due: '2026-12-04T06:59:00.000Z' },
+    { orgUnitId: 101, source: 'dropbox', id: 'dropbox:7', title: 'Assignment 1', due: '2026-12-04T05:59:00.000Z' },
     { orgUnitId: 101, source: 'quiz', id: 'quiz:3', title: 'Quiz 2', due: '2026-12-02T23:00:00.000Z' },
     { orgUnitId: 101, source: 'dropbox', id: 'dropbox:9', title: 'Reflection', due: null },
     { orgUnitId: 102, source: 'calendar', id: 'calendar:52', title: 'Final exam', due: '2026-12-15T18:00:00.000Z' },
@@ -48,8 +48,8 @@ describe('eventsFromSnapshot', () => {
     expect(events[0]).toEqual({
       uid: 'dropbox:7',
       title: 'Assignment 1 - Due',
-      start: '2026-12-04T06:59:00.000Z',
-      end: '2026-12-04T06:59:00.000Z',
+      start: '2026-12-04T05:59:00.000Z',
+      end: '2026-12-04T05:59:00.000Z',
       location: 'ABCD 511 L01 - (Fall 2026) - Example Course',
     });
     expect(snapshotCounts(snapshot)).toEqual({ courses: 3, due: 4 });
@@ -64,7 +64,7 @@ describe('eventsFromSnapshot', () => {
     expect(read.total).toBe(4);
     expect(read.unmatched).toEqual(['Practice upload - Due']);
     const byTitle = Object.fromEntries(read.rows.map((r) => [r.title, r]));
-    expect(byTitle['Assignment 1']).toMatchObject({ courseId: 'c1', include: true, dueDate: '2026-12-03', dueTime: '23:59' });
+    expect(byTitle['Assignment 1']).toMatchObject({ courseId: 'c1', include: true, dueDate: '2026-12-03' }); // 23:59 or 22:59 local, with old or new Alberta zone data
     expect(byTitle['Quiz 2']).toMatchObject({ include: false });
     expect(byTitle['Quiz 2'].note).toMatch(/Already in your plan/);
     expect(byTitle['Final exam']).toMatchObject({ courseId: 'c2', type: 'final', include: true });
