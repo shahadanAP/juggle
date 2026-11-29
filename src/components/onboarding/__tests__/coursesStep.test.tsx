@@ -46,6 +46,7 @@ vi.mock('../../../lib/engine', async () => {
 import { ApiError, extractSyllabus, importIcs } from '../../../lib/api';
 import { courseFromExtraction } from '../../../lib/fromExtraction';
 import { track } from '../../../lib/store';
+import { forgetSkips, markD2lConnected } from '../../../lib/connectD2l';
 import { Start } from '../../../pages/Start';
 import { DRAFT_KEY, createDraft, type Draft } from '../model';
 
@@ -117,6 +118,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-09-10T16:00:00Z'));
   localStorage.clear();
+  sessionStorage.clear();
+  // These tests are about setup itself: the signed-in student here has put off connecting D2L.
+  sessionStorage.setItem('juggle:connectD2lSkipped:user-1', '1');
+  sessionStorage.setItem('juggle:connectD2lSkipped:u1', '1');
   app.mode = 'anonymous';
   app.user = null;
   vi.mocked(track).mockClear();
@@ -441,7 +446,7 @@ describe('Set up from D2L', () => {
 });
 
 describe('First, connect D2L', () => {
-  it('shows once for a signed-in student starting fresh, with the download, and can be skipped', async () => {
+  it('opens setup for a signed-in student who has not connected D2L, with the download, and can be put off', async () => {
     app.mode = 'signedIn';
     app.user = { id: 'user-new' };
     const first = renderStart();
@@ -452,17 +457,24 @@ describe('First, connect D2L', () => {
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
     expect(track).toHaveBeenCalledWith('get_started_done', { connected: false });
     first.unmount();
-    renderStart();
+    // Put off until the next sign-in…
+    const again = renderStart();
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
+    again.unmount();
+    // …then asked again, even with setup under way.
+    seedDraft({});
+    forgetSkips();
+    renderStart();
+    expect(screen.getByText('First, connect D2L')).toBeInTheDocument();
   });
 
-  it('is skipped for anonymous setup and for a setup already under way', () => {
+  it('stops asking once D2L is connected, and never asks anonymous setup', () => {
     renderStart();
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
     cleanup();
     app.mode = 'signedIn';
     app.user = { id: 'user-2' };
-    seedDraft({}); // a setup on step 2
+    markD2lConnected('user-2');
     renderStart();
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
   });

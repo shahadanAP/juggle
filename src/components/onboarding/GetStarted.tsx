@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useApp } from '../../lib/appState';
+import { d2lConnected, markD2lConnected } from '../../lib/connectD2l';
 import { plural } from '../imports/rows';
 import { useD2lExtension } from '../imports/useD2lExtension';
 import { TutorialVideo } from '../tutorials/TutorialVideo';
@@ -16,6 +18,13 @@ function canInstall(): boolean {
 /** Live "is D2L connected?" status. Remounted by "Check again". */
 function ConnectStatus() {
   const { ext, waiting, readNow } = useD2lExtension();
+  const { mode, user } = useApp();
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  const connected = ext.kind === 'there' && !!ext.status.snapshot;
+  // Connected for real: Juggle stops asking.
+  useEffect(() => {
+    if (connected) markD2lConnected(scope);
+  }, [connected, scope]);
   if (ext.kind === 'checking') return <p className="text-sm text-ink-soft">Looking for the extension…</p>;
   if (ext.kind === 'absent') {
     return (
@@ -59,8 +68,10 @@ function ConnectStatus() {
  * Before setup, once per account: a one-minute video on adding Juggle for D2L, the download, and a
  * live check that D2L is connected. Everything after works without it, so it can be skipped.
  */
-export function GetStarted({ onDone }: { onDone: (connected: boolean) => void }) {
+export function GetStarted({ onDone, doneLabel = 'Set up my semester' }: { onDone: (connected: boolean) => void; doneLabel?: string }) {
   const [check, setCheck] = useState(0);
+  const { mode, user } = useApp();
+  const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
   return (
     <Card title="First, connect D2L" description="Juggle reads your courses, due dates and lecture PDFs from D2L, so setting up your semester takes minutes, not an evening.">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -80,8 +91,8 @@ export function GetStarted({ onDone }: { onDone: (connected: boolean) => void })
             </Button>
           </section>
           <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-            <Button onClick={() => onDone(true)} icon={<Icon name="arrow-right" size={18} />}>
-              Set up my semester
+            <Button onClick={() => onDone(d2lConnected(scope))} icon={<Icon name="arrow-right" size={18} />}>
+              {doneLabel}
             </Button>
             <Button variant="ghost" onClick={() => onDone(false)}>
               Skip for now

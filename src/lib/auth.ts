@@ -2,6 +2,7 @@
  * Sign-in helpers (FR-01 / FR-22). They return a plain result instead of throwing,
  * so the landing page can show a calm inline message.
  */
+import { forgetSkips } from './connectD2l';
 import { supabase } from './supabase';
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
@@ -70,7 +71,9 @@ export async function signInWithPassword(email: string, password: string): Promi
   if (!password) return { ok: false, message: 'Enter your password.' };
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: trimmed, password });
-    return error ? { ok: false, message: passwordError(error, 'signIn') } : { ok: true };
+    if (error) return { ok: false, message: passwordError(error, 'signIn') };
+    forgetSkips(); // a fresh sign-in asks about D2L again if it isn't connected
+    return { ok: true };
   } catch {
     return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
   }
@@ -91,6 +94,7 @@ export async function signUpWithPassword(email: string, password: string): Promi
     if (error) return { ok: false, message: passwordError(error, 'signUp') };
     // An existing confirmed address comes back with no identities and no session.
     if (data.user && data.user.identities?.length === 0) return { ok: false, message: passwordError({ code: 'user_already_exists' }, 'signUp') };
+    forgetSkips();
     return data.session ? { ok: true } : { ok: true, needsConfirm: true };
   } catch {
     return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
