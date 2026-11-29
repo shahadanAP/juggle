@@ -472,6 +472,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           tz={tz}
           ok={draftDrop.ok}
           reason={draftDrop.reason}
+          category="study"
           label={drafts.find((d) => d.id === draftDrop.id)?.title}
           start={draftDrop.start ?? nowIso()}
           end={draftDrop.end ?? nowIso()}

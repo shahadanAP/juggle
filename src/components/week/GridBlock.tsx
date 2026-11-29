@@ -276,6 +276,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
           tz={tz}
           ok={dragState.ok}
           reason={dragState.reason}
+          category={category}
           label={dragState.date !== DateTime.fromISO(first.start, { zone: tz }).toISODate() ? `Moving to ${DateTime.fromISO(dragState.date).toFormat('ccc LLL d')}` : 'Moving'}
           start={shiftIso(first.start, dragState.deltaMinutes, dragState.date, tz)}
           end={shiftIso(first.end, dragState.deltaMinutes, dragState.date, tz)}
