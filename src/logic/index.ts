@@ -8,7 +8,7 @@ export { suggestFixes } from './fixes.js';
 export { updatePace } from './pace.js';
 export { whatIf } from './whatif.js';
 export { buildScheduleSimple } from './simple.js';
-export { rebalance } from './rebalance.js';
+export { rebalance, replan } from './rebalance.js';
 export { REAL_DAY, STUDY_RULES, type StudyMethodId, type StudyRules } from './methods.js';
 export { applyRoutine, gymBlocks, readRoutine, type Routine, type TimeOfDay } from './habits.js';
 export { makeRoom, type Room, type RoomCost, type RoomPlan } from './room.js';
@@ -35,3 +35,4 @@ export {
   type FollowUpKind,
 } from './followUp.js';
 export { canPlaceAt, moveBlock, newAdhocBlock, type MoveCheck } from './moveBlock.js';
+export { recruitingDone, withRecruitingDone, withRecruitingOpen, type RecruitingDone } from './recruiting.js';
