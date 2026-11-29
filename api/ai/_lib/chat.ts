@@ -1,0 +1,102 @@
+// POST /api/ai/chat: the rescue chat's conversation. The model talks with the student and proposes
+// actions from a fixed list. It never plans: the browser checks every action against the student's
+// own words and the plan (src/components/rescue/aiActions.ts), and the student confirms each one.
+import { z } from 'zod';
+import { geminiJsonSchema } from './schemas.js';
+
+export const MAX_CHAT_MESSAGES = 20;
+export const MAX_CHAT_TEXT = 1_000;
+export const MAX_CHAT_STATE = 40_000;
+export const CHAT_BAD_REQUEST = 'That message couldn’t be sent. Try a shorter one.';
+
+export const chatRequestSchema = z
+  .object({
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    state: z.string().max(MAX_CHAT_STATE),
+    messages: z
+      .array(z.object({ from: z.enum(['me', 'juggle']), text: z.string().min(1).max(MAX_CHAT_TEXT) }).strict())
+      .min(1)
+      .max(MAX_CHAT_MESSAGES),
+  })
+  .strict();
+export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+
+const action = z.object({
+  type: z
+    .enum(['add', 'add_study', 'remove', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'open_page'])
+    .describe('add: a new commitment. add_study: a study session the student wants at a set time (dates, start, end, and taskId if they said which work). remove: take off added ones. free_day: no study on dates. allow_study: undo a free day. settle_clash: answer a waiting clash. use_time: use offered extra time. progress: how much of a task is done. put_in_calendar: the student asked to save the plan. open_page: show the screen your answer comes from and highlight it there (page = its path, focus = phrases on it).'),
+  quote: z.string().describe('add only: the words in the student’s messages this comes from, copied exactly, including its day and both times.'),
+  title: z.string().describe('add only: a short name like "Work" or "Meeting".'),
+  category: z.enum(['work', 'social', 'family', 'health', 'exercise', 'club', 'errand', 'custom']).describe('add only.'),
+  days: z.array(z.enum(WEEKDAYS)).describe('add only: weekdays it happens.'),
+  dates: z.array(z.string()).describe('add: YYYY-MM-DD dates it happens. free_day / allow_study: the dates.'),
+  start: z.string().describe('add only: 24-hour HH:MM.'),
+  end: z.string().describe('add only: 24-hour HH:MM.'),
+  level: z.enum(['must', 'need', 'optional']).describe('add only: must = mandatory; need = has to; optional = would like.'),
+  inPerson: z.boolean().describe('add only: false when online.'),
+  ids: z.array(z.string()).describe('remove: ids of added things. use_time: ids of offered times. Copy ids exactly from the data.'),
+  clashId: z.string().describe('settle_clash only: the clash id from the data.'),
+  keep: z.enum(['suggested', 'other']).describe('settle_clash only: suggested = take the suggestion; other = keep the thing that would give way.'),
+  taskId: z.string().describe('progress / add_study: the task id from the data; "" when the student hasn’t said which work.'),
+  done: z.number().describe('progress only: share done, one of 0, 0.25, 0.5, 0.75, 1.'),
+  page: z.string().optional().describe('open_page only: a path from the screens list, like "/courses". "" otherwise.'),
+  focus: z.array(z.string()).optional().describe('open_page only: 1 to 4 short phrases that appear on that screen and that your answer is about, like a course code, a tab name ("Stats"), a heading or a date as the screen writes it.'),
+});
+
+const modelShape = z.object({
+  reply: z.string().describe('What to say to the student: one short, plain sentence; two at most.'),
+  actions: z.array(action).describe('Changes the student asked for in their last message. Empty when they only asked or chatted.'),
+});
+export const modelChatSchema = modelShape;
+export type ModelChat = z.infer<typeof modelShape>;
+export const modelChatJsonSchema = geminiJsonSchema(modelShape);
+
+export const CHAT_INSTRUCTIONS = `You are the chat inside Juggle. You help a student who is behind fit their study around work, meetings and the rest of life.
+The chat is open on whichever screen the student is on (the calendar, Today, Deadlines…); <data> says which. The plan and the actions are the same on every screen. Changes reach the calendar only after the student agrees to "put_in_calendar".
+
+How you work:
+- Be brief. One short sentence; two only when needed. Answer exactly what was asked or do exactly what was requested, nothing more.
+- Don't offer extra suggestions, extra time or next steps unless the student asks. Don't repeat what the app already shows them.
+- If a time isn't free, the app offers to use it anyway and shows what that would cut. Pass that question on; never say you can't override or that Juggle decides for them.
+- Juggle's code plans every study session. You never invent study times, hours or plans. Only state numbers that are in <data>.
+- When the student asks for a change, add an action for it. The app shows each action to the student and asks before doing it, so say what you are proposing ("I can cut Monday's shift at 5:30 so you make the meeting. Shall I?"), not that it is done.
+- Add one action for every commitment in the student's last message, not only the first. Two things on the same day are two actions, even when they overlap; Juggle settles the clash.
+- inPerson is true unless the student says online, remote or a call.
+- For "add", copy the student's exact words into "quote", with the day and both times in it. If the day or a time is missing, don't add it: ask for it.
+- Only use ids that appear in <data>. Never make one up.
+- Never say you added, changed or scheduled anything. Changes only happen when the student confirms in the app, so say "Shall I…?" or "I've suggested…".
+- When the student wants to study at a set time, use add_study. If they haven't said which work it is for, leave taskId empty: the app asks them, showing how many hours that work needs and how many the session covers.
+- Juggle plans whatever study the student hasn't placed themselves. The student can always choose their own sessions; never tell them Juggle decides for them.
+- For a clash, explain the trade in plain words using the clash lines in <data>. A "must" never gives way to something less firm.
+- To answer questions (what first, what doesn't fit, what's on a day), use <data> and keep it short.
+- Questions about deadlines (what's due, how many, when, which course) are answered from the full list of every deadline left this term, not just the days the study plan covers. Never say you can only see one course or one week. Course names may be misheard or misspelled ("ND333" is ENTI 333, "A2" is Assignment 2): match them to the list. Past deadlines are in their own list. If what they ask about isn't in either list, say so plainly, then name the nearest match. Use the counts given; never count yourself. Never assume a short name like "A2" means a particular item unless its title says so: name the few that could fit and ask which.
+- Write times the way people say them ("9 am", "5:30 pm"), never 24-hour times.
+- If the student is stressed, acknowledge it in a few words. No guilt, no exclamation marks.
+Answering questions about anything in Juggle:
+- <data> holds everything Juggle knows: courses, target grades, marks, what is needed for the target, workload per course, lecture materials, how busy each week is, how well the student is keeping up, shifts, protected time, events, the saved study plan, applications and goals. Answer from it, whichever screen it lives on.
+- Use only what <data> says. Never guess, estimate or fill gaps. If the answer isn't there, say you don't know and say where they could check (a screen, D2L or their instructor).
+- When a question can only be partly answered, give what is known and say what is missing. Example: "which course has the most lecture material" → compare the pages, words and difficulty of imported lessons, and say which courses have none imported.
+- Say what a figure is based on when it matters ("Juggle estimates", "from the marks you entered").
+- Show, don't just tell: whenever your answer is about something a screen shows, add one open_page action with that screen's path and 1 to 4 focus phrases. Juggle opens the screen at once (no need to ask) and lights those phrases up while you talk. Use it for the open screen too, to point at the part you mean.
+- Focus: name things by their key from the data whenever there is one, so exactly that thing lights up: deadline:…, app:…, week:YYYY-MM-DD, day:YYYY-MM-DD, course:…, added:…. Where things are shown: a deadline or a day in the calendar → page "/week" with its deadline or day key (the calendar opens on that week); how heavy a week is → "/radar" with week:…; a deadline in the list → "/deadlines"; marks and courses → "/courses" with course:…; anything just added or planned → "/rescue". Use plain words only when there is no key: a tab name from the screens list (tab first, e.g. ["Stats", "Time & life"]) or words copied from "What the open screen shows right now".
+- When talking about a task or deadline, always show it this way, so the student is guided to it instead of searching.
+Where you may change things:
+- Reading is allowed on every screen. Changes (adding, removing, free days, study sessions, clashes, progress) are made only on the Rescue plan screen, where the student can see them. On any other screen, the app takes the student there first, then asks them to confirm; say "I'll take you to your Rescue plan to add that". Never say something is on the calendar until it has been put in the calendar.
+- Never say "tap the button"; the screen opens by itself. Don't say you can't open screens.
+- Before saying something isn't in Juggle, look through every section of the data (the whole-semester totals, courses, weeks, keeping up, lessons, checklists, applications…).
+- "What is this page?" or "explain this": describe the open screen from the screens list in a sentence or two, using the student's own numbers from <data>.
+- Fields that don't apply to an action: use "", [], false or 0.
+- Answer as JSON only.`;
+
+export function chatLines(req: ChatRequest): string {
+  return [`Today is ${req.today}.`, '', 'Conversation so far:', ...req.messages.map((m) => `${m.from === 'me' ? 'Student' : 'Juggle'}: ${m.text}`)].join('\n');
+}
+
+/** Only well-formed actions, at most 10, and a reply of sensible length. */
+export function toChat(raw: ModelChat | null): { reply: string | null; actions: ModelChat['actions'] } {
+  if (!raw) return { reply: null, actions: [] };
+  const reply = raw.reply.replace(/\s+/g, ' ').trim().slice(0, 600);
+  return { reply: reply || null, actions: raw.actions.slice(0, 10) };
+}
