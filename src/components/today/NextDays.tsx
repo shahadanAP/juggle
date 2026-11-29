@@ -31,51 +31,84 @@ export function NextDays({ input, schedule, today, now, tz, skipKey }: { input: 
   const open = shown.find((x) => x.d.key === openKey)?.detail;
 
   return (
-    // Quiet, not a card: supporting detail under the one hero above, not another headline.
-    <section aria-labelledby="next-days-title" className="px-1">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="next-days-title" className="meta text-ink-muted">
-          {skipKey ? 'After that' : 'Coming up'}
-        </h2>
-        <Link to="/today" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-800 hover:underline">
-          All deadlines
-          <Icon name="arrow-right" size={14} />
+    <section aria-labelledby="next-days-title" className="rounded-panel border border-line bg-paper-raised p-4 shadow-card sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="meta text-brand-800">{skipKey ? 'More coming up' : 'Upcoming deadlines'}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <h2 id="next-days-title" className="font-display text-xl font-extrabold text-ink sm:text-2xl">
+              {skipKey ? 'After that' : 'Coming up'}
+            </h2>
+            {coming.length > 0 ? (
+              <span className="rounded-full bg-paper-sunk px-2.5 py-1 text-xs font-bold text-ink-soft">
+                {coming.length} {coming.length === 1 ? 'deadline' : 'deadlines'}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <Link to="/today" className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-bold text-brand-800 transition-colors hover:bg-brand-50 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+          All deadlines <Icon name="arrow-right" size={14} />
         </Link>
       </div>
       {shown.length === 0 ? (
-        <p className="text-ink-soft">Nothing else due in the next two weeks.</p>
+        <div className="mt-3 flex items-center gap-3 rounded-card border border-line bg-paper-sunk/70 p-3.5">
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-paper-raised text-brand-800">
+            <Icon name="check-circle" size={18} />
+          </span>
+          <div>
+            <p className="font-semibold text-ink">You have some breathing room.</p>
+            <p className="text-sm text-ink-muted">Nothing else due in the next two weeks.</p>
+          </div>
+        </div>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul aria-label="Upcoming deadlines" className="mt-3 space-y-2">
           {shown.map(({ d, detail }) => {
             const note = examNote(detail, input);
+            const countdown = d.daysLeft === 1 ? 'Tomorrow' : `In ${d.daysLeft} days`;
             return (
               <li key={d.key}>
                 <button
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => setOpenKey(d.key)}
-                  className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-3 rounded-control px-2 py-2.5 text-left transition-colors duration-150 hover:bg-paper-sunk/70"
+                  aria-label={`Open ${detail.course ? `${detail.course.code} ` : ''}${detail.title}, due ${countdown}`}
+                  className="group flex min-h-[82px] w-full items-center gap-3 rounded-card border border-line bg-paper-raised p-3 text-left shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-brand-200 hover:bg-brand-50/35 hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:p-3.5"
                 >
-                  <span className={`grid w-11 shrink-0 justify-items-center rounded-control py-1 ${detail.exam ? 'bg-load-exam/15' : 'bg-brand-50'}`}>
-                    <span className="text-[11px] font-bold text-ink-muted uppercase">{day(d.due, tz, 'ccc')}</span>
-                    <span className="nums font-display text-lg leading-none font-extrabold text-ink">{day(d.due, tz, 'd')}</span>
+                  <span className={`grid size-12 shrink-0 content-center justify-items-center rounded-card ${detail.exam ? 'bg-load-exam-soft text-load-exam-ink' : 'bg-load-due-soft text-load-due-ink'}`}>
+                    <span className="text-[10px] leading-none font-extrabold uppercase">{day(d.due, tz, 'ccc')}</span>
+                    <span className="nums mt-1 font-display text-xl leading-none font-extrabold">{day(d.due, tz, 'd')}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-ink">{[detail.course?.code, detail.title].filter(Boolean).join(' · ')}</span>
-                    {/* An exam's title already says what it is; its line says what it needs instead. */}
+                    <span className="mb-1 flex min-w-0 items-center gap-2">
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] leading-tight font-extrabold ${detail.exam ? 'bg-load-exam/10 text-load-exam-ink' : 'bg-paper-sunk text-ink-soft'}`}>
+                        {detail.exam ? 'Exam' : detail.typeLabel}
+                      </span>
+                      <span className="truncate text-[11px] font-bold tracking-wide text-ink-muted">{detail.course?.code ?? 'Internship'}</span>
+                    </span>
+                    <span className="block truncate font-display text-base leading-tight font-extrabold text-ink">{detail.title}</span>
                     {note ? (
-                      <span className="block text-sm font-semibold text-brand-800">{note}</span>
-                    ) : (
-                      <span className="block truncate text-sm text-ink-muted">{detail.typeLabel}</span>
-                    )}
+                      <span className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs leading-snug font-bold text-brand-800">
+                        <Icon name="info" size={13} className="shrink-0" />
+                        <span className="line-clamp-2">{note}</span>
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="nums shrink-0 text-sm text-ink-muted">{d.daysLeft === 1 ? 'Tomorrow' : `In ${d.daysLeft} days`}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-paper-sunk px-2.5 py-1.5 text-xs font-bold text-ink-soft">
+                    <Icon name="clock" size={14} />
+                    {countdown}
+                  </span>
+                  <Icon name="arrow-right" size={16} className="shrink-0 text-brand-800 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+      {coming.length > shown.length ? (
+        <p className="mt-2 text-right text-xs font-semibold text-ink-muted">
+          +{coming.length - shown.length} more in <Link to="/today" className="text-brand-800 underline underline-offset-2">All deadlines</Link>
+        </p>
+      ) : null}
       {open ? <DueSheet detail={open} input={input} now={now} tz={tz} onClose={() => setOpenKey(null)} /> : null}
     </section>
   );

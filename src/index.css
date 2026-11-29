@@ -37,31 +37,39 @@
      solid with their -on text (every pair passes 4.5:1); cards elsewhere use the soft tint with the
      ink. Lightness differs as well as hue, so the kinds stay apart for red-green and blue-yellow
      colour blindness (checked by simulation), and every box also carries its own drawn symbol. */
-  --color-load-class: #1f5bd1;
+  /* One palette for kinds of time, taken from the calendar reference design: a saturated bar
+     (the base token), a pastel wash (-soft) and a deep text colour (-ink) in each hue. The calendar
+     cards (every view), Home, Today, Radar and the exam timeline all read from these and nothing
+     else, so a colour means the same thing on every screen. Each use still prints the kind's word, so colour is never the only signal. */
+  --color-load-class: #1d64e0;
   --color-load-class-on: #ffffff;
-  --color-load-class-soft: #dde7fc;
-  --color-load-class-ink: #123a8a;
-  --color-load-study: #ffd43b;
-  --color-load-study-on: #1c1a2e;
-  --color-load-study-soft: #fff2bf;
-  --color-load-study-ink: #5c4300;
-  --color-load-work: #c2410c;
-  --color-load-work-on: #ffffff;
-  --color-load-work-soft: #fde3d4;
-  --color-load-work-ink: #842a06;
-  --color-load-work-edge: #9a3412;
-  --color-load-apply: #047857;
+  --color-load-class-soft: #b6d1fb;
+  --color-load-class-ink: #0f4fbf;
+  --color-load-study: #8130d6;
+  --color-load-study-on: #ffffff;
+  --color-load-study-soft: #dbc0f3;
+  --color-load-study-ink: #6418ad;
+  --color-load-work: #f08c00;
+  --color-load-work-on: #2b1700;
+  --color-load-work-soft: #fddfa9;
+  --color-load-work-ink: #8a4b00;
+  --color-load-work-edge: #c76f00;
+  --color-load-apply: #16a34a;
   --color-load-apply-on: #ffffff;
-  --color-load-apply-soft: #d4f2e6;
-  --color-load-apply-ink: #03513a;
-  --color-load-exam: #1c1a4d;
+  --color-load-apply-soft: #b4eacb;
+  --color-load-apply-ink: #0b7a39;
+  --color-load-exam: #e11d5f;
   --color-load-exam-on: #ffffff;
-  --color-load-exam-soft: #e4e3f1;
-  --color-load-exam-ink: #1c1a4d;
-  --color-load-event: #a3218f;
+  --color-load-exam-soft: #fbb6cf;
+  --color-load-exam-ink: #b80f4a;
+  --color-load-event: #0ea5c0;
   --color-load-event-on: #ffffff;
-  --color-load-event-soft: #f7ddef;
-  --color-load-event-ink: #741261;
+  --color-load-event-soft: #bdeaf7;
+  --color-load-event-ink: #077a91;
+  /* Deadlines (assignments, projects, quizzes): the reference's magenta. */
+  --color-load-due: #c837ab;
+  --color-load-due-soft: #f6c9ec;
+  --color-load-due-ink: #95207f;
   --color-load-protected: #ebe9f4;
   --color-load-protected-ink: #3a3760;
   --color-load-personal: var(--color-line-strong);
