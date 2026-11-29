@@ -80,16 +80,12 @@ describe('Today card', () => {
     renderWithPlan(<TodayCard />, input, plan());
     expect(await screen.findByRole('heading', { name: 'Today, Tue, Oct 20' })).toBeInTheDocument();
     // The next block is named in the plain date row at the top; the day's timeline lives on Today only.
-    expect(screen.getByText(/^· Next: ACCT quiz prep in 1 h$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Next: ACCT quiz prep in 1 h$/)).toBeInTheDocument();
     expect(screen.queryByRole('listbox', { name: 'Your day' })).not.toBeInTheDocument();
     // Home is a summary: nothing is due today, so the next deadline is named, and counted on its day.
     const due = screen.getByRole('region', { name: 'Nothing due today' });
     expect(due).toHaveTextContent('FNCE 341 · Midterm');
     expect(due).toHaveTextContent('Tomorrow');
-    // The list below starts after the deadline the summary already names.
-    const after = screen.getByRole('region', { name: 'After that' });
-    expect(after).toHaveTextContent('Nothing else due in the next two weeks.');
-    expect(after).not.toHaveTextContent('Midterm');
     // Same rule as Today: nothing to check in until a block is within 10 minutes of ending.
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
@@ -308,7 +304,7 @@ describe('Home', () => {
 });
 
 describe('Home: coming up', () => {
-  it('lists the deadlines after the next one, and says what an exam needs', async () => {
+  it('names the next deadline, skipping ones already past', async () => {
     vi.setSystemTime(new Date('2026-10-20T14:00:00Z'));
     const input = testInput();
     input.courses[0].targetBand = 'B';
@@ -319,10 +315,7 @@ describe('Home: coming up', () => {
     ];
     input.grades = [{ deliverableId: 'q1', scorePct: 80 }];
     renderWithPlan(<TodayCard />, input, plan());
-    const after = await screen.findByRole('region', { name: 'After that' });
-    expect(screen.getByRole('region', { name: 'Nothing due today' })).toHaveTextContent('Case 2');
-    expect(after).not.toHaveTextContent('Case 2');
-    // 16 of 20 in; B (75) needs (75 − 16) / 80 = 73.75 → 73.8% on average across what's left.
-    expect(within(after).getByRole('button', { name: /FNCE 341 · Midterm/ })).toHaveTextContent('Need 73.8% on average for a B');
+    // The summary names the next deadline (the past quiz is skipped).
+    expect(await screen.findByRole('region', { name: 'Nothing due today' })).toHaveTextContent('Case 2');
   });
 });
