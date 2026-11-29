@@ -25,9 +25,10 @@ describe('App (no Supabase)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Today, / })).toBeInTheDocument();
     const navs = screen.getAllByRole('navigation', { name: 'Main' });
     expect(within(navs[0]).getByRole('link', { name: 'This week' })).toBeInTheDocument();
-    // Five main places; the rest waits under More, and the account has its own menu.
-    expect(within(navs[0]).queryByRole('link', { name: 'Weekly review' })).not.toBeInTheDocument();
-    expect(within(navs[0]).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(within(navs[1]).getByRole('link', { name: 'Today' })).toBeInTheDocument();
+    // The sidebar keeps the student's design: all destinations grouped by purpose.
+    expect(within(navs[0]).getByRole('link', { name: 'Weekly review' })).toBeInTheDocument();
+    expect(within(navs[0]).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     // The radar has its own screen.
     fireEvent.click(within(navs[0]).getByRole('link', { name: /Radar/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Your semester, week by week' })).toBeInTheDocument();

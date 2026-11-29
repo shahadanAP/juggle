@@ -269,7 +269,7 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div className="flex items-center justify-between px-5 pt-3">
               <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-line-strong" />
               <h2 id="menu-title" tabIndex={-1} className="pt-3 font-display text-2xl font-extrabold text-ink focus:outline-none">
-                Menu
+                Everything in Juggle
               </h2>
               <button
                 type="button"
@@ -284,7 +284,7 @@ function MenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               <SearchButton className="mb-5 h-12" />
               <AccountSection onPick={onClose} />
               <div className="mt-6">
-                <NavLinks variant="menu" skipTabs onNavigate={onClose} indicatorId="menu-indicator" />
+                <NavLinks variant="menu" skipTabs skipAccount onNavigate={onClose} indicatorId="menu-indicator" />
               </div>
             </div>
           </motion.div>

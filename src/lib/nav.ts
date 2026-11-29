@@ -4,11 +4,7 @@ import type { IconName } from '../components/ui/Icon';
  * Every place in Juggle, in one list. The sidebar, the phone menu, the More page and search
  * (Ctrl K) all read from here, so a screen can't be reachable from one and missing from another.
  */
-/**
- * Five main places are always in view; the tools sit one tap away under "More", the account behind
- * its own menu, and Today is reached from Home and search. Fewer choices on screen, quicker to pick.
- */
-export type NavGroup = 'main' | 'tools' | 'term' | 'account' | 'hidden';
+export type NavGroup = 'plan' | 'recruiting' | 'progress' | 'account';
 
 export interface Destination {
   to: string;
@@ -26,17 +22,13 @@ export interface Destination {
 }
 
 export const GROUP_LABEL: Record<NavGroup, string> = {
-  main: 'Your plan',
-  tools: 'Tools',
-  term: 'Your term',
+  plan: 'Plan',
+  recruiting: 'Recruiting and work',
+  progress: 'Progress',
   account: 'Account',
-  hidden: 'Your plan',
 };
 
-/** The groups listed in menus, in order. Account has its own menu; hidden ones are search-only. */
-export const GROUP_ORDER: NavGroup[] = ['main', 'tools', 'term'];
-/** The groups folded under "More" in the sidebar. */
-export const MORE_GROUPS: NavGroup[] = ['tools', 'term'];
+export const GROUP_ORDER: NavGroup[] = ['plan', 'recruiting', 'progress', 'account'];
 
 export const DESTINATIONS: Destination[] = [
   {
@@ -44,8 +36,17 @@ export const DESTINATIONS: Destination[] = [
     label: 'Home',
     hint: "What's due, and how the weeks ahead look",
     icon: 'home',
-    group: 'main',
+    group: 'plan',
     keywords: ['overview', 'check in', 'dashboard', 'today'],
+    tab: true,
+  },
+  {
+    to: '/today',
+    label: 'Today',
+    hint: 'What is due today, and what comes next',
+    icon: 'bell',
+    group: 'plan',
+    keywords: ['due', 'deadlines', 'tonight', 'submit'],
     tab: true,
   },
   {
@@ -53,7 +54,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'This week',
     hint: 'Classes, shifts and study, day by day',
     icon: 'calendar',
-    group: 'main',
+    group: 'plan',
     keywords: ['schedule', 'calendar', 'days', 'something came up', 'replan', 'rebalance'],
     tab: true,
     tabLabel: 'Week',
@@ -63,7 +64,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Crunch Radar',
     hint: 'Which weeks of the term are overloaded',
     icon: 'radar',
-    group: 'main',
+    group: 'plan',
     keywords: ['overloaded', 'forecast', 'weeks', 'fixes', 'semester'],
     tab: true,
     tabLabel: 'Radar',
@@ -73,17 +74,17 @@ export const DESTINATIONS: Destination[] = [
     label: 'Applications',
     hint: 'Every internship application on one board',
     icon: 'briefcase',
-    group: 'main',
+    group: 'recruiting',
     keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting'],
     tab: true,
-    tabLabel: 'Jobs',
+    tabLabel: 'Apps',
   },
   {
     to: '/grades',
     label: 'Grades',
     hint: 'Your marks, and what each course still needs',
     icon: 'chart',
-    group: 'main',
+    group: 'progress',
     keywords: ['marks', 'gpa', 'target', 'courses', 'final'],
   },
   {
@@ -91,7 +92,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Courses',
     hint: 'Which course is doing well, which needs the most work, and everything due for it',
     icon: 'chart',
-    group: 'term',
+    group: 'progress',
     keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
   },
   {
@@ -99,7 +100,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Add to your plan',
     hint: 'An outline, a roster photo, a posting or D2L',
     icon: 'plus',
-    group: 'tools',
+    group: 'plan',
     keywords: ['import', 'syllabus', 'outline', 'course', 'roster', 'shift', 'photo', 'posting', 'job', 'd2l', 'upload'],
   },
   {
@@ -107,7 +108,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'What if',
     hint: 'Try a change without saving it',
     icon: 'compare',
-    group: 'tools',
+    group: 'plan',
     keywords: ['compare', 'scenario', 'extra shift', 'try', 'drop a course'],
   },
   {
@@ -115,7 +116,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Weekly review',
     hint: 'Tick off the week so estimates fit you',
     icon: 'check-circle',
-    group: 'tools',
+    group: 'plan',
     keywords: ['sunday', 'pace', 'done', 'estimates'],
   },
   {
@@ -123,7 +124,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Lessons',
     hint: 'How hard each lecture is, and how to learn it',
     icon: 'book',
-    group: 'tools',
+    group: 'plan',
     keywords: ['lecture', 'slides', 'reading', 'pdf', 'notes', 'difficulty', 'study plan', 'd2l content'],
   },
   {
@@ -131,7 +132,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Study style',
     hint: 'Pick a study method for your plan',
     icon: 'sparkle',
-    group: 'tools',
+    group: 'plan',
     keywords: ['method', 'pomodoro', 'spaced', 'practice', 'interleave', 'routine', 'focus'],
   },
   {
@@ -139,7 +140,7 @@ export const DESTINATIONS: Destination[] = [
     label: 'Progress',
     hint: 'How your weeks are going',
     icon: 'trend',
-    group: 'term',
+    group: 'progress',
     keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
   },
   {
@@ -147,16 +148,8 @@ export const DESTINATIONS: Destination[] = [
     label: 'Semester look-back',
     hint: 'Planned and done hours, and your goals',
     icon: 'flag',
-    group: 'term',
+    group: 'progress',
     keywords: ['retro', 'retrospective', 'summary', 'goals'],
-  },
-  {
-    to: '/today',
-    label: 'Today',
-    hint: "Today's deadlines and study, in full",
-    icon: 'bell',
-    group: 'hidden',
-    keywords: ['due', 'deadlines', 'tonight', 'submit'],
   },
   {
     to: '/settings',
