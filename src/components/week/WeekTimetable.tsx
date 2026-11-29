@@ -172,7 +172,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
               return (
                 <span
                   key={h}
-                  className={`absolute right-2 whitespace-nowrap transition-[font-size,opacity] duration-500 ${away !== null && away < 1.5 ? 'font-semibold text-ink-soft' : ''} ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`}
+                  className={`absolute right-2 whitespace-nowrap transition-[font-size,opacity] duration-500 ${away !== null && away < 1.5 ? 'text-ink-soft' : ''} ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`}
                   style={{ top: y, ...wheel }}
                 >
                   {formatTime(midnight.plus({ hours: first + h }).toUTC().toISO() ?? '', tz)}
@@ -180,7 +180,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
               );
             })}
             {nowY !== null ? (
-              <span className="absolute right-2 z-10 -translate-y-1/2 font-display text-[13px] leading-none font-extrabold tracking-tight whitespace-nowrap text-ink lg:text-[15px]" style={{ top: nowY }}>
+              <span className="nums absolute right-2 z-10 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap text-ink lg:text-[13.5px]" style={{ top: nowY }}>
                 {formatTime(now, tz)}
               </span>
             ) : null}

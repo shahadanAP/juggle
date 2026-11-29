@@ -155,7 +155,7 @@ export function WeekSidebar({
                     <span className="font-semibold text-ink-soft">{c === 'personal' ? 'Protected' : CATEGORY[c].label}</span>
                     <span className="nums font-bold text-ink">{Math.round(totals[c])} h</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-paper-sunk">
+                  <div className={`h-2 overflow-hidden rounded-full ${CATEGORY[c].block}`}>
                     <div className={`h-full rounded-full ${CATEGORY[c].accent}`} style={{ width: `${(totals[c] / most) * 100}%` }} />
                   </div>
                 </li>
@@ -169,21 +169,26 @@ export function WeekSidebar({
           {upcoming.length === 0 ? (
             <p className="mt-1.5 text-[13px] text-ink-muted">{focusDay ? 'A free day.' : 'Nothing else this week.'}</p>
           ) : (
-            // Fills whatever height is left; anything past the bottom is clipped, never scrolled into.
-            <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-hidden">
+            // Fills whatever height is left; whatever runs past the bottom fades out rather than being
+            // cut through mid-card.
+            <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-hidden [mask-image:linear-gradient(to_bottom,black_82%,transparent)]">
               {upcoming.map((item) => {
                 const start = DateTime.fromISO(item.start, { zone: tz });
                 const day = start.toISODate() === today ? 'Today' : start.toFormat('ccc');
                 return (
                   <li key={item.id} className={Date.parse(item.end) <= Date.parse(now) ? 'opacity-50' : ''}>
-                    <button type="button" onClick={() => onOpenDay(start.toISODate() as ISODate)} className="flex w-full items-stretch gap-2 rounded-[6px] text-left transition-colors hover:bg-paper-sunk">
-                      <span aria-hidden="true" className={`w-[3px] shrink-0 rounded-full ${CATEGORY[categoryOf(item)].accent}`} />
-                      <span className="min-w-0 py-0.5">
-                        <span className="block truncate text-[13px] font-semibold text-ink">{itemLabel(item, input.courses).title}</span>
-                        <span className="nums block text-[11px] text-ink-muted">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDay(start.toISODate() as ISODate)}
+                      // A small copy of the calendar card itself: same fill, left bar and coloured text.
+                      className={`block w-full rounded-[3px] border-l-[3px] px-2 py-1 text-left transition-[filter] hover:brightness-[0.97] ${CATEGORY[categoryOf(item)].block}`}
+                    >
+                      <span className="block min-w-0">
+                        <span className="nums block text-[11px] font-medium">
                           {focusDay ? '' : `${day} · `}
                           {formatTimeRange(item.start, item.end, tz)}
                         </span>
+                        <span className="block truncate text-[12px] font-semibold">{itemLabel(item, input.courses).title}</span>
                       </span>
                     </button>
                   </li>
