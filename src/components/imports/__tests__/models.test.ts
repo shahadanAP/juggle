@@ -360,6 +360,31 @@ describe('replanning after an addition', () => {
     expect(taskHours(next, ['app:new'])).toMatchObject({ unplaced: 0, first: '2026-10-27T16:00:00Z' });
   });
 
+  it('frees the future time of a graded item marked done, and keeps its past', () => {
+    const base = testInput();
+    const id = 'quiz-9';
+    const quiz = { id, courseId: base.courses[0].id, title: 'Quiz 9', type: 'quiz' as const, due: '2026-10-27T06:59:00Z', weightPct: 5, status: 'scheduled' as const };
+    const input = { ...base, courses: base.courses.map((c, i) => (i === 0 ? { ...c, deliverables: [...c.deliverables, quiz] } : c)) };
+    const done = { ...input, courses: input.courses.map((c, i) => (i === 0 ? { ...c, deliverables: c.deliverables.map((d) => (d.id === id ? { ...d, status: 'done' as const } : d)) } : c)) };
+    const withPrep: ScheduleResult = {
+      blocks: [
+        block(`prep:${id}#1`, '2026-10-19T16:00:00Z'), // past: kept
+        block(`prep:${id}#2`, '2026-10-22T16:00:00Z', { pinned: true }), // future, pinned: goes
+        block(`prep:${id}#3`, '2026-10-24T16:00:00Z'), // future: goes
+        block(`carry:prep:${id}#1`, '2026-10-25T16:00:00Z'), // carried over: goes
+        block('carry:x#1', '2026-10-25T18:00:00Z'), // other carried work: kept
+      ],
+      unplaced: [{ taskId: `carry:prep:${id}`, title: 'p', hours: 1, reason: 'full' }],
+      options: [],
+    };
+    engine.buildPlanSchedule.mockImplementation(() => ({ blocks: [], unplaced: [], options: [] }));
+    const next = replan(done, withPrep, now);
+    expect(next.blocks.map((b) => b.id)).toEqual([`prep:${id}#1`, 'carry:x#1']);
+    expect(next.unplaced).toEqual([]);
+    // Without "done", its carried-over work is kept where it was, as before.
+    expect(replan(input, withPrep, now).blocks.map((b) => b.id)).toContain(`carry:prep:${id}#1`);
+  });
+
   it('builds a first schedule when there is none', () => {
     engine.buildPlanSchedule.mockReturnValue({ blocks: [], unplaced: [], options: [] });
     const input = testInput();

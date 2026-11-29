@@ -7,6 +7,11 @@ Reads your own D2L courses, due dates and lecture PDFs so Juggle can add them to
   each one in your browser, rates how hard it is (Easy to Very hard), sets the hours to learn it and
   writes a study plan. They go into that week's study time. See them under **More → Lessons**.
 
+- **Hand-ins:** for assignments due in the last 30 days or the next 14, it checks whether you handed
+  them in on D2L (only online dropboxes; on-paper ones can't be checked). Home then says "From D2L:
+  2 assignments handed in" and offers **Mark done**, which takes their leftover prep off your plan
+  (with Undo). One past due with no hand-in gets a calm note and "I handed it in another way".
+
 You tick what to keep, and nothing is saved until you confirm.
 
 - **Read-only.** It only makes GET requests to D2L, from your own signed-in D2L tab, as you. It sees
@@ -31,7 +36,7 @@ You need Node 22 and this repo.
 5. Open Juggle, go to **Add to your plan → D2L calendar**, and press **Read from D2L**.
 
 **Updating:** after `git pull`, run `npm run build:extension` again and press the reload arrow on
-the extension's card in `chrome://extensions`. Version 0.2.0 or later is needed for lessons; 0.2.1 fixes PDF downloads right after an update.
+the extension's card in `chrome://extensions`. Version 0.2.0 or later is needed for lessons; 0.2.1 fixes PDF downloads right after an update; 0.3.0 adds hand-ins.
 
 The extension ID is always `alknekgkhccamkahfkiljemcfhoagkei` (the `key` in `manifest.json` pins it),
 so Juggle can find it. After you change the code, run `npm run build:extension` again and press the
@@ -46,7 +51,7 @@ Juggle page ── chrome.runtime.sendMessage(EXT_ID) ──> background.ts ─�
 
 | File | What it does |
 |---|---|
-| `src/content.ts` | Runs on D2L pages. Reads with `src/lib/d2l/valence.ts` and stores the snapshot (courses, due dates, the list of lecture PDFs). Downloads one PDF when asked. |
+| `src/content.ts` | Runs on D2L pages. Reads with `src/lib/d2l/valence.ts` and stores the snapshot (courses, due dates, recent hand-ins, the list of lecture PDFs). Downloads one PDF when asked. |
 | `src/background.ts`, `src/messages.ts` | Answers Juggle (`juggle:hello`, `juggle:snapshot`, `juggle:refresh`, `juggle:file` with numeric IDs) and the popup. Ignores every other site. |
 | `src/popup.html`, `src/popup.ts` | Toolbar popup: when D2L was last read, **Read D2L now**, **Open Juggle**. |
 | `src/shared.ts` | The D2L host and the Juggle sites allowed to ask. Keep it in step with `manifest.json`. |

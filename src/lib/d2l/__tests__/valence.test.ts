@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { D2lReadError, pdfTopics, readD2l, sameTitleKey, type D2lResponse } from '../valence';
+import { D2lReadError, latestSubmission, pdfTopics, readD2l, sameTitleKey, type D2lResponse } from '../valence';
 
 // Shapes follow D2L's Valence docs; every value is made up.
 const NOW = new Date('2026-11-28T18:00:00.000Z');
@@ -61,6 +61,9 @@ function oneCourse(extra: Routes = {}): Routes {
       Next: null,
     }),
     [`${base(101)}/content/toc`]: ok(TOC),
+    [`${base(101)}/dropbox/folders/7/submissions/mysubmissions/`]: ok([
+      { Entity: { EntityId: 5, EntityType: 'User' }, Status: 'Submitted', Submissions: [{ Id: 1, SubmissionDate: '2026-11-26T20:00:00.000Z' }, { Id: 2, SubmissionDate: '2026-11-27T21:30:00.000Z' }] },
+    ]),
     ...extra,
   };
 }
@@ -153,7 +156,7 @@ describe('readD2l', () => {
     const { get, calls } = fakeD2l(oneCourse());
     await readD2l(get, { now: NOW });
     expect(calls.some((c) => c.includes('/grades/'))).toBe(false);
-    expect(calls.length).toBeLessThanOrEqual(2 + 4); // versions, enrollments, 4 per course
+    expect(calls.length).toBeLessThanOrEqual(2 + 4 + 1); // versions, enrollments, 4 per course, 1 hand-in check
   });
 
   it('reads marks and weights when asked', async () => {
@@ -212,6 +215,40 @@ describe('readD2l', () => {
     await readD2l(get, { now: NOW, marks: true });
     expect(get.mock.calls.every((c) => c.length === 1)).toBe(true);
     expect(calls.every((c) => c.startsWith('/d2l/api/'))).toBe(true);
+  });
+});
+
+describe('hand-ins', () => {
+  it('checks recent online assignments and records the latest hand-in, or none', async () => {
+    const { get, calls } = fakeD2l(
+      oneCourse({
+        [`${base(101)}/dropbox/folders/`]: ok([
+          { Id: 7, Name: 'Assignment 1', DueDate: '2026-12-04T06:59:00.000Z', SubmissionType: 0 },
+          { Id: 10, Name: 'Essay', DueDate: '2026-11-20T06:59:00.000Z', SubmissionType: 1 },
+          { Id: 11, Name: 'Lab report on paper', DueDate: '2026-11-21T06:59:00.000Z', SubmissionType: 2 },
+          { Id: 12, Name: 'Old assignment', DueDate: '2026-09-01T06:59:00.000Z', SubmissionType: 0 },
+          { Id: 13, Name: 'Final project', DueDate: '2027-01-20T06:59:00.000Z', SubmissionType: 0 },
+        ]),
+        [`${base(101)}/dropbox/folders/10/submissions/mysubmissions/`]: ok([{ Entity: { EntityId: 5 }, Status: 'Unsubmitted', Submissions: [] }]),
+      }),
+    );
+    const s = await readD2l(get, { now: NOW });
+    const by = Object.fromEntries(s.items.map((i) => [i.id, i]));
+    expect(by['dropbox:7'].submittedAt).toBe('2026-11-27T21:30:00.000Z');
+    expect(by['dropbox:10'].submittedAt).toBeNull();
+    expect('submittedAt' in by['dropbox:11']).toBe(false); // on paper: D2L can't know
+    expect('submittedAt' in by['dropbox:12']).toBe(false); // long past
+    expect('submittedAt' in by['dropbox:13']).toBe(false); // far ahead
+    expect(calls.filter((c) => c.includes('mysubmissions'))).toHaveLength(2);
+  });
+
+  it('leaves a hand-in unknown when D2L refuses, and reads none from an empty list', async () => {
+    const { get } = fakeD2l(oneCourse({ [`${base(101)}/dropbox/folders/7/submissions/mysubmissions/`]: { status: 403, body: null } }));
+    const s = await readD2l(get, { now: NOW });
+    expect('submittedAt' in s.items.find((i) => i.id === 'dropbox:7')!).toBe(false);
+    expect(s.skipped).toContainEqual({ route: 'submissions/101', status: 403 });
+    expect(latestSubmission([])).toBeNull();
+    expect(latestSubmission(null)).toBeNull();
   });
 });
 

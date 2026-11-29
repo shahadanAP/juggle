@@ -132,6 +132,16 @@ describe('Read from D2L (the Chrome extension)', () => {
     expect(onRead).not.toHaveBeenCalled();
   });
 
+  it('assignments already handed in on D2L start unticked, with a note', async () => {
+    const handed = { ...SNAP, items: SNAP.items.map((i) => (i.id === 'dropbox:7' ? { ...i, submittedAt: '2027-01-10T20:00:00.000Z' } : i)) };
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.2.1', snapshot: handed, error: null, reading: false, triedAt: null });
+    const onRead = show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Read from D2L' }, { timeout: 5000 }));
+    const rows = onRead.mock.calls[0][1].rows as { title: string; include: boolean; note: string | null }[];
+    expect(rows.find((r) => r.title === 'Assignment 1')).toMatchObject({ include: false, note: 'Already handed in on D2L.' });
+    expect(rows.find((r) => r.title === 'Quiz 2')).toMatchObject({ include: true });
+  });
+
   it('a read with nothing due says so instead of an empty table', async () => {
     vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...SNAP, items: [], skipped: [] }, error: null, reading: false, triedAt: null });
     const onRead = show();

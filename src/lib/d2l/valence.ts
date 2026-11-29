@@ -60,6 +60,24 @@ const MAX_QUIZ_PAGES = 2;
 const PARALLEL_COURSES = 3;
 const MAX_WAIT_S = 30;
 const MAX_FILES_PER_COURSE = 80;
+/** Hand-ins are checked for assignments due in this window, a few per course. */
+const HANDIN_BACK_DAYS = 30;
+const HANDIN_AHEAD_DAYS = 14;
+const MAX_HANDIN_CHECKS = 6;
+/** Folder submission types D2L records a hand-in for (File, Text, File or Text); not OnPaper or Observed. */
+const ONLINE_SUBMISSION = new Set([0, 1, 4]);
+
+/** The latest time the student handed something in, from D2L's own-submissions list; null when none. */
+export function latestSubmission(body: unknown): string | null {
+  let latest: string | null = null;
+  for (const entity of listOf(body).map(obj)) {
+    for (const s of listOf(entity?.Submissions).map(obj)) {
+      const at = iso(s?.SubmissionDate);
+      if (at && (!latest || at > latest)) latest = at;
+    }
+  }
+  return latest;
+}
 /** D2L content activity type for an uploaded file (CONTENTACTIVITYTYPE_T). */
 const ACTIVITY_FILE = 1;
 
@@ -261,13 +279,24 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
     const mine: Item[] = [];
 
     const dropbox = await call(`/d2l/api/le/${le}/${ou}/dropbox/folders/`, `dropbox/${ou}`);
+    const handIns: { item: Item; folderId: number }[] = [];
     if (ok(dropbox)) {
       for (const f of listOf(dropbox.body).map(obj)) {
         const id = num(f?.Id);
         const title = str(f?.Name);
         if (!f || id === null || !title || f.IsHidden === true) continue;
-        mine.push({ orgUnitId: ou, source: 'dropbox', id: `dropbox:${id}`, title: title.trim(), due: iso(f.DueDate) });
+        const item: Item = { orgUnitId: ou, source: 'dropbox', id: `dropbox:${id}`, title: title.trim(), due: iso(f.DueDate) };
+        mine.push(item);
+        const online = ONLINE_SUBMISSION.has(num(f.SubmissionType) ?? 0);
+        const t = item.due ? Date.parse(item.due) : NaN;
+        if (online && t >= now.getTime() - HANDIN_BACK_DAYS * DAY && t <= now.getTime() + HANDIN_AHEAD_DAYS * DAY) handIns.push({ item, folderId: id });
       }
+    }
+    // Did the student hand these in? The soonest-due first, a few per course.
+    handIns.sort((a, b) => (a.item.due ?? '').localeCompare(b.item.due ?? ''));
+    for (const { item, folderId } of handIns.slice(0, MAX_HANDIN_CHECKS)) {
+      const subs = await call(`/d2l/api/le/${le}/${ou}/dropbox/folders/${folderId}/submissions/mysubmissions/`, `submissions/${ou}`);
+      if (ok(subs)) item.submittedAt = latestSubmission(subs.body);
     }
 
     let quizPath: string | null = `/d2l/api/le/${le}/${ou}/quizzes/`;

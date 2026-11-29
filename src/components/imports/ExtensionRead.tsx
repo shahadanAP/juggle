@@ -17,6 +17,7 @@ const ROUTE_NAMES: Record<string, string> = {
   quizzes: 'quizzes',
   calendar: 'calendar events',
   content: 'course content',
+  submissions: 'hand-ins',
   grades: 'marks',
   gradeItems: 'grade weights',
 };

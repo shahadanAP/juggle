@@ -461,6 +461,11 @@ export interface D2lSnapshot {
     id: string;                       // `${source}:${d2lId}`; stable, used for dedupe and "already in your plan"
     title: string;
     due: ISODateTime | null;
+    /**
+     * Assignments only: when the student last handed it in on D2L, or null when D2L shows no
+     * submission. Left out when it wasn't checked (on-paper folders, or due too long ago or ahead).
+     */
+    submittedAt?: ISODateTime | null;
   }[];
   /** Only when the student turned marks on. */
   grades?: {

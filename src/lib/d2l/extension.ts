@@ -70,7 +70,14 @@ export function isSnapshot(v: unknown): v is D2lSnapshot {
   if (!isObj(v) || v.version !== 1 || !isStr(v.readAt) || !isStr(v.host) || !Array.isArray(v.courses) || !Array.isArray(v.items) || !Array.isArray(v.skipped)) return false;
   const courses = v.courses.every((c) => isObj(c) && typeof c.orgUnitId === 'number' && isStr(c.code) && isStr(c.name));
   const items = v.items.every(
-    (i) => isObj(i) && typeof i.orgUnitId === 'number' && isStr(i.id) && isStr(i.title) && (i.due === null || isStr(i.due)) && ['dropbox', 'quiz', 'calendar'].includes(i.source as string),
+    (i) =>
+      isObj(i) &&
+      typeof i.orgUnitId === 'number' &&
+      isStr(i.id) &&
+      isStr(i.title) &&
+      (i.due === null || isStr(i.due)) &&
+      (i.submittedAt === undefined || i.submittedAt === null || isStr(i.submittedAt)) &&
+      ['dropbox', 'quiz', 'calendar'].includes(i.source as string),
   );
   const grades =
     v.grades === undefined ||

@@ -86,8 +86,11 @@ export function D2lSource({
   const [, refresh] = useState(0);
   const saved = readSavedFeedUrl(rememberScope);
 
-  /** Hands over what was read, or explains why not. */
-  function showEvents(source: D2lSourceKind, body: unknown) {
+  /**
+   * Hands over what was read, or explains why not. `handedIn` (from the extension) holds the ids of
+   * assignments already handed in on D2L: they start unticked.
+   */
+  function showEvents(source: D2lSourceKind, body: unknown, handedIn?: ReadonlySet<string>) {
     const events = eventsFromResponse(body);
     if (!events) {
       setFailure({ title: "Juggle couldn't read that calendar", message: `The calendar came back in a form Juggle doesn't know. ${manual}` });
@@ -103,7 +106,10 @@ export function D2lSource({
       return;
     }
     try {
-      const next = readCalendar(events, { courses }, tz, todayIso(tz), readOptions);
+      const read = readCalendar(events, { courses }, tz, todayIso(tz), readOptions);
+      const next = handedIn?.size
+        ? { ...read, rows: read.rows.map((r) => (handedIn.has(r.id) && !r.note ? { ...r, include: false, note: 'Already handed in on D2L.' } : r)) }
+        : read;
       void track('d2l_imported', { source, events: events.length, matched: next.rows.length, ...trackProps });
       onRead(source, next);
     } catch {
@@ -126,7 +132,8 @@ export function D2lSource({
       });
       return;
     }
-    showEvents('extension', events);
+    const handedIn = new Set(snapshot.items.filter((i) => i.submittedAt).map((i) => `d2l:${i.id}`));
+    showEvents('extension', events, handedIn);
   }
 
   async function readFeed(saved?: string) {

@@ -83,12 +83,19 @@ export function LessonsScreen({ state }: { state: UserState }) {
             disabled={locked}
             icon={<Icon name={l.status === 'done' ? 'refresh' : 'check'} size={16} />}
             onClick={() => change(lessons.map((x) => (x.id === l.id ? { ...x, status: x.status === 'done' ? 'planned' : 'done' } : x)))}
+            aria-label={`${l.status === 'done' ? 'Not done yet' : 'Done'}: ${l.title}`}
           >
             {l.status === 'done' ? 'Not done yet' : 'Done'}
-            <span className="sr-only">: {l.title}</span>
           </Button>
-          <Button size="sm" variant="ghost" disabled={locked} icon={<Icon name="trash" size={16} />} onClick={() => change(lessons.filter((x) => x.id !== l.id))}>
-            Remove<span className="sr-only"> {l.title}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={locked}
+            icon={<Icon name="trash" size={16} />}
+            onClick={() => change(lessons.filter((x) => x.id !== l.id))}
+            aria-label={`Remove ${l.title}`}
+          >
+            Remove
           </Button>
         </div>
       </div>
