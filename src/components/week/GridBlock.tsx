@@ -6,7 +6,7 @@ import type { Course, ISODate, ISODateTime } from '../../types';
 import { Icon } from '../ui';
 import { BlockPeek } from './BlockPeek';
 import { BlockText } from './BlockText';
-import { CATEGORY, ESTIMATED_BLOCK, PROTECTED_HATCH, categoryOf } from './category';
+import { CATEGORY, ESTIMATED_BLOCK, PROTECTED_HATCH, categoryOf, itemLook } from './category';
 import { dayAtX } from './dragTarget';
 import { DropGhost } from './DropGhost';
 import { cascadeBox, type Placed } from './gridModel';
@@ -220,7 +220,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     >
       <div
         data-kind={first.kind}
-        className={`group relative z-10 h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : CATEGORY[category].block} ${live ? '-translate-y-[2px] shadow-[0_0_0_1.5px_currentColor,0_6px_12px_-6px_rgb(15_16_19/0.35)]' : ''} ${
+        className={`group relative z-10 h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${estimated ? ESTIMATED_BLOCK : itemLook(first, courses).block} ${live ? '-translate-y-[2px] shadow-[0_0_0_1.5px_currentColor,0_6px_12px_-6px_rgb(15_16_19/0.35)]' : ''} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
           resizing ? (resizing.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''

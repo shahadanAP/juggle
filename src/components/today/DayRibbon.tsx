@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatTime } from '../../lib/format';
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORIES, CATEGORY } from '../week/category';
+import { CATEGORIES, CATEGORY, itemLook } from '../week/category';
 import { isSitting } from '../week/exams';
 import { lanesOf, position, type Run } from './dayPlan';
 import { runName, runText } from './runText';
@@ -190,7 +190,7 @@ export function DayRibbon({
           const name = `${runName(text)}${ticked ? ', done' : ''}`;
           const past = Date.parse(run.end) <= at;
           // The calendar's own card: pastel wash, deep text and a left bar in the category's colour.
-          const fill = `${CATEGORY[run.category].block} border-l-[3px] ${past ? 'opacity-60' : ''}`;
+          const fill = `${itemLook(run.items[0], courses).block} border-l-[3px] ${past ? 'opacity-60' : ''}`;
                     const exam = isSitting(run.items[0]);
           return (
             <div

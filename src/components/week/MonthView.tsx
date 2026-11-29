@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODate, PlannerInput, ScheduleResult } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY, DUE_STYLE, categoryOf } from './category';
+import { CATEGORY, DUE_STYLE, categoryOf, itemLook } from './category';
 import { monthDays } from './monthModel';
 import { useFitHeight } from './useFitHeight';
 import type { WeekItem } from './weekModel';
@@ -164,7 +164,7 @@ export function MonthView({
                         <button
                           type="button"
                           onClick={(e) => setOpen({ item: line.it, x: e.clientX, y: e.clientY })}
-                          className={`flex h-[18px] w-full min-w-0 items-center gap-1 rounded-[3px] border-l-[3px] px-1.5 text-left text-[11px] transition-[filter] hover:brightness-95 ${CATEGORY[categoryOf(line.it)].block}`}
+                          className={`flex h-[18px] w-full min-w-0 items-center gap-1 rounded-[3px] border-l-[3px] px-1.5 text-left text-[11px] transition-[filter] hover:brightness-95 ${itemLook(line.it, input.courses).block}`}
                         >
                           <span className="nums shrink-0 font-medium opacity-80">{startTime(line.it.start, tz)}</span>
                           <span className="truncate font-semibold">{line.it.title}</span>
@@ -195,7 +195,7 @@ export function MonthView({
                 className="fixed z-[401] w-64 overflow-hidden rounded-card border border-line bg-paper-raised shadow-float"
                 style={{ left: Math.min(open.x, window.innerWidth - 272), top: Math.min(open.y + 8, window.innerHeight - 170) }}
               >
-                <div className={`border-l-[3px] px-3 py-2.5 ${CATEGORY[categoryOf(open.item)].block}`}>
+                <div className={`border-l-[3px] px-3 py-2.5 ${itemLook(open.item, input.courses).block}`}>
                   <p className="nums text-[12px] font-medium">{formatTimeRange(open.item.start, open.item.end, tz)}</p>
                   <p className="text-sm font-semibold">{open.item.title}</p>
                 </div>

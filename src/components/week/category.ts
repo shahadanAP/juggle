@@ -5,6 +5,7 @@
 import type { IconName } from '../ui';
 import type { GlyphName } from './Glyph';
 import { isSitting } from './exams';
+import type { Course } from '../../types';
 import type { WeekItem } from './weekModel';
 
 /** In a fixed order: it is also the stacking and legend order. */
@@ -73,6 +74,36 @@ export const ESTIMATED_BLOCK = 'bg-load-work-soft/70 text-load-work-ink border-l
 
 /** A faint hatch keeps protected time distinct from booked work. */
 export const PROTECTED_HATCH = 'repeating-linear-gradient(135deg, rgb(58 55 96 / 0.08) 0 6px, transparent 6px 12px)';
+
+/** Class colours, one per course in the order courses were added (written out so Tailwind finds them). */
+export const CLASS_BLOCKS = [
+  { block: 'bg-class-a-soft text-class-a-ink border-class-a', accent: 'bg-class-a', stripe: 'border-l-class-a' },
+  { block: 'bg-class-b-soft text-class-b-ink border-class-b', accent: 'bg-class-b', stripe: 'border-l-class-b' },
+  { block: 'bg-class-c-soft text-class-c-ink border-class-c', accent: 'bg-class-c', stripe: 'border-l-class-c' },
+  { block: 'bg-class-d-soft text-class-d-ink border-class-d', accent: 'bg-class-d', stripe: 'border-l-class-d' },
+  { block: 'bg-class-e-soft text-class-e-ink border-class-e', accent: 'bg-class-e', stripe: 'border-l-class-e' },
+  { block: 'bg-class-f-soft text-class-f-ink border-class-f', accent: 'bg-class-f', stripe: 'border-l-class-f' },
+] as const;
+
+/** The course a class item belongs to: its id is `class:<courseId>:<n>`. */
+export function classCourseId(item: WeekItem): string | null {
+  if (item.kind !== 'class' || !item.id.startsWith('class:')) return null;
+  const rest = item.id.slice('class:'.length);
+  const at = rest.lastIndexOf(':');
+  return at > 0 ? rest.slice(0, at) : null;
+}
+
+/**
+ * How an item looks on the calendar: a class in its own course's colour (so two classes never look
+ * alike), everything else in its kind's colour.
+ */
+export function itemLook(item: WeekItem, courses: Pick<Course, 'id'>[]): { block: string; accent: string; stripe: string } {
+  const id = classCourseId(item);
+  const i = id ? courses.findIndex((c) => c.id === id) : -1;
+  if (i >= 0) return CLASS_BLOCKS[i % CLASS_BLOCKS.length];
+  const c = CATEGORY[categoryOf(item)];
+  return { block: c.block, accent: c.accent, stripe: c.stripe };
+}
 
 /** What kind of time one item on the plan is. Study blocks for an application count as applications. */
 export function categoryOf(item: WeekItem): Category {

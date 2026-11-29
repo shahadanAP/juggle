@@ -1,6 +1,6 @@
 import type { Course } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORY } from '../week/category';
+import { CATEGORY, itemLook } from '../week/category';
 import type { Run } from './dayPlan';
 import { runText } from './runText';
 
@@ -19,7 +19,7 @@ export function DayList({ runs, now, tz, courses, selected, onSelect }: { runs: 
           const t = runText(run, courses, tz);
           const over = Date.parse(run.end) <= at;
           const on = Date.parse(run.start) <= at && at < Date.parse(run.end);
-          const style = CATEGORY[run.category];
+          const style = itemLook(run.items[0], courses);
           return (
             <li key={run.key}>
               <button
@@ -32,7 +32,7 @@ export function DayList({ runs, now, tz, courses, selected, onSelect }: { runs: 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-ink">{[t.code, t.title].filter(Boolean).join(' ')}</span>
                   <span className="flex items-center gap-1 text-xs text-ink-muted">
-                    <Icon name={style.icon} size={12} />
+                    <Icon name={CATEGORY[run.category].icon} size={12} />
                     {t.kind} · {t.length}
                   </span>
                 </span>

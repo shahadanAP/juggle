@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
 import { Icon } from '../ui';
-import { CATEGORIES, CATEGORY, categoryOf } from './category';
+import { CATEGORIES, CATEGORY, itemLook } from './category';
 import { categoryHours } from './gridModel';
 import { itemLabel } from './itemStyle';
 import { monthDays } from './monthModel';
@@ -181,7 +181,7 @@ export function WeekSidebar({
                       type="button"
                       onClick={() => onOpenDay(start.toISODate() as ISODate)}
                       // A small copy of the calendar card itself: same fill, left bar and coloured text.
-                      className={`block w-full rounded-[3px] border-l-[3px] px-2 py-1 text-left transition-[filter] hover:brightness-[0.97] ${CATEGORY[categoryOf(item)].block}`}
+                      className={`block w-full rounded-[3px] border-l-[3px] px-2 py-1 text-left transition-[filter] hover:brightness-[0.97] ${itemLook(item, input.courses).block}`}
                     >
                       <span className="block min-w-0">
                         <span className="nums block text-[11px] font-medium">
