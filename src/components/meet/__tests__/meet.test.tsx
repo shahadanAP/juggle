@@ -44,7 +44,7 @@ describe('Find a time to meet', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('wasn’t made by Juggle');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: /Share my free times/ }));
-    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'PDF instead' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
   });
 });
