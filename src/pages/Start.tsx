@@ -1,24 +1,11 @@
 import { useEffect, useState } from 'react';
-import { LogoMark } from '../components/brand/Logo';
 import { ConnectD2lPanel } from '../components/onboarding/GetStarted';
+import { SetupHero } from '../components/onboarding/SetupHero';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
-import { Button, Card, ErrorState, Icon, LoadingState } from '../components/ui';
+import { ErrorState, LoadingState } from '../components/ui';
 import { useApp } from '../lib/appState';
 import { clearFreshSignIn, markD2lConnected, shouldAskToConnect, skipUntilNextSignIn } from '../lib/connectD2l';
 import { track } from '../lib/store';
-
-/** A slim welcome, so the question being asked is on screen. */
-function WelcomeHeader() {
-  return (
-    <header className="animate-rise mb-4 flex items-center justify-between gap-4 rounded-card bg-brand-700 px-4 py-3 text-white sm:px-6">
-      <div className="min-w-0">
-        <h1 className="font-display text-xl leading-tight font-extrabold tracking-[-0.02em] text-white sm:text-2xl">Build your plan</h1>
-        <p className="text-sm text-brand-100">About 10 minutes. Your answers are kept as you go.</p>
-      </div>
-      <LogoMark size={32} tone="onBrand" animated className="shrink-0" />
-    </header>
-  );
-}
 
 /**
  * Onboarding `/start`. A signed-in student who hasn't connected D2L starts with "First, connect D2L":
@@ -39,16 +26,19 @@ export function Start() {
 
   return (
     <div>
-      <WelcomeHeader />
       {!ready || stateLoading ? (
-        <LoadingState label="Getting setup ready…" rows={3} />
+        <div className="space-y-6">
+          <SetupHero title="Build your plan" />
+          <LoadingState label="Getting setup ready…" rows={3} />
+        </div>
       ) : loadError ? (
-        <ErrorState title="Your saved plan didn't load" message={loadError} onRetry={() => void reloadState()} />
+        <div className="space-y-6">
+          <SetupHero title="Build your plan" />
+          <ErrorState title="Your saved plan didn't load" message={loadError} onRetry={() => void reloadState()} />
+        </div>
       ) : askFirst ? (
-        <Card
-          title="First, connect D2L"
-          description="Juggle reads your term, courses and due dates from D2L, so you don't type them in. Add Juggle for D2L to Chrome (about a minute, the video shows each click), then open D2L. Setup carries on by itself."
-        >
+        <div className="space-y-6">
+          <SetupHero title="First, connect D2L" line="Your term, courses and due dates come in by themselves. No typing." />
           <ConnectD2lPanel
             onSnapshot={() => {
               markD2lConnected(scope);
@@ -56,9 +46,9 @@ export function Start() {
               setPast(true);
             }}
           >
-            <Button
-              variant="ghost"
-              icon={<Icon name="arrow-right" size={16} />}
+            <button
+              type="button"
+              className="min-h-11 px-1 text-sm font-medium text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
               onClick={() => {
                 skipUntilNextSignIn(scope);
                 void track('get_started_done', { connected: false });
@@ -66,9 +56,9 @@ export function Start() {
               }}
             >
               Skip, I&apos;ll fill it in by hand
-            </Button>
+            </button>
           </ConnectD2lPanel>
-        </Card>
+        </div>
       ) : (
         <OnboardingWizard />
       )}

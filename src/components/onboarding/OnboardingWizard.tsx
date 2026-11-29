@@ -34,7 +34,7 @@ import {
 } from './model';
 import { OutlineQueueContext, useOutlineQueue } from './outlineQueue';
 import { RecruitingStep } from './RecruitingStep';
-import { stepLook } from './stepLook';
+import { SetupHero } from './SetupHero';
 import { StepTrack } from './StepTrack';
 import type { StepProps } from './types';
 import { warmUpPlaybooks } from './warmup';
@@ -42,17 +42,13 @@ import { WorkStep } from './WorkStep';
 
 warmUpPlaybooks();
 
-const STEPS: { component: ComponentType<StepProps>; title: string; lead: string }[] = [
-  { component: GoalsStep, title: 'Your term and goals', lead: 'Start with your term dates, then pick what matters most this term.' },
-  {
-    component: CoursesStep,
-    title: 'Your courses and due dates',
-    lead: 'Connect D2L once and every course and due date comes in by itself. Or add them another way.',
-  },
-  { component: WorkStep, title: 'Your work', lead: 'Upload your schedule, type your usual week, or skip it. Real rosters can be confirmed week by week later.' },
-  { component: LifeStep, title: 'Life outside class', lead: "Sleep, study hours and time that's off-limits to planning." },
-  { component: RecruitingStep, title: 'Your applications', lead: 'Optional. Add internship applications you already know about.' },
-];
+const STEPS: { component: ComponentType<StepProps>; title: string }[] = [
+  { component: GoalsStep, title: 'Your term and goals' },
+  { component: CoursesStep, title: 'Your courses and due dates' },
+  { component: WorkStep, title: 'Your work' },
+  { component: LifeStep, title: 'Life outside class' },
+  { component: RecruitingStep, title: 'Your applications' },
+]
 
 /** Local checks first; engine issues for a field that already has a local error are dropped (same problem). */
 function mergeIssues(local: Issue[], engine: Issue[]): Issue[] {
@@ -290,10 +286,10 @@ export function OnboardingWizard() {
   const stepsWithErrors = stepErrors.map((n, i) => ({ n, i })).filter((x) => x.n > 0);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       {mode === 'demo' ? (
         <Banner tone="info" title="You're in the demo">
-          Building your own plan closes Priya&apos;s demo. Nothing from her semester is copied into yours.
+          Building your own plan closes Priya&apos;s demo.
         </Banner>
       ) : null}
       {mode === 'anonymous' && step === 0 && part === 0 ? (
@@ -309,85 +305,47 @@ export function OnboardingWizard() {
           }
         >
           {authAvailable
-            ? 'Without an account, your plan lives in this tab only. Your answers here stay on this device until you build.'
+            ? 'Without an account, your plan only lives in this tab.'
             : "Sign-in isn't available in this build, so your plan lives in this tab only."}
         </Banner>
       ) : null}
       {mode === 'signedIn' && hasPlan && build.status !== 'done' ? (
         <Banner tone="warning" title="You already have a plan">
-          Building a new plan replaces it. Your current plan stays as it is until you tap Build my plan.
+          Building a new one replaces it.
         </Banner>
       ) : null}
       {!storageOk ? (
         <Banner tone="warning" title="Answers aren't being kept on this device">
-          This browser is blocking storage, so a refresh will clear your answers. Finish in one go if you can.
+          A refresh will clear them, so finish in one go if you can.
         </Banner>
       ) : null}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <StepTrack steps={shown.map((i) => STEP_NAMES[i])} current={Math.max(0, shown.indexOf(step))} onStepClick={(i) => goTo(shown[i])} className="min-w-0 flex-1" />
-        <div className="shrink-0">
-          {confirmReset ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Start over">
-              <span className="text-ink-soft">Clear all answers?</span>
-              <Button size="sm" variant="danger" onClick={startOver}>
-                Clear
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>
-                Keep
-              </Button>
-            </div>
-          ) : (
-            <Button size="sm" variant="ghost" icon={<Icon name="refresh" size={16} />} onClick={() => setConfirmReset(true)}>
-              Start over
-            </Button>
-          )}
-        </div>
-      </div>
+      <SetupHero title={STEPS[step].title} titleId="step-title" titleRef={heading}>
+        <StepTrack steps={shown.map((i) => STEP_NAMES[i])} current={Math.max(0, shown.indexOf(step))} onStepClick={(i) => goTo(shown[i])} />
+      </SetupHero>
 
-      {draft.visited > 0 ? (
-        <nav aria-label="Jump to a step" className="flex flex-wrap gap-2 sm:hidden">
-          {shown.filter((i) => i <= draft.visited).map((i) => {
-            const name = STEP_NAMES[i];
-            return (
-            <button
-              key={name}
-              type="button"
-              aria-current={i === step ? 'step' : undefined}
-              onClick={() => goTo(i)}
-              className={`pressable min-h-11 rounded-control border px-3.5 text-sm font-medium ${
-                i === step ? 'border-brand-700 bg-brand-700 text-white' : 'border-line-strong bg-paper-raised text-ink-soft hover:bg-paper'
-              }`}
-            >
-              {name}
-              {stepErrors[i] > 0 && revealed[i] ? <span className="sr-only"> (needs a fix)</span> : null}
-            </button>
-            );
-          })}
-        </nav>
-      ) : null}
       {draft.fromD2l && step !== COURSES_STEP && draft.courses.length > 0 ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-brand-50 px-3 py-2 text-sm text-ink">
-          <Icon name="check-circle" size={16} className="shrink-0 text-brand-700" />
-          <span>
-            <span className="font-semibold">From D2L:</span> {draft.fromD2l.term ? `${draft.fromD2l.term}, ` : ''}
-            <span className="nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-brand-50 px-4 py-3 text-sm text-ink">
+          <Icon name="check-circle" size={18} className="shrink-0 text-brand-700" />
+          <p className="min-w-0 flex-1">
+            <span className="nums font-semibold">
               {plural(draft.courses.length, 'course')} and {plural(draft.fromD2l.due, 'due date')}
+            </span>{' '}
+            <span className="text-ink-soft">
+              {outlineStatus.reading > 0
+                ? `from D2L. Reading outlines for class times (${draft.courses.length - outlineStatus.reading} of ${draft.courses.length})…`
+                : outlineStatus.attention > 0
+                  ? `from D2L. ${outlineStatus.attention === 1 ? 'One needs' : `${outlineStatus.attention} need`} a quick answer about class times.`
+                  : 'from D2L, with class times and weights.'}
             </span>
-            .{' '}
-            {outlineStatus.reading > 0
-              ? `Reading course outlines for class times (${draft.courses.length - outlineStatus.reading} of ${draft.courses.length})…`
-              : outlineStatus.attention > 0
-                ? `${outlineStatus.attention === 1 ? 'One course needs' : `${outlineStatus.attention} courses need`} a quick answer about class times.`
-                : 'Class times and weights came from the outlines.'}
-          </span>
-          <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-800 sm:min-h-0" onClick={() => goTo(COURSES_STEP)}>
+          </p>
+          <Button size="sm" variant={outlineStatus.attention > 0 ? 'primary' : 'secondary'} onClick={() => goTo(COURSES_STEP)}>
             {outlineStatus.attention > 0 ? 'Answer' : 'Check courses'}
-          </button>
-        </p>
+          </Button>
+        </div>
       ) : null}
       {draft.visited > step ? (
-        <p className="hidden text-sm sm:block">
+        <p className="text-sm">
           <button type="button" className="min-h-11 font-medium text-brand-800 underline decoration-brand-200 underline-offset-4 transition-colors hover:decoration-brand-800" onClick={() => goTo(draft.visited)}>
             Continue where you left off: {STEP_NAMES[draft.visited]}
           </button>
@@ -416,15 +374,6 @@ export function OnboardingWizard() {
       ) : null}
 
       <section aria-labelledby="step-title" key={step}>
-        <div className="flex flex-wrap items-center gap-x-3">
-          <Icon name={stepLook(step).icon} size={20} className="shrink-0 text-brand-700" />
-          <h2 id="step-title" ref={heading} tabIndex={-1} className="font-display text-xl leading-tight font-extrabold tracking-[-0.025em] text-ink focus:outline-none">
-            {STEPS[step].title}
-          </h2>
-          {/* A split step says only where you are; each screen has its own heading. */}
-          {parts > 1 ? <p className="nums text-sm text-ink-muted">{`Part ${part + 1} of ${parts}`}</p> : null}
-        </div>
-        {parts > 1 ? <div className="h-3" /> : <p className="mt-1 mb-4 text-sm text-ink-soft">{STEPS[step].lead}</p>}
         <div ref={stepBody}>
           <OutlineQueueContext.Provider value={outlines}>
             <OutlineReadingContext.Provider value={outlineReading}>
@@ -445,7 +394,7 @@ export function OnboardingWizard() {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
         {step > 0 || part > 0 ? (
           <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={back}>
             Back
@@ -480,6 +429,24 @@ export function OnboardingWizard() {
               <Icon name="arrow-right" size={18} />
             </span>
           </Button>
+        )}
+      </div>
+
+      <div className="flex justify-center text-sm">
+        {confirmReset ? (
+          <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Start over">
+            <span className="text-ink-soft">Clear all answers?</span>
+            <Button size="sm" variant="danger" onClick={startOver}>
+              Clear
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>
+              Keep
+            </Button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmReset(true)} className="min-h-11 px-2 font-medium text-ink-muted transition-colors hover:text-ink">
+            Start over
+          </button>
         )}
       </div>
     </div>

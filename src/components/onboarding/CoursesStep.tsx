@@ -156,13 +156,16 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
             Check the term dates in Goals, or add your courses another way below.
           </Banner>
         ) : null}
-        <Card title="Connect D2L" headingLevel={3} description="Add Juggle for D2L to Chrome once (about a minute, the video shows each click). Then open D2L, and your courses and due dates show up here on their own.">
+        <section aria-labelledby="courses-connect" className="space-y-4">
+          <h3 id="courses-connect" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
+            Connect D2L
+          </h3>
           <ConnectD2lPanel onSnapshot={takeD2l}>
             <Button variant="secondary" onClick={() => setHow('other')}>
               Add courses another way
             </Button>
           </ConnectD2lPanel>
-        </Card>
+        </section>
       </div>
     );
   }
@@ -175,7 +178,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
           <D2lCourses term={draft.term} tz={tz} signedIn={signedIn} scope={user?.id ?? null} have={draft.courses} onAdd={addFromCalendar} onBack={() => setHow(signedIn ? 'other' : null)} />
         ) : (
           <section aria-labelledby="courses-how">
-            <h3 id="courses-how" className="text-lg leading-snug font-semibold text-ink">
+            <h3 id="courses-how" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
               How do you want to add your courses?
             </h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -224,7 +227,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
       ) : null}
 
       <section aria-labelledby="courses-list-title">
-        <h3 id="courses-list-title" className="text-lg leading-snug font-semibold text-ink">
+        <h3 id="courses-list-title" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
           Saved courses
         </h3>
         <div aria-live="polite">

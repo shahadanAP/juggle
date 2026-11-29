@@ -213,7 +213,7 @@ export function Chevron({ direction }: { direction: 'up' | 'down' }) {
 export function SectionTitle({ children, description }: { children: ReactNode; description?: ReactNode }) {
   return (
     <div className="mb-3">
-      <h3 className="text-lg leading-snug font-semibold text-ink">{children}</h3>
+      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">{children}</h3>
       {description ? <p className="mt-1 text-sm text-ink-soft">{description}</p> : null}
     </div>
   );

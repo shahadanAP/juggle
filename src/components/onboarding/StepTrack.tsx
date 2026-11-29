@@ -1,10 +1,9 @@
 import { Icon } from '../ui';
-import { stepLook } from './stepLook';
 
 /**
- * Onboarding progress as a coloured track: "Step 2 of 5 · Courses", one segment per step (filled once
- * reached), and the step list with icons (labels hidden on phones, where the wizard shows its own jump list).
- * The current step has aria-current="step"; finished steps can be revisited.
+ * Setup progress, inside the indigo banner: one yellow segment per step reached, "Step 2 of 5", and
+ * the step names (on wider screens). Finished steps can be reopened; the current one has
+ * aria-current="step".
  */
 export function StepTrack({
   steps,
@@ -21,60 +20,51 @@ export function StepTrack({
   const safe = Math.min(Math.max(current, 0), total - 1);
   return (
     <nav aria-label="Setup progress" className={className}>
-      <p className="text-sm text-ink-soft">
-        <span className="font-semibold text-ink">
-          Step {safe + 1} of {total}
-        </span>
-        <span aria-hidden="true"> · </span>
-        <span>{steps[safe]}</span>
-      </p>
-      <div
-        className="mt-2 flex gap-1.5"
-        role="progressbar"
-        aria-valuemin={1}
-        aria-valuemax={total}
-        aria-valuenow={safe + 1}
-        aria-valuetext={`Step ${safe + 1} of ${total}: ${steps[safe]}`}
-      >
-        {steps.map((step, i) => (
-          <span key={step} aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-paper-sunk">
-            <span
-              className={`block h-full origin-left rounded-full transition-transform duration-300 ease-out ${stepLook(i).segment}`}
-              style={{ transform: `scaleX(${i <= safe ? 1 : 0})` }}
-            />
+      <div className="flex items-center gap-3">
+        <div
+          className="flex flex-1 gap-1.5"
+          role="progressbar"
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={safe + 1}
+          aria-valuetext={`Step ${safe + 1} of ${total}: ${steps[safe]}`}
+        >
+          {steps.map((step, i) => (
+            <span key={step} aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
+              <span className="block h-full origin-left rounded-full bg-highlight transition-transform duration-300 ease-out" style={{ transform: `scaleX(${i <= safe ? 1 : 0})` }} />
+            </span>
+          ))}
+        </div>
+        <p className="nums shrink-0 text-sm font-semibold text-white">
+          <span>
+            Step {safe + 1} of {total}
           </span>
-        ))}
+          <span className="sr-only"> · {steps[safe]}</span>
+        </p>
       </div>
-      <ol className="mt-3 hidden gap-2 sm:flex">
+      <ol className="mt-3 hidden gap-1.5 sm:flex">
         {steps.map((step, i) => {
           const state = i < safe ? 'done' : i === safe ? 'current' : 'todo';
-          const look = stepLook(i);
           const content = (
             <>
-              <span
-                aria-hidden="true"
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${
-                  state === 'todo' ? 'border border-line-strong bg-paper-raised text-ink-muted' : look.classes.chip
-                } ${state === 'current' ? 'ring-2 ring-current ring-offset-2 ring-offset-paper' : ''}`}
-              >
-                <Icon name={state === 'done' ? 'check' : look.icon} size={16} />
-              </span>
-              <span className={state === 'todo' ? 'text-ink-muted' : 'font-medium text-ink'}>{step}</span>
+              {state === 'done' ? <Icon name="check" size={14} className="shrink-0 text-highlight" /> : null}
+              <span>{step}</span>
               {state === 'done' ? <span className="sr-only">(done)</span> : null}
             </>
           );
+          const tone = state === 'current' ? 'font-bold text-white' : state === 'done' ? 'text-brand-100' : 'text-white/55';
           return (
             <li key={step} className="min-w-0 flex-1" aria-current={state === 'current' ? 'step' : undefined}>
               {onStepClick && state === 'done' ? (
                 <button
                   type="button"
                   onClick={() => onStepClick(i)}
-                  className="pressable flex min-h-11 w-full items-center gap-2 rounded-control pr-2 text-left text-sm hover:bg-paper-sunk"
+                  className={`flex min-h-9 items-center gap-1 rounded-control px-1 -mx-1 text-sm transition-colors hover:text-white ${tone}`}
                 >
                   {content}
                 </button>
               ) : (
-                <span className="flex min-h-11 items-center gap-2 text-sm">{content}</span>
+                <span className={`flex min-h-9 items-center gap-1 text-sm ${tone}`}>{content}</span>
               )}
             </li>
           );

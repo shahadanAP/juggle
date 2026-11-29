@@ -537,11 +537,10 @@ describe('Connect D2L in setup', () => {
     expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
     expect(savedDraft().term.start).toBe('2026-08-31'); // Fall 2026, from D2L's course dates
     expect(d2lConnected('user-3')).toBe(true);
-    expect(screen.getByText(/From D2L:/)).toBeInTheDocument();
     expect(screen.getByText('2 courses and 2 due dates')).toBeInTheDocument();
 
     // Only ABCD 511 had an outline to read.
-    expect(await screen.findByText(/2 courses need a quick answer about class times/, {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText(/2 need a quick answer about class times/, {}, { timeout: 4000 })).toBeInTheDocument();
     expect(extractSyllabus).toHaveBeenCalledTimes(1);
     const abcd = () => savedDraft().courses[0];
     expect(abcd().deliverables.map((d) => [d.title, d.weightPct])).toEqual(
@@ -564,7 +563,7 @@ describe('Connect D2L in setup', () => {
     // Nothing left to ask: Courses leaves the steps again.
     fireEvent.click(screen.getAllByRole('button', { name: /Goals/ })[0]);
     expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
-    expect(screen.getByText(/Class times and weights came from the outlines/)).toBeInTheDocument();
+    expect(screen.getByText(/with class times and weights/)).toBeInTheDocument();
   });
 
   it('carries on into setup by itself once D2L is read, with the term and courses filled in', async () => {
@@ -578,7 +577,7 @@ describe('Connect D2L in setup', () => {
     await waitFor(() => expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']), { timeout: 4000 });
     expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument();
     expect(track).toHaveBeenCalledWith('get_started_done', { connected: true });
-    expect(screen.getByText(/From D2L:/)).toBeInTheDocument();
+    expect(screen.getByText(/from D2L/)).toBeInTheDocument();
     expect(savedDraft().term.start).toBe('2026-08-31');
   });
 });

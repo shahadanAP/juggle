@@ -52,7 +52,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
   return (
     <div className="space-y-6">
       <section aria-labelledby="work-q" className="space-y-3">
-        <h3 id="work-q" className="text-lg leading-snug font-semibold text-ink">
+        <h3 id="work-q" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
           Do you work this term?
         </h3>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -60,7 +60,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
             icon="upload"
             title="Upload my schedule"
             badge="Fastest"
-            description="A PDF or photo of your shifts. Juggle fills in your week for you to check."
+            description="A PDF or photo. Juggle fills in your week."
             selected={how === 'upload'}
             onClick={() => {
               setHow('upload');
@@ -70,7 +70,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
           <ChoiceCard
             icon="briefcase"
             title="Add shifts by hand"
-            description="Type your usual week. Real rosters can be confirmed week by week later."
+            description="Type your usual week."
             selected={how === 'manual'}
             onClick={() => {
               setHow('manual');
@@ -80,7 +80,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
           <ChoiceCard
             icon="arrow-right"
             title="Skip for now"
-            description="No job this term, or add shifts later from Something came up."
+            description="No job, or add shifts later."
             selected={how === 'none'}
             onClick={() => {
               setHow('none');
@@ -119,7 +119,7 @@ export function WorkStep({ draft, update, issues }: StepProps) {
         <section aria-labelledby="shifts-title">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h3 id="shifts-title" className="text-lg leading-snug font-semibold text-ink">
+              <h3 id="shifts-title" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
                 Your usual week of shifts
               </h3>
               <p className="mt-1 text-sm text-ink-soft">

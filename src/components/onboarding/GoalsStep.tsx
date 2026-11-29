@@ -102,12 +102,12 @@ export function GoalsStep(props: StepProps) {
       <StepPart index={1} part={props.part}>
         <IssueNotes issues={listIssues} />
         <section aria-labelledby="goal-picker-title">
-          <SectionTitle description="Pick 1 to 4.">
+          <SectionTitle>
             <span id="goal-picker-title">What do you want from this term?</span>
           </SectionTitle>
           <p className="mb-3 text-sm font-medium text-ink" aria-live="polite">
             {goals.length} of {MAX_GOALS} picked
-            {full ? <span className="font-normal text-ink-soft"> · Remove one to pick another.</span> : null}
+            {full ? <span className="font-normal text-ink-soft"> · Remove one to pick another.</span> : goals.length === 0 ? <span className="font-normal text-ink-soft"> · Pick at least one</span> : null}
           </p>
 
           {templatesError ? (

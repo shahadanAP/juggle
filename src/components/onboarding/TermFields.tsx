@@ -27,7 +27,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
     const day = (iso: string) => formatDate(iso, draft.profile.timezone, { weekday: false });
     return (
       <section aria-labelledby="term-q" className="space-y-3">
-        <h3 id="term-q" className="text-lg leading-snug font-semibold text-ink">
+        <h3 id="term-q" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
           Is this your term?
         </h3>
         <ChoiceCard
@@ -35,12 +35,10 @@ export function TermFields({ draft, update, issues }: StepProps) {
           title={`${day(term.start)} to ${day(term.end)}`}
           description={
             <>
-              {term.breakWeeks.length > 0 ? `Term break the week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}.` : 'No break weeks.'}
-              {official ? (
-                <span className="mt-1 block">
-                  No classes on {official.closures.map((c) => `${c.label} (${day(c.date)})`).join(', ')}, or after {day(official.lastClass)}: final exams run{' '}
-                  {day(official.exams.start)} to {day(official.exams.end)}. From the UCalgary registrar.
-                </span>
+              {term.breakWeeks.length > 0 ? `Break week of ${term.breakWeeks.filter(Boolean).map(day).join(', ')}` : 'No break week'}
+              {official ? ` · Exams ${day(official.exams.start)} to ${day(official.exams.end)}` : ''}
+              {official && official.closures.length > 0 ? (
+                <span className="mt-0.5 block text-ink-muted">Holidays are left out for you.</span>
               ) : null}
             </>
           }

@@ -60,7 +60,7 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
 
       <StepPart index={0} part={part}>
         <section aria-labelledby="life-sleep" className="space-y-3">
-          <h3 id="life-sleep" className="text-lg leading-snug font-semibold text-ink">
+          <h3 id="life-sleep" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
             When do you sleep?
           </h3>
           <p className="-mt-2 text-sm text-ink-soft">Juggle never plans anything while you sleep.</p>
@@ -98,7 +98,7 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
 
       <StepPart index={1} part={part}>
         <section aria-labelledby="life-study" className="space-y-3">
-          <h3 id="life-study" className="text-lg leading-snug font-semibold text-ink">
+          <h3 id="life-study" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
             When do you study best?
           </h3>
           <p className="-mt-2 text-sm text-ink-soft">Study blocks stay inside this window when there&apos;s room.</p>
@@ -148,11 +148,11 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
 
       <StepPart index={2} part={part}>
         <section aria-labelledby="life-protected" className="space-y-3">
-          <h3 id="life-protected" className="flex items-center gap-2 text-lg leading-snug font-semibold text-ink">
+          <h3 id="life-protected" className="flex items-center gap-2 font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
             <Icon name="lock" size={18} className="shrink-0 text-ink-soft" />
             Is there time Juggle should leave alone?
           </h3>
-          <p className="-mt-2 text-sm text-ink-soft">Family, faith, sport, rest. Juggle never moves it or plans over it. Skip this if there isn&apos;t any.</p>
+          <p className="-mt-2 text-sm text-ink-soft">Juggle never plans over it. Skip if there&apos;s none.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROTECTED.map((x) => (
               <ChoiceCard key={x.label} icon="lock" title={x.label} description={x.detail} selected={hasBlock(x.label)} onClick={() => togglePreset(x)} />
@@ -225,7 +225,7 @@ export function LifeStep({ draft, update, issues, part }: StepProps) {
 
       <StepPart index={3} part={part}>
         <section aria-labelledby="life-intl" className="space-y-3">
-          <h3 id="life-intl" className="text-lg leading-snug font-semibold text-ink">
+          <h3 id="life-intl" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
             Are you an international student?
           </h3>
           <p className="-mt-2 text-sm text-ink-soft">Juggle warns you when a week has more than 24 h of off-campus work during classes. It&apos;s a planning aid, not legal advice.</p>

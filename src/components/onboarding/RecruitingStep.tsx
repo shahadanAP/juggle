@@ -27,7 +27,7 @@ export function RecruitingStep({ draft, update, issues }: StepProps) {
   if (asking) {
     return (
       <section aria-labelledby="apply-q" className="space-y-3">
-        <h3 id="apply-q" className="text-lg leading-snug font-semibold text-ink">
+        <h3 id="apply-q" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
           Are you applying for internships?
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">

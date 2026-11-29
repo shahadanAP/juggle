@@ -120,11 +120,11 @@ describe('Start (onboarding)', () => {
     expect(track).toHaveBeenCalledWith('onboarding_started');
 
     // One screen at a time: the term, then goals, then their order.
-    expect(screen.getByText('Part 1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Is this your term?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /3\.7\+ GPA this term/ })).not.toBeInTheDocument();
     nextScreen();
     nextScreen();
-    expect(screen.getByText('Part 2 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What do you want from this term?' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/to continue/);
     expect(screen.getByText(/Pick at least one goal/)).toBeInTheDocument();
 
@@ -140,9 +140,8 @@ describe('Start (onboarding)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(stepHeading()).toHaveTextContent('Your courses');
 
-    // Visited steps stay reachable from the phone step list.
-    const jump = screen.getByRole('navigation', { name: 'Jump to a step' });
-    fireEvent.click(within(jump).getByRole('button', { name: 'Work' }));
+    // A step already reached is one tap away.
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where you left off: Work' }));
     expect(stepHeading()).toHaveTextContent('Your work');
   });
 
