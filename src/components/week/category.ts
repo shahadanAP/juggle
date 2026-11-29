@@ -25,6 +25,9 @@ export interface CategoryStyle {
    * category's own hue plus a matching full border, the look a calendar app's own event chips use,
    * rather than a pale tint with a thin accent. Still readable text, never colour-only. */
   block: string;
+  /** The same saturated hue as a grid card's left bar: legend swatches and breakdown bars next to the
+   * week grid, so they match the cards exactly. */
+  accent: string;
 }
 
 // `.block`'s fill/border below are sampled directly from the reference calendar screenshot (its own
@@ -32,8 +35,8 @@ export interface CategoryStyle {
 // arbitrary values scoped to just the week grid card rather than edited into index.css -- that file
 // is Shahadan's, and its soft tokens are already colour-blind-checked for their own, wider use.
 export const CATEGORY: Record<Category, CategoryStyle> = {
-  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#c9defc] text-[#1a5fd0] border-[#1a5fd0]' },
-  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#e1cdef] text-[#7b2cbf] border-[#7b2cbf]' },
+  class: { label: 'Class', icon: 'users', solid: 'bg-load-class', soft: 'bg-load-class-soft text-load-class-ink', stripe: 'border-l-load-class', line: 'bg-load-class', block: 'bg-[#b6d1fb] text-[#0f4fbf] border-[#1d64e0]', accent: 'bg-[#1d64e0]' },
+  study: { label: 'Study', icon: 'star', solid: 'bg-load-study', soft: 'bg-load-study-soft text-load-study-ink', stripe: 'border-l-load-study', line: 'bg-load-study', block: 'bg-[#dbc0f3] text-[#6418ad] border-[#8130d6]', accent: 'bg-[#8130d6]' },
   work: {
     label: 'Work',
     icon: 'briefcase',
@@ -41,12 +44,13 @@ export const CATEGORY: Record<Category, CategoryStyle> = {
     soft: 'bg-load-work-soft text-load-work-ink',
     stripe: 'border-l-load-work-edge',
     line: 'bg-load-work-edge',
-    block: 'bg-[#feeccf] text-[#d97f06] border-[#f0960e]',
+    block: 'bg-[#fddfa9] text-[#a85c00] border-[#f08c00]',
+    accent: 'bg-[#f08c00]',
   },
-  apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#cdf2dc] text-[#15964a] border-[#15a34a]' },
-  exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fdc9dc] text-[#d6195a] border-[#d6195a]' },
-  event: { label: 'Event', icon: 'calendar', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#d6f3fb] text-[#0b93ad] border-[#0ea5c0]' },
-  personal: { label: 'Personal', icon: 'heart', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong' },
+  apply: { label: 'Application', icon: 'mail', solid: 'bg-load-apply', soft: 'bg-load-apply-soft text-load-apply-ink', stripe: 'border-l-load-apply', line: 'bg-load-apply', block: 'bg-[#b4eacb] text-[#0b7a39] border-[#16a34a]', accent: 'bg-[#16a34a]' },
+  exam: { label: 'Exam', icon: 'flag', solid: 'bg-load-exam', soft: 'bg-load-exam-soft text-load-exam-ink', stripe: 'border-l-load-exam', line: 'bg-load-exam', block: 'bg-[#fbb6cf] text-[#b80f4a] border-[#e11d5f]', accent: 'bg-[#e11d5f]' },
+  event: { label: 'Event', icon: 'calendar', solid: 'bg-load-event', soft: 'bg-load-event-soft text-load-event-ink', stripe: 'border-l-load-event', line: 'bg-load-event', block: 'bg-[#bdeaf7] text-[#077a91] border-[#0ea5c0]', accent: 'bg-[#0ea5c0]' },
+  personal: { label: 'Personal', icon: 'heart', solid: 'bg-load-personal', soft: 'bg-paper-sunk text-ink-soft', stripe: 'border-l-load-personal', line: 'bg-load-personal', block: 'bg-paper-sunk text-ink-soft border-line-strong', accent: 'bg-line-strong' },
 };
 
 /** What kind of time one item on the plan is. Study blocks for an application count as applications. */

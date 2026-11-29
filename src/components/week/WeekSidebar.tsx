@@ -75,99 +75,118 @@ export function WeekSidebar({
     );
   }
 
+
   const month = DateTime.fromISO(monthStart, { zone: tz });
   const monthDaysShown = monthDays(input, schedule, monthStart, tz);
-  const dailyTotals = days.map((d) => categoryHours(d.items));
-  const dayTotal = (t: Record<string, number>) => CATEGORIES.reduce((sum, c) => sum + t[c], 0);
-  const weekMax = Math.max(1, ...dailyTotals.map(dayTotal));
-  const next = days
-    .flatMap((d) => d.items)
-    .filter((i) => i.kind !== 'protected' && Date.parse(i.start) >= Date.parse(now) && DateTime.fromISO(i.start, { zone: tz }).toISODate() === today)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  const items = days.flatMap((d) => d.items);
+  const totals = categoryHours(items);
+  const kinds = CATEGORIES.filter((c) => totals[c] > 0);
+  const most = Math.max(1, ...kinds.map((c) => totals[c]));
+  // What's still ahead this week, soonest first (protected time isn't something to "come up").
+  const upcoming = items
+    .filter((i) => i.kind !== 'protected' && Date.parse(i.end) > Date.parse(now))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const heading = 'text-[11px] font-bold tracking-wide text-ink-muted uppercase';
+  const iconButton = 'grid size-6 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink';
 
   return (
-    <aside className="sticky top-4 hidden w-52 shrink-0 lg:block">
-      <div className="rounded-card border border-line bg-paper-raised p-2.5 shadow-card">
-        <div className="mb-1 flex items-center gap-0.5">
-          <p className="mr-auto pl-0.5 font-display text-[13px] font-bold text-ink">{month.toFormat('LLL yyyy')}</p>
-          <button type="button" aria-label="Previous month" onClick={() => onMonthChange(month.minus({ months: 1 }).toISODate() as ISODate)} className="grid size-6 place-items-center rounded-full text-ink-soft hover:bg-paper-sunk">
-            <Icon name="chevron-right" size={13} className="rotate-180" />
-          </button>
-          <button type="button" aria-label="Next month" onClick={() => onMonthChange(month.plus({ months: 1 }).toISODate() as ISODate)} className="grid size-6 place-items-center rounded-full text-ink-soft hover:bg-paper-sunk">
-            <Icon name="chevron-right" size={13} />
-          </button>
-          <button type="button" aria-label="Hide calendar panel" title="Hide calendar panel" onClick={() => toggle(false)} className="grid size-6 place-items-center rounded-full text-ink-soft hover:bg-paper-sunk">
-            <Icon name="x" size={13} />
-          </button>
-        </div>
-        <div className="grid grid-cols-7 text-center">
-          {DAY_LETTERS.map((d, i) => (
-            <span key={i} className="py-0.5 text-[10px] font-bold text-ink-muted">
-              {d}
-            </span>
-          ))}
-          {monthDaysShown.map((day) => {
-            const isToday = day.date === today;
-            const inWeek = days.some((d) => d.date === day.date);
-            return (
-              <button
-                key={day.date}
-                type="button"
-                onClick={() => onOpenDay(day.date)}
-                className={`nums mx-auto my-px flex size-6 items-center justify-center rounded-full text-[11px] font-semibold transition-colors ${
-                  isToday ? 'bg-brand-700 font-extrabold text-white' : inWeek ? 'bg-brand-100 text-brand-900' : day.inMonth ? 'text-ink hover:bg-paper-sunk' : 'text-ink-muted/60 hover:bg-paper-sunk'
-                }`}
-              >
-                {DateTime.fromISO(day.date, { zone: tz }).day}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-2 border-t border-line pt-2">
-          <p className="meta text-ink-muted">Next up</p>
-          {next ? (
-            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px]">
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${CATEGORY[categoryOf(next)].solid}`} />
-              <span className="truncate font-semibold text-ink">{itemLabel(next, input.courses).title}</span>
-              <span className="nums ml-auto shrink-0 text-[11px] text-ink-muted">{formatTimeRange(next.start, next.end, tz).split(/\s*[–-]\s*/)[0]}</span>
-            </p>
-          ) : (
-            <p className="mt-0.5 text-[13px] text-ink-muted">Nothing else today.</p>
-          )}
-        </div>
-
-        <div className="mt-2 border-t border-line pt-2">
-          <p className="meta text-ink-muted">Daily breakdown</p>
-          <ul className="mt-1.5 flex items-end justify-between gap-1">
-            {days.map((d, i) => {
-              const totals = dailyTotals[i];
-              const total = dayTotal(totals);
-              const kinds = CATEGORIES.filter((c) => totals[c] > 0);
-              const name = DateTime.fromISO(d.date, { zone: tz }).toFormat('ccc');
+    // Stretches to the bottom of the week grid beside it; the "Coming up" list takes the extra room.
+    // The card is absolutely placed inside it, so the grid alone sets the row's height and a long
+    // list can never make the panel taller than the calendar.
+    <aside className="relative hidden w-56 shrink-0 self-stretch lg:block">
+      <div className="absolute inset-0 flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-paper-raised shadow-card">
+        <section className="p-3">
+          <div className="mb-2 flex items-center">
+            <p className="mr-auto font-display text-sm font-bold text-ink">{month.toFormat('LLLL yyyy')}</p>
+            <button type="button" aria-label="Previous month" onClick={() => onMonthChange(month.minus({ months: 1 }).toISODate() as ISODate)} className={iconButton}>
+              <Icon name="chevron-right" size={14} className="rotate-180" />
+            </button>
+            <button type="button" aria-label="Next month" onClick={() => onMonthChange(month.plus({ months: 1 }).toISODate() as ISODate)} className={iconButton}>
+              <Icon name="chevron-right" size={14} />
+            </button>
+            <button type="button" aria-label="Hide calendar panel" title="Hide calendar panel" onClick={() => toggle(false)} className={`${iconButton} ml-1`}>
+              <Icon name="x" size={13} />
+            </button>
+          </div>
+          <div className="grid grid-cols-7 gap-y-0.5 text-center">
+            {DAY_LETTERS.map((d, i) => (
+              <span key={i} className="pb-1 text-[10px] font-bold text-ink-muted">
+                {d}
+              </span>
+            ))}
+            {monthDaysShown.map((day) => {
+              const isToday = day.date === today;
+              const inWeek = days.some((d) => d.date === day.date);
               return (
-                <li key={d.date} className="flex flex-1 flex-col items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onOpenDay(d.date)}
-                    title={`${name}: ${Math.round(total)} h${kinds.length ? ` (${kinds.map((c) => `${CATEGORY[c].label} ${Math.round(totals[c])} h`).join(', ')})` : ''}`}
-                    aria-label={`${name}, ${Math.round(total)} hours booked`}
-                    className="flex h-12 w-full items-end overflow-hidden rounded-[3px] bg-paper-sunk"
-                  >
-                    <span className="flex w-full flex-col-reverse" style={{ height: `${(total / weekMax) * 100}%` }}>
-                      {kinds.map((c) => (
-                        <span key={c} className={CATEGORY[c].solid} style={{ height: `${(totals[c] / total) * 100}%` }} />
-                      ))}
-                    </span>
-                  </button>
-                  <span aria-hidden="true" className={`text-[10px] font-bold ${d.date === today ? 'text-brand-700' : 'text-ink-muted'}`}>
-                    {name[0]}
-                  </span>
-                </li>
+                <button
+                  key={day.date}
+                  type="button"
+                  onClick={() => onOpenDay(day.date)}
+                  className={`nums flex aspect-square w-full items-center justify-center text-[11px] font-semibold transition-colors ${
+                    isToday
+                      ? 'rounded-full bg-brand-700 font-extrabold text-white'
+                      : inWeek
+                        ? `bg-brand-50 text-brand-900 ${day.date === days[0].date ? 'rounded-l-full' : ''} ${day.date === days[days.length - 1].date ? 'rounded-r-full' : ''}`
+                        : day.inMonth
+                          ? 'rounded-full text-ink hover:bg-paper-sunk'
+                          : 'rounded-full text-ink-muted/50 hover:bg-paper-sunk'
+                  }`}
+                >
+                  {DateTime.fromISO(day.date, { zone: tz }).day}
+                </button>
               );
             })}
-          </ul>
-        </div>
+          </div>
+        </section>
+
+        <section className="p-3">
+          <p className={heading}>Time breakdown</p>
+          {kinds.length === 0 ? (
+            <p className="mt-1.5 text-[13px] text-ink-muted">A quiet week.</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {kinds.map((c) => (
+                <li key={c}>
+                  <div className="mb-1 flex items-baseline justify-between text-[12px]">
+                    <span className="font-semibold text-ink-soft">{c === 'personal' ? 'Protected' : CATEGORY[c].label}</span>
+                    <span className="nums font-bold text-ink">{Math.round(totals[c])} h</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-paper-sunk">
+                    <div className={`h-full rounded-full ${CATEGORY[c].accent}`} style={{ width: `${(totals[c] / most) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="flex min-h-0 flex-1 flex-col p-3">
+          <p className={heading}>Coming up</p>
+          {upcoming.length === 0 ? (
+            <p className="mt-1.5 text-[13px] text-ink-muted">Nothing else this week.</p>
+          ) : (
+            // Fills whatever height is left; anything past the bottom is clipped, never scrolled into.
+            <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-hidden">
+              {upcoming.map((item) => {
+                const start = DateTime.fromISO(item.start, { zone: tz });
+                const day = start.toISODate() === today ? 'Today' : start.toFormat('ccc');
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => onOpenDay(start.toISODate() as ISODate)} className="flex w-full items-stretch gap-2 rounded-[6px] text-left transition-colors hover:bg-paper-sunk">
+                      <span aria-hidden="true" className={`w-[3px] shrink-0 rounded-full ${CATEGORY[categoryOf(item)].accent}`} />
+                      <span className="min-w-0 py-0.5">
+                        <span className="block truncate text-[13px] font-semibold text-ink">{itemLabel(item, input.courses).title}</span>
+                        <span className="nums block text-[11px] text-ink-muted">
+                          {day} · {formatTimeRange(item.start, item.end, tz)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
     </aside>
   );

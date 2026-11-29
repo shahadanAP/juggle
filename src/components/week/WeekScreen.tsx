@@ -355,7 +355,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     <div>
     <div className="space-y-3 max-lg:pb-24 lg:-mt-4">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="mr-auto min-w-0">
+        <div className="mr-auto flex min-w-0 items-end gap-3">
+        <div className="min-w-0">
           {view === 'month' ? (
             <>
               <p className="meta text-brand-700">Month</p>
@@ -379,60 +380,6 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             </>
           )}
         </div>
-        {/* Two quiet notes, only when they apply: one row under the title on a phone. */}
-        {(view === 'week' || view === 'day') && (estimated || unplaced > 0) ? (
-          <div className="order-last flex w-full flex-col gap-2 lg:order-none lg:w-auto lg:flex-row">
-            {estimated ? (
-              <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE} w-full justify-between lg:w-auto`}>
-                <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
-                <span>Shifts are estimates</span>
-                <span className="font-bold text-brand-700">Confirm</span>
-              </button>
-            ) : null}
-            {unplaced > 0 ? (
-              // Louder than the "est." note beside it: unplaced hours are the more urgent of the two.
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => setRoomOpen(true)}
-                className="inline-flex min-h-9 w-full shrink-0 items-center justify-between gap-1.5 rounded-full border border-over-line bg-over-bg px-3 text-[13px] font-semibold text-ink transition-colors hover:brightness-95 lg:w-auto"
-              >
-                <Icon name="alert" size={14} className="text-over" />
-                <span className="nums">{formatHours(unplaced)} not placed this term</span>
-                <span className="font-bold text-over">Make room</span>
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        <div role="group" aria-label="View" className="flex h-11 shrink-0 rounded-full bg-paper-sunk p-1 lg:h-9">
-          {VIEWS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={view === id}
-              onClick={() => setView(id)}
-              className={`min-h-9 rounded-full px-3 text-[13px] font-semibold transition-colors lg:min-h-7 lg:px-3 lg:text-xs ${
-                view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {view === 'week' || view === 'day' ? (
-          <button
-            type="button"
-            aria-pressed={editing}
-            onClick={() => setEditing((e) => !e)}
-            className={`hidden min-h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold transition-colors lg:flex ${
-              editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
-            }`}
-            title={editing ? 'Done rearranging: blocks go back to click-to-open' : 'Drag study blocks to a new time'}
-          >
-            {editing ? <Icon name="check" size={15} /> : <Icon name="compare" size={15} />}
-            {editing ? 'Done' : 'Rearrange'}
-          </button>
-        ) : null}
         {view === 'week' || view === 'day' ? (
           <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
             <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
@@ -476,6 +423,47 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             </button>
           </nav>
         )}
+        </div>
+        {/* Two quiet notes, only when they apply: one row under the title on a phone. */}
+        {(view === 'week' || view === 'day') && (estimated || unplaced > 0) ? (
+          <div className="order-last flex w-full flex-col gap-2 lg:order-none lg:w-auto lg:flex-row">
+            {estimated ? (
+              <button type="button" onClick={() => sheet.current?.openKind('confirm_week_shifts')} className={`${NOTE} w-full justify-between lg:w-auto`}>
+                <span className="rounded-[4px] border border-dashed border-load-work-edge px-1 text-[11px] font-semibold text-ink">est.</span>
+                <span>Shifts are estimates</span>
+                <span className="font-bold text-brand-700">Confirm</span>
+              </button>
+            ) : null}
+            {unplaced > 0 ? (
+              // Louder than the "est." note beside it: unplaced hours are the more urgent of the two.
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setRoomOpen(true)}
+                className="inline-flex min-h-9 w-full shrink-0 items-center justify-between gap-1.5 rounded-full border border-over-line bg-over-bg px-3 text-[13px] font-semibold text-ink transition-colors hover:brightness-95 lg:w-auto"
+              >
+                <Icon name="alert" size={14} className="text-over" />
+                <span className="nums">{formatHours(unplaced)} not placed this term</span>
+                <span className="font-bold text-over">Make room</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <div role="group" aria-label="View" className="flex h-11 shrink-0 rounded-full bg-paper-sunk p-1 lg:h-9">
+          {VIEWS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+              className={`min-h-9 rounded-full px-3 text-[13px] font-semibold transition-colors lg:min-h-7 lg:px-3 lg:text-xs ${
+                view === id ? 'bg-brand-700 text-white' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
       {view === 'month' ? (
         <MonthView input={input} schedule={schedule} monthStart={monthStart} today={today} tz={tz} onOpenDay={openDay} />
@@ -579,7 +567,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         </p>
       ) : null}
 
-      <div className="flex items-start gap-3">
+      {/* A cool grey frame behind the panel and the grid, so the white cards stand off the white page. */}
+      <div className="flex items-start gap-3 lg:rounded-[20px] lg:bg-[#eef1f5] lg:p-3">
         <WeekSidebar
           input={input}
           schedule={schedule}
@@ -610,6 +599,20 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             onMoveBlock={pending ? undefined : onMoveBlock}
             onDeleteBlock={pending ? undefined : onDeleteBlock}
             forceDay={view === 'day'}
+            toolbar={
+              <button
+                type="button"
+                aria-pressed={editing}
+                onClick={() => setEditing((e) => !e)}
+                className={`hidden min-h-8 shrink-0 items-center gap-1.5 rounded-control border px-3 text-[13px] font-semibold transition-colors lg:flex ${
+                  editing ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300'
+                }`}
+                title={editing ? 'Done rearranging: blocks go back to click-to-open' : 'Drag study blocks to a new time'}
+              >
+                {editing ? <Icon name="check" size={14} /> : <Icon name="compare" size={14} />}
+                {editing ? 'Done' : 'Rearrange'}
+              </button>
+            }
             onAddHere={() => sheet.current?.openKind('add_event')}
           />
         </div>

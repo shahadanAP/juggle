@@ -53,7 +53,8 @@ export function GridDay(props: GridDayProps) {
   const { date, items, due, range: [first, last], now, tz, hourPx, isToday, chosen, nowHour, today, focused } = props;
   const headId = `day-${date}`;
   const day = DateTime.fromISO(date, { zone: tz });
-  const nowY = nowHour !== null && nowHour > first && nowHour < last ? (nowHour - first) * hourPx : null;
+  // Whole pixels, so hour lines and the now line render as crisp 1px lines, not blurred across two.
+  const nowY = nowHour !== null && nowHour > first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last);
   return (
     <section
@@ -77,7 +78,7 @@ export function GridDay(props: GridDayProps) {
       ) : null}
       <div data-grid-body className="relative isolate border-t border-line has-[[data-testid=peek]]:z-20" style={{ height: (last - first) * hourPx }}>
         {Array.from({ length: last - first - 1 }, (_, i) => (
-          <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: (i + 1) * hourPx }} />
+          <span key={i} aria-hidden="true" className="absolute inset-x-0 border-t border-line" style={{ top: Math.round((i + 1) * hourPx) }} />
         ))}
         {isToday && nowY !== null ? <span aria-hidden="true" className="absolute inset-x-0 top-0 bg-paper-sunk/40" style={{ height: nowY }} /> : null}
         {props.onAddHere ? <GridEmptyAdd hourPx={hourPx} hours={last - first} onAdd={props.onAddHere} /> : null}
@@ -123,9 +124,11 @@ export function GridDay(props: GridDayProps) {
           </ul>
         )}
         {nowY !== null && isToday ? (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[300] h-[2px] bg-due-now" style={{ top: nowY - 1 }}>
-            <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-due-now" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[300] h-[2px] bg-ink" style={{ top: nowY - 1 }}>
+            <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-ink" />
           </span>
+        ) : nowY !== null ? (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[300] border-t border-ink/20" style={{ top: nowY }} />
         ) : null}
       </div>
     </section>

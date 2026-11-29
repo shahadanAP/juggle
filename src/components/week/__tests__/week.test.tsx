@@ -183,7 +183,8 @@ describe('This week', () => {
   it('builds a schedule when the plan has none, and shows an error state if that fails', async () => {
     mockBuild.mockReturnValueOnce(testSchedule());
     renderWeek(testInput(), null);
-    expect(await screen.findByText('Midterm prep')).toBeInTheDocument();
+    // On the grid, and again in the side panel's "Coming up" list.
+    expect((await screen.findAllByText('Midterm prep')).length).toBeGreaterThan(0);
     expect(mockBuild).toHaveBeenCalledWith(expect.objectContaining({ semesterStart: '2026-09-07' }), { from: expect.any(String) });
     cleanup();
 

@@ -25,6 +25,7 @@ export function BlockText({
   tags,
   movedFrom,
   courses,
+  live = false,
 }: {
   label: ItemLabel;
   item: WeekItem;
@@ -35,6 +36,8 @@ export function BlockText({
   tags: ReactNode[];
   movedFrom?: ISODateTime;
   courses: Course[];
+  /** Happening now: the card brings its time and name forward, like the time column does. */
+  live?: boolean;
 }) {
   const block = item.kind === 'block' ? item.block : undefined;
   const allDone = run.items.every((i) => i.kind === 'block' && i.block.done);
@@ -54,8 +57,16 @@ export function BlockText({
   const leadWithTime = px >= TWO_LINES;
   return (
     <div className={`pointer-events-none flex h-full flex-col overflow-hidden ${short ? 'justify-center px-1.5 leading-none' : 'gap-0.5 px-2 pt-1.5 leading-tight'}`}>
-      {leadWithTime ? <p className="nums truncate text-[11px] font-medium">{time}</p> : null}
-      <p className={`truncate font-semibold ${short ? 'text-[10px]' : 'text-[11px] sm:text-xs'}`}>
+      {live && !short ? (
+        <p className="mb-0.5 flex">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide">
+            <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-current" />
+            Now
+          </span>
+        </p>
+      ) : null}
+      {leadWithTime ? <p className={`nums truncate ${live ? 'text-[12px] font-bold' : 'text-[11px] font-medium'}`}>{time}</p> : null}
+      <p className={`truncate ${live && !short ? 'font-display text-sm font-extrabold' : `font-semibold ${short ? 'text-[10px]' : 'text-[11px] sm:text-xs'}`}`}>
         {allDone ? <Icon name="check" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
         {item.kind === 'protected' ? <Icon name="lock" size={11} className="mr-0.5 inline -translate-y-px" /> : null}
         {isSitting(item) ? <Icon name="flag" size={11} className="mr-0.5 inline -translate-y-px" /> : null}

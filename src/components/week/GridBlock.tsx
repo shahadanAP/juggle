@@ -100,6 +100,8 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   const box = cascadeBox(depth, col, cols);
   const px = Math.max(14, height * hourPx - 2);
   const past = Date.parse(run.end) <= Date.parse(now);
+  // Happening right now: in focus, the way the time column brings the current time forward.
+  const live = !past && Date.parse(run.start) <= Date.parse(now);
   const label = itemLabel(first, courses);
   const moved = run.items.map((i) => (i.kind === 'block' ? movedFrom.get(i.block.id) : undefined)).find(Boolean);
   const added = run.items.some((i) => i.kind === 'block' && addedIds.has(i.block.id));
@@ -111,6 +113,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
   const tags = [
     moved ? <span key="moved" className="rounded-[4px] bg-brand-700 px-1 text-white">Moved</span> : null,
     added ? <span key="new" className="rounded-[4px] bg-brand-700 px-1 text-white">New</span> : null,
+
   ].filter(Boolean);
   const style: CSSProperties = {
     // A clear band of white between boxes that follow each other.
@@ -118,7 +121,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     height: px - 1,
     left: `calc(${box.left}% + 2px)`,
     width: `calc(${box.width}% - 3px)`,
-    zIndex: peeking || dragState ? 400 : stackOrder(first, tz),
+    zIndex: peeking || dragState ? 400 : live ? 350 : stackOrder(first, tz),
   };
 
   /** The day under the pointer right now. Falls back to this block's own day if the point isn't
@@ -197,7 +200,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
       dragSnapToOrigin
       dragTransition={{ bounceStiffness: 420, bounceDamping: 28 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
-      animate={dragState?.deleting ? { scale: 0.88, opacity: 0.6 } : { scale: 1, opacity: 1 }}
+      animate={dragState?.deleting ? { scale: 0.88, opacity: 0.6 } : live ? { scale: 1.02, opacity: 1 } : { scale: 1, opacity: 1 }}
       whileDrag={!dragState?.deleting ? { scale: 1.045, boxShadow: '0 16px 32px rgb(15 16 19 / 0.26)', transition: { type: 'spring', stiffness: 500, damping: 30 } } : undefined}
       onDrag={onPan}
       onDragEnd={onPanEnd}
@@ -208,11 +211,11 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
     >
       <div
         data-kind={first.kind}
-        className={`group relative h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${
+        className={`group relative h-full overflow-clip rounded-[3px] border-l-[3px] transition-[opacity,box-shadow] duration-200 hover:shadow-float ${CATEGORY[category].block} ${live ? 'shadow-[0_10px_28px_-10px_currentColor]' : ''} ${
           depth > 0 || col > 0 ? 'ring-2 ring-paper-raised' : ''
         } ${moved || added ? 'outline-2 -outline-offset-2 outline-brand-700' : ''} ${
           dragState ? (dragState.ok ? 'outline-2 outline-ok' : 'outline-2 outline-over') : draggable ? 'outline-2 -outline-offset-2 outline-dashed outline-brand-600/50' : ''
-        } ${dimmed ? 'opacity-20' : past ? 'opacity-65' : ''} ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        } ${dimmed ? 'opacity-20' : past ? 'opacity-80' : ''} ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{
           ...(first.kind === 'shift' && first.projected ? { borderLeftStyle: 'dashed' } : {}),
           ...(first.kind === 'protected' ? { backgroundImage: HATCH } : {}),
@@ -223,8 +226,8 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
             <Icon name="compare" size={10} />
           </span>
         ) : null}
-        <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} />
-        {px >= 48 ? (
+        <BlockText label={label} item={first} run={run} px={px} detail={detail} tz={tz} tags={tags} movedFrom={moved} courses={courses} live={live} />
+        {px >= 96 ? (
           <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 grid size-5 place-items-center rounded-full bg-current ring-2 ring-white">
             <Icon name={CATEGORY[category].icon} size={10} className="text-white" />
           </span>

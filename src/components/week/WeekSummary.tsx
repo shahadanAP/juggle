@@ -46,7 +46,7 @@ export function WeekSummary({
             title={c === 'personal' ? 'Protected time is not counted in booked hours' : `Show only ${CATEGORY[c].label.toLowerCase()}`}
             className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition-colors ${only === c ? 'bg-brand-100 text-brand-900' : 'text-ink-soft hover:bg-paper-sunk'}`}
           >
-            <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CATEGORY[c].solid}`} />
+            <span aria-hidden="true" className={`size-2.5 rounded-[3px] ${CATEGORY[c].accent}`} />
             {c === 'personal' ? 'Protected' : CATEGORY[c].label} <span className="nums text-ink-muted">{wholeHours(totals[c])}</span>
           </button>
         ))}

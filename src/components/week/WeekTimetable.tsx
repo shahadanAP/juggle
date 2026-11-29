@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
 import { lifeBlocks } from '../../logic/day';
 import { canPlaceAt } from '../../logic';
@@ -41,6 +41,8 @@ export interface WeekTimetableProps {
   forceDay?: boolean;
   /** Rearrange mode, desktop only: opens the add-event form from a hovered empty slot. */
   onAddHere?: () => void;
+  /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
+  toolbar?: ReactNode;
 }
 
 const SWIPE_PX = 48;
@@ -53,14 +55,15 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, toolbar }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
   // (it only ever needed desktop, not a 7-wide grid), so pass the real width through for that.
   const wide = reallyWide && !forceDay;
   const [only, setOnly] = useState<Category | null>(null);
-  const [showLife, setShowLife] = useState(true);
+  // Off until asked: meals and travel between every block made the week hard to read.
+  const [showLife, setShowLife] = useState(false);
   const [picked, setPicked] = useState<ISODate | null>(null);
   const [focus, setFocus] = useState<ISODate | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -86,8 +89,10 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const open = items.find((i) => i.id === openItem);
   const nowDate = toLocalDate(now, tz);
   const nowHour = dates.includes(nowDate) ? hourOn(nowDate, now, tz) : null;
+  // Where "now" sits in the gutter, on the same whole-pixel grid as the hour lines; null off-range.
+  const nowY = nowHour !== null && nowHour > first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   const midnight = DateTime.fromISO(today, { zone: tz });
-  const columns = wide ? `3.25rem ${dates.map((d) => (d === focused ? 'minmax(0,3.2fr)' : 'minmax(0,1fr)')).join(' ')}` : '2.75rem minmax(0,1fr)';
+  const columns = wide ? `4.25rem ${dates.map((d) => (d === focused ? 'minmax(0,3.2fr)' : 'minmax(0,1fr)')).join(' ')}` : '3.5rem minmax(0,1fr)';
 
   function onPointerUp(e: PointerEvent) {
     const start = swipe.current;
@@ -129,7 +134,12 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
 
   return (
     <div className="space-y-2">
-      <WeekSummary items={items} only={only} onOnly={setOnly} life={showLife} onLife={setShowLife} />
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <WeekSummary items={items} only={only} onOnly={setOnly} life={showLife} onLife={setShowLife} />
+        </div>
+        {toolbar}
+      </div>
       <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} />
       {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
@@ -142,16 +152,33 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
         // still reads as a text-selection drag everywhere else in the grid (headers, dates, labels).
         className={`relative grid touch-pan-y rounded-card border border-line bg-paper-raised pr-0.5 pb-1 shadow-card transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none ${canDrag ? 'select-none' : ''}`}
       >
-        <div aria-hidden="true" className="nums flex flex-col text-right text-[11px] text-ink-muted">
+        <div aria-hidden="true" className="nums flex flex-col text-right text-[10px] font-medium text-ink-muted">
           {/* Matches GridDay's own header height exactly, so the hour grid still lines up. */}
           <div className="hidden h-14 lg:block" />
-          {dueRow ? <div className="flex h-[33px] items-center justify-end pr-1.5 font-semibold">Due</div> : null}
+          {dueRow ? <div className="flex h-[33px] items-center justify-end pr-2 text-[11px] font-semibold">Due</div> : null}
           <div ref={body} className="relative border-t border-transparent" style={{ height: (last - first) * hourPx }}>
-            {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => (
-              <span key={h} className={`absolute right-1.5 whitespace-nowrap ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`} style={{ top: h * hourPx }}>
-                {formatTime(midnight.plus({ hours: first + h }).toUTC().toISO() ?? '', tz)}
+            {Array.from({ length: Math.ceil((last - first) / step) }, (_, i) => i * step).map((h) => {
+              const y = Math.round(h * hourPx);
+              // An hour label the current time would sit on top of steps aside for it.
+              if (nowY !== null && Math.abs(y - nowY) < 14) return null;
+              // Like an iOS picker wheel: hours shrink and fade the further they are from now.
+              const away = nowY === null ? null : Math.abs(y - nowY) / hourPx;
+              const wheel = away === null ? undefined : { fontSize: Math.max(9, 12.5 - away * 0.9), opacity: Math.max(0.3, 1 - away * 0.13) };
+              return (
+                <span
+                  key={h}
+                  className={`absolute right-2 whitespace-nowrap transition-[font-size,opacity] duration-500 ${away !== null && away < 1.5 ? 'font-semibold text-ink-soft' : ''} ${h === 0 ? 'translate-y-0.5' : '-translate-y-1/2'}`}
+                  style={{ top: y, ...wheel }}
+                >
+                  {formatTime(midnight.plus({ hours: first + h }).toUTC().toISO() ?? '', tz)}
+                </span>
+              );
+            })}
+            {nowY !== null ? (
+              <span className="absolute right-2 z-10 -translate-y-1/2 font-display text-[13px] leading-none font-extrabold tracking-tight whitespace-nowrap text-ink lg:text-[15px]" style={{ top: nowY }}>
+                {formatTime(now, tz)}
               </span>
-            ))}
+            ) : null}
           </div>
         </div>
         {days.map((day, i) => (
