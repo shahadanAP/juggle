@@ -31,7 +31,7 @@ You need Node 22 and this repo.
 5. Open Juggle, go to **Add to your plan → D2L calendar**, and press **Read from D2L**.
 
 **Updating:** after `git pull`, run `npm run build:extension` again and press the reload arrow on
-the extension's card in `chrome://extensions`. Version 0.2.0 or later is needed for lessons.
+the extension's card in `chrome://extensions`. Version 0.2.0 or later is needed for lessons; 0.2.1 fixes PDF downloads right after an update.
 
 The extension ID is always `alknekgkhccamkahfkiljemcfhoagkei` (the `key` in `manifest.json` pins it),
 so Juggle can find it. After you change the code, run `npm run build:extension` again and press the

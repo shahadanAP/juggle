@@ -75,7 +75,7 @@ describe('Read from D2L (the Chrome extension)', () => {
   });
 
   it('installed but never read: offers to open D2L', async () => {
-    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: null, error: null, reading: false });
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: null, error: null, reading: false, triedAt: null });
     show();
     expect(await screen.findByRole('button', { name: 'Open D2L and read' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(/Open D2L once, signed in/)).toBeInTheDocument();
@@ -83,16 +83,16 @@ describe('Read from D2L (the Chrome extension)', () => {
   });
 
   it('says why when D2L asked to sign in', async () => {
-    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: null, error: 'signed-out', reading: false });
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: null, error: 'signed-out', reading: false, triedAt: null });
     show();
     expect(await screen.findByText(/Sign in to D2L in this browser/, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('read: shows when, what was skipped, and puts the due dates in the check table', async () => {
-    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: SNAP, error: null, reading: false });
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: SNAP, error: null, reading: false, triedAt: null });
     const onRead = show();
     expect(await screen.findByText('Last read 2 h ago · 1 course, 2 due dates.', {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText(/didn.t let Juggle read your quizzes/)).toBeInTheDocument();
+    expect(screen.getByText(/didn.t let Juggle read some quizzes/)).toBeInTheDocument();
     // The link's button steps back so there's one main button.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Read calendar' }).className).not.toBe(screen.getByRole('button', { name: 'Read from D2L' }).className));
 
@@ -109,9 +109,9 @@ describe('Read from D2L (the Chrome extension)', () => {
   it('"Read again now" waits for the fresh read, then opens it', async () => {
     const fresh = { ...SNAP, readAt: new Date().toISOString() };
     vi.mocked(getExtensionStatus)
-      .mockResolvedValueOnce({ version: '0.1.0', snapshot: SNAP, error: null, reading: false })
-      .mockResolvedValueOnce({ version: '0.1.0', snapshot: SNAP, error: null, reading: true })
-      .mockResolvedValue({ version: '0.1.0', snapshot: fresh, error: null, reading: false });
+      .mockResolvedValueOnce({ version: '0.1.0', snapshot: SNAP, error: null, reading: false, triedAt: null })
+      .mockResolvedValueOnce({ version: '0.1.0', snapshot: SNAP, error: null, reading: true, triedAt: null })
+      .mockResolvedValue({ version: '0.1.0', snapshot: fresh, error: null, reading: false, triedAt: null });
     vi.mocked(askExtensionToRead).mockResolvedValue(true);
     const onRead = show();
     fireEvent.click(await screen.findByRole('button', { name: 'Read again now' }, { timeout: 5000 }));
@@ -120,8 +120,20 @@ describe('Read from D2L (the Chrome extension)', () => {
     expect(askExtensionToRead).toHaveBeenCalledTimes(1);
   });
 
+  it('stops waiting as soon as a fresh read fails, and says why', async () => {
+    vi.mocked(getExtensionStatus)
+      .mockResolvedValueOnce({ version: '0.1.0', snapshot: SNAP, error: null, reading: false, triedAt: null })
+      .mockResolvedValue({ version: '0.1.0', snapshot: SNAP, error: 'signed-out', reading: false, triedAt: Date.now() + 60_000 });
+    vi.mocked(askExtensionToRead).mockResolvedValue(true);
+    const onRead = show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Read again now' }, { timeout: 5000 }));
+    expect(await screen.findByText(/Sign in to D2L in this browser/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/didn't finish in time/)).not.toBeInTheDocument();
+    expect(onRead).not.toHaveBeenCalled();
+  });
+
   it('a read with nothing due says so instead of an empty table', async () => {
-    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...SNAP, items: [], skipped: [] }, error: null, reading: false });
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...SNAP, items: [], skipped: [] }, error: null, reading: false, triedAt: null });
     const onRead = show();
     fireEvent.click(await screen.findByRole('button', { name: 'Read from D2L' }, { timeout: 5000 }));
     expect(screen.getByText('D2L had no due dates for your courses')).toBeInTheDocument();

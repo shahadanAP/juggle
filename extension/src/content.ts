@@ -5,13 +5,14 @@
  */
 import { D2lReadError, readD2l, type D2lResponse } from '../../src/lib/d2l/valence';
 import { getChrome } from './chrome';
-import { ASK_KEEPS_MS, READ_EVERY_MS, STORED_KEYS, isReading } from './shared';
+import { ASK_KEEPS_MS, STORED_KEYS, isReading, isSignInPage, isStale } from './shared';
 
 const chrome = getChrome();
 
 async function sameOriginGet(path: string): Promise<D2lResponse> {
   try {
     const r = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (isSignInPage({ ok: r.ok, redirected: r.redirected, url: r.url, contentType: r.headers.get('Content-Type') })) return { status: 401, body: null };
     const wait = Number(r.headers.get('X-Rate-Limit-Reset') ?? r.headers.get('Retry-After'));
     let body: unknown = null;
     if (r.ok) {
@@ -32,9 +33,8 @@ async function maybeRead(force: boolean) {
   const s = await chrome.storage.local.get(STORED_KEYS);
   if (isReading(s, now)) return; // another D2L tab is on it
   const asked = !!s.askedAt && now - s.askedAt < ASK_KEEPS_MS;
-  const stale = !s.snapshot || now - Date.parse(s.snapshot.readAt) > READ_EVERY_MS;
-  if (!force && !asked && !stale) return;
-  await chrome.storage.local.set({ readingSince: now, askedAt: null });
+  if (!force && !asked && !isStale(s, now)) return;
+  await chrome.storage.local.set({ readingSince: now, askedAt: null, triedAt: now });
   try {
     const snapshot = await readD2l(sameOriginGet, { host: location.host, marks: false });
     await chrome.storage.local.set({ snapshot, error: null, readingSince: null });
@@ -69,10 +69,10 @@ async function getFile(orgUnitId: number, topicId: number) {
       await new Promise((done) => setTimeout(done, Math.min(Math.max(Number.isFinite(wait) ? wait : 5, 1), 20) * 1000));
       r = await fetch(url, { credentials: 'same-origin' });
     }
-    if (r.status === 401) return { ok: false, error: 'signed-out', status: r.status };
+    if (r.status === 401 || isSignInPage({ ok: r.ok, redirected: r.redirected, url: r.url, contentType: r.headers.get('Content-Type') })) {
+      return { ok: false, error: 'signed-out' };
+    }
     if (!r.ok) return { ok: false, error: 'failed', status: r.status };
-    // A D2L sign-in page instead of the file means the session ran out.
-    if ((r.headers.get('Content-Type') ?? '').includes('text/html')) return { ok: false, error: 'signed-out' };
     const blob = await r.blob();
     if (blob.size > MAX_FILE_BYTES) return { ok: false, error: 'too-big', bytes: blob.size };
     const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());

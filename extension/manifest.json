@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Juggle for D2L",
   "short_name": "Juggle",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Reads your own D2L courses, due dates and lecture PDFs so Juggle can plan your semester. Read-only; you check everything in Juggle before it's saved.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvmOm+XtMcXDm2AktFNn8mrDvRdc0Zxopz1EjYuJzkFeAX/J7e8+G/aRzqPCysgU4gKbhQ7wgme4ErM0F4jFKGF834gT+d7UaNQJw19M7iXck7ESi+iYG5aJQOCu0jyYfMA+/QCOPkiTT3ixXLEUClnmgfNwtJUo3frGaD9b18c/GWDeEcuRohcsZlWhoks7n+1dxpqcUfOkrDVK4fs6zKnyFfnlEJ2cdlwrCqXoqay8JO7oVqw5K+BFJkubzA4WfcWWZZWqJmVMCzvEId9SK8ubfdjKhizQNPcw3IMAlcCc9w4FRV7HMvBCHIfVqX576KXNz9SyRUiQDq4xbY6kXvQIDAQAB",
   "permissions": ["storage"],

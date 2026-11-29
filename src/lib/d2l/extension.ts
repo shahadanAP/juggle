@@ -1,7 +1,7 @@
 /**
  * The Juggle page talking to the Juggle Chrome extension (extension/). The page can only reach it
  * when the extension is installed and lists this site in `externally_connectable`; anywhere else
- * (Safari, Firefox, phones, not installed) every call answers "not there" within 1.5 s.
+ * (Safari, Firefox, phones, not installed) every call answers "not there" within 3 s.
  */
 import type { D2lSnapshot } from '../../types';
 
@@ -9,7 +9,8 @@ import type { D2lSnapshot } from '../../types';
 export const EXT_ID = 'alknekgkhccamkahfkiljemcfhoagkei';
 /** Where testers find the load-unpacked steps. */
 export const EXT_INSTALL_URL = 'https://github.com/shahadanAP/juggle/tree/main/extension#install';
-const TIMEOUT_MS = 1500;
+/** Chrome may need a moment to wake the extension's service worker. */
+const TIMEOUT_MS = 3000;
 
 export type ExtensionMessage =
   | { type: 'juggle:hello' }
@@ -27,6 +28,8 @@ export interface ExtensionStatus {
   error: ExtensionReadError | null;
   /** A read is running in a D2L tab right now. */
   reading: boolean;
+  /** When the last read started (ms), so a finished or failed read can be told from an old one. */
+  triedAt: number | null;
 }
 
 interface ChromeRuntime {
@@ -91,7 +94,13 @@ export async function getExtensionStatus(): Promise<ExtensionStatus | null> {
   const r = await sendToExtension({ type: 'juggle:snapshot' });
   if (!isObj(r) || r.ok !== true) return null;
   const error = r.error === 'signed-out' || r.error === 'no-api' || r.error === 'failed' ? r.error : null;
-  return { version: isStr(r.version) ? r.version : '', snapshot: isSnapshot(r.snapshot) ? r.snapshot : null, error, reading: r.reading === true };
+  return {
+    version: isStr(r.version) ? r.version : '',
+    snapshot: isSnapshot(r.snapshot) ? r.snapshot : null,
+    error,
+    reading: r.reading === true,
+    triedAt: typeof r.triedAt === 'number' && Number.isFinite(r.triedAt) ? r.triedAt : null,
+  };
 }
 
 /** Asks the extension to read D2L now: it uses an open D2L tab, or opens one. */
@@ -114,12 +123,20 @@ export function atLeast(version: string, min: string): boolean {
   return true;
 }
 
-export type FileError = 'no-extension' | 'signed-out' | 'too-big' | 'not-pdf' | 'no-tab' | 'failed';
+export type FileError = 'no-extension' | 'slow' | 'signed-out' | 'too-big' | 'not-pdf' | 'no-tab' | 'failed';
+/** One file can take a while: opening D2L (up to 20 s), waiting out a D2L slow-down (up to 20 s), the download. */
+const FILE_TIMEOUT_MS = 90_000;
+const TIMED_OUT = Symbol('timed out');
 export type CourseFile = { ok: true; bytes: Uint8Array } | { ok: false; error: FileError };
 
-/** One course PDF, downloaded by the extension in a D2L tab as the student. Up to ~45 s (it may open D2L first). */
+/** One course PDF, downloaded by the extension in a D2L tab as the student. Up to 90 s (it may open D2L first). */
 export async function getCourseFile(orgUnitId: number, topicId: number): Promise<CourseFile> {
-  const r = await sendToExtension({ type: 'juggle:file', orgUnitId, topicId }, 45_000);
+  if (!runtime()) return { ok: false, error: 'no-extension' };
+  const r = await Promise.race([
+    sendToExtension({ type: 'juggle:file', orgUnitId, topicId }, FILE_TIMEOUT_MS + 1000),
+    new Promise<typeof TIMED_OUT>((done) => setTimeout(() => done(TIMED_OUT), FILE_TIMEOUT_MS)),
+  ]);
+  if (r === TIMED_OUT) return { ok: false, error: 'slow' };
   if (!isObj(r)) return { ok: false, error: 'no-extension' };
   if (r.ok === true && isStr(r.base64)) {
     try {

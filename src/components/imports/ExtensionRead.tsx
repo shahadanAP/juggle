@@ -12,11 +12,18 @@ function canInstall(): boolean {
   return /\b(Chrome|Edg)\//.test(ua) && !/Mobile|Android|CriOS|EdgiOS/.test(ua);
 }
 
-const ROUTE_NAMES: Record<string, string> = { dropbox: 'assignments', quizzes: 'quizzes', calendar: 'calendar events', grades: 'marks', gradeItems: 'grade weights' };
+const ROUTE_NAMES: Record<string, string> = {
+  dropbox: 'assignments',
+  quizzes: 'quizzes',
+  calendar: 'calendar events',
+  content: 'course content',
+  grades: 'marks',
+  gradeItems: 'grade weights',
+};
 
 /** "quizzes and calendar events", from routes like "quizzes/1234". */
 function skippedParts(snapshot: D2lSnapshot): string {
-  const names = [...new Set(snapshot.skipped.map((s) => ROUTE_NAMES[s.route.split('/')[0]] ?? 'some pages'))];
+  const names = [...new Set(snapshot.skipped.map((s) => ROUTE_NAMES[s.route.split('/')[0]] ?? 'other pages'))];
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -92,7 +99,7 @@ export function ExtensionRead({
       </div>
       {problem && !waiting ? <p className="text-sm font-medium text-ink">{problem}</p> : null}
       {snapshot && snapshot.skipped.length > 0 && !waiting ? (
-        <p className="text-sm text-ink-soft">D2L didn&apos;t let Juggle read your {skippedParts(snapshot)}, so check D2L for anything missing.</p>
+        <p className="text-sm text-ink-soft">D2L didn&apos;t let Juggle read some {skippedParts(snapshot)}, so check D2L for anything missing.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         {snapshot ? (

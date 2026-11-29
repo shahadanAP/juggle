@@ -16,9 +16,20 @@ export function useD2lExtension() {
 
   useEffect(() => {
     let live = true;
-    void getExtensionStatus().then((status) => {
-      if (live) setExt(status ? { kind: 'there', status } : { kind: 'absent' });
-    });
+    void (async () => {
+      let status = await getExtensionStatus();
+      if (!live) return;
+      setExt(status ? { kind: 'there', status } : { kind: 'absent' });
+      // A read already running (D2L just opened): follow it until it's done.
+      const until = Date.now() + WAIT_MS;
+      while (live && status?.reading && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, POLL_MS));
+        const next = await getExtensionStatus();
+        if (!live || !next) break;
+        status = next;
+        setExt({ kind: 'there', status });
+      }
+    })();
     return () => {
       live = false;
       cancelled.current = true;
@@ -31,6 +42,7 @@ export function useD2lExtension() {
     cancelled.current = false;
     setTimedOut(false);
     setWaiting(true);
+    const askedAt = Date.now() - 1000;
     const asked = await askExtensionToRead();
     if (!asked) {
       setWaiting(false);
@@ -38,21 +50,20 @@ export function useD2lExtension() {
       return null;
     }
     const until = Date.now() + WAIT_MS;
-    let sawReading = false;
     while (!cancelled.current && Date.now() < until) {
       await new Promise((r) => setTimeout(r, POLL_MS));
       if (cancelled.current) break;
       const status = await getExtensionStatus();
       if (!status) continue;
       setExt({ kind: 'there', status });
-      if (status.reading) sawReading = true;
       const fresh = status.snapshot && status.snapshot.readAt !== before;
       if (!status.reading && fresh) {
         setWaiting(false);
         return status.snapshot;
       }
-      // It tried and failed (signed out, say): stop waiting and show why.
-      if (!status.reading && sawReading && status.error) break;
+      // A read that started after we asked finished without a new snapshot: it failed (signed
+      // out, say). Stop waiting and show why.
+      if (!status.reading && status.error && (status.triedAt ?? 0) >= askedAt) break;
     }
     setWaiting(false);
     if (!cancelled.current && Date.now() >= until) setTimedOut(true);

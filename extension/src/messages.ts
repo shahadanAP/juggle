@@ -61,14 +61,23 @@ export async function fetchFile(orgUnitId: number, topicId: number, deps: Deps):
   const ask = { type: 'juggle:get-file', orgUnitId, topicId };
   const tabs = await deps.tabs.query({ url: `https://${D2L_HOST}/d2l/*` });
   let tabId = tabs.find(usableTab)?.id;
-  if (tabId === undefined) tabId = (await deps.tabs.create({ url: D2L_HOME, active: false })).id;
+  let opened = false;
+  if (tabId === undefined) {
+    tabId = (await deps.tabs.create({ url: D2L_HOME, active: false })).id;
+    opened = true;
+  }
   if (tabId === undefined) return { ok: false, error: 'no-tab' };
   for (let waited = 0; waited <= TAB_READY_MS; waited += TAB_POLL_MS) {
     try {
       const reply = await deps.tabs.sendMessage(tabId, ask);
       if (reply) return reply;
     } catch {
-      // The tab is still loading, so its content script isn't listening yet.
+      // A tab that was open before the extension was installed or reloaded has no live content
+      // script: reload it once. A tab Juggle just opened is still loading: keep waiting.
+      if (!opened) {
+        opened = true;
+        await deps.tabs.reload(tabId);
+      }
     }
     await sleep(TAB_POLL_MS);
   }
@@ -84,7 +93,14 @@ export async function handleExternal(message: unknown, sender: MessageSender, de
       return { ok: true, version: deps.version };
     case 'juggle:snapshot': {
       const s = await deps.storage.local.get(STORED_KEYS);
-      return { ok: true, version: deps.version, snapshot: s.snapshot ?? null, error: s.error ?? null, reading: isReading(s, deps.now?.() ?? Date.now()) };
+      return {
+        ok: true,
+        version: deps.version,
+        snapshot: s.snapshot ?? null,
+        error: s.error ?? null,
+        reading: isReading(s, deps.now?.() ?? Date.now()),
+        triedAt: s.triedAt ?? null,
+      };
     }
     case 'juggle:refresh':
       return { ok: true, ...(await requestRead(deps)) };

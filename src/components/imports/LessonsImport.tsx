@@ -33,6 +33,7 @@ interface Row {
 
 const FILE_ERRORS: Record<FileError, string> = {
   'no-extension': "The extension didn't answer. Check it's on in chrome://extensions.",
+  slow: 'D2L took too long to send this file. Try it again in a minute.',
   'signed-out': 'D2L asked you to sign in. Sign in to D2L, then try again.',
   'too-big': 'Over 25 MB, so Juggle skipped it.',
   'not-pdf': "This isn't a PDF Juggle can read.",
@@ -350,13 +351,20 @@ export function LessonsImport({ state }: { state: UserState }) {
         {upload}
       </div>
     );
-  } else if (!atLeast(ext.status.version, FILES_VERSION) || (snapshot && !snapshot.files)) {
+  } else if (!atLeast(ext.status.version, FILES_VERSION)) {
     body = (
       <div className="space-y-4">
         <Banner tone="info" title="Update the extension to read lessons">
-          Run <code className="font-mono text-sm">npm run build:extension</code>, press the reload arrow on Juggle for D2L in chrome://extensions, then read D2L again.
+          Run <code className="font-mono text-sm">npm run build:extension</code>, press the reload arrow on Juggle for D2L in chrome://extensions, then reload this page.
         </Banner>
-        <Button variant="secondary" onClick={() => void readNow()} loading={waiting} loadingText="Reading D2L…" icon={<Icon name="refresh" size={16} />}>
+        {upload}
+      </div>
+    );
+  } else if (snapshot && !snapshot.files) {
+    body = (
+      <div className="space-y-4">
+        <p className="text-ink-soft">Your last D2L read is from before the extension could list lessons. Read D2L again to see them.</p>
+        <Button onClick={() => void readNow()} loading={waiting} loadingText="Reading D2L…" icon={<Icon name="refresh" size={16} />}>
           Read D2L again
         </Button>
         {upload}

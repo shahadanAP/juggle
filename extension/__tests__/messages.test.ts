@@ -43,7 +43,7 @@ describe('messages from the Juggle page', () => {
   it('says hello and hands over the snapshot', async () => {
     const { deps } = fake({ snapshot: SNAP, error: null, readingSince: NOW - 1000 });
     expect(await handleExternal({ type: 'juggle:hello' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0' });
-    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0', snapshot: SNAP, error: null, reading: true });
+    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0', snapshot: SNAP, error: null, reading: true, triedAt: null });
   });
 
   it('stops counting a read that started long ago', async () => {
@@ -88,6 +88,14 @@ describe('course PDFs', () => {
     expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 201 }, JUGGLE, { ...deps, sleep })).toMatchObject({ ok: true });
     expect(deps.tabs.create).toHaveBeenCalledWith({ url: 'https://d2l.ucalgary.ca/d2l/home', active: false });
     expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads a D2L tab whose content script went stale (extension reloaded), then asks again', async () => {
+    const { deps } = fake({}, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home' }]);
+    deps.tabs.sendMessage.mockRejectedValueOnce(new Error('Receiving end does not exist')).mockRejectedValueOnce(new Error('still loading')).mockResolvedValueOnce({ ok: true, base64: 'x', bytes: 1 });
+    expect(await handleExternal({ type: 'juggle:file', orgUnitId: 101, topicId: 201 }, JUGGLE, { ...deps, sleep: async () => {} })).toMatchObject({ ok: true });
+    expect(deps.tabs.reload).toHaveBeenCalledTimes(1);
+    expect(deps.tabs.reload).toHaveBeenCalledWith(4);
   });
 
   it('gives up when the tab never answers', async () => {

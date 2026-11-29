@@ -444,7 +444,7 @@ describe('/import/lessons', () => {
 Call options, put options and put-call parity C = S - K`);
 
   beforeEach(() => {
-    vi.mocked(getExtensionStatus).mockReset().mockResolvedValue({ version: '0.2.0', snapshot, error: null, reading: false });
+    vi.mocked(getExtensionStatus).mockReset().mockResolvedValue({ version: '0.2.0', snapshot, error: null, reading: false, triedAt: null });
     vi.mocked(getCourseFile).mockReset().mockImplementation(async (_ou: number, topicId: number) =>
       topicId === 8 ? { ok: false, error: 'too-big' } : { ok: true, bytes: new Uint8Array([37, 80, 68, 70]) },
     );
@@ -484,7 +484,7 @@ Call options, put options and put-call parity C = S - K`);
   });
 
   it('asks for an update when the extension is too old to read lessons', async () => {
-    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...snapshot, files: undefined }, error: null, reading: false });
+    vi.mocked(getExtensionStatus).mockResolvedValue({ version: '0.1.0', snapshot: { ...snapshot, files: undefined }, error: null, reading: false, triedAt: null });
     renderAt('/import/lessons');
     expect(await screen.findByText('Update the extension to read lessons')).toBeInTheDocument();
   });
