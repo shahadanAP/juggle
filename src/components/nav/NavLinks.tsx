@@ -1,120 +1,58 @@
 import { motion } from 'motion/react';
-import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { DESTINATIONS, GROUP_LABEL, GROUP_ORDER, MORE_GROUPS, isActivePath, type Destination, type NavGroup } from '../../lib/nav';
+import { DESTINATIONS, GROUP_LABEL, GROUP_ORDER, isActivePath, type Destination, type NavGroup } from '../../lib/nav';
 import { Icon } from '../ui';
 
-const MORE_KEY = 'juggle:nav-more';
-
 /**
- * The sidebar: the five main places, then "More" folded shut until it's wanted (it opens by itself
- * on one of its own screens). The phone menu and the More page list the groups in full, with a
- * one-line hint per row. The current screen is marked with a pen-blue tick that slides between rows.
+ * Every screen, grouped, as the sidebar shows it (compact rows) or as the phone menu and the More
+ * page show it (taller rows with a one-line hint). The current screen is marked with a pen-blue
+ * tick that slides from row to row.
  */
 export function NavLinks({
   variant,
   onNavigate,
   groups = GROUP_ORDER,
   skipTabs = false,
+  skipAccount = false,
   indicatorId = 'nav-indicator',
 }: {
   variant: 'sidebar' | 'menu';
   onNavigate?: () => void;
   groups?: NavGroup[];
-  /** Leave out what the phone's tab bar already shows. */
+  /** Leave out destinations already shown in the phone tab bar. */
   skipTabs?: boolean;
+  /** The phone menu has a separate account panel. */
+  skipAccount?: boolean;
   /** One sliding indicator per list (layoutId must be unique per list on the page). */
   indicatorId?: string;
 }) {
   const { pathname } = useLocation();
-  if (variant === 'sidebar') return <SidebarLinks pathname={pathname} indicatorId={indicatorId} />;
   return (
-    <div className="space-y-7">
+    <div className={variant === 'sidebar' ? 'space-y-3 xl:space-y-5' : 'space-y-8'}>
       {groups.map((g) => {
-        const items = DESTINATIONS.filter((d) => d.group === g && !(skipTabs && d.tab));
+        const items = DESTINATIONS.filter((d) => d.group === g && !(skipTabs && d.tab) && !(skipAccount && d.group === 'account'));
         if (items.length === 0) return null;
         const headingId = `${indicatorId}-${g}`;
+        // The sidebar's group names are labels, not page headings; the menu's are real headings.
+        const Label = variant === 'sidebar' ? 'p' : 'h2';
         return (
           <section key={g} aria-labelledby={headingId}>
-            <h2 id={headingId} className="mb-2 text-sm font-semibold text-ink-muted">
+            <Label
+              id={headingId}
+              className={variant === 'sidebar' ? 'mb-1 px-3 text-xs font-semibold text-ink-muted max-xl:sr-only' : 'mb-2 font-display text-lg font-bold text-ink'}
+            >
               {GROUP_LABEL[g]}
-            </h2>
-            <ul className="overflow-hidden rounded-card border border-line bg-paper-raised">
+            </Label>
+            <ul className={variant === 'sidebar' ? 'space-y-0.5' : 'overflow-hidden rounded-card border border-line bg-paper-raised'}>
               {items.map((d) => (
-                <li key={d.to} className="border-b border-line last:border-b-0">
-                  <NavRow d={d} variant="menu" active={isActivePath(d.to, pathname)} onNavigate={onNavigate} indicatorId={indicatorId} />
+                <li key={d.to} className={variant === 'menu' ? 'border-b border-line last:border-b-0' : ''}>
+                  <NavRow d={d} variant={variant} active={isActivePath(d.to, pathname)} onNavigate={onNavigate} indicatorId={indicatorId} />
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
-    </div>
-  );
-}
-
-function SidebarLinks({ pathname, indicatorId }: { pathname: string; indicatorId: string }) {
-  const main = DESTINATIONS.filter((d) => d.group === 'main');
-  const more = DESTINATIONS.filter((d) => MORE_GROUPS.includes(d.group));
-  const inMore = more.some((d) => isActivePath(d.to, pathname));
-  const [open, setOpen] = useState<boolean>(() => {
-    try {
-      return inMore || localStorage.getItem(MORE_KEY) === 'open';
-    } catch {
-      return inMore;
-    }
-  });
-  // Arriving on one of its screens (from search or a link) opens it, so the current row shows.
-  const [wasIn, setWasIn] = useState(inMore);
-  if (inMore !== wasIn) {
-    setWasIn(inMore);
-    if (inMore) setOpen(true);
-  }
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    try {
-      localStorage.setItem(MORE_KEY, next ? 'open' : 'shut');
-    } catch {
-      // Private mode: the choice lasts for this visit only.
-    }
-  };
-  const row = (d: Destination) => (
-    <li key={d.to}>
-      <NavRow d={d} variant="sidebar" active={isActivePath(d.to, pathname)} indicatorId={indicatorId} />
-    </li>
-  );
-  return (
-    <div className="space-y-4">
-      <ul aria-label="Main" className="space-y-0.5">
-        {main.map(row)}
-      </ul>
-      <div className="border-t border-line pt-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${indicatorId}-more`}
-          title="More"
-          onClick={toggle}
-          className="flex h-9 w-full items-center gap-2.5 rounded-control px-3 text-[14.5px] text-ink-soft transition-colors duration-150 hover:bg-paper-sunk/70 hover:text-ink max-xl:justify-center"
-        >
-          <Icon name="more" size={18} className="shrink-0 text-ink-muted" />
-          <span className="flex-1 text-left max-xl:sr-only">More</span>
-          <Icon name="chevron-down" size={16} className={`shrink-0 text-ink-muted transition-transform duration-200 max-xl:hidden ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {open ? (
-          <div id={`${indicatorId}-more`} className="mt-1 space-y-3">
-            {MORE_GROUPS.map((g) => (
-              <section key={g} aria-label={GROUP_LABEL[g]}>
-                <p aria-hidden="true" className="mb-0.5 px-3 pt-1 text-xs font-semibold text-ink-muted max-xl:hidden">
-                  {GROUP_LABEL[g]}
-                </p>
-                <ul className="space-y-0.5">{more.filter((d) => d.group === g).map(row)}</ul>
-              </section>
-            ))}
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }

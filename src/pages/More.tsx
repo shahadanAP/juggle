@@ -26,7 +26,7 @@ export function More() {
         }
       />
       <div className="max-w-2xl">
-        <NavLinks variant="menu" groups={[...GROUP_ORDER, 'account']} indicatorId="more-indicator" />
+        <NavLinks variant="menu" groups={GROUP_ORDER} indicatorId="more-indicator" />
       </div>
     </div>
   );

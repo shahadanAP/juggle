@@ -11,33 +11,29 @@ beforeEach(() => localStorage.clear());
 afterEach(() => cleanup());
 
 describe('Sidebar', () => {
-  it('shows five main places and folds the rest under More, remembering the choice', async () => {
+  it('shows the Plan, Recruiting and work, Progress, and Account groups', async () => {
     renderWithPlan(<NavLinks variant="sidebar" />, testInput(), testSchedule(), '/');
-    const main = await screen.findByRole('list', { name: 'Main' });
-    expect([...main.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'This week', 'Crunch Radar', 'Applications', 'Grades']);
-    expect(screen.queryByRole('link', { name: 'What if' })).not.toBeInTheDocument();
-    const more = screen.getByRole('button', { name: 'More' });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(more);
+    expect(await screen.findByRole('link', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Plan' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Recruiting and work' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Account' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'What if' })).toBeInTheDocument();
-    expect(localStorage.getItem('juggle:nav-more')).toBe('open');
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
   });
 
-  it('opens More by itself on one of its screens', async () => {
-    renderWithPlan(<NavLinks variant="sidebar" />, testInput(), testSchedule(), '/review');
-    expect(await screen.findByRole('link', { name: 'Weekly review' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('never lists the account pages or Today', async () => {
+  it('shows the complete destination list in the menu', async () => {
     renderWithPlan(<NavLinks variant="menu" />, testInput(), testSchedule(), '/');
     await screen.findByRole('link', { name: /^Grades/ });
-    for (const name of [/^Settings/, /^Pricing/, /^Privacy/, /^Today/]) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    for (const name of [/^Settings/, /^Pricing/, /^Privacy/, /^Today/]) expect(screen.getByRole('link', { name })).toBeInTheDocument();
   });
 
   it('leaves out what the phone tab bar already shows', async () => {
     renderWithPlan(<NavLinks variant="menu" skipTabs />, testInput(), testSchedule(), '/');
     await screen.findByRole('link', { name: /^Grades/ });
     expect(screen.queryByRole('link', { name: /^Home/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Today/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Applications/ })).not.toBeInTheDocument();
   });
 });
 
