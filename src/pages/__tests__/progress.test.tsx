@@ -21,13 +21,12 @@ describe('Progress', () => {
     renderWithPlan(<Progress />, testInput(), testSchedule(), '/progress');
     expect(await screen.findByText("How you're getting on")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
-    expect(await screen.findByText('What this semester adds up to')).toBeInTheDocument();
+    expect(await screen.findByText('Whole semester')).toBeInTheDocument();
   });
 
-  it('switches to By course too', async () => {
+  it('has no By course tab: each course lives in Courses now', async () => {
     renderWithPlan(<Progress />, testInput(), testSchedule(), '/progress');
     await screen.findByText("How you're getting on");
-    fireEvent.click(screen.getByRole('button', { name: 'By course' }));
-    expect(await screen.findByRole('button', { name: /Stats/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'By course' })).toBeNull();
   });
 });

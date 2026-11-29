@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Courses } from '../../../pages/Courses';
 import { Progress } from '../../../pages/Progress';
 import { app, renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
 
@@ -12,21 +13,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Progress by course', () => {
-  it('ranks every course, says which needs the most work, and keeps deadlines off Progress', async () => {
-    const input = testInput();
-    renderWithPlan(<Progress />, input, testSchedule());
+describe('Courses and Progress', () => {
+  it('keeps deadlines and the course-by-course list off Progress', async () => {
+    renderWithPlan(<Progress />, testInput(), testSchedule());
     expect(await screen.findByRole('heading', { name: /How you.re getting on/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Due soon' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'By course' }));
-    const list = screen.getByRole('list', { name: 'Courses, most work first' });
-    expect(within(list).getAllByRole('listitem').length).toBe(input.courses.length);
-    expect(screen.getByRole('heading', { name: 'Course by course' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
-    expect(screen.queryByRole('list', { name: 'Courses, most work first' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'By course' })).not.toBeInTheDocument();
   });
 
-  it('offers more prep time for a course under its target, and undoes it', async () => {
+  it('offers more prep time on Courses for a course under its target, and undoes it', async () => {
     const input = testInput();
     const first = input.courses[0];
     first.targetBand = 'A';
@@ -36,9 +31,8 @@ describe('Progress by course', () => {
       { id: 'm1', courseId: first.id, title: 'Midterm', type: 'midterm', due: '2026-10-29T18:00:00Z', weightPct: 30, status: 'scheduled' },
     ];
     input.grades = [{ deliverableId: 'q1', scorePct: 60 }] as never;
-    renderWithPlan(<Progress />, input, testSchedule());
-    fireEvent.click(await screen.findByRole('button', { name: 'By course' }));
-    const region = screen.getByRole('region', { name: 'What your marks say' });
+    renderWithPlan(<Courses />, input, testSchedule());
+    const region = await screen.findByRole('region', { name: 'What your marks say' });
     expect(region).toHaveTextContent(`${first.code}: 60% so far, aiming for 85%`);
     fireEvent.click(within(region).getByRole('button', { name: new RegExp(`Plan more time for ${first.code}`) }));
     expect(app.current?.state?.input.courses[0].difficulty).toBe('hard');

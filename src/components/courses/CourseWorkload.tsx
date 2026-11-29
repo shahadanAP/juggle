@@ -90,8 +90,8 @@ export function CourseWorkload({ input, schedule, now }: { input: PlannerInput; 
           <Card key={r.course.id} row={r} rank={i + 1} most={most} />
         ))}
       </ol>
-      <ButtonLink to="/grades" variant="secondary" size="sm" icon={<Icon name="chart" size={16} />}>
-        Open grades
+      <ButtonLink to="/courses" variant="secondary" size="sm" icon={<Icon name="chart" size={16} />}>
+        Open courses
       </ButtonLink>
     </section>
   );

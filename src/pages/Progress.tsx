@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CourseWorkload } from '../components/courses/CourseWorkload';
 import { StatsPanel } from '../components/courses/StatsPanel';
 import { InsightsCard } from '../components/insights/InsightsCard';
 import { PlanGate } from '../components/pipeline/PlanGate';
@@ -13,7 +12,7 @@ function ProgressView({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const now = useNow();
   const tz = tzOf(input);
-  const [view, setView] = useState<'overview' | 'courses' | 'stats'>('overview');
+  const [view, setView] = useState<'overview' | 'stats'>('overview');
   return (
     <div>
       <PageHeader kicker="Progress" title="How you&apos;re getting on" className="mb-5" />
@@ -21,7 +20,6 @@ function ProgressView({ state }: { state: UserState }) {
         {(
           [
             ['overview', 'Overview'],
-            ['courses', 'By course'],
             ['stats', 'Stats'],
           ] as const
         ).map(([id, label]) => (
@@ -36,8 +34,6 @@ function ProgressView({ state }: { state: UserState }) {
             <SundayReviewLink />
             <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
           </>
-        ) : view === 'courses' ? (
-          <CourseWorkload input={input} schedule={schedule} now={now} />
         ) : (
           <StatsPanel input={input} schedule={schedule} now={now} />
         )}
@@ -46,7 +42,7 @@ function ProgressView({ state }: { state: UserState }) {
   );
 }
 
-/** `/progress`: how the last two weeks went, where the pace leads, and which course needs the most work. */
+/** `/progress`: how the last two weeks went and where the pace leads. Each course lives in Courses. */
 export function Progress() {
   return (
     <PlanGate title="Progress" icon="chart" noPlanText="Build a plan to see how you're getting on." loadingLabel="Loading your progress…">
