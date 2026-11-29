@@ -310,8 +310,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   function draftTarget(draft: ActivityDraft, clientX: number, clientY: number): { start: ISODateTime; end: ISODateTime } | null {
     const date = dayAtX(clientX);
     if (!date) return null;
-    const [first] = hourRange(days, tz);
-    const hours = hoursAtY(clientY, date, hourRange(days, tz)[1] - first);
+    const [first, last] = hourRange(days, tz, nowIso());
+    const hours = hoursAtY(clientY, date, last - first);
     if (hours === null) return null;
     const snapped = Math.round((hours * 60) / 15) * 15; // minutes after the grid's first shown hour, snapped to 15 min
     const start = DateTime.fromISO(date, { zone: tz }).set({ hour: first }).plus({ minutes: snapped }).toUTC().toISO() as ISODateTime;
@@ -326,7 +326,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const body = col?.querySelector<HTMLElement>('[data-grid-body]');
     if (!body) return undefined;
     const rect = body.getBoundingClientRect();
-    const [first, last] = hourRange(days, tz);
+    const [first, last] = hourRange(days, tz, nowIso());
     const hourPx = rect.height / (last - first);
     return { left: rect.left, width: rect.width, top: rect.top + (startMinuteOfDay / 60) * hourPx, height: Math.max((minutes / 60) * hourPx, 14) };
   }
@@ -343,7 +343,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const target = draftTarget(draft, x, y);
     if (!target || !date) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day', x, y });
     const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
-    const [first] = hourRange(days, tz);
+    const [first] = hourRange(days, tz, nowIso());
     const startMinuteOfDay = DateTime.fromISO(target.start, { zone: tz }).diff(DateTime.fromISO(date, { zone: tz }).set({ hour: first }), 'minutes').minutes;
     setDraftDrop({
       id,

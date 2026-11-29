@@ -83,7 +83,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   // The day shown on phones: the one chosen, else today, else the first with something on it.
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;
-  const [first, last] = hourRange(days, tz);
+  const [first, last] = hourRange(days, tz, now);
   const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
   const hourPx = height / (last - first);
   // A label on every hour when there is room, else every other hour.
@@ -95,7 +95,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const nowDate = toLocalDate(now, tz);
   const nowHour = dates.includes(nowDate) ? hourOn(nowDate, now, tz) : null;
   // Where "now" sits in the gutter, on the same whole-pixel grid as the hour lines; null off-range.
-  const nowY = nowHour !== null && nowHour > first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
+  const nowY = nowHour !== null && nowHour >= first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   const midnight = DateTime.fromISO(today, { zone: tz });
   const columns = wide ? `4.25rem ${dates.map((d) => (d === focused ? 'minmax(0,3.2fr)' : 'minmax(0,1fr)')).join(' ')}` : '3.5rem minmax(0,1fr)';
 
