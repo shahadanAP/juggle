@@ -61,9 +61,18 @@ async function getFile(orgUnitId: number, topicId: number) {
   const le = snapshot?.api.le;
   if (!le) return { ok: false, error: 'not-read' };
   try {
-    const r = await fetch(`/d2l/api/le/${le}/${orgUnitId}/content/topics/${topicId}/file?stream=false`, { credentials: 'same-origin' });
-    if (r.status === 401 || r.status === 403) return { ok: false, error: 'signed-out', status: r.status };
+    const url = `/d2l/api/le/${le}/${orgUnitId}/content/topics/${topicId}/file?stream=false`;
+    let r = await fetch(url, { credentials: 'same-origin' });
+    if (r.status === 429) {
+      // D2L says "too many requests": wait as long as it asks (at most 20 s), then try once more.
+      const wait = Number(r.headers.get('Retry-After') ?? r.headers.get('X-Rate-Limit-Reset'));
+      await new Promise((done) => setTimeout(done, Math.min(Math.max(Number.isFinite(wait) ? wait : 5, 1), 20) * 1000));
+      r = await fetch(url, { credentials: 'same-origin' });
+    }
+    if (r.status === 401) return { ok: false, error: 'signed-out', status: r.status };
     if (!r.ok) return { ok: false, error: 'failed', status: r.status };
+    // A D2L sign-in page instead of the file means the session ran out.
+    if ((r.headers.get('Content-Type') ?? '').includes('text/html')) return { ok: false, error: 'signed-out' };
     const blob = await r.blob();
     if (blob.size > MAX_FILE_BYTES) return { ok: false, error: 'too-big', bytes: blob.size };
     const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());

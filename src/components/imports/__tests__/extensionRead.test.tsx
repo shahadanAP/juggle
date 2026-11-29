@@ -94,7 +94,7 @@ describe('Read from D2L (the Chrome extension)', () => {
     expect(await screen.findByText('Last read 2 h ago · 1 course, 2 due dates.', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(/didn.t let Juggle read your quizzes/)).toBeInTheDocument();
     // The link's button steps back so there's one main button.
-    expect(screen.getByRole('button', { name: 'Read calendar' }).className).not.toBe(screen.getByRole('button', { name: 'Read from D2L' }).className);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Read calendar' }).className).not.toBe(screen.getByRole('button', { name: 'Read from D2L' }).className));
 
     fireEvent.click(screen.getByRole('button', { name: 'Read from D2L' }));
     expect(onRead).toHaveBeenCalledTimes(1);
