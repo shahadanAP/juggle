@@ -10,6 +10,7 @@ import { SmoothScroll, useReducedMotionSafe } from './motion';
 import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette';
 import { AccountButton, AccountSection } from './nav/AccountMenu';
 import { NavLinks } from './nav/NavLinks';
+import { RescueProvider } from './rescue/RescueProvider';
 import { WellbeingHost } from './wellbeing/WellbeingHost';
 import { Banner, Button, ButtonLink, Icon } from './ui';
 
@@ -366,6 +367,7 @@ export function Layout({ children }: { children: ReactNode }) {
     ) : null;
 
   return (
+    <RescueProvider>
     <div className="min-h-dvh">
       <SmoothScroll />
       <PreviewBadge />
@@ -406,5 +408,6 @@ export function Layout({ children }: { children: ReactNode }) {
         </>
       ) : null}
     </div>
+    </RescueProvider>
   );
 }

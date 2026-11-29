@@ -1,0 +1,508 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../ui';
+import { aiChat } from '../../lib/api';
+import { chatState, fromAi } from './aiActions';
+import { actionOf, canTalkLive, startLive, type LiveSession } from './liveVoice';
+import { canListen, listen } from './voice';
+import { clearSpotlight, screenText } from './spotlight';
+import { EMPTY_MEMORY, GREETING, currentPrompt, reply, tap, tasksMentioned, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
+
+/** Short answers to a question on screen are handled here at once, without the AI. */
+const QUICK = /^(yes|y|yeah|yep|ok|okay|sure|no|nope|nah|not now|not yet|never ?mind|confirm|do it|go ahead)[.! ]*$/i;
+
+type Line = Message & { from: 'juggle' | 'me'; /** Still being spoken. */ live?: boolean };
+
+const IDEAS = ['What should I do first?', 'What doesn’t fit?'];
+
+/** The plan, everything else Juggle knows, and what the open screen shows, for the AI. */
+const stateText = (memory: Parameters<typeof chatState>[0], ctx: Context) => {
+  const screen = screenText();
+  return `${chatState(memory, ctx).slice(0, 34_000)}${screen ? `\n\nWhat the open screen (${ctx.page ?? ''}) shows right now, as text:\n${screen}` : ''}`;
+};
+
+function Bubble({ line, onLink }: { line: Line; onLink?: (to: string) => void }) {
+  const mine = line.from === 'me';
+  if (!line.text && line.link) {
+    return (
+      <div className="flex justify-start">
+        <button type="button" onClick={() => onLink?.(line.link!.to)} className="flex min-h-10 items-center gap-1.5 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50">
+          {line.link.label}
+          <Icon name="arrow-right" size={14} />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+      <div className={`max-w-[85%] rounded-[18px] px-3.5 py-2 text-sm break-words ${mine ? 'rounded-br-[6px] bg-brand-700 text-white' : 'rounded-bl-[6px] bg-paper-sunk text-ink'}`}>
+        <span className="sr-only">{mine ? 'You: ' : 'Juggle: '}</span>
+        <p>{line.text}</p>
+        {line.link ? (
+          <button type="button" onClick={() => onLink?.(line.link!.to)} className="mt-2 flex min-h-10 items-center gap-1.5 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50">
+            {line.link.label}
+            <Icon name="arrow-right" size={14} />
+          </button>
+        ) : null}
+        {line.lines?.length ? (
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+            {line.lines.map((l, i) => (
+              <li key={`${i}:${l}`}>{l}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+interface ChatProps {
+  /** Null until the plan has been worked out (it is, once the chat is first opened). */
+  context: Context | null;
+  /** On a screen where the chat isn't useful: nothing shows, but the conversation is kept. */
+  hidden?: boolean;
+  /** The chat was opened before the plan was worked out. */
+  onWake: () => void;
+  onEffect: (effect: Effect) => void;
+  onByHand: () => void;
+  /** Show the "Something taking your time?" bubble until the chat is first opened. */
+  nudge?: boolean;
+  /** Sit higher on phones, above a screen's own floating button. */
+  lift?: boolean;
+}
+
+/** A pop-up sheet is open: the chat steps aside so it never sits on top of one. */
+function useModalOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setOpen(!!document.querySelector('[aria-modal="true"]'));
+    };
+    const watch = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(check);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-modal'] });
+    check();
+    return () => {
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return open;
+}
+
+const corner = (lift?: boolean) =>
+  `fixed right-3 z-[460] flex flex-col items-end gap-2 lg:right-6 lg:bottom-12 ${lift ? 'bottom-[calc(env(safe-area-inset-bottom)+140px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+76px)]'}`;
+const launcherLook = 'relative grid size-14 place-items-center rounded-full bg-brand-700 text-white shadow-float transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none';
+
+/**
+ * A chat in the bottom corner of every planning screen. The student types or talks about what is
+ * going on; Juggle asks for what is missing, then walks through clashes, extra time and the calendar
+ * one question at a time.
+ */
+export function RescueChat(props: ChatProps) {
+  const [asked, setAsked] = useState(false);
+  if (props.context) return <ChatPanel {...props} context={props.context} startOpen={asked} />;
+  if (props.hidden) return null;
+  return createPortal(
+    <div className={corner(props.lift)}>
+      <button
+        type="button"
+        aria-label={asked ? 'Opening chat' : 'Open chat'}
+        aria-busy={asked}
+        onClick={() => {
+          setAsked(true);
+          // Let the button show it's working before the plan is worked out.
+          setTimeout(props.onWake, 0);
+        }}
+        className={launcherLook}
+      >
+        {asked ? <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" /> : <Icon name="message" size={24} />}
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
+function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, startOpen }: ChatProps & { context: Context; startOpen: boolean }) {
+  const navigate = useNavigate();
+  const covered = useModalOpen();
+  const [open, setOpen] = useState(startOpen);
+  const [seen, setSeen] = useState(startOpen);
+  const [memory, setMemory] = useState(EMPTY_MEMORY);
+  const [history, setHistory] = useState<Line[]>([{ ...GREETING, from: 'juggle' }]);
+  const [text, setText] = useState('');
+  const [thinking, setThinking] = useState(false);
+  /** Whether the AI answered last time; it is tried again on every message. */
+  const [aiOn, setAiOn] = useState(true);
+  const told = useRef(false);
+  /** A live voice conversation with Gemini. */
+  const [voice, setVoice] = useState<'off' | 'connecting' | 'listening' | 'speaking'>('off');
+  const live = useRef<LiveSession | null>(null);
+  const heard = useRef('');
+  /** What the student is saying right now, until Juggle starts answering. */
+  const utterance = useRef('');
+  const sentState = useRef('');
+  /** Dictation: speak one message into the text box. */
+  const [hearing, setHearing] = useState(false);
+  const [micProblem, setMicProblem] = useState<string | null>(null);
+  const stopListening = useRef<() => void>(() => {});
+  const latest = useRef({ memory, context });
+  latest.current = { memory, context };
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const prompt = currentPrompt(memory, context);
+  const waiting = !!prompt && prompt.kind !== 'idle';
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    if (open && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [open, history, prompt?.text, prompt?.lines.length]);
+  useEffect(() => {
+    if (open) field.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  function close() {
+    quiet();
+    live.current?.stop();
+    setOpen(false);
+    setTimeout(() => launcher.current?.focus({ preventScroll: true }), 0);
+  }
+
+  /** Records what was asked and answered, then makes the changes to the plan. */
+  function take(said: string | null, next: Turn) {
+    const { memory: before, context: ctx } = latest.current;
+    const asked = currentPrompt(before, ctx);
+    // A question stays on screen after a side answer; once it is dealt with it joins the history.
+    const moved = next.effects.length > 0 || next.memory !== before;
+    setHistory((h) => [
+      ...h,
+      // The "anything else?" line is only a status, so it isn't kept.
+      ...(asked && asked.kind !== 'idle' && moved ? [{ from: 'juggle' as const, text: asked.text, lines: asked.lines }] : []),
+      ...(said === null ? [] : [{ from: 'me' as const, text: said }]),
+      ...next.say.map((m) => ({ ...m, from: 'juggle' as const })),
+    ]);
+    setMemory(next.memory);
+    // Several voice calls can arrive at once; each must see the one before.
+    latest.current = { ...latest.current, memory: next.memory };
+    for (const effect of next.effects) {
+      onEffect(effect);
+      if (effect.type === 'showRoom' || effect.type === 'openCalendar') close();
+      // On a phone the open chat covers the screen being shown: fold it away (a call keeps going).
+      if (effect.type === 'show' && window.innerWidth < 640) setOpen(false);
+    }
+  }
+
+  /** "It's for CPSC 399": the app picks the work itself when a session is waiting for it. */
+  function pickedWork(said: string): boolean {
+    const { memory: now, context: ctx } = latest.current;
+    if (!now.studying || now.studying.taskId) return false;
+    const found = tasksMentioned(said.toLowerCase(), ctx);
+    if (found.length !== 1) return false;
+    take(null, tap(`task:${found[0].id}`, now, ctx));
+    return true;
+  }
+
+  /** Saying something new after the plan was saved moves on from "it's on your calendar". */
+  function moveOn() {
+    if (!latest.current.context.applied) return;
+    onEffect({ type: 'resume' });
+    latest.current = { ...latest.current, context: { ...latest.current.context, applied: false } };
+  }
+
+  async function submit(raw: string) {
+    const said = raw.trim();
+    if (!said || thinking) return;
+    setText('');
+    moveOn();
+    clearSpotlight();
+    if (latest.current.memory.studying && !latest.current.memory.studying.taskId && tasksMentioned(said.toLowerCase(), latest.current.context).length === 1) {
+      setHistory((h) => [...h, { from: 'me', text: said }]);
+      pickedWork(said);
+      return;
+    }
+    if (live.current) {
+      // In a voice conversation, typing goes into the same conversation.
+      setHistory((h) => [...h, { from: 'me', text: said }]);
+      heard.current += ` ${said}`;
+      live.current.type(said);
+      return;
+    }
+    if (waiting && QUICK.test(said)) {
+      take(said, reply(said, memory, context));
+      return;
+    }
+    setHistory((h) => [...h, { from: 'me', text: said }]);
+    setThinking(true);
+    const talk = [...history, { from: 'me' as const, text: said }].filter((l) => l.text).slice(-16).map((l) => ({ from: l.from, text: [l.text, ...(l.lines ?? [])].join(' ').slice(0, 1000) }));
+    const typed = [...history.filter((l) => l.from === 'me').map((l) => l.text), said].join('\n');
+    let answer: Awaited<ReturnType<typeof aiChat>> | null = null;
+    try {
+      answer = await aiChat({ today: context.today, state: stateText(memory, context), messages: talk });
+    } catch {
+      answer = null;
+    }
+    setThinking(false);
+    const { memory: now, context: ctx } = latest.current;
+    if (answer?.reply) {
+      setAiOn(true);
+      const turn = fromAi(answer.reply, answer.actions, typed, now, ctx);
+      // When the app is about to ask "Shall I add it?", the AI asking the same is one question too many.
+      const asks = currentPrompt(turn.memory, ctx);
+      if (turn.memory !== now && asks && asks.kind !== 'idle') turn.say = turn.say.filter((m, i) => i > 0 || !/\?\s*$/.test(m.text));
+      take(null, turn);
+      return;
+    }
+    // No answer (not set up, offline or slow): the built-in replies answer this one; the AI is tried again next time.
+    const fallback = reply(said, now, ctx);
+    if (!told.current) fallback.say.unshift({ text: 'The AI didn’t answer in time, so this reply is a simple one.' });
+    told.current = true;
+    setAiOn(false);
+    take(null, fallback);
+  }
+
+  function send(e: FormEvent) {
+    e.preventDefault();
+    void submit(text);
+  }
+
+  function quiet() {
+    stopListening.current();
+    stopListening.current = () => {};
+    setHearing(false);
+  }
+
+  /** Dictation: listens once and puts the words in the box to send. */
+  function hear() {
+    setMicProblem(null);
+    setHearing(true);
+    stopListening.current = listen(setText, (words, problem) => {
+      setHearing(false);
+      if (problem) setMicProblem(problem);
+      if (words) void submit(words);
+    });
+  }
+
+  /** Adds spoken words to the line being spoken, or starts a new line. */
+  function words(from: 'me' | 'juggle', chunk: string) {
+    if (from === 'me') {
+      heard.current += chunk;
+      utterance.current += chunk;
+    } else if (utterance.current) {
+      // The student finished speaking.
+      pickedWork(utterance.current);
+      utterance.current = '';
+    }
+    setHistory((h) => {
+      const last = h.at(-1);
+      // Captions come in pieces; a new sentence needs its space back.
+      const join = last && /[.?!,]$/.test(last.text) && /^[^\s.,?!]/.test(chunk) ? ' ' : '';
+      if (last?.live && last.from === from) return [...h.slice(0, -1), { ...last, text: `${last.text}${join}${chunk}` }];
+      return [...h.map((l) => (l.live ? { ...l, live: false } : l)), { from, text: chunk.trimStart(), live: true }];
+    });
+  }
+
+  /** Gemini asked for something: check it exactly as a typed request, and tell it what happened. */
+  function call(name: string, args: Record<string, unknown>): string {
+    const action = actionOf(name, args);
+    const { memory: before, context: ctx } = latest.current;
+    if (!action) return 'Not available.';
+    let turn: Turn;
+    if (action.type === 'answer') {
+      const asked = currentPrompt(before, ctx);
+      if (!asked || asked.kind === 'idle') return 'There is no question waiting.';
+      const id = action.answer === 'no' ? (asked.replies.find((r) => r.id === 'no') ? 'no' : 'yes') : action.answer === 'other' ? 'swap' : 'yes';
+      if (id === 'swap' && !asked.replies.some((r) => r.id === 'swap')) return 'That alternative isn’t allowed here: a must always stays. Tell the student.';
+      turn = tap(id, before, ctx);
+    } else {
+      moveOn();
+      turn = fromAi('', [action], heard.current, latest.current.memory, latest.current.context);
+    }
+    take(null, turn);
+    const left = turn.say.find((m) => m.text === 'I left this out:');
+    const next = currentPrompt(turn.memory, ctx);
+    const asking = next && next.kind !== 'idle' && next.kind !== 'applied' ? `The app now asks the student: "${next.text} ${next.lines.join('. ')}". Ask them this in your own words and wait for the answer.` : '';
+    if (action.type === 'open_page') {
+      const shown = turn.effects.find((e) => e.type === 'show');
+      return shown ? `The app is now showing ${shown.to} with those parts lit up. Talk the student through them.` : 'That screen doesn’t exist; stay where you are.';
+    }
+    return [left ? `Not done: ${left.lines?.join('; ')}. Ask the student to say it again with the day and times.` : 'Done.', asking].filter(Boolean).join(' ');
+  }
+
+  async function toggleVoice() {
+    if (live.current || voice === 'connecting') {
+      live.current?.stop();
+      live.current = null;
+      setVoice('off');
+      return;
+    }
+    quiet();
+    setMicProblem(null);
+    const { memory: now, context: ctx } = latest.current;
+    sentState.current = stateText(now, ctx);
+    try {
+      live.current = await startLive(sentState.current, {
+        onWords: words,
+        onTurnEnd: (from) => setHistory((h) => h.map((l) => (l.live && l.from === from ? { ...l, live: false } : l))),
+        onCall: call,
+        onState: (state, problem) => {
+          if (state === 'closed') {
+            live.current = null;
+            setVoice('off');
+            setHistory((h) => h.map((l) => (l.live ? { ...l, live: false } : l)));
+            if (problem) setMicProblem(problem);
+          } else setVoice(state);
+        },
+      });
+    } catch (err) {
+      live.current = null;
+      setVoice('off');
+      setMicProblem(err instanceof Error ? err.message : 'Voice isn’t available right now.');
+    }
+  }
+
+  // A new screen has drawn: tell Gemini what is on it now.
+  useEffect(() => {
+    if (!live.current) return;
+    const id = setTimeout(() => {
+      const state = stateText(latest.current.memory, latest.current.context);
+      if (live.current && state !== sentState.current) {
+        sentState.current = state;
+        live.current.update(state);
+      }
+    }, 1200);
+    return () => clearTimeout(id);
+  }, [context.path]);
+
+  // Keep Gemini up to date as the plan changes.
+  useEffect(() => {
+    if (!live.current) return;
+    const state = stateText(memory, context);
+    if (state === sentState.current) return;
+    sentState.current = state;
+    live.current.update(state);
+  }, [memory, context]);
+  useEffect(() => () => { quiet(); live.current?.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving for a screen without the chat ends a call and folds the chat away.
+  useEffect(() => {
+    if (!hidden) return;
+    quiet();
+    live.current?.stop();
+    setOpen(false);
+  }, [hidden]);
+
+  const press = (r: Reply) => take(r.label, tap(r.id, memory, context));
+
+  const chip = 'min-h-10 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50';
+
+  if (hidden || covered) return null;
+  // On <body>, so an animated page around it can't move a fixed panel.
+  return createPortal(
+    <div className={corner(lift)}>
+      {open ? (
+        <section
+          role="dialog"
+          aria-label="Chat with Juggle"
+          onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
+          className="flex h-[min(34rem,calc(100dvh-10rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float sm:w-[24rem]"
+        >
+          <header className="flex items-center justify-between gap-2 bg-brand-700 py-1.5 pr-1.5 pl-4 text-white">
+            <div>
+              <h2 className="text-sm font-extrabold">Juggle</h2>
+              <p className="text-xs text-white/80">
+                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : context.path && context.path !== '/rescue' ? 'Reading this page · changes happen in Rescue plan' : 'Can suggest changes here · each needs your OK'}
+              </p>
+            </div>
+            {canTalkLive() ? (
+              <button type="button" aria-pressed={voice !== 'off'} onClick={() => void toggleVoice()} className={`ml-auto flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-white ${voice !== 'off' ? 'bg-white text-brand-800' : 'bg-white/15 text-white hover:bg-white/25'}`}>
+                {voice === 'speaking' || voice === 'listening' ? <span aria-hidden="true" className={`size-2 rounded-full ${voice === 'speaking' ? 'animate-pulse bg-brand-700' : 'bg-ok'} motion-reduce:animate-none`} /> : <Icon name="mic" size={15} />}
+                {voice === 'off' ? 'Talk' : voice === 'connecting' ? 'Starting…' : 'End call'}
+              </button>
+            ) : null}
+            <button type="button" aria-label="Close chat" onClick={close} className="grid size-11 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">
+              <Icon name="x" size={18} />
+            </button>
+          </header>
+
+          <div ref={box} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3" data-lenis-prevent>
+            {history.map((line, i) => (
+              <Bubble key={i} line={line} onLink={(to) => navigate(to)} />
+            ))}
+            {thinking ? (
+              <div className="flex" aria-label="Juggle is typing">
+                <div className="flex gap-1 rounded-[18px] rounded-bl-[6px] bg-paper-sunk px-4 py-3">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="size-2 animate-bounce rounded-full bg-ink-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 150}ms` }} />
+                  ))}
+                </div>
+              </div>
+            ) : prompt ? (
+              <Bubble line={{ ...prompt, from: 'juggle' }} />
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              {thinking ? null : prompt?.replies.map((r) => (
+                <button key={r.id} type="button" onClick={() => press(r)} className={chip}>{r.label}</button>
+              ))}
+              {!prompt && !thinking
+                ? IDEAS.map((idea) => (
+                    <button key={idea} type="button" onClick={() => take(idea, reply(idea, memory, context))} className={chip}>{idea}</button>
+                  ))
+                : null}
+            </div>
+          </div>
+
+          {micProblem ? <p role="alert" className="border-t border-line bg-highlight-soft px-3 py-2 text-xs font-bold text-ink">{micProblem}</p> : null}
+          <form onSubmit={send} className="flex items-center gap-2 border-t border-line p-2">
+            <button type="button" aria-label="Add by hand" title="Add by hand" onClick={onByHand} className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-paper-sunk">
+              <Icon name="plus" size={18} />
+            </button>
+            <input
+              ref={field}
+              aria-label="Message"
+              maxLength={1000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={voice !== 'off' ? 'Talk, or type here' : hearing ? 'Listening…' : 'Type or tap the mic'}
+              autoComplete="off"
+              className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper-raised px-4 text-base text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-brand-700"
+            />
+            {canListen() && voice === 'off' ? (
+              <button
+                type="button"
+                aria-label={hearing ? 'Stop listening' : 'Talk'}
+                aria-pressed={hearing}
+                onClick={() => (hearing ? quiet() : hear())}
+                className={`relative grid size-11 shrink-0 place-items-center rounded-full ${hearing ? 'bg-today text-ink' : 'text-ink-muted hover:bg-paper-sunk'}`}
+              >
+                {hearing ? <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-today/60 motion-reduce:animate-none" /> : null}
+                <Icon name="mic" size={18} className="relative" />
+              </button>
+            ) : null}
+            <button type="submit" aria-label="Send" disabled={!text.trim() || thinking} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white disabled:opacity-40">
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </form>
+        </section>
+      ) : (
+        <>
+          {nudge && !seen ? <p aria-hidden="true" className="rounded-[18px] rounded-br-[6px] border border-line bg-paper-raised px-3.5 py-2 text-sm font-bold text-ink shadow-float">Something taking your time?</p> : null}
+          <button
+            ref={launcher}
+            type="button"
+            aria-label={waiting ? 'Open chat, one question waiting' : 'Open chat'}
+            onClick={() => { setOpen(true); setSeen(true); }}
+            className={launcherLook}
+          >
+            <Icon name="message" size={24} />
+            {waiting ? <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-today text-xs font-extrabold text-ink">1</span> : null}
+          </button>
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+}
