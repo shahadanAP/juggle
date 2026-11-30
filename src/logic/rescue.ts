@@ -9,7 +9,7 @@
 //      later, so they come last). Work is never cut to study.
 //   4. Only then: planning the short work a little faster, by at most SPEED_MAX of it.
 //   The student confirms all of it at once, and nothing is done without that.
-import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../types/index.js';
+import type { DeliverableType, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../types/index.js';
 import { overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
@@ -55,6 +55,8 @@ export interface RescueTask {
   title: string;
   due: ISODateTime;
   exam: boolean;
+  /** What kind of coursework it is; absent for applications. */
+  type?: DeliverableType;
   weightPct: number;
   totalH: number;
   needH: number; // still to do
@@ -218,7 +220,7 @@ export function rescueTasks(input: PlannerInput, now: ISODateTime, days: number,
       if (d.status !== 'scheduled' || !d.due || !soon(d.due)) return [];
       const id = `prep:${d.id}`;
       const totalH = quarter(prepHours(input, course, d));
-      return [{ id, refId: d.id, kind: 'study', code: course.code, title: d.title, due: d.due, exam: d.type === 'midterm' || d.type === 'final', weightPct: d.weightPct, totalH, needH: left(id, totalH) }];
+      return [{ id, refId: d.id, kind: 'study', code: course.code, title: d.title, due: d.due, exam: d.type === 'midterm' || d.type === 'final', type: d.type, weightPct: d.weightPct, totalH, needH: left(id, totalH) }];
     }),
   );
   const applications: RescueTask[] = recruitingDone(input)
