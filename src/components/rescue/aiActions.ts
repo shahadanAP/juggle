@@ -3,9 +3,9 @@
 // as it stands: a new commitment must be in what they typed, ids must exist, a must-do never gives way.
 // Adding things and freeing days still wait for the student's yes, exactly as in the rules chat.
 import { DateTime } from 'luxon';
-import { formatHours } from '../../lib/format';
+import { formatHours, toLocalDate } from '../../lib/format';
 import { DESTINATIONS } from '../../lib/nav';
-import { groundDrafts, slotsIn, type ClashChoice } from '../../logic';
+import { groundDrafts, isStudyFree, slotsIn, type ClashChoice } from '../../logic';
 import type { AiAction } from '../../lib/api';
 import { currentPrompt, describeDraft, editTurn, tap, type Context, type Effect, type Memory, type Message, type Turn } from './chatModel';
 import type { CalendarEntry, CalendarOp } from './calendarOps';
@@ -16,11 +16,52 @@ import { at, clashText, offerText, range, taskName } from './rescueText';
 
 const DONE_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
-const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'move', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'undo'];
+const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'move', 'free_day', 'allow_study', 'end_classes', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'undo'];
 /** Changes made straight on the calendar, wherever the student is. */
-const ON_CALENDAR: AiAction['type'][] = ['remove', 'move', 'add_study', 'undo'];
+const ON_CALENDAR: AiAction['type'][] = ['remove', 'move', 'add_study', 'free_day', 'allow_study', 'end_classes', 'undo'];
 /** The assistant saying it has done something: only ever true when the app did it. */
 const CLAIMS = /\b(i(’|'| ha)ve (added|removed|moved|changed|scheduled|suggested|updated|cancell?ed|deleted|put)|i (added|removed|moved|changed|scheduled|updated|deleted)|i(’|'| wi)ll (make|add|move|remove|change|update|put|do)\b|^(done|added|removed|moved|updated|deleted)\b)/i;
+/** Words naming study, so "work" in the same breath means working on it. */
+const STUDY_WORDS = /\b(stud(y|ying|ies)|course ?work|course|assignment|exam|midterm|final|prep|revis\w*|homework|reading|project|lab|quiz|essay|paper|portfolio|[a-z]{3,4} ?\d{3})\b/i;
+/** Words that ask Juggle to choose the time. */
+const FIND_TIME = /\b((free|spare|open|empty) (time|hours?|slots?|spots?)|(in|on|to) my free|when(ever)? i(’|')?(m| am) free|available|find|whenever|fit (it|them|work|in)|somewhere)\b/i;
+/** "from 8 am till 10 pm", "around 4 to 8": both ends said. */
+const BOTH_ENDS = /\d[\d:. ]*(a\.?m\.?|p\.?m\.?)?\s*(to|till|til|until|-|–)\s*(around\s+|about\s+)?\d/i;
+
+/**
+ * What the student plainly asked for, whatever the model picked: exact hours are added at those
+ * hours (never fitted elsewhere), and "work" with its hours is their job, not study.
+ */
+function plainly(a: AiAction, latest: string): AiAction {
+  const timed = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.end) && a.end > a.start;
+  if (!timed) return a;
+  if (a.type === 'fit_free' && BOTH_ENDS.test(latest) && !FIND_TIME.test(latest)) return { ...a, type: 'add' };
+  if (a.type === 'add_study' && !a.taskId && /\bwork(ing)?\b|\bshift\b/i.test(latest) && !STUDY_WORDS.test(latest)) return { ...a, type: 'add', title: 'Work', category: 'work', quote: a.quote || latest, hours: 0 };
+  return a;
+}
+
+/**
+ * The days to keep free: what the student said wins over the dates the model worked out, which can
+ * be a day out ("Saturday and Sunday" arriving as Sunday and Monday).
+ */
+function daysSaid(a: AiAction, latest: string, ctx: Context): string[] {
+  const given = datesFor(a, ctx);
+  const words = latest.toLowerCase();
+  // Only when the words are plainly about this: a voice transcript can lag behind the request.
+  if (!/\b(free|off|no (study|course ?work)|without)\b/.test(words)) return given;
+  const named = WEEKDAY_NAMES.flatMap((name, day) => (new RegExp(`\\b${name}\\b`).test(words) || (/\bweekend\b/.test(words) && (day === 0 || day === 6)) ? [day] : []));
+  if (!named.length) return given;
+  const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+  const soonest = (day: number) => {
+    let d = DateTime.fromISO(ctx.today);
+    while (weekday(d.toISODate()!) !== day) d = d.plus({ days: 1 });
+    return d.toISODate()!;
+  };
+  // "From Monday to Wednesday" names the ends only: the model's days in between stay.
+  if (/\b(to|through|till|until)\b\s+(mon|tues|wednes|thurs|fri|satur|sun)day/.test(words)) return given;
+  return named.flatMap((day) => { const mine = given.filter((d) => weekday(d) === day); return mine.length ? mine : [soonest(day)]; }).sort();
+}
+
 /** Words that say sleep time may be used. */
 const SLEEP_OK = /\b(overr?ide|ignore (that|it|my sleep|the sleep)|even (if|though)|(wake|waking|be|get|getting) (up )?(early|then|by then|before)|wake up early|i(’|')?(ll| will| am|m) (be )?(up|awake)|stay(ing)? up|(that(’|')?s|it(’|')?s) (ok|okay|fine|alright|all right)|don(’|')?t (mind|care)|anyway)\b/i;
 const AGREES = /\b(yes|yeah|yep|sure|ok(ay)?|go ahead|do it|please do)\b/i;
@@ -189,7 +230,7 @@ export function chatState(memory: Memory, ctx: Context): string {
             .map((e) => `${e.ref} | ${e.kind}: ${e.title} | ${at(e.start, tz, 'ccc LLL d')} ${range(e.start, e.end, tz)}`),
         )
       : []),
-    ...section('Days kept free of study:', result.daysOff),
+    ...section('Days kept free of study:', [...new Set([...result.daysOff, ...(ctx.board?.input.oneOffEvents ?? []).filter(isStudyFree).map((e) => toLocalDate(e.start, tz))])]),
     ...section('Free time left, 30 min or more (fit_free puts things here):', (result.free ?? []).filter((p) => Date.parse(p.end) - Date.parse(p.start) >= 30 * 60_000).map((p) => `${at(p.start, tz, 'ccc LLL d')} ${range(p.start, p.end, tz)}`).slice(0, 40)),
     ...section('Protected time and blocks the student placed, in the plan’s days (study goes around them):', result.background.map((b) => `${b.title} ${at(b.start, tz, 'ccc LLL d')} ${range(b.start, b.end, tz)}`).slice(0, 40)),
     ...section('Study sessions the student chose:', result.study.map(({ session, problem }) => `${name.get(session.taskId) ?? session.taskId} ${at(session.start, tz, 'ccc')} ${range(session.start, session.end, tz)}${problem ? ` (not placed: ${problem})` : ''}`)),
@@ -233,26 +274,37 @@ function saidSo(draft: { days: string[]; dates: string[]; start: string; end: st
   return days.length > 0 && days.every(Boolean);
 }
 
+/** New things as calendar changes, a day each. */
+function draftOps(drafts: Memory['drafts'], ctx: Context): CalendarOp[] {
+  return drafts.flatMap((d) => {
+    const weekdays = datesFor({ days: d.days, dates: [] } as unknown as AiAction, ctx);
+    return [...new Set([...d.dates, ...weekdays])].map((date): CalendarOp => ({ op: 'add', title: d.title, category: d.category, ...ctx.zoneTimes(date, d.start, d.end) }));
+  });
+}
+
 /**
- * Adds what the student just asked for without a question. On the calendar it is saved straight away
- * under the calendar's rules. On the Rescue plan it joins the plan when nothing there is cut, moved or
- * replaced; null when there is something to ask about.
+ * Adds what the student just asked for to the Rescue plan without a question, when nothing there is
+ * cut, moved or replaced; null when there is something to ask about.
  */
 function addStraight(memory: Memory, ctx: Context): Turn | null {
   const { drafts } = memory;
-  if (ctx.path !== WRITE_PAGE && ctx.checkEdit) {
-    const ops: CalendarOp[] = drafts.flatMap((d) => {
-      const weekdays = datesFor({ days: d.days, dates: [] } as unknown as AiAction, ctx);
-      return [...new Set([...d.dates, ...weekdays])].map((date): CalendarOp => ({ op: 'add', title: d.title, category: d.category, ...ctx.zoneTimes(date, d.start, d.end) }));
-    });
-    // What can't go in is said with the reason and a time that works; nothing else is reshuffled.
-    return ops.length ? editTurn(ops, { ...memory, drafts: [] }, ctx) : null;
-  }
   const { added, replaced, clashes } = ctx.preview(drafts);
   const impact = ctx.impact?.({ drafts });
   if (!added.length || replaced.length || clashes.length || !impact || impact.steps.length || impact.movedH > 0 || impact.shortAfter > impact.shortBefore + 0.01) return null;
   const yes = tap('yes', { ...memory, partials: [], freeing: [], studying: null }, ctx);
   return { ...yes, say: [{ text: `Added ${drafts.map(describeDraft).join(', ')}.` }] };
+}
+
+/**
+ * A voice request can arrive as several calls. A question the first one raised still stands after the
+ * next: the two are asked together, so nothing the student asked for is silently dropped.
+ */
+export function keepAsking(before: Memory, turn: Turn): Turn {
+  const waiting = before.offer;
+  if (!waiting) return turn;
+  const more = turn.memory.offer;
+  const offer = more && more !== waiting ? { ops: [...waiting.ops, ...more.ops], label: `${waiting.label.replace(/ [^.?]*\?$/, '')} ${more.label.replace(/ [^.?]*\?$/, '')} Go ahead with all of it?` } : waiting;
+  return { ...turn, memory: { ...turn.memory, offer } };
 }
 
 /** "You can override that", said to the question about sleep time: a yes, with no new time in it. */
@@ -286,7 +338,8 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
   const latestWords = lastSaid(said).slice(-160);
   const toldSleep = !!memory.offer?.ops.some((o) => 'sleep' in o && o.sleep);
   const sleepAgreed = SLEEP_OK.test(latestWords) || (toldSleep && (AGREES.test(latestWords) || actions.some((a) => a.allowSleep)));
-  for (const a of actions) {
+  for (const raw of actions) {
+    const a = ctx.direct && ctx.path !== WRITE_PAGE ? plainly(raw, latestWords) : raw;
     switch (a.type) {
       case 'add': {
         // A voice model may leave parts out; the student's own words fill them in.
@@ -440,11 +493,29 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
         // Only some hours ("Tuesday 2 to 6") when both times are given; otherwise the whole day.
         const ok = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
         const times = ok(a.start) && ok(a.end) && a.end > a.start ? { start: a.start, end: a.end } : undefined;
+        // On the calendar it happens at once, moving only what is on those days.
+        if (ctx.direct && ctx.checkEdit && ctx.path !== WRITE_PAGE) {
+          const days = daysSaid(a, latestWords, ctx);
+          if (days.length) edits.push({ op: 'free', dates: days, ...times });
+          else missing.push('Which day should be free of study?');
+          break;
+        }
         const dates = a.dates.filter((d) => DATE.test(d) && d >= ctx.today && (times || !result.daysOff.includes(d)));
         if (dates.length) next = { ...next, freeing: [...new Set([...next.freeing, ...dates])].sort(), freeTimes: times };
         break;
       }
+      case 'end_classes': {
+        const after = a.dates.find((d) => DATE.test(d));
+        // Only when they are talking about their classes ending.
+        if (after && ctx.checkEdit && /\b(class(es)?|lecture|lectures|course|courses|term|semester)\b/i.test(said.slice(-400))) edits.push({ op: 'endClasses', after });
+        else missing.push('Which day is your last class?');
+        break;
+      }
       case 'allow_study': {
+        if (ctx.direct && ctx.checkEdit && ctx.path !== WRITE_PAGE) {
+          edits.push({ op: 'allow', dates: daysSaid(a, latestWords, ctx) });
+          break;
+        }
         const dates = a.dates.filter((d) => result.daysOff.includes(d));
         if (dates.length) effects.push({ type: 'unfreeDays', dates });
         break;
@@ -498,7 +569,18 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
   const changed: Message[] = [];
   if (undone) changed.push({ text: 'Undone.' });
   if (removed.length) changed.push({ text: `Removed ${removed.join('; ')}.` });
+  // New things on the calendar are checked along with everything else asked for in the same breath:
+  // each sees what the others change.
+  const fresh = next.drafts.filter((d) => !memory.drafts.includes(d));
+  const straightNow = !!ctx.direct && !!ctx.checkEdit && ctx.path !== WRITE_PAGE && fresh.length > 0 && fresh.length === next.drafts.length && !next.partials.length;
+  if (straightNow) {
+    edits.push(...draftOps(fresh, ctx));
+    next = { ...next, drafts: [] };
+    fitted.length = 0;
+  }
   if (edits.length || missing.length) {
+    // Days are cleared of study first, so nothing is moved onto a day about to be freed.
+    edits.sort((x, y) => Number(y.op === 'free') - Number(x.op === 'free'));
     const made = editTurn(edits, next, ctx, missing);
     next = made.memory;
     effects.push(...made.effects);

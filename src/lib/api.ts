@@ -238,7 +238,7 @@ export function lessonNotes(req: LessonNotesRequest, opts: RequestOptions = {}) 
 
 /** One change the rescue chat's AI proposes. The browser checks it before anything happens. */
 export interface AiAction {
-  type: 'add' | 'fit_free' | 'add_study' | 'remove' | 'move' | 'free_day' | 'allow_study' | 'settle_clash' | 'use_time' | 'progress' | 'put_in_calendar' | 'open_page' | 'undo';
+  type: 'add' | 'fit_free' | 'add_study' | 'remove' | 'move' | 'free_day' | 'allow_study' | 'end_classes' | 'settle_clash' | 'use_time' | 'progress' | 'put_in_calendar' | 'open_page' | 'undo';
   quote: string;
   title: string;
   category: 'work' | 'social' | 'family' | 'health' | 'exercise' | 'club' | 'errand' | 'custom';

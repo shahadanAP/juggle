@@ -203,8 +203,22 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
         if (content?.turnComplete) handlers.onTurnEnd('juggle');
         if (m.toolCall?.functionCalls?.length) {
           handlers.onTurnEnd('me');
-          const functionResponses = m.toolCall.functionCalls.map((c) => ({ id: c.id, name: c.name, response: { result: handlers.onCall(c.name ?? '', (c.args ?? {}) as Record<string, unknown>) } }));
-          session.sendToolResponse({ functionResponses });
+          const calls = m.toolCall.functionCalls;
+          const answer = (c: (typeof calls)[number]) => ({ id: c.id, name: c.name, response: { result: handlers.onCall(c.name ?? '', (c.args ?? {}) as Record<string, unknown>) } });
+          if (calls.length === 1) session.sendToolResponse({ functionResponses: [answer(calls[0])] });
+          else {
+            // One at a time, with a moment between, so each is checked against the calendar the one
+            // before it left.
+            void (async () => {
+              const functionResponses = [];
+              for (const c of calls) {
+                if (functionResponses.length) await new Promise((r) => setTimeout(r, 80));
+                if (closed) return;
+                functionResponses.push(answer(c));
+              }
+              session.sendToolResponse({ functionResponses });
+            })();
+          }
         }
       },
       onerror: () => {
@@ -324,6 +338,8 @@ export function actionOf(name: string, args: Record<string, unknown>): AiAction 
       return { ...base, type: 'free_day', dates: asList(args.dates), start: text('start'), end: text('end') };
     case 'allow_study':
       return { ...base, type: 'allow_study', dates: asList(args.dates) };
+    case 'end_classes':
+      return { ...base, type: 'end_classes', dates: asList(args.lastDay) };
     case 'settle_clash':
       return { ...base, type: 'settle_clash', clashId: text('clashId'), keep: word('keep') === 'other' ? 'other' : 'suggested' };
     case 'use_time':

@@ -19,6 +19,12 @@ export type PlannerInputWithSkips = PlannerInput & { skippedClasses?: string[] }
 export const skippedClasses = (input: PlannerInput): string[] => (input as PlannerInputWithSkips).skippedClasses ?? [];
 export const classItemId = (courseId: string, date: ISODate, start: string) => `class:${courseId}@${date}@${start}`;
 
+/**
+ * Time the student kept free of study ("Saturday free"). It is saved with their events so planning
+ * stays off it, but it isn't something they're busy with: work and plans can go there.
+ */
+export const isStudyFree = (event: { id: string }) => /^free-(day|time):/.test(event.id);
+
 /** A university closure, or a day before the first class or after the last one. */
 export function noClassOn(input: PlannerInput, date: ISODate): boolean {
   return (input.noClassDays ?? []).some((d) => d.date === date);

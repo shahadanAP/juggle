@@ -4,9 +4,9 @@
  * Times in data are UTC ISO; days are computed in the student's time zone.
  */
 import { DateTime } from 'luxon';
-import { DEFAULT_TIMEZONE, toLocalDate, todayIso, weekStartOf } from '../../lib/format';
+import { DEFAULT_TIMEZONE, formatTimeRange, toLocalDate, todayIso, weekStartOf } from '../../lib/format';
 import type { HHMM, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Weekday, WeeklySlot } from '../../types';
-import { classItemId, skippedClasses } from '../../logic/classes';
+import { classAnswer, classItemId, isStudyFree, noClassOn, skippedClasses } from '../../logic/classes';
 import { protectedIn } from '../../logic/limits';
 
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -159,9 +159,13 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
       c.classMeetings.forEach((m, i) => {
         if (!slotRuns(m, n)) return;
         const at = slotInstance(m, weekStart, tz);
+        const date = toLocalDate(at.start, tz);
         // A class the student agreed to miss (for work, say) isn't drawn over what replaced it.
-        if (skipped.has(classItemId(c.id, toLocalDate(at.start, tz), m.start))) return;
-        if (toLocalDate(at.start, tz) > input.semesterEnd || toLocalDate(at.start, tz) < input.semesterStart) return;
+        if (skipped.has(classItemId(c.id, date, m.start))) return;
+        if (date > input.semesterEnd || date < input.semesterStart) return;
+        // Nor on a day the university has none (a closure, or after the last day of classes), or when
+        // it was cancelled: the plan treats those as free time, so the calendar must too.
+        if (noClassOn(input, date) || classAnswer(input, c.id, date, m.start) === 'cancelled') return;
         items.push({ kind: 'class', id: `class:${c.id}:${i}`, ...at, title: c.code, detail: c.name });
       });
     }
@@ -183,7 +187,8 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
     items.push({ kind: 'protected', id: `protected:${p.id}`, ...slotInstance(p, weekStart, tz), title: p.label });
   }
   for (const e of input.oneOffEvents) {
-    if (inWeek(e.start, bounds)) items.push({ kind: 'event', id: `event:${e.id}`, start: e.start, end: e.end, title: e.title });
+    // Time kept free of study is marked on its day (noStudyOn), not drawn as something booked.
+    if (!isStudyFree(e) && inWeek(e.start, bounds)) items.push({ kind: 'event', id: `event:${e.id}`, start: e.start, end: e.end, title: e.title });
   }
 
   return items.sort(
@@ -267,4 +272,13 @@ export function weekFromParam(value: string | null, weeks: ISODate[], fallback: 
   if (monday < weeks[0]) return weeks[0];
   if (monday > weeks[weeks.length - 1]) return weeks[weeks.length - 1];
   return monday;
+}
+
+/** "No study" or "No study 2 to 6 pm" for a day kept free of study; null otherwise. */
+export function noStudyOn(input: PlannerInput, date: ISODate): string | null {
+  const tz = tzOf(input);
+  const mine = input.oneOffEvents.filter((e) => isStudyFree(e) && toLocalDate(e.start, tz) === date);
+  if (!mine.length) return null;
+  if (mine.some((e) => e.id.startsWith('free-day:'))) return 'No study';
+  return `No study ${mine.map((e) => formatTimeRange(e.start, e.end, tz)).join(', ')}`;
 }

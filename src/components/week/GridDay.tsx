@@ -4,11 +4,12 @@ import { formatDate } from '../../lib/format';
 import type { Course, ISODate } from '../../types';
 import type { LifeBlock } from '../../logic/day';
 import type { DueDetail } from '../today/dueDetails';
+import { Icon } from '../ui';
 import { DueCell } from './DueCell';
 import { isSitting, sittingItem, type ExamSitting } from './exams';
 import { CATEGORY, categoryOf } from './category';
 import { GridBlock, type GridBlockProps } from './GridBlock';
-import { cascadeBox } from './gridModel';
+import { cascadeBox, clipProtected, wholeOf } from './gridModel';
 import { GridEmptyAdd } from './GridEmptyAdd';
 import { placeDay } from './gridModel';
 import { LifeLayer } from './LifeLayer';
@@ -24,6 +25,9 @@ export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detai
   /** Dropped on the delete zone: remove the block entirely. Only offered alongside onMoveBlock. */
   onDeleteBlock?: (blockId: string) => void;
   onDragStateChange?: (state: { dragging: boolean; armed: boolean }) => void;
+  /** "No study" when the day (or some of it) is kept free of study; pressing it allows study again. */
+  noStudy?: string | null;
+  onAllowStudy?: () => void;
   /** Rearrange mode, desktop only: shows the dashed "+" quick-add cell over empty grid space. */
   onAddHere?: () => void;
   /** Fixed items unlocked for dragging, and where one is dropped (the change is confirmed after). */
@@ -72,7 +76,7 @@ export function GridDay(props: GridDayProps) {
   const sittings = props.sittings;
   // Laying out the day is the costly part of a render: redo it only when the day itself changes.
   const placed = useMemo(
-    () => placeDay([...items, ...sittings.map(sittingItem)], date, tz, first, last, !rearranging),
+    () => placeDay([...clipProtected(items), ...sittings.map(sittingItem)], date, tz, first, last, !rearranging),
     [items, sittings, date, tz, first, last, rearranging],
   );
   return (
@@ -141,6 +145,8 @@ export function GridDay(props: GridDayProps) {
                   p.run.items.length === 1 &&
                   p.run.items[0].kind !== 'block' &&
                   !isSitting(p.run.items[0]) &&
+                  // A piece of protected time cut around work is edited from its sheet, whole.
+                  wholeOf(items, p.run.items[0]).start === p.run.items[0].start && wholeOf(items, p.run.items[0]).end === p.run.items[0].end &&
                   (p.run.items[0].kind !== 'class' || props.unlocked?.has(p.run.items[0].id)) &&
                   props.onDropItem
                     ? {
@@ -168,13 +174,25 @@ export function GridDay(props: GridDayProps) {
                   const sitting = isSitting(item) ? props.sittings.find((x) => x.id === item.id) : undefined;
                   const detail = sitting && due.find((d) => d.due.key === sitting.dueKey);
                   if (detail) props.onOpenDue(detail);
-                  else props.onOpenItem(item);
+                  else props.onOpenItem(wholeOf(items, item));
                 }}
                 courses={props.courses}
               />
             ))}
           </ul>
         )}
+        {props.noStudy ? (
+          <button
+            type="button"
+            onClick={props.onAllowStudy}
+            disabled={!props.onAllowStudy}
+            title="Allow study on this day again"
+            className="absolute inset-x-1 top-1 z-[310] mx-auto flex w-fit max-w-[calc(100%-0.5rem)] items-center gap-1 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] leading-4 font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+          >
+            <span className="truncate">{props.noStudy}</span>
+            {props.onAllowStudy ? <><Icon name="x" size={11} className="shrink-0" /><span className="sr-only">Allow study again</span></> : null}
+          </button>
+        ) : null}
         <MoveMarks date={date} tz={tz} range={props.range} hourPx={hourPx} />
         {nowY !== null && isToday ? (
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[300] h-[2px] bg-due-now shadow-[0_0_0_1.5px_white]" style={{ top: nowY - 1 }}>

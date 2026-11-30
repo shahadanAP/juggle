@@ -5,6 +5,33 @@ import type { ISODate, ISODateTime } from '../../types';
 import { CATEGORIES, categoryOf, type Category } from './category';
 import type { WeekItem } from './weekModel';
 
+/** The item a drawn piece stands for. */
+export const wholeOf = (items: WeekItem[], item: WeekItem) => items.find((i) => i.id === item.id.split('~')[0]) ?? item;
+
+/**
+ * Protected time as it is drawn: only the parts no shift or plan of the student's has taken, so the
+ * calendar never shows them in two places at once. Pieces keep their item's id (`id~2` for a second).
+ */
+export function clipProtected(items: WeekItem[]): WeekItem[] {
+  const taken = items.filter((i) => i.kind === 'shift' || i.kind === 'event').map((i) => [Date.parse(i.start), Date.parse(i.end)] as const);
+  return items.flatMap((item): WeekItem[] => {
+    if (item.kind !== 'protected') return [item];
+    let pieces: [number, number][] = [[Date.parse(item.start), Date.parse(item.end)]];
+    for (const [from, to] of taken) {
+      pieces = pieces.flatMap(([a, b]): [number, number][] => {
+        if (to <= a || from >= b) return [[a, b]];
+        const left: [number, number][] = [];
+        if (from > a) left.push([a, from]);
+        if (to < b) left.push([to, b]);
+        return left;
+      });
+    }
+    if (pieces.length === 1 && pieces[0][0] === Date.parse(item.start) && pieces[0][1] === Date.parse(item.end)) return [item];
+    // Slivers under a quarter hour aren't worth a box.
+    return pieces.filter(([a, b]) => b - a >= 15 * 60_000).map(([a, b], i) => ({ ...item, id: i ? `${item.id}~${i + 1}` : item.id, start: new Date(a).toISOString(), end: new Date(b).toISOString() }));
+  });
+}
+
 /** One box on a timetable: a single item, or back-to-back blocks of one task merged together. */
 export interface Run {
   key: string;

@@ -639,6 +639,8 @@ function remove(text: string, memory: Memory, ctx: Context): Turn {
 }
 
 const ADD_SESSION = /^(please |can you |could you )?(add|schedule|book|put( in)?)\b.*\b(study|work|revision) (session|block|time)\b/;
+const JOB_WORDS = /\bwork (session|block|time)\b/;
+const STUDY_NAMED = /\b(study|course|assignment|exam|midterm|final|prep|revision|homework|[a-z]{3,4} ?\d{3})\b/;
 const REMOVE = /^(please |can you |could you )?(remove|delete|cancel|drop|forget)\b/;
 const tidy = (typed: string) => typed.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 
@@ -664,6 +666,8 @@ export function instant(typed: string, memory: Memory, ctx: Context): Turn | nul
   const minutes = Math.round(Math.min(8, Math.max(0.5, asked ? Number(asked[1]) : 1)) * 60);
   // A time that wasn't read for certain goes to the AI rather than being guessed.
   if (!said.start && /\b(at|from|after|before|until)\b|\d\s*(am|pm)|\d:\d\d|morning|afternoon|evening|tonight|noon/.test(text)) return null;
+  // "A work session from 1 to 8" with no study named is their job.
+  if (JOB_WORDS.test(text) && said.start && said.end && !STUDY_NAMED.test(text)) return editTurn([{ op: 'add', title: 'Work', category: 'work', ...ctx.zoneTimes(dates[0], said.start, said.end) }], clean, ctx);
   const found = tasksMentioned(text, ctx);
   let when: { start: ISODateTime; end: ISODateTime } | null;
   if (said.start) {
