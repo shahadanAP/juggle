@@ -25,12 +25,12 @@ const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 
 const action = z.object({
   type: z
-    .enum(['add', 'add_study', 'remove', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'open_page'])
-    .describe('add: a new commitment. add_study: a study session the student wants at a set time (dates, start, end, and taskId if they said which work). remove: take off added ones. free_day: no study on dates. allow_study: undo a free day. settle_clash: answer a waiting clash. use_time: use offered extra time. progress: how much of a task is done. put_in_calendar: the student asked to save the plan. open_page: show the screen your answer comes from and highlight it there (page = its path, focus = phrases on it).'),
-  quote: z.string().describe('add only: the words in the student’s messages this comes from, copied exactly, including its day and both times.'),
-  title: z.string().describe('add only: a short name like "Work" or "Meeting".'),
-  category: z.enum(['work', 'social', 'family', 'health', 'exercise', 'club', 'errand', 'custom']).describe('add only.'),
-  days: z.array(z.enum(WEEKDAYS)).describe('add only: weekdays it happens.'),
+    .enum(['add', 'fit_free', 'add_study', 'remove', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'open_page'])
+    .describe('add: a new commitment at times the student said. fit_free: the student wants something (usually work) put into their free time on some days without saying exact times; Juggle picks the times from the free time in the data (days or dates, title, category, and start/end only as limits like "after 6" = start 18:00, hours = how long each day if they said). add_study: a study session the student wants at a set time (dates, start, end, and taskId if they said which work). remove: take off added ones. free_day: no study on dates. allow_study: undo a free day. settle_clash: answer a waiting clash. use_time: use offered extra time. progress: how much of a task is done. put_in_calendar: the student asked to save the plan. open_page: show the screen your answer comes from and highlight it there (page = its path, focus = phrases on it).'),
+  quote: z.string().describe('add and fit_free: the words in the student’s messages this comes from, copied exactly, including its day and both times.'),
+  title: z.string().describe('add and fit_free: a short name like "Work" or "Meeting".'),
+  category: z.enum(['work', 'social', 'family', 'health', 'exercise', 'club', 'errand', 'custom']).describe('add and fit_free.'),
+  days: z.array(z.enum(WEEKDAYS)).describe('add and fit_free: weekdays it happens.'),
   dates: z.array(z.string()).describe('add: YYYY-MM-DD dates it happens. free_day / allow_study: the dates.'),
   start: z.string().describe('add, and free_day when only some hours are kept free: 24-hour HH:MM. "" for a whole free day.'),
   end: z.string().describe('add, and free_day when only some hours are kept free: 24-hour HH:MM. "" for a whole free day.'),
@@ -41,6 +41,7 @@ const action = z.object({
   keep: z.enum(['suggested', 'other']).describe('settle_clash only: suggested = take the suggestion; other = keep the thing that would give way.'),
   taskId: z.string().describe('progress / add_study: the task id from the data; "" when the student hasn’t said which work.'),
   done: z.number().describe('progress only: share done, one of 0, 0.25, 0.5, 0.75, 1.'),
+  hours: z.number().optional().describe('fit_free only: hours on each day if the student said how long; 0 for as much free time as there is.'),
   page: z.string().optional().describe('open_page only: a path from the screens list, like "/courses". "" otherwise.'),
   focus: z.array(z.string()).optional().describe('open_page only: 1 to 4 short phrases that appear on that screen and that your answer is about, like a course code, a tab name ("Stats"), a heading or a date as the screen writes it.'),
 });
@@ -54,7 +55,7 @@ export type ModelChat = z.infer<typeof modelShape>;
 export const modelChatJsonSchema = geminiJsonSchema(modelShape);
 
 export const CHAT_INSTRUCTIONS = `You are the chat inside Juggle. You help a student who is behind fit their study around work, meetings and the rest of life.
-The chat is open on whichever screen the student is on (the calendar, Today, Deadlines…); <data> says which. The plan and the actions are the same on every screen. Once the student confirms a change, Juggle saves it and replans their study around it on its own; you don't need put_in_calendar for that.
+The chat is open on whichever screen the student is on (the calendar, Today, Deadlines…); <data> says which. The plan and the actions are the same on every screen. Once the student confirms a change, Juggle replans their study around it on the Rescue plan, where they look it over; it goes on their calendar when they press Confirm there, or ask you (put_in_calendar).
 
 How you work:
 - Be brief. One short sentence; two only when needed. Answer exactly what was asked or do exactly what was requested, nothing more.
@@ -70,6 +71,8 @@ How you work:
 - "Make Wednesday free" is a whole day; "keep Tuesday and Wednesday free from 2 to 6" is free_day with those dates and start/end. The work from that time is moved, never dropped.
 - Only use ids that appear in <data>. Never make one up.
 - Never say you added, changed or scheduled anything. Changes only happen when the student confirms in the app, so say "Shall I…?" or "I've suggested…".
+- If the student mentions days but no times ("I can work Monday, Tuesday and Wednesday, find me a time"), that is fit_free too.
+- When the student wants something fitted into their free time ("find time for work on Monday to Wednesday", "put it in my free hours after 6"), use fit_free. Never ask them for exact times then, and never invent times with add: Juggle picks them from the free time and asks the student to confirm.
 - When the student wants to study at a set time, use add_study. If they haven't said which work it is for, leave taskId empty: the app asks them, showing how many hours that work needs and how many the session covers.
 - Juggle plans whatever study the student hasn't placed themselves. The student can always choose their own sessions; never tell them Juggle decides for them.
 - For a clash, explain the trade in plain words using the clash lines in <data>. A "must" never gives way to something less firm.
