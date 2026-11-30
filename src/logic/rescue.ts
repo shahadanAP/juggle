@@ -190,6 +190,8 @@ export interface Rescue {
   shortIfSpedUpH: number;
   /** Blocks the student pinned that something kept now overlaps: they are planned again on saving. */
   bumped: string[];
+  /** Time still free for study once the plan is placed, without giving anything up. */
+  free: Piece[];
 }
 
 export interface Background {
@@ -680,7 +682,18 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     return { ...o, state, addsH: quarter(Math.max(0, addsH)) };
   });
 
+  // Free time left: open quarter hours nothing is planned in, joined into stretches.
+  const usedSpans = [...result.sessions, ...fixedAll].map((x) => ({ startMs: instantMs(x.start), endMs: instantMs(x.end) }));
+  const free: Piece[] = [];
+  for (const c of cells) {
+    if (c.needs.length || usedSpans.some((u) => overlaps(u, c))) continue;
+    const last = free.at(-1);
+    if (last && instantMs(last.end) === c.startMs) last.end = toIso(c.endMs);
+    else free.push({ start: toIso(c.startMs), end: toIso(c.endMs) });
+  }
+
   return {
+    free,
     plan: {
       sessions: [...result.sessions].sort((a, b) => a.start.localeCompare(b.start)),
       outcomes,

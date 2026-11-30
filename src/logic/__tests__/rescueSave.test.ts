@@ -91,3 +91,15 @@ describe('no last-minute study', () => {
     expect(rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: t.id, start, end }] }).study[0].problem).toMatch(/30 minutes/);
   });
 });
+
+describe('free time left', () => {
+  it('is only time nothing is planned in, from now on', () => {
+    const plan = rescue(input, schedule, tasks, [], now);
+    expect(plan.free.length).toBeGreaterThan(0);
+    const taken = [...plan.plan.sessions, ...plan.items.flatMap((i) => i.held)];
+    for (const f of plan.free) {
+      expect(instantMs(f.start)).toBeGreaterThanOrEqual(instantMs(now));
+      for (const t of taken) expect(instantMs(f.start) < instantMs(t.end) && instantMs(t.start) < instantMs(f.end)).toBe(false);
+    }
+  });
+});
