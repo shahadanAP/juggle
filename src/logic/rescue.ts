@@ -18,6 +18,7 @@ import { lifeBlocks } from './day.js';
 import { applicationLabel, prepHours, type PlannerInputWithEstimates } from './demand.js';
 import { examSittings } from './exams.js';
 import { findSpot } from './full.js';
+import type { StudyRules } from './methods.js';
 import { newGrid, reserve } from './grid.js';
 import { dayLimit, protectedIn } from './limits.js';
 import { replan } from './rebalance.js';
@@ -183,6 +184,8 @@ export interface Rescue {
   speedUp: SpeedUp[];
   /** What would still not fit with the suggested time and the speed-up. */
   shortIfSpedUpH: number;
+  /** Blocks the student pinned that something kept now overlaps: they are planned again on saving. */
+  bumped: string[];
 }
 
 export interface Background {
@@ -536,8 +539,12 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const timeOff = choices.timeOff ?? [];
   const { cells, overrides } = timeFor(input, items, fromMs, untilMs, daysOff, timeOff);
   const ids = new Set(tasks.map((t) => t.id));
-  // Blocks the student pinned for other work stay where they are.
-  const fixed = (schedule?.blocks ?? []).filter((b) => b.pinned && !b.done && !ids.has(b.taskId) && instantMs(b.end) > fromMs);
+  // Blocks the student pinned for other work stay where they are, unless something they agreed to
+  // now takes that time: then the block is planned again elsewhere, never left underneath it.
+  const heldSpans = items.filter((i) => i.id.startsWith('added:')).flatMap((i) => i.held.map((p) => ({ startMs: instantMs(p.start), endMs: instantMs(p.end) })));
+  const pinnedAll = (schedule?.blocks ?? []).filter((b) => b.pinned && !b.done && !ids.has(b.taskId) && instantMs(b.end) > fromMs);
+  const fixed = pinnedAll.filter((b) => !heldSpans.some((h) => overlaps(h, { startMs: instantMs(b.start), endMs: instantMs(b.end) })));
+  const bumped = pinnedAll.filter((b) => !fixed.includes(b)).map((b) => b.id);
   const confirmed = new Set(overrides.filter((o) => choices.overrides.includes(o.id)).map((o) => o.id));
 
   /** What is usually at a time, in plain words. */
@@ -686,6 +693,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     timeOff,
     speedUp,
     shortIfSpedUpH,
+    bumped,
     background: [
       ...protectedBetween(input, fromMs, untilMs),
       ...fixed.filter((b) => instantMs(b.start) < untilMs).map((b): Background => ({ id: `pinned:${b.id}`, title: b.title || 'Your own block', kind: 'pinned', start: b.start, end: b.end })),
@@ -742,7 +750,15 @@ function withCommitments(input: PlannerInput, items: HeldItem[], activities: Act
  * Puts a rescue plan on the calendar: the confirmed commitments are saved, its study sessions are
  * pinned in place of the old ones for the same work, and everything else is planned again around them.
  */
-export function applyRescue(input: PlannerInput, schedule: ScheduleResult, result: Rescue, activities: Activity[], now: ISODateTime, speedUp: Record<string, number> = {}): { input: PlannerInput; schedule: ScheduleResult } {
+export function applyRescue(
+  input: PlannerInput,
+  schedule: ScheduleResult,
+  result: Rescue,
+  activities: Activity[],
+  now: ISODateTime,
+  speedUp: Record<string, number> = {},
+  method?: StudyRules,
+): { input: PlannerInput; schedule: ScheduleResult; shortH: number } {
   const committed = withCommitments(input, result.items, activities);
   // A free day is put on the calendar, so later replanning keeps off it too.
   const { sleepStart, sleepEnd } = input.profile;
@@ -770,11 +786,31 @@ export function applyRescue(input: PlannerInput, schedule: ScheduleResult, resul
     const task = tasks.get(s.taskId)!;
     return { id: `rescue:${nowMs}:${i}`, taskId: s.taskId, title: task.kind === 'study' ? `${task.code} ${task.title} prep` : task.title, kind: task.kind, start: s.start, end: s.end, pinned: true, done: false };
   });
-  const kept = schedule.blocks.filter((b) => !tasks.has(b.taskId) || b.done || instantMs(b.start) < nowMs);
-  const planned = replan(freed, { ...schedule, blocks: [...kept, ...fresh] }, now);
+  // A pinned block that something agreed to now covers is planned again, not left underneath it.
+  const bumped = new Set(result.bumped ?? []);
+  const kept = schedule.blocks.filter((b) => !tasks.has(b.taskId) || b.done || instantMs(b.start) < nowMs).map((b) => (bumped.has(b.id) ? { ...b, pinned: false } : b));
+  const planned = replan(freed, { ...schedule, blocks: [...kept, ...fresh] }, now, method);
   const ids = new Set([...kept, ...fresh].map((b) => b.id));
-  // The planner doesn't know how far along the student is, so it may not add more of the rescued work.
-  const blocks = planned.blocks.filter((b) => !tasks.has(b.taskId) || ids.has(b.id));
-  const short = plan.outcomes.filter((o) => o.shortH > 0).map((o) => ({ taskId: o.task.id, title: `${o.task.code} ${o.task.title}`, hours: o.shortH, reason: 'No free study time before the deadline' }));
-  return { input: freed, schedule: { ...planned, blocks, unplaced: [...planned.unplaced.filter((u) => !tasks.has(u.taskId)), ...short] } };
+  // The planner doesn't know how far along the student is, so of the rescued work it may only add what
+  // the rescue plan couldn't fit: work is never dropped from the calendar while the calendar has room.
+  const topUp = new Map(plan.outcomes.map((o) => [o.task.id, o.shortH]));
+  const blocks = [...planned.blocks]
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .flatMap((b): PlanBlock[] => {
+      if (!tasks.has(b.taskId) || ids.has(b.id)) return [b];
+      const left = topUp.get(b.taskId) ?? 0;
+      const endMs = Math.min(instantMs(b.end), instantMs(b.start) + left * HOUR_MS);
+      if (endMs > instantMs(tasks.get(b.taskId)!.due) || endMs - instantMs(b.start) < SHORTEST_MIN * 60_000) return [];
+      topUp.set(b.taskId, quarter(left - elapsedHours(instantMs(b.start), endMs)));
+      return [{ ...b, end: toIso(endMs) }];
+    });
+  const short = plan.outcomes.flatMap((o) => {
+    const hours = quarter(topUp.get(o.task.id) ?? 0);
+    return hours > 0 ? [{ taskId: o.task.id, title: `${o.task.code} ${o.task.title}`, hours, reason: 'No free study time before the deadline' }] : [];
+  });
+  return {
+    input: freed,
+    schedule: { ...planned, blocks, unplaced: [...planned.unplaced.filter((u) => !tasks.has(u.taskId)), ...short] },
+    shortH: quarter(short.reduce((sum, s) => sum + s.hours, 0)),
+  };
 }
