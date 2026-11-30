@@ -4,11 +4,13 @@ import { deadlineOf, nearestFree, placementProblem, rescue, rescueTasks } from '
 import type { PlannerInput, ScheduleResult } from '../../../types';
 import type { AiAction } from '../../../lib/api';
 import { testInput, testSchedule, BLOCK_THU } from '../../week/__tests__/weekFixture';
-import { fromAi, overridesSleep } from '../aiActions';
+import { fromAi, keepAsking, overridesSleep } from '../aiActions';
 import { toLocalDate } from '../../../lib/format';
 import { EMPTY_MEMORY, currentPrompt, instant, reply, tap, type Context } from '../chatModel';
 import { calendarEntries, editCalendar, freeOn } from '../calendarOps';
 import { scheduleMoves } from '../../week/moves';
+import { clipProtected } from '../../week/gridModel';
+import { daysFrom, noStudyOn } from '../../week/weekModel';
 import { actionOf } from '../liveVoice';
 
 const NOW = '2026-10-20T16:00:00Z'; // Tue Oct 20, 10 am in Denver
@@ -303,5 +305,113 @@ describe('sleep time is the student’s to give up', { timeout: 30_000 }, () => 
     expect(out.applied).toEqual([]);
     expect(out.instead?.label).toMatch(/^The only time left before it’s due is in your sleep: .*Use it\?$/);
     expect(editCalendar(soon, schedule(), out.instead!.ops, late).applied).toHaveLength(1);
+  });
+});
+
+describe('one thing at a time', { timeout: 30_000 }, () => {
+  const SAT = '2026-10-24';
+  const SUN = '2026-10-25';
+  const weekend = () => {
+    const s = schedule();
+    s.blocks = [{ ...BLOCK_THU, ...span(SAT, '18:00', '19:00') }, { ...BLOCK_THU, id: 'sun', ...span(SUN, '09:00', '10:00') }];
+    // Nothing here is due before the weekend is over.
+    return s;
+  };
+  const due = () => {
+    const i = input();
+    i.courses[0].deliverables[0].due = '2026-10-30T18:00:00Z';
+    return i;
+  };
+  const ctxOf = (i = due(), s = weekend()) => context({ board: { input: i, schedule: s }, calendar: calendarEntries(i, s, NOW), checkEdit: (ops) => editCalendar(i, s, ops, NOW) });
+  /** Everything booked on a day, as drawn: no two of them at the same time. */
+  const doubled = (i: PlannerInput, s: ScheduleResult, date: string) => {
+    const drawn = clipProtected(daysFrom(i, s, date, TZ)[0].items).filter((x) => x.kind !== 'protected');
+    return drawn.flatMap((a, n) => drawn.slice(n + 1).filter((b) => Date.parse(a.start) < Date.parse(b.end) && Date.parse(b.start) < Date.parse(a.end)).map((b) => `${a.title} / ${b.title}`));
+  };
+
+  it('keeps both days free of study and puts the shifts at the hours said, in one go', () => {
+    const said = 'keep saturday and sunday entirely free without any course work, I just want to work on these two days from 8 a.m. till 10 p.m.';
+    const i = due();
+    const s = weekend();
+    const turn = fromAi('OK.', [act('free_day', { dates: [SAT, SUN] }), act('fit_free', { title: 'Work', dates: [SAT, SUN], start: '08:00', end: '22:00' })], said, EMPTY_MEMORY, ctxOf(i, s));
+    const [edit] = turn.effects as Extract<(typeof turn.effects)[number], { type: 'edit' }>[];
+    expect(edit.ops.map((o) => o.op)).toEqual(['free', 'add']);
+    // Sunday has family time in it: that one is asked about, and nothing else is dropped.
+    expect(turn.memory.offer?.label).toMatch(/^Sunday family time is then, .* Add Work anyway\?$/);
+    const first = editCalendar(i, s, edit.ops, NOW);
+    const all = editCalendar(first.input, first.schedule, turn.memory.offer!.ops, NOW);
+    for (const date of [SAT, SUN]) {
+      const items = daysFrom(all.input, all.schedule, date, TZ)[0].items;
+      expect(items.filter((x) => x.kind === 'shift').map((x) => [x.start, x.end].map((t) => Date.parse(t)))).toEqual([[Date.parse(at(date, '08:00')), Date.parse(at(date, '22:00'))]]);
+      expect(items.filter((x) => x.kind === 'block' || x.kind === 'event')).toEqual([]);
+      expect(noStudyOn(all.input, date)).toBe('No study');
+      expect(doubled(all.input, all.schedule, date)).toEqual([]);
+    }
+    // The study moved off the weekend, and all of it still has a time.
+    expect(all.schedule.blocks).toHaveLength(2);
+    expect(all.schedule.blocks.every((b) => ![SAT, SUN].includes(toLocalDate(b.start, TZ)))).toBe(true);
+  });
+
+  it('keeps the first question when the rest of the same request arrives as another call', () => {
+    const ctx = ctxOf();
+    const said = 'work both days 8 to 10 and keep the weekend free';
+    const first = fromAi('', [act('add_commitment', { quote: 'work sunday 8 a.m. to 10 p.m.', title: 'Work', category: 'work', days: ['SUN'], start: '08:00', end: '22:00' })], 'work sunday 8 a.m. to 10 p.m.', EMPTY_MEMORY, ctx);
+    expect(first.memory.offer).toBeTruthy();
+    const second = keepAsking(first.memory, fromAi('', [act('free_day', { dates: [SAT] })], said, first.memory, ctx));
+    expect(second.memory.offer?.ops).toEqual(first.memory.offer?.ops);
+    expect(tap('yes', second.memory, ctx).effects).toMatchObject([{ type: 'edit', ops: [{ op: 'add' }] }]);
+  });
+
+  it('keeps free the days the student named, even when the model is a day out', () => {
+    const free = (said: string, dates: string[]) => (fromAi('OK.', [act('free_day', { dates })], said, EMPTY_MEMORY, ctxOf()).effects[0] as { ops: { dates: string[] }[] }).ops[0].dates;
+    expect(free('keep saturday and sunday free of course work', ['2026-10-25', '2026-10-26'])).toEqual([SAT, SUN]);
+    expect(free('make the weekend free', [SUN])).toEqual([SAT, SUN]);
+    expect(free('keep friday to sunday free', ['2026-10-23', SAT, SUN])).toEqual(['2026-10-23', SAT, SUN]);
+  });
+
+  it('makes hours that run into a shift one longer shift, never two at once', () => {
+    const out = editCalendar(due(), weekend(), [{ op: 'add', title: 'Work', category: 'work', ...span(SAT, '15:00', '20:00') }], NOW);
+    expect(out.done[0]).toBe('Your Cafe shift is now Sat Oct 24, 10 am to 8 pm (it was 10 am to 5 pm).');
+    expect(daysFrom(out.input, out.schedule, SAT, TZ)[0].items.filter((x) => x.kind === 'shift')).toHaveLength(1);
+    expect(doubled(out.input, out.schedule, SAT)).toEqual([]);
+    // The week's other shift is still there.
+    expect(daysFrom(out.input, out.schedule, '2026-10-20', TZ)[0].items.some((x) => x.kind === 'shift')).toBe(true);
+    const again = editCalendar(out.input, out.schedule, [{ op: 'add', title: 'Work', category: 'work', ...span(SAT, '11:00', '12:00') }], NOW);
+    expect(again.applied).toEqual([]);
+    expect(again.refused[0]).toMatch(/already working then/);
+  });
+
+  it('lets work go on a day kept free of study, but asks before study does', () => {
+    const free = editCalendar(due(), weekend(), [{ op: 'free', dates: [SUN] }], NOW);
+    expect(free.done.join(' ')).toMatch(/^Sun Oct 25 is free of study\. Moved /);
+    expect(editCalendar(free.input, free.schedule, [{ op: 'add', title: 'Work', category: 'work', ...span(SUN, '08:00', '12:00') }], NOW).applied).toHaveLength(1);
+    const study = editCalendar(free.input, free.schedule, [{ op: 'study', ...span(SUN, '10:00', '11:00') }], NOW);
+    expect(study.applied).toEqual([]);
+    expect(study.instead?.label).toBe('You kept that time free of study. Add it anyway?');
+    expect(editCalendar(free.input, free.schedule, study.instead!.ops, NOW).applied).toHaveLength(1);
+    const back = editCalendar(free.input, free.schedule, [{ op: 'allow', dates: [SUN] }], NOW);
+    expect(noStudyOn(back.input, SUN)).toBeNull();
+  });
+
+  it('takes “work” with its hours as the job, not study', () => {
+    const turn = fromAi('OK.', [act('add_study', { date: SUN, start: '08:00', end: '12:00' })], 'I will work on Sunday morning from 8 a.m. till 12', EMPTY_MEMORY, ctxOf());
+    expect(turn.effects).toMatchObject([{ type: 'edit', ops: [{ op: 'add', category: 'work' }] }]);
+    const study = fromAi('OK.', [act('add_study', { date: SUN, start: '08:00', end: '12:00' })], 'work on my midterm prep sunday 8 to 12', EMPTY_MEMORY, ctxOf());
+    expect(study.effects).toMatchObject([{ type: 'edit', ops: [{ op: 'study' }] }]);
+  });
+
+  it('draws no class on a day the university has none', () => {
+    const i = { ...due(), noClassDays: [{ date: '2026-10-26', label: 'No classes before final exams' }] };
+    expect(daysFrom(i, weekend(), '2026-10-26', TZ)[0].items.filter((x) => x.kind === 'class')).toEqual([]);
+    expect(daysFrom(due(), weekend(), '2026-10-26', TZ)[0].items.some((x) => x.kind === 'class')).toBe(true);
+  });
+
+  it('removes every class after the last day of classes', () => {
+    const i = due();
+    const turn = fromAi('OK.', [act('end_classes', { lastDay: '2026-10-23' })], 'my classes end on friday, there are no lectures after that', EMPTY_MEMORY, ctxOf(i));
+    expect(words(turn)).toMatch(/^Removed \d+ classes after Fri Oct 23\.$/);
+    const out = editCalendar(i, weekend(), [{ op: 'endClasses', after: '2026-10-23' }], NOW);
+    expect(daysFrom(out.input, out.schedule, '2026-10-26', TZ).flatMap((d) => d.items).filter((x) => x.kind === 'class')).toEqual([]);
+    expect(daysFrom(out.input, out.schedule, '2026-10-20', TZ).flatMap((d) => d.items).some((x) => x.kind === 'class')).toBe(true);
   });
 });

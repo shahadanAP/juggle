@@ -4,7 +4,7 @@
 // What it reports as done is exactly what changed, so the assistant can never claim anything else.
 import { DateTime } from 'luxon';
 import { nowIso, toLocalDate, weekStartOf } from '../../lib/format';
-import { SLEEP_PROBLEM, activityProblem, busyNamed, classItemId, nearestFree, nearestInSleep, newAdhocBlock, onlySleep, placementProblem, skippedClasses, type Activity, type Placement } from '../../logic';
+import { SLEEP_PROBLEM, activityProblem, busyNamed, classItemId, classesInWeek, isStudyFree, nearestFree, nearestInSleep, newAdhocBlock, onlySleep, onlyTheirs, placementProblem, skippedClasses, type Activity, type Placement } from '../../logic';
 import { applyChange } from '../../logic/changes';
 import { applicationLabel } from '../../logic/demand';
 import { schedulerTasks } from '../../logic/tasks';
@@ -28,17 +28,23 @@ export interface CalendarEntry {
 
 /**
  * `anyway`: the student agreed to study going off the calendar when there is no other time for it.
- * `sleep`: they agreed to use sleep time.
+ * `sleep`: they agreed to use sleep time. `kept`: protected time, or time kept free of study.
  */
 export type CalendarOp =
   | { op: 'remove'; ref: string }
   | { op: 'move'; ref: string; start: ISODateTime; end: ISODateTime; anyway?: boolean; sleep?: boolean }
   /** A study session to another time Juggle picks, on `date` when the student named a day. */
   | { op: 'relocate'; ref: string; date?: ISODate; anyway?: boolean }
-  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime; anyway?: boolean; sleep?: boolean }
+  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime; anyway?: boolean; sleep?: boolean; kept?: boolean }
+  /** No study on these days (or those hours of them): what is there moves elsewhere. */
+  | { op: 'free'; dates: ISODate[]; start?: string; end?: string; anyway?: boolean }
+  /** Study may go on these days again. */
+  | { op: 'allow'; dates: ISODate[] }
+  /** Classes are over: none after this day. */
+  | { op: 'endClasses'; after: ISODate }
   /** Study of this length at the next time Juggle can find. */
   | { op: 'fit'; taskId?: string; minutes: number }
-  | { op: 'add'; title: string; category: Activity['category']; start: ISODateTime; end: ISODateTime; anyway?: boolean };
+  | { op: 'add'; title: string; category: Activity['category']; start: ISODateTime; end: ISODateTime; anyway?: boolean; kept?: boolean };
 
 export interface EditResult {
   input: PlannerInput;
@@ -243,12 +249,12 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
    * Finishes a change that covers study: says it with where each session went. When some would have
    * no time left, nothing changes until the student agrees.
    */
-  function settle(op: Extract<CalendarOp, { anyway?: boolean }>, before: Pick<EditResult, 'input' | 'schedule'>, room: ReturnType<typeof makeRoomFor>, text: string, at: ISODateTime, ask: string, own: SessionMove[] = []) {
+  function settle(op: Extract<CalendarOp, { anyway?: boolean }>, before: Pick<EditResult, 'input' | 'schedule'>, room: ReturnType<typeof makeRoomFor>, text: string, at: ISODateTime, question: string, own: SessionMove[] = []) {
     if (room.lost.length && !op.anyway) {
       Object.assign(out, before);
       const hours = room.lost.reduce((sum, m) => sum + minutesOf(m.from[0]), 0);
       const names = [...new Set(room.lost.map((m) => m.title))].join(' and ');
-      out.instead ??= { ops: [{ ...op, anyway: true }], label: `That leaves ${lengthWords(hours)} of ${names} with no free time before it’s due. ${ask}` };
+      ask({ ...op, anyway: true }, `That leaves ${lengthWords(hours)} of ${names} with no free time before it’s due.`, question);
       return;
     }
     out.moves.push(...own, ...room.moves);
@@ -263,14 +269,78 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
     const unplaced = out.schedule.unplaced.flatMap((u) => (u.taskId !== taskId ? [u] : u.hours - minutes / 60 > 0 ? [{ ...u, hours: u.hours - minutes / 60 }] : []));
     out.schedule = { ...out.schedule, unplaced };
   }
+  /**
+   * Changes waiting on the student's yes. Several are one question, so nothing asked for is dropped
+   * because something else needed asking about too.
+   */
+  const asks: { op: CalendarOp; why: string; question: string }[] = [];
+  const ask = (op: CalendarOp, why: string, question: string) => asks.push({ op, why, question });
   /** With no waking time left, a time in their sleep is offered: used only on a yes. */
   function offerSleep(place: Placement, op: (span: Span) => CalendarOp): boolean {
     const found = nearestInSleep(out.input, out.schedule, place, now);
-    if (found) out.instead ??= { ops: [op(found)], label: `The only time left before it’s due is in your sleep: ${whenWords(found.start, found.end, tz)}. Use it?` };
+    if (found) ask(op(found), `The only time left before it’s due is in your sleep: ${whenWords(found.start, found.end, tz)}.`, 'Use it?');
     return !!found;
   }
 
   for (const op of ops) {
+    if (op.op === 'free') {
+      const { sleepStart, sleepEnd } = out.input.profile;
+      const marked = op.dates.flatMap((date) => {
+        const clock = (hhmm: string) => DateTime.fromISO(`${date}T${hhmm}`, { zone: tz });
+        const midnight = DateTime.fromISO(date, { zone: tz });
+        const whole = !(op.start && op.end);
+        const taken = { from: whole ? midnight : clock(op.start!), to: whole ? midnight.plus({ days: 1 }) : clock(op.end!) };
+        if (taken.to.toMillis() <= Date.parse(now)) {
+          out.refused.push(`${dayName(clock('12:00').toUTC().toISO()!, tz)} has already passed.`);
+          return [];
+        }
+        // Saved as the waking hours of the day, or the hours named.
+        const start = (whole ? clock(sleepEnd) : taken.from).toUTC().toISO()!;
+        const end = (whole ? clock(sleepStart).plus({ days: sleepStart > sleepEnd ? 0 : 1 }) : taken.to).toUTC().toISO()!;
+        return [{ date, taken: { start: taken.from.toUTC().toISO()!, end: taken.to.toUTC().toISO()! }, event: { id: whole ? `free-day:${date}` : `free-time:${start}`, title: whole ? 'Free day' : 'Kept free', start, end } }];
+      });
+      if (!marked.length) continue;
+      const before = state();
+      // All marked first, so nothing is moved from one of these days onto another.
+      for (const m of marked) out.input = applyChange(out.input, { type: 'add_event', event: m.event });
+      const rooms = marked.map((m) => makeRoomFor(m.taken));
+      const room = { moves: rooms.flatMap((r) => r.moves), lost: rooms.flatMap((r) => r.lost) };
+      const days = marked.map((m) => dayName(m.event.start, tz)).join(' and ');
+      const hours = op.start && op.end ? `, ${times(marked[0].event.start, marked[0].event.end, tz)},` : '';
+      settle(op, before, room, `${days}${hours} ${marked.length > 1 ? 'are' : 'is'} free of study.`, marked[0].event.start, 'Keep it free anyway?');
+      continue;
+    }
+
+    if (op.op === 'allow') {
+      const gone = out.input.oneOffEvents.filter((e) => isStudyFree(e) && op.dates.includes(toLocalDate(e.start, tz)));
+      if (!gone.length) {
+        out.refused.push('That day isn’t being kept free of study.');
+        continue;
+      }
+      out.input = gone.reduce((plan, e) => applyChange(plan, { type: 'remove_event', eventId: e.id }), out.input);
+      done(op, `Study can go on ${[...new Set(gone.map((e) => dayName(e.start, tz)))].join(' and ')} again.`, gone[0].start);
+      continue;
+    }
+
+    if (op.op === 'endClasses') {
+      const today = toLocalDate(now, tz);
+      const gone: string[] = [];
+      for (let week = weekStartOf(op.after, tz); week <= out.input.semesterEnd; week = DateTime.fromISO(week).plus({ weeks: 1 }).toISODate() as ISODate) {
+        for (const c of classesInWeek(out.input, week)) {
+          const id = classItemId(c.course.id, c.date, c.slot.start);
+          if (c.date > op.after && c.date >= today && c.date <= out.input.semesterEnd && !skippedClasses(out.input).includes(id)) gone.push(id);
+        }
+      }
+      const last = dayName(DateTime.fromISO(`${op.after}T12:00`, { zone: tz }).toUTC().toISO()!, tz);
+      if (!gone.length) {
+        out.refused.push(`There are no classes after ${last}.`);
+        continue;
+      }
+      out.input = { ...out.input, skippedClasses: [...skippedClasses(out.input), ...gone] } as PlannerInput;
+      done(op, `Removed ${gone.length} ${gone.length === 1 ? 'class' : 'classes'} after ${last}.`, DateTime.fromISO(`${op.after}T12:00`, { zone: tz }).plus({ days: 1 }).toUTC().toISO()!);
+      continue;
+    }
+
     if (op.op === 'fit') {
       const soonest = new Date(Math.ceil(Date.parse(now) / (15 * MIN_MS)) * 15 * MIN_MS).toISOString();
       const work = workFor(out.input, out.schedule, op.taskId, new Date(Date.parse(soonest) + op.minutes * MIN_MS).toISOString());
@@ -290,11 +360,11 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
 
     if (op.op === 'study') {
       const work = workFor(out.input, out.schedule, op.taskId, op.end);
-      const place = { taskId: work?.taskId, start: op.start, end: op.end, sleepOk: op.sleep };
+      const place = { taskId: work?.taskId, start: op.start, end: op.end, sleepOk: op.sleep, protectedOk: op.kept, freeOk: op.kept };
       const why = fixedProblem(place);
       if (why) {
-        if (onlySleep(out.input, { ...out.schedule, blocks: [] }, place, now)) {
-          out.instead ??= { ops: [{ ...op, sleep: true }], label: `${SLEEP_PROBLEM} Add it anyway?` };
+        if (onlyTheirs(out.input, { ...out.schedule, blocks: [] }, place, now)) {
+          ask({ ...op, ...(why === SLEEP_PROBLEM ? { sleep: true } : { kept: true }) }, why, 'Add it anyway?');
           continue;
         }
         out.refused.push(`Not added. ${why}`);
@@ -312,23 +382,51 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
     }
 
     if (op.op === 'add') {
-      const activity: Activity = { id: crypto.randomUUID(), title: op.title, category: op.category, start: op.start, end: op.end, level: 'need', travelMin: 0 };
-      // Their own time may run into the night, but never into the past or over something fixed.
-      // Study isn't fixed: what it covers is moved, nothing else.
-      const where = placementProblem(out.input, { ...out.schedule, blocks: [] }, { start: op.start, end: op.end, sleepOk: true }, now);
-      const why = activityProblem(out.input, activity, now) ?? where;
+      const id = crypto.randomUUID();
+      // Nobody works two shifts at once: hours that run into a shift they already have make it one
+      // shift covering both, so nothing they were down for is cut.
+      const week = weekStartOf(op.start, tz);
+      const weekShifts = op.category === 'work' ? shiftsForWeek(out.input, week) : [];
+      const same = weekShifts.filter((x) => Date.parse(x.start) < Date.parse(op.end) && Date.parse(op.start) < Date.parse(x.end));
+      const when = {
+        start: new Date(Math.min(Date.parse(op.start), ...same.map((x) => Date.parse(x.start)))).toISOString(),
+        end: new Date(Math.max(Date.parse(op.end), ...same.map((x) => Date.parse(x.end)))).toISOString(),
+      };
+      if (same.length === 1 && Date.parse(same[0].start) === Date.parse(when.start) && Date.parse(same[0].end) === Date.parse(when.end)) {
+        out.refused.push(`You’re already working then: ${same[0].jobLabel}, ${whenWords(same[0].start, same[0].end, tz)}.`);
+        continue;
+      }
+      const label = same[0]?.jobLabel ?? op.title;
+      const others = weekShifts.filter((x) => !same.includes(x)).map((x, i) => ({ id: out.input.shifts.find((s) => s.start === x.start && s.end === x.end && s.jobLabel === x.jobLabel)?.id ?? `edit:${week}:${i}`, jobLabel: x.jobLabel, offCampus: x.offCampus, start: x.start, end: x.end, confirmed: true }));
+      const activity: Activity = { id, title: label, category: op.category, start: when.start, end: when.end, level: 'need', travelMin: 0 };
+      // Their own time may run into the night or a day kept free of study, but never into the past or
+      // over something fixed. Study isn't fixed: what it covers is moved, nothing else.
+      const place = { ...when, sleepOk: true, freeOk: true, protectedOk: op.kept, ...(same.length ? { was: { start: same[0].start, end: same[0].end } } : {}) };
+      // The week without the shifts being replaced. An empty shift keeps it a real roster, so the usual
+      // week can't come back in their place.
+      const monday = DateTime.fromISO(week, { zone: tz }).toUTC().toISO()!;
+      const without = same.length ? applyChange(out.input, { type: 'confirm_week_shifts', weekStart: week, shifts: [...others, { id: `none:${week}`, jobLabel: label, offCampus: false, start: monday, end: monday, confirmed: true }] }) : out.input;
+      // Only the hours being added are checked: a shift already under way may be made longer.
+      const where = placementProblem(without, { ...out.schedule, blocks: [] }, { ...place, start: op.start, end: op.end, was: undefined }, now);
+      const why = activityProblem(without, activity, now) ?? where;
       if (why) {
+        if (onlyTheirs(without, { ...out.schedule, blocks: [] }, { start: op.start, end: op.end }, now)) {
+          ask({ ...op, kept: true }, why, `Add ${op.title} anyway?`);
+          continue;
+        }
         out.refused.push(`${op.title} not added. ${why}`);
         offer(op, near({ start: op.start, end: op.end }));
         continue;
       }
-      const when = { start: op.start, end: op.end };
       const before = state();
-      out.input =
-        op.category === 'work'
-          ? applyChange(out.input, { type: 'add_shift', shift: { id: activity.id, jobLabel: op.title, offCampus: true, confirmed: true, ...when } })
-          : applyChange(out.input, { type: 'add_event', event: { id: `activity:${activity.id}`, title: op.title, ...when } });
-      settle(op, before, makeRoomFor(when), `Added ${op.title}, ${whenWords(op.start, op.end, tz)}.`, op.start, `Add ${op.title} anyway?`);
+      if (op.category === 'work') {
+        const shift: Shift = { id, jobLabel: label, offCampus: same[0]?.offCampus ?? true, confirmed: true, ...when };
+        out.input = same.length ? applyChange(out.input, { type: 'confirm_week_shifts', weekStart: week, shifts: [...others, shift] }) : applyChange(out.input, { type: 'add_shift', shift });
+      } else out.input = applyChange(out.input, { type: 'add_event', event: { id: `activity:${id}`, title: op.title, ...when } });
+      const text = same.length
+        ? `Your ${label} shift is now ${whenWords(when.start, when.end, tz)} (it was ${same.map((x) => times(x.start, x.end, tz)).join(' and ')}).`
+        : `Added ${op.title}, ${whenWords(op.start, op.end, tz)}.`;
+      settle(op, before, makeRoomFor(when), text, when.start, `Add ${op.title} anyway?`);
       continue;
     }
 
@@ -394,7 +492,7 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
       const why = place ? fixedProblem(place) : timeProblem(out.input, out.schedule, item, to, now);
       if (why) {
         if (place && onlySleep(out.input, { ...out.schedule, blocks: [] }, place, now)) {
-          out.instead ??= { ops: [{ ...op, sleep: true }], label: `${SLEEP_PROBLEM} Move it there anyway?` };
+          ask({ ...op, sleep: true }, SLEEP_PROBLEM, 'Move it there anyway?');
           continue;
         }
         out.refused.push(`Not moved. ${why}`);
@@ -443,6 +541,10 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
       out.input = { ...out.input, skippedClasses: [...new Set([...skippedClasses(out.input), op.ref])] } as PlannerInput;
     }
     done(op, `Removed ${entry.title}, ${was}.`, entry.start);
+  }
+  if (asks.length) {
+    const label = asks.length === 1 ? `${asks[0].why} ${asks[0].question}` : `${[...new Set(asks.map((a) => a.why))].join(' ')} Go ahead with all of it?`;
+    out.instead = { ops: asks.map((a) => a.op), label };
   }
   return out;
 }

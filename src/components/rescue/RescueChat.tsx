@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
 import { aiChat } from '../../lib/api';
-import { chatState, fromAi, overridesSleep } from './aiActions';
+import { chatState, fromAi, overridesSleep, keepAsking } from './aiActions';
 import { runnable, withCalendar } from './calendarOps';
 import { actionOf, canTalkLive, LiveCancelled, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
@@ -203,6 +203,8 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   /** A call that is still starting; aborting it lets go of the microphone once it is reached. */
   const starting = useRef<AbortController | null>(null);
   const heard = useRef('');
+  /** What had been said when a call last left a question waiting. */
+  const raised = useRef<string | null>(null);
   /** What the student is saying right now, until Juggle starts answering. */
   const utterance = useRef('');
   const sentState = useRef('');
@@ -439,6 +441,8 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   /** Adds spoken words to the line being spoken, or starts a new line. */
   function words(from: 'me' | 'juggle', chunk: string) {
     if (from === 'me') {
+      // Each thing they say is its own line, so a request is checked against its own words.
+      if (!utterance.current && heard.current) heard.current += '\n';
       heard.current += chunk;
       utterance.current += chunk;
     } else if (utterance.current) {
@@ -472,7 +476,10 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     } else {
       moveOn();
       turn = fromAi('', [action], heard.current, latest.current.memory, latest.current.context);
+      // Nothing new said since the question was raised: this call is part of the same request.
+      if (raised.current === heard.current) turn = keepAsking(before, turn);
     }
+    if (turn.memory.offer) raised.current = heard.current;
     take(null, turn);
     const left = turn.say.find((m) => m.text === 'I left this out:');
     const next = currentPrompt(turn.memory, ctx);
