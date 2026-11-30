@@ -22,6 +22,7 @@ const SECTIONS: { id: string; title: string; items: ReactNode[] }[] = [
       'Your plan: goals, courses, deadlines, shifts, protected time, applications, check-ins, reviews and any marks you enter, with your planned blocks.',
       'Usage records: which features you used and simple counts (for example, how many blocks moved). Not the text of your plan.',
       'Records that make a feature work, only if you use it: private links and tokens, Google Calendar access, emails sent, plan type and Stripe test details, and career-centre membership.',
+      'From D2L, only if you add the extension: it reads your courses, due dates, hand-ins and lecture PDFs, and your marks only if you turn that on. Marks stay in your browser until you save them in Juggle, and your D2L sign-in never leaves it.',
       'On this device: your sign-in, and small extras such as links you created and practice history.',
     ],
   },

@@ -18,13 +18,14 @@ const ROUTE_NAMES: Record<string, string> = {
   calendar: 'calendar events',
   content: 'course content',
   submissions: 'hand-ins',
-  grades: 'marks',
-  gradeItems: 'grade weights',
 };
+
+/** Marks have their own card on Courses, so their routes aren't mentioned with the due dates. */
+const isDue = (s: D2lSnapshot['skipped'][number]) => !s.route.startsWith('grade');
 
 /** "quizzes and calendar events", from routes like "quizzes/1234". */
 function skippedParts(snapshot: D2lSnapshot): string {
-  const names = [...new Set(snapshot.skipped.map((s) => ROUTE_NAMES[s.route.split('/')[0]] ?? 'other pages'))];
+  const names = [...new Set(snapshot.skipped.filter(isDue).map((s) => ROUTE_NAMES[s.route.split('/')[0]] ?? 'other pages'))];
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -103,7 +104,7 @@ export function ExtensionRead({
         </div>
       </div>
       {problem && !waiting ? <p className="text-sm font-medium text-ink">{problem}</p> : null}
-      {snapshot && snapshot.skipped.length > 0 && !waiting ? (
+      {snapshot && snapshot.skipped.some(isDue) && !waiting ? (
         <p className="text-sm text-ink-soft">D2L didn&apos;t let Juggle read some {skippedParts(snapshot)}, so check D2L for anything missing.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

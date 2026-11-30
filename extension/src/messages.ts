@@ -1,10 +1,10 @@
 /**
  * The extension's message handling, kept apart from `chrome` so it can be tested with a fake one.
- * Juggle's page may only: say hello, get the last snapshot, ask for a fresh read, and get one course
- * PDF by its numeric IDs. Anything else, or anything from another site, gets no answer.
+ * Juggle's page may only: say hello, get the last snapshot, ask for a fresh read, turn reading
+ * marks on or off, and get one course PDF by its numeric IDs. Anything else, or anything from another site, gets no answer.
  */
 import type { ChromeApi, MessageSender } from './chrome';
-import { D2L_HOME, D2L_HOST, JUGGLE_ORIGINS, STORED_KEYS, isReading } from './shared';
+import { D2L_HOME, D2L_HOST, JUGGLE_ORIGINS, STORED_KEYS, isReading, withoutMarks } from './shared';
 
 type Deps = Pick<ChromeApi, 'storage' | 'tabs'> & { version: string; now?: () => number; sleep?: (ms: number) => Promise<void> };
 
@@ -84,6 +84,12 @@ export async function fetchFile(orgUnitId: number, topicId: number, deps: Deps):
   return { ok: false, error: 'no-tab' };
 }
 
+/** Remembers whether to read marks. Turning it off also forgets the marks already read. */
+export async function setMarks(on: boolean, deps: Deps): Promise<void> {
+  const { snapshot } = await deps.storage.local.get(STORED_KEYS);
+  await deps.storage.local.set({ marks: on, ...(!on && snapshot ? { snapshot: withoutMarks(snapshot) } : {}) });
+}
+
 /** Juggle's page → extension. Resolves with the reply, or undefined for "don't answer". */
 export async function handleExternal(message: unknown, sender: MessageSender, deps: Deps): Promise<unknown> {
   if (!fromJuggle(sender)) return undefined;
@@ -100,10 +106,17 @@ export async function handleExternal(message: unknown, sender: MessageSender, de
         error: s.error ?? null,
         reading: isReading(s, deps.now?.() ?? Date.now()),
         triedAt: s.triedAt ?? null,
+        marks: !!s.marks,
       };
     }
     case 'juggle:refresh':
       return { ok: true, ...(await requestRead(deps)) };
+    case 'juggle:marks': {
+      const { on } = message as { on?: unknown };
+      if (typeof on !== 'boolean') return { ok: false, error: 'bad-request' };
+      await setMarks(on, deps);
+      return { ok: true, marks: on };
+    }
     case 'juggle:file': {
       const { orgUnitId, topicId } = message as { orgUnitId?: unknown; topicId?: unknown };
       if (!isId(orgUnitId) || !isId(topicId)) return { ok: false, error: 'bad-request' };
@@ -114,10 +127,16 @@ export async function handleExternal(message: unknown, sender: MessageSender, de
   }
 }
 
-/** The popup → extension: only "read now". Messages from content scripts or web pages are ignored. */
+/** The popup → extension: "read now", and marks on or off. Messages from content scripts or web pages are ignored. */
 export async function handleInternal(message: unknown, sender: MessageSender, deps: Deps & { selfId: string }): Promise<unknown> {
   if (sender.id !== deps.selfId || sender.tab) return undefined;
   const type = message && typeof message === 'object' ? (message as { type?: unknown }).type : undefined;
+  if (type === 'popup:marks') {
+    const { on } = message as { on?: unknown };
+    if (typeof on !== 'boolean') return { ok: false, error: 'bad-request' };
+    await setMarks(on, deps);
+    return { ok: true, ...(on ? await requestRead(deps) : {}) };
+  }
   if (type !== 'popup:read') return undefined;
   return { ok: true, ...(await requestRead(deps)) };
 }

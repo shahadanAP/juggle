@@ -1,11 +1,11 @@
 /**
- * Runs on D2L pages. Reads the student's own courses and due dates with same-origin requests from
+ * Runs on D2L pages. Reads the student's own courses, due dates and (when turned on) marks with same-origin requests from
  * this tab (so they carry the student's D2L session), at most every 6 hours unless asked, and keeps
  * the result in the extension's storage. Only GETs. Cookies and tokens never leave this tab.
  */
 import { D2lReadError, readD2l, type D2lResponse } from '../../src/lib/d2l/valence';
 import { getChrome } from './chrome';
-import { ASK_KEEPS_MS, STORED_KEYS, isReading, isSignInPage, isStale } from './shared';
+import { ASK_KEEPS_MS, STORED_KEYS, isReading, isSignInPage, isStale, withoutMarks } from './shared';
 
 const chrome = getChrome();
 
@@ -36,8 +36,17 @@ async function maybeRead(force: boolean) {
   if (!force && !asked && !isStale(s, now)) return;
   await chrome.storage.local.set({ readingSince: now, askedAt: null, triedAt: now });
   try {
-    const snapshot = await readD2l(sameOriginGet, { host: location.host, marks: false });
-    await chrome.storage.local.set({ snapshot, error: null, readingSince: null });
+    let marks = !!s.marks;
+    let snapshot = await readD2l(sameOriginGet, { host: location.host, marks });
+    // Marks may be turned on or off while the read runs: on means read once more, off means keep none.
+    const wanted = !!(await chrome.storage.local.get(STORED_KEYS)).marks;
+    if (wanted && !marks) {
+      marks = true;
+      await chrome.storage.local.set({ readingSince: Date.now() });
+      snapshot = await readD2l(sameOriginGet, { host: location.host, marks });
+    }
+    const keep = !!(await chrome.storage.local.get(STORED_KEYS)).marks;
+    await chrome.storage.local.set({ snapshot: keep ? snapshot : withoutMarks(snapshot), error: null, readingSince: null });
   } catch (e) {
     await chrome.storage.local.set({ error: e instanceof D2lReadError ? e.reason : 'failed', readingSince: null });
   }

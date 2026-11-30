@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { askExtensionToRead, getExtensionStatus, type ExtensionStatus } from '../../lib/d2l/extension';
+import { askExtensionToRead, getExtensionStatus, setExtensionMarks, type ExtensionStatus } from '../../lib/d2l/extension';
 import type { D2lSnapshot } from '../../types';
 
 const POLL_MS = 1500;
@@ -112,7 +112,8 @@ export function useD2lExtension({ watch = false }: { watch?: boolean } = {}) {
       const status = await checkStatus();
       if (!status) continue;
       setExt({ kind: 'there', status });
-      const fresh = status.snapshot && status.snapshot.readAt !== before;
+      // With marks on, a read that began before they were turned on (so has none) isn't the one to wait for.
+      const fresh = status.snapshot && status.snapshot.readAt !== before && !(status.marks && !status.snapshot.grades);
       if (!status.reading && fresh) {
         setWaiting(false);
         return status.snapshot;
@@ -131,5 +132,13 @@ export function useD2lExtension({ watch = false }: { watch?: boolean } = {}) {
     setWaiting(false);
   }
 
-  return { ext, waiting, timedOut, readNow, cancel };
+  /** Turns reading marks on or off. Doesn't read; call `readNow` after turning it on. */
+  async function setMarks(on: boolean): Promise<boolean> {
+    if (!(await setExtensionMarks(on))) return false;
+    const status = await checkStatus();
+    if (status) setExt({ kind: 'there', status });
+    return true;
+  }
+
+  return { ext, waiting, timedOut, readNow, cancel, setMarks };
 }

@@ -43,7 +43,31 @@ describe('messages from the Juggle page', () => {
   it('says hello and hands over the snapshot', async () => {
     const { deps } = fake({ snapshot: SNAP, error: null, readingSince: NOW - 1000 });
     expect(await handleExternal({ type: 'juggle:hello' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0' });
-    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0', snapshot: SNAP, error: null, reading: true, triedAt: null });
+    expect(await handleExternal({ type: 'juggle:snapshot' }, JUGGLE, deps)).toEqual({ ok: true, version: '0.1.0', snapshot: SNAP, error: null, reading: true, triedAt: null, marks: false });
+  });
+
+  it('turns marks on, and forgets them when turned off', async () => {
+    const item = { orgUnitId: 1, source: 'quiz' as const, id: 'quiz:3', title: 'Quiz 2', due: null, gradeObjectId: 11 };
+    const grade = { orgUnitId: 1, gradeObjectId: 11, name: 'Quiz 2', pointsNumerator: 8, pointsDenominator: 10, weight: null };
+    const { deps, store } = fake({ snapshot: { ...SNAP, items: [item], grades: [grade] } });
+    expect(await handleExternal({ type: 'juggle:marks', on: true }, JUGGLE, deps)).toEqual({ ok: true, marks: true });
+    expect(store.marks).toBe(true);
+    expect(store.snapshot?.grades).toEqual([grade]);
+    expect(await handleExternal({ type: 'juggle:marks', on: 'yes' }, JUGGLE, deps)).toEqual({ ok: false, error: 'bad-request' });
+    expect(await handleExternal({ type: 'juggle:marks', on: false }, { origin: 'https://evil.example' }, deps)).toBeUndefined();
+    expect(store.marks).toBe(true);
+    await handleExternal({ type: 'juggle:marks', on: false }, JUGGLE, deps);
+    expect(store.marks).toBe(false);
+    expect(store.snapshot?.grades).toBeUndefined();
+    expect(store.snapshot?.items[0]).not.toHaveProperty('gradeObjectId');
+  });
+
+  it('lets the popup turn marks on, which reads D2L', async () => {
+    const { deps, store } = fake({ snapshot: SNAP }, [{ id: 4, url: 'https://d2l.ucalgary.ca/d2l/home' }]);
+    expect(await handleInternal({ type: 'popup:marks', on: true }, { id: 'me' }, { ...deps, selfId: 'me' })).toEqual({ ok: true, opened: false });
+    expect(store.marks).toBe(true);
+    expect(await handleInternal({ type: 'popup:marks', on: false }, { id: 'other' }, { ...deps, selfId: 'me' })).toBeUndefined();
+    expect(store.marks).toBe(true);
   });
 
   it('stops counting a read that started long ago', async () => {

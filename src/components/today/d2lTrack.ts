@@ -23,7 +23,7 @@ export interface D2lTrack {
 }
 
 /** The plan's graded item for a D2L assignment: the one imported from it, else one that looks the same. */
-function planItem(item: D2lSnapshot['items'][number], course: Course, tz: string): Deliverable | null {
+export function planItem(item: D2lSnapshot['items'][number], course: Course, tz: string): Deliverable | null {
   const imported = course.deliverables.find((d) => d.id === `d2l:${item.id}`);
   if (imported) return imported;
   const probe: Deliverable = { id: `probe:${item.id}`, courseId: course.id, title: item.title, type: 'assignment', due: item.due, weightPct: 0, status: 'scheduled' };

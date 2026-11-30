@@ -500,6 +500,8 @@ export interface D2lSnapshot {
      * submission. Left out when it wasn't checked (on-paper folders, or due too long ago or ahead).
      */
     submittedAt?: ISODateTime | null;
+    /** The grade item this assignment or quiz is marked under, when D2L says. Ties a mark to it exactly. */
+    gradeObjectId?: number;
   }[];
   /** Only when the student turned marks on. */
   grades?: {
@@ -508,7 +510,9 @@ export interface D2lSnapshot {
     name: string;
     pointsNumerator: number | null;
     pointsDenominator: number | null;
-    weight: number | null;            // from grade items, when readable
+    weight: number | null;            // % of the whole course, when readable
+    /** A total of other marks (a category such as "Quizzes", or a calculated item). */
+    rollup?: boolean;
   }[];
   /** PDFs in each course's Content (lecture notes, readings). Optional: older snapshots have none. */
   files?: {

@@ -12,6 +12,7 @@ import { CheckInResult } from './CheckInResult';
 import { DueSummary } from './DueSummary';
 import { WeeklyTutorialRow } from '../tutorials/WeeklyTutorialRow';
 import { ConnectD2lRow } from './ConnectD2lRow';
+import { D2lMarksRow } from './D2lMarksRow';
 import { D2lTrackRow } from './D2lTrackRow';
 import { FollowUpRow } from './FollowUpCard';
 import { NextUp } from './NextUp';
@@ -175,6 +176,8 @@ function TodayView({ state }: { state: UserState }) {
         <ConnectD2lRow />
 
         <D2lTrackRow state={state} now={Date.parse(now)} />
+
+        <D2lMarksRow state={state} />
 
         <WeeklyTutorialRow />
 

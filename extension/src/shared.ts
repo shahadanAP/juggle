@@ -27,16 +27,25 @@ export interface Stored {
   askedAt?: number | null;
   /** When the last read started, so Juggle can tell a finished read (or a failed one) from an old one. */
   triedAt?: number | null;
+  /** The student turned reading marks on. Off until they do. */
+  marks?: boolean | null;
 }
-export const STORED_KEYS = ['snapshot', 'error', 'readingSince', 'askedAt', 'triedAt'] as const;
+export const STORED_KEYS = ['snapshot', 'error', 'readingSince', 'askedAt', 'triedAt', 'marks'] as const;
+
+/** A snapshot without the student's marks, for when reading them is off. */
+export function withoutMarks(snapshot: D2lSnapshot): D2lSnapshot {
+  if (!snapshot.grades && !snapshot.items.some((i) => i.gradeObjectId !== undefined)) return snapshot;
+  const { grades: _grades, ...rest } = snapshot;
+  return { ...rest, items: rest.items.map(({ gradeObjectId: _id, ...item }) => item) };
+}
 
 export function isReading(s: Stored, now: number): boolean {
   return !!s.readingSince && now - s.readingSince < READ_STUCK_MS;
 }
 
-/** Due for a read: never read, read by an older version (no PDF list), or over 6 hours ago. */
+/** Due for a read: never read, read by an older version (no PDF list), marks just turned on, or over 6 hours ago. */
 export function isStale(s: Stored, now: number): boolean {
-  return !s.snapshot || !s.snapshot.files || now - Date.parse(s.snapshot.readAt) > READ_EVERY_MS;
+  return !s.snapshot || !s.snapshot.files || (!!s.marks && !s.snapshot.grades) || now - Date.parse(s.snapshot.readAt) > READ_EVERY_MS;
 }
 
 /**

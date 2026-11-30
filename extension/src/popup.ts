@@ -7,7 +7,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const status = $('status');
 const detail = $('detail');
 const problem = $('problem');
+const marksNote = $('marks-note');
 const read = $<HTMLButtonElement>('read');
+const marks = $<HTMLInputElement>('marks');
 $<HTMLAnchorElement>('open').href = `${JUGGLE_URL}/import/d2l`;
 
 const PROBLEMS = {
@@ -35,6 +37,13 @@ function show(s: Stored) {
   detail.textContent = s.snapshot
     ? `${plural(s.snapshot.courses.length, 'course')}, ${plural(s.snapshot.items.filter((i) => i.due).length, 'due date')}${s.snapshot.files ? `, ${plural(s.snapshot.files.length, 'lecture PDF')}` : ''}.`
     : 'Open D2L, signed in, and the extension reads your courses.';
+  marks.checked = !!s.marks;
+  const graded = s.snapshot?.grades?.filter((g) => !g.rollup && g.pointsNumerator !== null).length ?? 0;
+  marksNote.textContent = s.marks
+    ? s.snapshot?.grades
+      ? `${plural(graded, 'mark')} read. They stay here until you save them in Juggle.`
+      : 'Read with your next D2L read.'
+    : 'Off. Turn on to bring your marks into Juggle.';
   const text = s.error ? PROBLEMS[s.error] : null;
   problem.hidden = !text || reading;
   problem.textContent = text ?? '';
@@ -48,6 +57,10 @@ read.addEventListener('click', () => {
   read.disabled = true;
   read.textContent = 'Reading D2L…';
   void chrome.runtime.sendMessage({ type: 'popup:read' }).finally(() => void refresh());
+});
+
+marks.addEventListener('change', () => {
+  void chrome.runtime.sendMessage({ type: 'popup:marks', on: marks.checked }).finally(() => void refresh());
 });
 
 void refresh();

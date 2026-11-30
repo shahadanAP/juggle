@@ -107,6 +107,26 @@ export function pdfTopics(toc: unknown, orgUnitId: number): PdfFile[] {
   return out.slice(0, MAX_FILES_PER_COURSE);
 }
 
+/** D2L grade item types (GRADEOBJ_T): the ones that total other marks, and the ones that aren't a mark to keep. */
+const GRADE_ROLLUP = new Set([5, 6, 9]); // Calculated, Formula, Category
+const GRADE_SKIP = new Set([4, 7, 8]); // Text, Final (calculated and adjusted)
+
+/**
+ * The points behind a mark. Instructors can hide the points and show only "82 %" or "8 / 10"; that is
+ * read instead. Nulls when there is no mark yet, or only a letter.
+ */
+export function gradePoints(v: Record<string, unknown>): { numerator: number | null; denominator: number | null } {
+  const numerator = num(v.PointsNumerator);
+  const denominator = num(v.PointsDenominator);
+  if (numerator !== null && denominator !== null && denominator > 0) return { numerator, denominator };
+  const shown = (str(v.DisplayedGrade) ?? '').trim();
+  const percent = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(shown);
+  if (percent) return { numerator: Number(percent[1].replace(',', '.')), denominator: 100 };
+  const points = /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)$/.exec(shown);
+  if (points && Number(points[2].replace(',', '.')) > 0) return { numerator: Number(points[1].replace(',', '.')), denominator: Number(points[2].replace(',', '.')) };
+  return { numerator, denominator };
+}
+
 const obj = (v: unknown): Raw | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -292,6 +312,12 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   const from = new Date(now.getTime() - CAL_BACK_DAYS * DAY).toISOString(); // D2L wants the milliseconds
   const to = new Date(now.getTime() + CAL_AHEAD_DAYS * DAY).toISOString();
 
+  /** The linked grade item, kept only when marks are on (nothing else needs it). */
+  const gradeItem = (id: unknown): Pick<Item, 'gradeObjectId'> => {
+    const n = num(id);
+    return opts.marks && n !== null && n > 0 ? { gradeObjectId: n } : {};
+  };
+
   /** Quiz pages follow D2L's Next links, so they are read one after another. */
   async function readQuizzes(ou: number): Promise<Item[]> {
     const out: Item[] = [];
@@ -303,7 +329,7 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
         const id = num(q?.QuizId) ?? num(q?.Id);
         const title = str(q?.Name);
         if (!q || id === null || !title || q.IsActive === false) continue;
-        out.push({ orgUnitId: ou, source: 'quiz', id: `quiz:${id}`, title: title.trim(), due: iso(q.DueDate) ?? iso(q.EndDate) });
+        out.push({ orgUnitId: ou, source: 'quiz', id: `quiz:${id}`, title: title.trim(), due: iso(q.DueDate) ?? iso(q.EndDate), ...gradeItem(q.GradeItemId) });
       }
       quizPath = nextPath(quizzes.body);
     }
@@ -321,20 +347,26 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
       for (const g of listOf(objects.body).map(obj)) {
         const id = num(g?.Id);
         const w = num(g?.Weight);
-        if (id !== null && w !== null) weights.set(id, w);
+        // Inside a category the weight is a share of that category, not of the course: not used.
+        if (id !== null && w !== null && !num(g?.CategoryId)) weights.set(id, w);
       }
     }
     for (const v of listOf(values.body).map(obj)) {
       const id = Number(v?.GradeObjectIdentifier);
       const name = str(v?.GradeObjectName);
-      if (!v || !Number.isFinite(id) || !name) continue;
+      const type = num(v?.GradeObjectType);
+      if (!v || !Number.isFinite(id) || !name || (type !== null && GRADE_SKIP.has(type))) continue;
+      const points = gradePoints(v);
+      const rollup = type !== null && GRADE_ROLLUP.has(type);
       out.push({
         orgUnitId: ou,
         gradeObjectId: id,
         name: name.trim(),
-        pointsNumerator: num(v.PointsNumerator),
-        pointsDenominator: num(v.PointsDenominator),
-        weight: weights.get(id) ?? null,
+        pointsNumerator: points.numerator,
+        pointsDenominator: points.denominator,
+        // A category isn't in the item list; what it counts for shows as its own weight.
+        weight: weights.get(id) ?? (type === 9 ? num(v.WeightedDenominator) : null),
+        ...(rollup ? { rollup: true } : {}),
       });
     }
     return out;
@@ -359,7 +391,7 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
         const id = num(f?.Id);
         const title = str(f?.Name);
         if (!f || id === null || !title || f.IsHidden === true) continue;
-        const item: Item = { orgUnitId: ou, source: 'dropbox', id: `dropbox:${id}`, title: title.trim(), due: iso(f.DueDate) };
+        const item: Item = { orgUnitId: ou, source: 'dropbox', id: `dropbox:${id}`, title: title.trim(), due: iso(f.DueDate), ...gradeItem(f.GradeItemId) };
         mine.push(item);
         const online = ONLINE_SUBMISSION.has(num(f.SubmissionType) ?? 0);
         const t = item.due ? Date.parse(item.due) : NaN;

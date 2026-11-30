@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CourseCardGrid } from '../components/courses/CourseCardGrid';
 import { CourseDetail } from '../components/courses/CourseDetail';
 import { MarksInsight } from '../components/courses/MarksInsight';
+import { D2lMarks } from '../components/grades/D2lMarks';
 import { useNow } from '../components/today/useNow';
 import { PlanGate } from '../components/pipeline/PlanGate';
 import { PageHeader } from '../components/ui';
@@ -12,7 +13,7 @@ import type { UserState } from '../types';
 
 function CoursesView({ state }: { state: UserState }) {
   const { input, schedule } = state;
-  const { updateInput } = useApp();
+  const { updateInput, canUndo } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -49,6 +50,7 @@ function CoursesView({ state }: { state: UserState }) {
         />
       ) : (
         <div className="space-y-4">
+          <D2lMarks input={input} paused={canUndo} />
           <MarksInsight input={input} schedule={schedule} now={now} />
           <CourseCardGrid input={input} schedule={schedule} onOpen={setOpenId} />
         </div>

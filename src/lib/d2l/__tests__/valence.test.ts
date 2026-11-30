@@ -176,6 +176,30 @@ describe('readD2l', () => {
     ]);
   });
 
+  it('ties marks to assignments, spots totals, and reads marks shown only as a percent', async () => {
+    const { get } = fakeD2l(
+      oneCourse({
+        [`${base(101)}/dropbox/folders/`]: ok([{ Id: 7, Name: 'Assignment 1', DueDate: null, GradeItemId: 21 }]),
+        [`${base(101)}/grades/values/myGradeValues/`]: ok([
+          { GradeObjectIdentifier: '21', GradeObjectName: 'A1', GradeObjectType: 1, PointsNumerator: null, PointsDenominator: null, DisplayedGrade: '82.5 %' },
+          { GradeObjectIdentifier: '22', GradeObjectName: 'Lab', GradeObjectType: 1, PointsNumerator: null, PointsDenominator: null, DisplayedGrade: '9 / 12' },
+          { GradeObjectIdentifier: '23', GradeObjectName: 'Essay', GradeObjectType: 3, PointsNumerator: null, PointsDenominator: null, DisplayedGrade: 'B+' },
+          { GradeObjectIdentifier: '24', GradeObjectName: 'Quizzes', GradeObjectType: 9, PointsNumerator: 18, PointsDenominator: 20, WeightedDenominator: 15 },
+          { GradeObjectIdentifier: '25', GradeObjectName: 'Final Calculated Grade', GradeObjectType: 7, PointsNumerator: 80, PointsDenominator: 100 },
+        ]),
+        [`${base(101)}/grades/`]: ok([{ Id: 21, Weight: 50, CategoryId: 24 }]),
+      }),
+    );
+    const s = await readD2l(get, { now: NOW, marks: true });
+    expect(s.items.find((i) => i.id === 'dropbox:7')?.gradeObjectId).toBe(21);
+    expect(s.grades?.map((g) => [g.name, g.pointsNumerator, g.pointsDenominator, g.weight, !!g.rollup])).toEqual([
+      ['A1', 82.5, 100, null, false], // 50% of its category, not of the course
+      ['Lab', 9, 12, null, false],
+      ['Essay', null, null, null, false],
+      ['Quizzes', 18, 20, 15, true],
+    ]);
+  });
+
   it('keeps this term’s courses and drops old or inactive ones', async () => {
     const { get } = fakeD2l({
       '/d2l/api/versions/': ok(versions),

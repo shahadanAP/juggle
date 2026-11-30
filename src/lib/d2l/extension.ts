@@ -16,6 +16,7 @@ export type ExtensionMessage =
   | { type: 'juggle:hello' }
   | { type: 'juggle:snapshot' }
   | { type: 'juggle:refresh' }
+  | { type: 'juggle:marks'; on: boolean }
   | { type: 'juggle:file'; orgUnitId: number; topicId: number };
 
 /** Why the last read in D2L didn't work, as the extension reports it. */
@@ -30,6 +31,8 @@ export interface ExtensionStatus {
   reading: boolean;
   /** When the last read started (ms), so a finished or failed read can be told from an old one. */
   triedAt: number | null;
+  /** The student turned reading marks on. Left out by versions before 0.4.0, which can't. */
+  marks?: boolean;
 }
 
 interface ChromeRuntime {
@@ -115,6 +118,7 @@ export async function getExtensionStatus(): Promise<ExtensionStatus | null> {
     error,
     reading: r.reading === true,
     triedAt: typeof r.triedAt === 'number' && Number.isFinite(r.triedAt) ? r.triedAt : null,
+    ...(typeof r.marks === 'boolean' ? { marks: r.marks } : {}),
   };
 }
 
@@ -124,6 +128,17 @@ export async function askExtensionToRead(): Promise<boolean> {
   return isObj(r) && r.ok === true;
 }
 
+/**
+ * Turns reading marks on or off in the extension. Off also forgets the marks it already read. Doesn't
+ * start a read. False when the extension isn't there or is too old.
+ */
+export async function setExtensionMarks(on: boolean): Promise<boolean> {
+  const r = await sendToExtension({ type: 'juggle:marks', on });
+  return isObj(r) && r.ok === true;
+}
+
+/** The first extension version that can read marks. */
+export const MARKS_VERSION = '0.4.0';
 /** The first extension version that can hand over course PDFs. */
 export const FILES_VERSION = '0.2.0';
 
