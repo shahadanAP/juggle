@@ -4,7 +4,7 @@ import type { PlanBlock, PlannerInput, ScheduleResult } from '../../types/index.
 import { itemsBetween, resolveClashes, type Activity } from '../commitments.js';
 import { buildSchedule } from '../full.js';
 import { REAL_DAY } from '../methods.js';
-import { NO_CHOICES, applyRescue, rescue, rescueTasks } from '../rescue.js';
+import { DUE_BUFFER_MIN, NO_CHOICES, applyRescue, rescue, rescueTasks } from '../rescue.js';
 import { instantMs } from '../time.js';
 
 const input = structuredClone(priya) as unknown as PlannerInput;
@@ -70,5 +70,24 @@ describe('two pieces of work at once', () => {
   it('back-to-back work is not a clash', () => {
     const before = work('before', '2026-10-30T18:00:00Z', friday.start);
     expect(resolveClashes(itemsBetween(input, from, until, [before])).clashes.filter((c) => c.give.kind === 'work' && c.keep.kind === 'work')).toEqual([]);
+  });
+});
+
+describe('no last-minute study', () => {
+  it(`ends every session at least ${DUE_BUFFER_MIN} minutes before its deadline, saved or not`, () => {
+    const plan = rescue(input, schedule, tasks, [], now);
+    const due = new Map(tasks.map((t) => [t.id, instantMs(t.due)]));
+    for (const s of plan.plan.sessions) expect(instantMs(s.end)).toBeLessThanOrEqual(due.get(s.taskId)! - DUE_BUFFER_MIN * 60_000);
+    const saved = applyRescue(input, schedule, plan, [], now, {}, REAL_DAY);
+    for (const b of saved.schedule.blocks.filter((x) => due.has(x.taskId) && !x.done && instantMs(x.end) > instantMs(now) && !x.pinned)) {
+      expect(instantMs(b.end)).toBeLessThanOrEqual(due.get(b.taskId)! - DUE_BUFFER_MIN * 60_000);
+    }
+  });
+
+  it('refuses a session the student picks inside that half hour', () => {
+    const t = tasks[0];
+    const start = new Date(instantMs(t.due) - 60 * 60_000).toISOString();
+    const end = new Date(instantMs(t.due) - 10 * 60_000).toISOString();
+    expect(rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: t.id, start, end }] }).study[0].problem).toMatch(/30 minutes/);
   });
 });

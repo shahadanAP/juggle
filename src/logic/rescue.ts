@@ -35,6 +35,10 @@ const HOUR_MS = 3_600_000;
 /** Less unused study time than this before a deadline, or finishing this close to it, is "tight". */
 export const CUSHION_H = 2;
 const CLOSE_H = 12;
+/** Study is planned to end at least this long before a deadline: no last-minute work is counted. */
+export const DUE_BUFFER_MIN = 30;
+/** The last moment study for a task may end. */
+export const studyBy = (task: Pick<RescueTask, 'due'>) => instantMs(task.due) - DUE_BUFFER_MIN * 60_000;
 /** A night is never planned shorter than this. */
 export const SLEEP_FLOOR_H = 6;
 /** The most short nights in a row that are ever suggested. The student may still choose more. */
@@ -379,7 +383,7 @@ function place(input: PlannerInput, cells: Cell[], fixed: PlanBlock[], tasks: Re
           // Never leave a scrap too short to be worth sitting down for.
           if (left - minutes > 0 && left - minutes < SHORTEST_MIN && minutes > SHORTEST_MIN) minutes -= SHORTEST_MIN;
           const chunk = { task: { id: task.id } as SchedulerTask, index: 0, minutes, latestStartMs: 0 };
-          spot = findSpot(grid, chunk, { earliestMs: fromMs, dueMs: instantMs(task.due), maxDayHours: limit, spread, perDay: 2 });
+          spot = findSpot(grid, chunk, { earliestMs: fromMs, dueMs: studyBy(task), maxDayHours: limit, spread, perDay: 2 });
         }
       }
       if (!spot) break;
@@ -519,7 +523,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     return !task ? 'That work isn’t due in the days being planned.'
       : !(endMs > startMs) ? 'It ends before it starts.'
       : startMs < fromMs ? 'That time has already started.'
-      : endMs > instantMs(task.due) ? 'That’s after it’s due.'
+      : endMs > studyBy(task) ? `That’s less than ${DUE_BUFFER_MIN} minutes before it’s due.`
       : null;
   };
 
@@ -613,7 +617,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     const plannedH = hoursOf(own, task.id);
     const shortH = Math.max(0, quarter(task.needH - plannedH));
     const finish = shortH === 0 && own.length ? own.map((s) => s.end).sort().at(-1)! : null;
-    const spareH = quarter(result.spareBefore(instantMs(task.due)));
+    const spareH = quarter(result.spareBefore(studyBy(task)));
     const close = finish !== null && (instantMs(task.due) - instantMs(finish)) / HOUR_MS < CLOSE_H;
     const verdict: Verdict = shortH > 0 ? 'short' : task.needH > 0 && (spareH < CUSHION_H || close) ? 'tight' : 'safe';
     return { task, plannedH, shortH, finish, spareH, verdict };
@@ -800,7 +804,7 @@ export function applyRescue(
       if (!tasks.has(b.taskId) || ids.has(b.id)) return [b];
       const left = topUp.get(b.taskId) ?? 0;
       const endMs = Math.min(instantMs(b.end), instantMs(b.start) + left * HOUR_MS);
-      if (endMs > instantMs(tasks.get(b.taskId)!.due) || endMs - instantMs(b.start) < SHORTEST_MIN * 60_000) return [];
+      if (endMs > studyBy(tasks.get(b.taskId)!) || endMs - instantMs(b.start) < SHORTEST_MIN * 60_000) return [];
       topUp.set(b.taskId, quarter(left - elapsedHours(instantMs(b.start), endMs)));
       return [{ ...b, end: toIso(endMs) }];
     });
