@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import priya from '../../../../seed/priya.json';
 import { describe, expect, it } from 'vitest';
 import { NO_CHOICES, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices } from '../../../logic';
@@ -80,6 +81,8 @@ function page({ fit = false } = {}) {
   };
   const chat = {
     say: (text: string) => take(reply(text, memory, context())),
+    /** A turn from the AI: its reply and actions, checked the way the page checks them. */
+    ai: (text: string, actions: AiAction[], said: string) => take(fromAi(text, actions, said, memory, context())),
     press: (id: Parameters<typeof tap>[0]) => take(tap(id, memory, context())),
     prompt: () => currentPrompt(memory, context()),
     forms: () => forms.map((f) => `${f.title} ${f.date} ${f.start}-${f.end}`),
@@ -270,6 +273,27 @@ describe('what the AI may do', { timeout: 30_000 }, () => {
     expect(out.say.flatMap((m) => m.lines ?? []).join(' ')).toMatch(/Friday: you didn’t mention that day/);
     // Then the usual question, before anything is added.
     expect(currentPrompt(out.memory, ctx)?.kind).toBe('drafts');
+  });
+
+  it('keeps each change when the next one is made, and “all my free hours” means all of them', () => {
+    const chat = page();
+    const first = 'add shifts on monday tuesday wednesday and thursday, 1 hour each';
+    // The model tried a plain add with times it made up: Juggle fits it into free time instead.
+    chat.ai('Sure.', [act({ type: 'add', quote: first, title: 'Shift', category: 'work', days: ['MON', 'TUE', 'WED', 'THU'], start: '09:00', end: '10:00' })], first);
+    chat.agree();
+    const batch1 = chat.forms();
+    expect(batch1.length).toBeGreaterThan(0);
+    for (const f of chat.context().forms) expect(Number(f.end.slice(0, 2)) * 60 + Number(f.end.slice(3)) - (Number(f.start.slice(0, 2)) * 60 + Number(f.start.slice(3)))).toBeLessThanOrEqual(60);
+    const second = `${first}\ncan you also add shifts on all the remaining free hours on those days`;
+    chat.ai('Sure.', [act({ type: 'fit_free', quote: 'all the remaining free hours', title: 'Shift', category: 'work', days: ['MON', 'TUE', 'WED', 'THU'] })], second);
+    chat.agree();
+    // The first batch is still there, with the second added beside it.
+    for (const f of batch1) expect(chat.forms()).toContain(f);
+    expect(chat.forms().length).toBeGreaterThan(batch1.length);
+    // And no free stretch of half an hour or more is left on those days.
+    const ctx = chat.context();
+    const left = (ctx.result.free ?? []).filter((p) => Date.parse(p.end) - Date.parse(p.start) >= 30 * 60_000 && ['1', '2', '3', '4'].includes(String(new Date(`${p.start.slice(0, 10)}T12:00:00Z`).getUTCDay())) && p.start.slice(0, 10) <= '2026-10-29');
+    expect(left.filter((p) => ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29'].includes(DateTime.fromISO(p.start, { zone: tz }).toISODate()!))).toEqual([]);
   });
 
   it('turns a free day into the same yes-or-no question', () => {

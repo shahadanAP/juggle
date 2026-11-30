@@ -61,24 +61,66 @@ export function fitFree(a: AiAction, said: string, ctx: Context): { drafts: Memo
     // ("Free time"), which is theirs to spend on work if they want.
     const own = (ctx.result.free ?? []).filter((p) => DateTime.fromISO(p.start, { zone: tz }).toISODate() === date);
     const social = ctx.result.offers.filter((o) => o.kind === 'free' && o.label === 'Free time' && o.date === date);
+    // Whatever is already there is cut out first: what the student added (an earlier batch of shifts),
+    // classes, work, and planned study. So a second request never lands on the first.
+    const taken = [...ctx.result.items.flatMap((i) => i.held), ...ctx.result.plan.sessions].map((p) => ({ startMs: Date.parse(p.start), endMs: Date.parse(p.end) }));
+    const cut = (p: { startMs: number; endMs: number }) =>
+      taken
+        .filter((t) => t.startMs < p.endMs && p.startMs < t.endMs)
+        .sort((x, y) => x.startMs - y.startMs)
+        .reduce<{ startMs: number; endMs: number }[]>((parts, t) => parts.flatMap((q) => (t.startMs < q.endMs && q.startMs < t.endMs ? [{ startMs: q.startMs, endMs: t.startMs }, { startMs: t.endMs, endMs: q.endMs }] : [q])), [p]);
     const stretches = [...own, ...social]
       .filter((p) => DateTime.fromISO(p.start, { zone: tz }).toISODate() === date)
-      .map((p) => ({ startMs: Math.max(Date.parse(p.start), from), endMs: Math.min(Date.parse(p.end), until) }))
+      .flatMap((p) => cut({ startMs: Math.max(Date.parse(p.start), from), endMs: Math.min(Date.parse(p.end), until) }))
       .filter((p) => p.endMs - p.startMs >= SHORTEST_MIN * 60_000)
       .sort((x, y) => y.endMs - y.startMs - (x.endMs - x.startMs) || x.startMs - y.startMs);
-    const best = stretches[0];
     const limits = `${ok(a.start) ? ` after ${at(`${date}T${a.start}:00`, tz, 'h:mm a').replace(':00', '').toLowerCase()}` : ''}${ok(a.end) ? ` before ${at(`${date}T${a.end}:00`, tz, 'h:mm a').replace(':00', '').toLowerCase()}` : ''}`;
-    if (!best) {
+    if (!stretches.length) {
       notes.push(`${day}: no free time${limits}; study fills it`);
       continue;
     }
-    const minutes = Math.floor(Math.min(maxMin, (best.endMs - best.startMs) / 60_000) / 15) * 15;
-    const start = new Date(best.startMs).toISOString();
-    const end = new Date(best.startMs + minutes * 60_000).toISOString();
-    drafts.push({ quote: a.quote || said.slice(-200), title: a.title || 'Work', category: a.category, days: [], dates: [date], start: hhmm(start, tz), end: hhmm(end, tz), level: a.level || 'need', inPerson: a.inPerson });
-    if (a.hours && minutes < a.hours * 60) notes.push(`${day}: only ${formatHours(minutes / 60)} free${limits}, so that’s all I put in`);
+    // Longest stretches first, until the hours asked for are used (all of them when none were asked).
+    let budget = maxMin;
+    let took = 0;
+    const picked: { startMs: number; minutes: number }[] = [];
+    for (const p of stretches) {
+      if (budget < SHORTEST_MIN) break;
+      const minutes = Math.floor(Math.min(budget, (p.endMs - p.startMs) / 60_000) / 15) * 15;
+      if (minutes < SHORTEST_MIN) continue;
+      picked.push({ startMs: p.startMs, minutes });
+      budget -= minutes;
+      took += minutes;
+    }
+    for (const p of picked.sort((x, y) => x.startMs - y.startMs)) {
+      const start = new Date(p.startMs).toISOString();
+      const end = new Date(p.startMs + p.minutes * 60_000).toISOString();
+      drafts.push({ quote: a.quote || said.slice(-200), title: a.title || 'Work', category: a.category, days: [], dates: [date], start: hhmm(start, tz), end: hhmm(end, tz), level: a.level || 'need', inPerson: a.inPerson });
+    }
+    if (a.hours && took < a.hours * 60) notes.push(`${day}: only ${formatHours(took / 60)} free${limits}, so that’s all I put in`);
   }
   return { drafts, notes };
+}
+
+/** The student's latest message: what they're asking for now. */
+const lastSaid = (said: string) => said.split('\n').filter(Boolean).at(-1) ?? '';
+
+/** Their latest words ask for free time: "free / remaining / available hours", or days with no times. */
+export function wantsFreeTime(said: string): boolean {
+  const last = lastSaid(said).toLowerCase();
+  if (/\b(free|remaining|available|spare|open|empty|rest of the)\b.*\b(hours?|time|slots?)\b|\bwhen(ever)? i'?m free\b|\bfind (me )?(a )?time\b/.test(last)) return true;
+  const named = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\btoday\b|\btomorrow\b/.test(last);
+  const clock = /\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b|\bnoon\b|\b(from|at|after|until|till|to)\s+\d/.test(last);
+  return named && !clock;
+}
+
+/** "3 hours each", "for 2.5 h": the hours asked for on each day; 0 for all the free time there is. */
+export function hoursAsked(said: string): number {
+  const last = lastSaid(said).toLowerCase();
+  if (/\b(all|every|whole|remaining|rest of)\b/.test(last) && !/\b\d+(\.\d+)?\s*(h|hrs?|hours?)\b/.test(last)) return 0;
+  const m = /\b(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b/.exec(last) ?? /\b(one|two|three|four|five|six|seven|eight)\s+hours?\b/.exec(last);
+  if (!m) return 0;
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  return words[m[1]] ?? Number(m[1]);
 }
 
 /** The plan as plain text with ids, for the model to read as data. */
@@ -179,7 +221,14 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
           if (options.length === 1) ok = options;
         }
         if (ok.length) next = { ...next, drafts: [...next.drafts, ...ok.filter((d) => !next.drafts.some((x) => JSON.stringify(x) === JSON.stringify(d)))] };
-        else {
+        else if (wantsFreeTime(said)) {
+          // Days but no times ("add shifts Monday to Thursday, 3 hours each", "on all my free hours"):
+          // Juggle fits it into free time itself, whatever the model tried.
+          const found = fitFree({ ...a, type: 'fit_free', title: draft.title, category: draft.category, days: draft.days as AiAction['days'], dates: draft.dates, start: '', end: '', hours: hoursAsked(said) }, said, ctx);
+          if (found.drafts.length) next = { ...next, drafts: [...next.drafts, ...found.drafts] };
+          else nothingFree = true;
+          fitted.push(...found.drafts.map((d) => `${at(`${d.dates[0]}T12:00:00`, ctx.tz, 'ccc')} ${range(ctx.zoneTimes(d.dates[0], d.start, d.end).start, ctx.zoneTimes(d.dates[0], d.start, d.end).end, ctx.tz)}`), ...found.notes);
+        } else {
           const heardAs = [...draft.days.map((d) => d[0] + d.slice(1).toLowerCase()), ...draft.dates].join(', ');
           dropped.push(`${draft.title}${heardAs || draft.start ? ` (${[heardAs, draft.start && draft.end ? `${draft.start}–${draft.end}` : ''].filter(Boolean).join(' ')})` : ''}: I couldn’t match the day and times to your words`);
         }
