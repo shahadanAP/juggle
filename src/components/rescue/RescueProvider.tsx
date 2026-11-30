@@ -18,8 +18,9 @@ import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
 import { VoiceWave } from './VoiceWave';
-import type { Change, Context, Effect, Impact, StudyCheck, Upcoming } from './chatModel';
-import { planImpact } from './impact';
+import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
+import { movesBetween, planImpact } from './impact';
+import { moveLines } from './chatModel';
 import { ACTIVITY, at, clashText, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
 import { TrialBar } from './TrialBar';
 
@@ -74,6 +75,8 @@ export interface RescueApi {
   result: Rescue;
   /** Put on the calendar a moment ago; Undo is still offered. */
   applied: boolean;
+  /** A change the chat is asking about: the plan as it would be, and where study moves. */
+  draft: { plan: Rescue; moves: Move[] } | null;
   blank: (date?: ISODate, start?: string) => ActivityForm;
   edit: (form: ActivityForm | null) => void;
   open: (id: string) => void;
@@ -244,6 +247,16 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     return found;
   }
 
+  // The change the chat is asking about, drawn on the Rescue calendar before the student says yes.
+  const [asking, setAsking] = useState<Change | null>(null);
+  const draftImpact = asking && result && schedule ? impact(asking) : null;
+  const draft = draftImpact?.plan ? { plan: draftImpact.plan, moves: draftImpact.moves } : null;
+  function previewChange(change: Change | null) {
+    setAsking(change);
+    // Shown where the plan is drawn, so the student sees where things go before agreeing.
+    if (change && pathname !== '/rescue' && CHAT_PAGES.includes(pathname)) navigate('/rescue');
+  }
+
   const choose = (id: string, choice: ClashChoice | null) =>
     setChoices((c) => {
       const clashes = { ...c.clashes };
@@ -285,9 +298,9 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     if (!result || !schedule) return;
     const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp, studyRules());
     // What this change costs on its own, apart from work that didn't fit before it either.
-    const before = rescue(input, schedule, tasks, [], now).plan.shortH;
-    const lostH = Math.max(0, Math.round((result.plan.shortH - before) * 4) / 4);
-    setSaved({ state, shortH: next.shortH, lostH, what: changeLines(), trial: true });
+    const baseline = rescue(input, schedule, tasks, [], now);
+    const lostH = Math.max(0, Math.round((result.plan.shortH - baseline.plan.shortH) * 4) / 4);
+    setSaved({ state, shortH: next.shortH, lostH, what: [...changeLines(), ...moveLines(movesBetween(baseline, result), tz, 4).map((l) => `Moved ${l}`)], trial: true });
     setConfirming(false);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -418,6 +431,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           tasks,
           result,
           applied: !!saved,
+          draft,
           blank,
           edit: setEditing,
           open: (id) => setEditing(forms.find((f) => f.id === id) ?? null),
@@ -434,7 +448,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
         }
       : null;
 
-  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
+  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, savedWhat: saved?.what, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
 
   return (
     <RescueContext.Provider value={api}>
@@ -483,6 +497,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
         nudge={pathname === '/rescue'}
         lift={pathname === '/week'}
         notice={notice}
+        onPreview={previewChange}
       />
     </RescueContext.Provider>
   );

@@ -1,13 +1,15 @@
 import { DateTime } from 'luxon';
 import { useState, type CSSProperties, type MouseEvent } from 'react';
-import { hoursBetween, toLocalDate } from '../../lib/format';
+import { formatHours, hoursBetween, toLocalDate } from '../../lib/format';
 import type { Rescue, RescueTask, TaskOutcome } from '../../logic';
+import { DUE_BUFFER_MIN } from '../../logic';
 import { EXAM_SITTING_MIN } from '../../logic/exams';
 import { addDays } from '../../logic/time';
 import type { ISODate, ISODateTime } from '../../types';
 import { Icon, type IconName } from '../ui';
 import { CATEGORY, PROTECTED_HATCH } from '../week/category';
 import { lanes } from './calendarLanes';
+import type { Move } from './chatModel';
 import { at, clock, range, suggestedPieces } from './rescueText';
 import { spotKey } from './spotKeys';
 import { spotlight } from './spotlight';
@@ -65,6 +67,10 @@ interface Block {
   open?: () => void;
   /** What the chat can point at (spotKeys.ts). */
   spot?: string;
+  /** In a preview: where this study was before the change. */
+  movedFrom?: { start: ISODateTime; end: ISODateTime };
+  /** The order it moves in, so several glide one after another. */
+  order?: number;
 }
 
 /** A task's own key: coursework is a deadline, the rest an application. */
@@ -89,15 +95,20 @@ const placed = (start: ISODateTime, tz: string) => {
   return minute < NIGHT_UNTIL_MIN ? { date: addDays(date, -1), from: minute + 1440 } : { date, from: minute };
 };
 
-function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => void, onUseClass: (id: string) => void): Block[] {
+function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => void, onUseClass: (id: string) => void, moves: Move[] = []): Block[] {
   const { plan, items, clashes, offers } = result;
   const outcomes = new Map(plan.outcomes.map((o) => [o.task.id, o]));
   const last = new Map(plan.sessions.map((s) => [s.taskId, s.start]));
   const make = (key: string, when: { start: ISODateTime; end: ISODateTime }, word: string, title: string, look: Look, extra: Partial<Block> = {}): Block => ({ key, ...placed(when.start, tz), start: when.start, end: when.end, word, title, look, ...extra });
+  // In a preview, each new session of a piece of work is paired with one it lost, in time order.
+  let order = 0;
   const study = plan.sessions.map((s, i) => {
     const o = outcomes.get(s.taskId)!;
     const { look, word } = taskLook(o.task);
-    return make(`study:${i}`, s, word, o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title, look, { given: s.over.length > 0, spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start });
+    const move = moves.find((m) => m.taskId === s.taskId);
+    const n = move ? move.to.findIndex((p) => p.start === s.start && p.end === s.end) : -1;
+    const moved = move && n >= 0 ? { movedFrom: move.from[Math.min(n, move.from.length - 1)], order: order++ } : {};
+    return make(`study:${i}`, s, word, o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title, look, { given: s.over.length > 0, spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start, ...moved });
   });
   const exams = plan.outcomes
     .filter((o) => o.task.exam)
@@ -132,7 +143,8 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
   const byDay = [...new Set(open.map((o) => toLocalDate(o.task.due, tz)))].sort();
   return (
     <aside aria-label="Due" className="rounded-panel border border-line bg-paper-raised p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" data-lenis-prevent>
-      <h3 className="mb-2 px-1 text-sm font-extrabold text-ink">Due</h3>
+      <h3 className="px-1 text-sm font-extrabold text-ink">Due</h3>
+      <p className="mb-2 px-1 text-[11px] text-ink-muted">Hours planned before each deadline. Study ends at least {DUE_BUFFER_MIN} minutes before it&rsquo;s due.</p>
       {byDay.length === 0 ? <p className="px-1 text-sm text-ink-muted">Nothing due in these days.</p> : null}
       <div className="space-y-3">
         {byDay.map((date) => (
@@ -143,10 +155,10 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
                 .filter((o) => toLocalDate(o.task.due, tz) === date)
                 .map((o) => {
                   const { look, word } = taskLook(o.task);
-                  const state =
-                    o.shortH > 0 ? { text: `${o.shortH} h short`, tone: 'bg-today text-ink', icon: 'alert' as IconName }
-                    : o.verdict === 'tight' ? { text: 'Tight', tone: 'bg-highlight-soft text-ink', icon: 'clock' as IconName }
-                    : { text: 'Fits', tone: 'bg-ok-bg text-ok', icon: 'check-circle' as IconName };
+                  // The hours planned before it's due (ending DUE_BUFFER_MIN early), out of the hours it needs.
+                  const need = o.task.needH;
+                  const share = need > 0 ? Math.min(1, o.plannedH / need) : 1;
+                  const all = need > 0 && o.shortH === 0;
                   return (
                     <li key={o.task.id}>
                       <button
@@ -161,10 +173,22 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
                           <span className="nums">{clock(o.task.due, tz)}</span>
                         </span>
                         <span className="mt-0.5 block text-sm leading-snug font-bold">{o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title}</span>
-                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${state.tone}`}>
-                          <Icon name={state.icon} size={11} />
-                          {state.text}
-                        </span>
+                        {need > 0 ? (
+                          <>
+                            <span className="nums mt-1.5 flex items-baseline justify-between gap-2 text-xs font-bold">
+                              <span>{formatHours(o.plannedH)} of {formatHours(need)} planned</span>
+                              {all ? <Icon name="check-circle" size={12} className="shrink-0 text-ok" /> : null}
+                            </span>
+                            <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded-full bg-paper-raised/80">
+                              <span className={`block h-full rounded-full ${all ? 'bg-ok' : 'bg-current opacity-70'}`} style={{ width: `${share * 100}%` }} />
+                            </span>
+                            <span className="nums mt-1 block text-[11px] font-semibold opacity-80">
+                              {all && o.finish ? `Done by ${at(o.finish, tz, 'ccc')} ${clock(o.finish, tz)}` : `${formatHours(o.shortH)} has no time before it’s due`}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="mt-1 block text-[11px] font-semibold opacity-80">Nothing left to plan</span>
+                        )}
                       </button>
                     </li>
                   );
@@ -181,7 +205,7 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
  * The next days side by side, with what is due listed beside them. Each block says what it is in a
  * word and an icon as well as its colour; study sits around classes, work and the student's plans.
  */
-export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUseClass }: { result: Rescue; now: ISODateTime; tz: string; onAddAt: (date: ISODate, time: string) => void; onOpenActivity: (id: string) => void; onUseClass: (id: string) => void }) {
+export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUseClass, moves, replay = 0 }: { result: Rescue; now: ISODateTime; tz: string; onAddAt: (date: ISODate, time: string) => void; onOpenActivity: (id: string) => void; onUseClass: (id: string) => void; moves?: Move[]; replay?: number }) {
   const { plan } = result;
   const today = toLocalDate(now, tz);
   const lastDay = [today, ...plan.outcomes.map((o) => toLocalDate(o.task.due, tz))].sort().at(-1)!;
@@ -192,14 +216,21 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   const [page, setPage] = useState(0);
   const shown = Math.min(page, pages - 1);
   const days = all.slice(shown * PAGE_DAYS, (shown + 1) * PAGE_DAYS);
-  const blocks = blocksFor(result, tz, onOpenActivity, onUseClass).filter((b) => days.includes(b.date));
+  const blocks = blocksFor(result, tz, onOpenActivity, onUseClass, moves).filter((b) => days.includes(b.date));
+  // Where moved study was: drawn as an empty outline saying where it went.
+  const left = (moves ?? []).flatMap((m) =>
+    m.from.map((p, n) => {
+      const to = m.to[Math.min(n, m.to.length - 1)];
+      return { key: `was:${m.taskId}:${p.start}`, ...placed(p.start, tz), start: p.start, end: p.end, title: m.title, to, lessH: m.lessH };
+    }),
+  ).filter((g) => days.includes(g.date));
   // Protected time (family time, days kept free of study) is drawn behind everything, as on the calendar.
   const kept = result.background.filter((b) => b.kind === 'protected').map((b) => ({ ...b, ...placed(b.start, tz) })).filter((b) => days.includes(b.date));
   const freed = (result.timeOff ?? []).map((p, i) => ({ id: `off:${i}`, title: 'Kept free of study', start: p.start, end: p.end, ...placed(p.start, tz) })).filter((b) => days.includes(b.date));
   const behind = [...kept, ...freed];
   // Only the hours something happens in, so there is no empty space to scan past.
-  const starts = [...blocks, ...behind].map((b) => Math.floor(b.from / 60));
-  const ends = [...blocks, ...behind].map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
+  const starts = [...blocks, ...behind, ...left].map((b) => Math.floor(b.from / 60));
+  const ends = [...blocks, ...behind, ...left].map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
   const first = starts.length ? Math.min(...starts) : 9;
   const finish = Math.min(28, ends.length ? Math.max(...ends) : 21);
   const hours = Array.from({ length: Math.max(1, finish - first) }, (_, i) => first + i);
@@ -260,16 +291,33 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
                     );
                   })}
                 {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : blocks.every((b) => b.date !== date) && !behind.some((b) => b.date === date) ? <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[11px] font-semibold text-ink-muted">Nothing planned</p> : null}
+                {left
+                  .filter((g) => g.date === date)
+                  .map((g) => {
+                    const y = top(g.from);
+                    const h = Math.min(height - y, Math.max(22, hoursBetween(g.start, g.end) * HOUR_PX - 3));
+                    return (
+                      <div key={g.key} className="juggle-was pointer-events-none absolute right-1 z-[25] w-[58%] overflow-hidden rounded-[8px] border-2 border-dashed border-ink/50 bg-paper-raised/90 shadow-card px-1.5 py-1 text-[11px] leading-tight font-bold text-ink-soft" style={{ top: y + 1, height: h }}>
+                        <span className="line-clamp-2">{g.title}</span>
+                        <span className="mt-0.5 flex items-center gap-1 text-ink"><Icon name="arrow-right" size={11} />{g.to ? `${at(g.to.start, tz, 'ccc')} ${clock(g.to.start, tz)}` : g.lessH >= 0.25 ? `${formatHours(g.lessH)} less in all` : 'Fits in its other sessions'}</span>
+                      </div>
+                    );
+                  })}
                 {blocks
                   .filter((b) => b.date === date)
                   .map((b, i, mine) => {
                     const spot = lanes(mine.map((x) => ({ startMs: Date.parse(x.start), endMs: Date.parse(x.end) })))[i];
                     const y = top(b.from);
                     const h = Math.min(height - y, Math.max(22, hoursBetween(b.start, b.end) * HOUR_PX - 3));
-                    const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)` };
+                    // A moved block glides in from where it was (the column and the hour), one after another.
+                    const from = b.movedFrom ? placed(b.movedFrom.start, tz) : null;
+                    const glide = from
+                      ? { '--dx': days.includes(from.date) ? days.indexOf(from.date) - days.indexOf(b.date) : 0, '--dy': `${days.includes(from.date) ? ((from.from - b.from) / 60) * HOUR_PX : -24}px`, '--delay': `${(b.order ?? 0) * 180}ms` }
+                      : {};
+                    const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)`, ...glide } as CSSProperties;
                     const when = range(b.start, b.end, tz);
-                    const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}`;
-                    const look = `absolute z-10 overflow-hidden rounded-[8px] border border-l-4 px-1.5 py-1 text-left ${LOOKS[b.look].box} ${b.given ? 'outline-2 -outline-offset-4 outline-dashed outline-current/50' : ''}`;
+                    const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}${b.movedFrom ? `, moved here from ${at(b.movedFrom.start, tz, 'cccc')} ${range(b.movedFrom.start, b.movedFrom.end, tz)}` : ''}`;
+                    const look = `absolute z-10 overflow-hidden rounded-[8px] border border-l-4 px-1.5 py-1 text-left ${LOOKS[b.look].box} ${b.given ? 'outline-2 -outline-offset-4 outline-dashed outline-current/50' : ''} ${b.movedFrom ? 'juggle-move' : ''}`;
                     // What fits depends on the height: a short block says kind and name on one line.
                     const showTime = h >= 86;
                     const titleLines = h >= 86 ? 2 : h >= 70 ? 3 : h >= 52 ? 2 : 1;
@@ -289,10 +337,11 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
                           {showTime ? <span className="nums mt-0.5 block truncate text-[11px] font-semibold opacity-75">{when}</span> : null}
                         </>
                       );
+                    const key = b.movedFrom ? `${b.key}:${replay}` : b.key;
                     return b.open ? (
-                      <button key={b.key} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
+                      <button key={key} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
                     ) : (
-                      <div key={b.key} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
+                      <div key={key} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
                     );
                   })}
                 {/* A hand-in during the day gets a labelled line at its time. */}

@@ -7,7 +7,7 @@ import { chatState, fromAi } from './aiActions';
 import { actionOf, canTalkLive, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
 import { clearSpotlight, screenText } from './spotlight';
-import { EMPTY_MEMORY, GREETING, currentPrompt, reply, tap, tasksMentioned, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
+import { EMPTY_MEMORY, GREETING, currentPrompt, reply, tap, tasksMentioned, type Change, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
 
 /** Short answers to a question on screen are handled here at once, without the AI. */
 const QUICK = /^(yes|y|yeah|yep|ok|okay|sure|no|nope|nah|not now|not yet|never ?mind|confirm|do it|go ahead)[.! ]*$/i;
@@ -72,6 +72,8 @@ interface ChatProps {
   lift?: boolean;
   /** Something the student did outside the chat (kept or went back on a change), so the conversation knows. */
   notice?: { id: number; text: string } | null;
+  /** The change the chat is asking about, so the calendar can show it first (null when none). */
+  onPreview?: (change: Change | null) => void;
 }
 
 /** A pop-up sheet is open: the chat steps aside so it never sits on top of one. */
@@ -129,7 +131,7 @@ export function RescueChat(props: ChatProps) {
   );
 }
 
-function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, startOpen }: ChatProps & { context: Context; startOpen: boolean }) {
+function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, onPreview, startOpen }: ChatProps & { context: Context; startOpen: boolean }) {
   const navigate = useNavigate();
   const covered = useModalOpen();
   const [open, setOpen] = useState(startOpen);
@@ -159,6 +161,12 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, s
   const launcher = useRef<HTMLButtonElement>(null);
   const prompt = currentPrompt(memory, context);
   const waiting = !!prompt && prompt.kind !== 'idle';
+
+  // A change waiting for a yes is shown on the calendar first.
+  const asking = prompt?.change ? JSON.stringify(prompt.change) : '';
+  useEffect(() => {
+    onPreview?.(asking ? (JSON.parse(asking) as Change) : null);
+  }, [asking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the student did outside the chat joins the conversation, so Juggle (and the AI) know it.
   useEffect(() => {
