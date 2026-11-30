@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
 import { aiChat } from '../../lib/api';
-import { canWriteOn, chatState, fromAi } from './aiActions';
+import { chatState, fromAi } from './aiActions';
+import { runnable, withCalendar } from './calendarOps';
 import { actionOf, canTalkLive, LiveCancelled, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
 import { clearSpotlight, screenText } from './spotlight';
-import { EMPTY_MEMORY, GREETING, currentPrompt, reply, tap, tasksMentioned, type Change, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
+import { EMPTY_MEMORY, GREETING, currentPrompt, instant, reply, tap, tasksMentioned, type Change, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
 
 /** Short answers to a question on screen are handled here at once, without the AI. */
 const QUICK = /^(yes|y|yeah|yep|ok|okay|sure|no|nope|nah|not now|not yet|never ?mind|confirm|do it|go ahead)[.! ]*$/i;
@@ -170,9 +171,11 @@ export function RescueChat(props: ChatProps) {
   );
 }
 
-function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, onPreview, startOpen, startVoice, onVoiceStarted }: ChatProps & { context: Context; startOpen: boolean; startVoice?: boolean; onVoiceStarted?: () => void }) {
+function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHand, nudge, lift, notice, onPreview, startOpen, startVoice, onVoiceStarted }: ChatProps & { context: Context; startOpen: boolean; startVoice?: boolean; onVoiceStarted?: () => void }) {
   const navigate = useNavigate();
   const covered = useModalOpen();
+  const context = useMemo(() => withCalendar(planContext), [planContext]);
+  const onEffect = (effect: Effect) => applyEffect(runnable(effect));
   const [open, setOpen] = useState(startOpen);
   const [seen, setSeen] = useState(startOpen);
   const [memory, setMemory] = useState(EMPTY_MEMORY);
@@ -202,16 +205,15 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const [hearing, setHearing] = useState(false);
   const [micProblem, setMicProblem] = useState<string | null>(null);
   const stopListening = useRef<() => void>(() => {});
-  const autoVoiceStarted = useRef(false);
   const latest = useRef({ memory, context });
   latest.current = { memory, context };
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const prompt = useMemo(() => currentPrompt(memory, context), [memory, context]);
-  const promptLine = useMemo<Line | null>(() => (prompt ? { ...prompt, from: 'juggle' } : null), [prompt]);
+  const promptLine = useMemo<Line | null>(() => (prompt?.text ? { ...prompt, from: 'juggle' } : null), [prompt]);
   const openLink = useCallback((to: string) => { void navigate(to); }, [navigate]);
-  const waiting = !!prompt && prompt.kind !== 'idle';
+  const waiting = !!prompt && prompt.kind !== 'idle' && prompt.kind !== 'edited';
 
   function clearCaptionTimer() {
     if (captionTimer.current) clearTimeout(captionTimer.current);
@@ -309,7 +311,8 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     setHistory((h) => [
       ...h,
       // The "anything else?" line is only a status, so it isn't kept.
-      ...(asked && asked.kind !== 'idle' && moved ? [{ from: 'juggle' as const, text: asked.text, lines: asked.lines }] : []),
+      // An offered time that was passed over isn't repeated after the new request.
+      ...(asked && asked.kind !== 'idle' && asked.text && moved && !(asked.kind === 'offer' && said === null) ? [{ from: 'juggle' as const, text: asked.text, lines: asked.lines }] : []),
       ...(said === null ? [] : [{ from: 'me' as const, text: said }]),
       ...next.say.map((m) => ({ ...m, from: 'juggle' as const })),
     ]);
@@ -361,6 +364,12 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     }
     if (waiting && QUICK.test(said)) {
       take(said, reply(said, memory, context));
+      return;
+    }
+    // A plain calendar command is done at once.
+    const done = instant(said, memory, context);
+    if (done) {
+      take(said, done);
       return;
     }
     setHistory((h) => [...h, { from: 'me', text: said }]);
@@ -454,12 +463,17 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     take(null, turn);
     const left = turn.say.find((m) => m.text === 'I left this out:');
     const next = currentPrompt(turn.memory, ctx);
-    const asking = next && next.kind !== 'idle' && next.kind !== 'applied' ? `The app now asks the student: "${next.text} ${next.lines.join('. ')}". Ask them this in your own words and wait for the answer.` : '';
+    const asking = next && next.kind !== 'idle' && next.kind !== 'applied' && next.kind !== 'edited' ? `The app now asks the student: "${next.text} ${next.lines.join('. ')}". Ask that in one short sentence and wait for the answer.` : '';
     if (action.type === 'open_page') {
       const shown = turn.effects.find((e) => e.type === 'show');
       return shown ? `The requested screen opened. Reply only “Opened.”, then wait for the student. Do not explain the page or ask another question.` : 'That screen doesn’t exist; stay where you are.';
     }
-    return [left ? `Not done: ${left.lines?.join('; ')}. Ask the student to say it again with the day and times.` : 'Done.', asking].filter(Boolean).join(' ');
+    if (left) return [`Not done: ${left.lines?.join('; ')}. Ask the student to say it again with the day and times.`, asking].filter(Boolean).join(' ');
+    // Only ever what really happened: the app's own words, or that nothing changed.
+    const said = turn.say.map((m) => [m.text, ...(m.lines ?? [])].join(' ')).join(' ').trim();
+    if (asking) return [said, asking].filter(Boolean).join(' ');
+    if (turn.effects.length) return `Done by the app: ${said || 'done.'} Tell the student in under ten words, only what this says.`;
+    return `Nothing was changed. ${said || 'The app could not match that.'} Tell the student that in one short sentence.`;
   }
 
   async function toggleVoice() {
@@ -515,10 +529,13 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   }
 
   useEffect(() => {
-    if (!startVoice || autoVoiceStarted.current) return;
-    autoVoiceStarted.current = true;
-    onVoiceStarted?.();
-    void toggleVoice();
+    if (!startVoice) return;
+    // A tick later, so React's mount check (which unmounts once) can't end the call as it starts.
+    const id = setTimeout(() => {
+      onVoiceStarted?.();
+      void toggleVoice();
+    }, 0);
+    return () => clearTimeout(id);
   }, [startVoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new screen has drawn: tell Gemini what is on it now.
@@ -581,7 +598,7 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
             {!captionsHidden ? (
               <div role="log" aria-live="polite" className="flex max-h-[38dvh] w-full flex-col justify-end gap-3 overflow-hidden">
                 {lines.map((l, i) => spoken(`${history.length}:${i}`, l.from, l.text, l.lines))}
-                {asked ? spoken('asked', 'juggle', asked.text) : null}
+                {asked?.text ? spoken('asked', 'juggle', asked.text) : null}
               </div>
             ) : null}
             {!captionsHidden && asked?.replies.length ? (
@@ -619,7 +636,7 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
             <div>
               <h2 className="text-sm font-extrabold">Juggle</h2>
               <p className="text-xs text-white/80">
-                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : !canWriteOn(context.path) ? 'Reading this page · changes happen in Rescue plan' : 'Can suggest changes here · each needs your OK'}
+                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : 'Makes your changes · Undo anytime'}
               </p>
             </div>
             {canTalkLive() ? (

@@ -294,6 +294,13 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const columnsRef = useRef<HTMLDivElement>(null);
   /** The day whose grey time is named (tapped, for screens with no pointer to hover with). */
   const [named, setNamed] = useState<ISODate | null>(null);
+  /** Why the last drop didn't stick, said for a few seconds. */
+  const [refused, setRefused] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refused) return;
+    const id = setTimeout(() => setRefused(null), 6000);
+    return () => clearTimeout(id);
+  }, [refused]);
 
   // The move player: each moved block starts where it was, waits, glides slowly to its new place and
   // rests there, a few times over, one after another. It plays when the moves first show and on
@@ -379,7 +386,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const open = [...(result.free ?? []), ...plan.sessions].map((p) => ({ startMs: Date.parse(p.start), endMs: Date.parse(p.end) }));
   function problem(task: RescueTask, startMs: number, endMs: number): string | null {
     if (startMs < nowMs) return 'That time is over';
-    if (endMs > studyBy(task)) return `Ends less than ${DUE_BUFFER_MIN} min before it’s due`;
+    if (endMs > studyBy(task)) return `${task.code} is due ${at(task.due, tz, 'ccc')} ${clock(task.due, tz)}: study ends ${DUE_BUFFER_MIN} min before`;
     for (let ms = startMs; ms < endMs; ms += STEP_MIN * MIN_MS) {
       if (!open.some((o) => o.startMs <= ms && ms + STEP_MIN * MIN_MS <= o.endMs)) return 'Something else is planned then';
     }
@@ -426,7 +433,11 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
     if (!drag.moved) return;
     const start = momentAt(drag.date, drag.from, tz);
     const end = new Date(Date.parse(start) + drag.minutes * MIN_MS).toISOString();
-    if (problem(drag.task, Date.parse(start), Date.parse(end))) return;
+    const why = problem(drag.task, Date.parse(start), Date.parse(end));
+    if (why) {
+      setRefused(`Not moved. ${why}.`);
+      return;
+    }
     if (start === drag.start && Date.parse(end) === Date.parse(drag.end)) return;
     onMoveStudy?.({ taskId: drag.task.id, start: drag.start }, { start, end });
   }
@@ -448,6 +459,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
               <button type="button" aria-label="Later days" disabled={shown === pages - 1} onClick={() => setPage(shown + 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
             </div>
           ) : null}
+          {refused ? <p role="alert" className="rounded-card border border-over-line bg-over-bg px-3 py-2 text-sm font-semibold text-ink">{refused}</p> : null}
           <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised lg:overflow-x-visible">
             <div className="min-w-fit lg:min-w-0">
               <div className={`${grid} rounded-t-[23px] border-b border-line bg-paper-raised`} style={columns}>

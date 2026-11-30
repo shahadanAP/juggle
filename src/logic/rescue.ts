@@ -127,6 +127,8 @@ export interface Choices {
   study?: ChosenStudy[];
   /** Stretches the student wants kept free of study ("Tuesday 2 to 6"). */
   timeOff?: Piece[];
+  /** Plan (and show free time) at least this far, even past the last deadline. */
+  until?: ISODateTime;
   /**
    * Sessions to keep where they are (the plan as it was when the student moved one by hand), so
    * moving one never reshuffles the rest. Any that no longer fit are planned again.
@@ -528,7 +530,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const cutSoFar = (id: string) => choices.speedUp?.[id] ?? 0;
   const tasks = given.map((t) => (cutSoFar(t.id) ? { ...t, needH: Math.max(0, quarter(t.needH - cutSoFar(t.id))) } : t));
   const fromMs = instantMs(now);
-  const untilMs = Math.max(fromMs, ...tasks.map((t) => instantMs(t.due)));
+  const untilMs = Math.max(fromMs, choices.until ? instantMs(choices.until) : 0, ...tasks.map((t) => instantMs(t.due)));
   const zone = zoneOf(input);
   const base = itemsBetween(input, fromMs, untilMs, activities);
   const daysOff = choices.daysOff ?? [];
