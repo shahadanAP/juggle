@@ -59,15 +59,16 @@ describe('format', () => {
   });
 
   it('remembered results match fresh ones and never mix up zones or options', () => {
-    const v = '2026-11-01T20:30:00Z';
+    // Before Nov 1, 2026, so old and new tz data agree (Alberta is UTC-6 year-round after that).
+    const v = '2026-10-25T20:30:00Z';
     for (let i = 0; i < 3; i++) {
-      expect(formatTime(v)).toBe('1:30 pm');
-      expect(formatTime(v, 'America/Toronto')).toBe('3:30 pm');
-      expect(formatDate(v)).toBe('Sun, Nov 1');
-      expect(formatDate(v, undefined, { year: true })).toBe('Sun, Nov 1, 2026');
-      expect(formatDate(v, undefined, { weekday: false })).toBe('Nov 1');
-      expect(formatDate(v, undefined, { year: true, weekday: false })).toBe('Nov 1, 2026');
-      expect(formatDayTime(v)).toBe('Sun 1:30 pm');
+      expect(formatTime(v)).toBe('2:30 pm');
+      expect(formatTime(v, 'America/Toronto')).toBe('4:30 pm');
+      expect(formatDate(v)).toBe('Sun, Oct 25');
+      expect(formatDate(v, undefined, { year: true })).toBe('Sun, Oct 25, 2026');
+      expect(formatDate(v, undefined, { weekday: false })).toBe('Oct 25');
+      expect(formatDate(v, undefined, { year: true, weekday: false })).toBe('Oct 25, 2026');
+      expect(formatDayTime(v)).toBe('Sun 2:30 pm');
       expect(toLocalDate('2026-10-22T00:00:00Z')).toBe('2026-10-21');
       expect(toLocalDate('2026-10-22T00:00:00Z', 'UTC')).toBe('2026-10-22');
       expect(weekStartOf('2026-11-02T03:00:00Z')).toBe('2026-10-26');
