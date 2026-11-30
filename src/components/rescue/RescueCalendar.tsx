@@ -27,7 +27,7 @@ const MIN_MS = 60_000;
  * student's plans) is drawn quietly, with only a coloured edge to say what it is.
  */
 type Look = 'assignment' | 'examPrep' | 'apply' | 'class' | 'work' | 'event' | 'own' | 'sitting' | 'clash';
-const QUIET = 'bg-paper-sunk text-ink-soft border-line';
+const QUIET = 'bg-paper-raised text-ink-soft border-line';
 const LOOKS: Record<Look, { box: string; icon: IconName; quiet?: boolean }> = {
   assignment: { box: CATEGORY.study.block, icon: 'star' },
   examPrep: { box: 'bg-brand-50 text-brand-800 border-brand-500', icon: 'flag' },
@@ -291,7 +291,9 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   // The whole waking day, and anything planned outside it.
   const spans = [...blocks, ...left, ...free];
   const first = Math.min(dayHours.from, ...spans.map((b) => Math.floor(b.from / 60)));
-  const finish = Math.min(28, Math.max(dayHours.to, ...spans.map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60))));
+  // Deadlines too: an 11:59 pm hand-in keeps the day open to midnight.
+  const dues = plan.outcomes.filter((o) => days.includes(placed(o.task.due, tz).date)).map((o) => Math.ceil((placed(o.task.due, tz).from + 1) / 60));
+  const finish = Math.min(28, Math.max(dayHours.to, ...dues, ...spans.map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60))));
   const hours = Array.from({ length: Math.max(1, finish - first) }, (_, i) => first + i);
   const height = hours.length * HOUR_PX;
   const top = (minutes: number) => Math.max(0, ((minutes - first * 60) / 60) * HOUR_PX);
@@ -407,8 +409,8 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                 const dueAt = looking ? placed(new Date(studyBy(looking)).toISOString(), tz) : null;
                 const lateFrom = dueAt ? (date > dueAt.date ? first * 60 : date === dueAt.date ? dueAt.from : null) : null;
                 return (
-                  <div key={date} data-date={date} className="relative border-l border-line" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
-                    <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-paper-sunk/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
+                  <div key={date} data-date={date} className="relative border-l border-line bg-paper-sunk" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
+                    <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
                     {/* Free time: the thing this calendar is for finding. */}
                     {free
                       .filter((f) => f.date === date)
@@ -416,7 +418,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                         const y = top(f.from);
                         const h = Math.min(height - y, tall(f.start, f.end));
                         return (
-                          <div key={`free:${f.start}`} aria-label={`Free ${range(f.start, f.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[2] rounded-[6px] border border-dashed border-ok-line bg-ok-bg" style={{ top: y, height: h }}>
+                          <div key={`free:${f.start}`} aria-label={`Free ${range(f.start, f.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[2] rounded-[6px] border-[1.5px] border-dashed border-ok bg-paper-raised" style={{ top: y, height: h }}>
                             {h >= 22 ? <span className="nums m-1 inline-block rounded-[4px] px-1 text-[10px] font-bold text-ok">Free · {formatHours(hoursBetween(f.start, f.end))}</span> : null}
                           </div>
                         );
@@ -434,7 +436,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                       })}
                     {/* Time already gone: greyed and out of reach, not free. */}
                     {past > first * 60 ? (
-                      <div aria-label="Already past" className="absolute inset-x-0 top-0 z-[35] cursor-not-allowed bg-ink/[0.07] backdrop-grayscale" style={{ height: Math.min(height, top(past)) }}>
+                      <div aria-label="Already past" className="absolute inset-x-0 top-0 z-[35] cursor-not-allowed bg-ink/[0.12] backdrop-grayscale" style={{ height: Math.min(height, top(past)) }}>
                         <span className="m-1 inline-block rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">Past</span>
                       </div>
                     ) : null}
@@ -540,7 +542,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                           <div key={o.task.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top: top(due - DUE_BUFFER_MIN), height: (DUE_BUFFER_MIN / 60) * HOUR_PX }}>
                             <div className="absolute inset-x-0 top-0 border-t border-dashed border-ink/40" />
                             <div className="absolute inset-x-0 bottom-0 border-t-2 border-ink" />
-                            <span className="absolute right-1 -bottom-2.5 rounded-full bg-ink px-1.5 text-[10px] font-bold text-white">Due {o.task.code} {clock(o.task.due, tz)}</span>
+                            <span className="absolute right-1 bottom-0.5 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-ink px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap text-white">Due {o.task.code} · {clock(o.task.due, tz)}</span>
                           </div>
                         );
                       })}
