@@ -26,7 +26,6 @@ const {
   'what-if': WhatIf,
   review: Review,
   pipeline: Pipeline,
-  meet: Meet,
   rescue: Rescue,
   deadlines: Deadlines,
   courses: Courses,
@@ -64,7 +63,6 @@ export default function App() {
                 <Route path="/review" element={<Review />} />
                 <Route path="/retro" element={<Navigate to="/progress" replace />} />
                 <Route path="/pipeline" element={<Pipeline />} />
-                <Route path="/meet" element={<Meet />} />
                 <Route path="/rescue" element={<Rescue />} />
                 <Route path="/deadlines" element={<Deadlines />} />
                 {/* Grades now live in each course (marks, what's needed, the target check). */}

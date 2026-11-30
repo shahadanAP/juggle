@@ -17,7 +17,6 @@ export const SCREEN_FILES = {
   'what-if': 'WhatIf',
   review: 'Review',
   pipeline: 'Pipeline',
-  meet: 'Meet',
   rescue: 'Rescue',
   deadlines: 'Deadlines',
   courses: 'Courses',

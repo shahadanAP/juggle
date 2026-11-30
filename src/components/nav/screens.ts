@@ -22,7 +22,6 @@ export const SCREENS = {
   'what-if': preloadable(() => import('../../pages/WhatIf').then((m) => m.WhatIf)),
   review: preloadable(() => import('../../pages/Review').then((m) => m.Review)),
   pipeline: preloadable(() => import('../../pages/Pipeline').then((m) => m.Pipeline)),
-  meet: preloadable(() => import('../../pages/Meet').then((m) => m.Meet)),
   rescue: preloadable(() => import('../../pages/Rescue').then((m) => m.Rescue)),
   deadlines: preloadable(() => import('../../pages/Deadlines').then((m) => m.Deadlines)),
   courses: preloadable(() => import('../../pages/Courses').then((m) => m.Courses)),

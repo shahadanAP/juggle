@@ -8,7 +8,6 @@ export const TOUR_TEXT: Record<string, { say: string; tip: string }> = {
   '/week': { say: 'Your whole life in one calendar: classes, shifts, study time and deadlines, by day, week, month or year.', tip: 'When plans change, use “Something came up” and I’ll replan around it.' },
   '/radar': { say: 'I look across the whole term and flag the weeks that are too full.', tip: "Check it early, so you can spread the work out before a busy week hits." },
   '/deadlines': { say: 'Every assignment, quiz and exam from all your courses, in one place.', tip: 'See them week by week, as a mind map, or exams only.' },
-  '/meet': { say: 'Group project? Share only your free hours and find a time everyone can meet.', tip: 'Your classes and shifts stay private.' },
   '/import': { say: 'Bring things in without typing: a course outline, a photo of your work roster, a job posting, or D2L.', tip: 'New outline or new roster? Drop it here.' },
   '/what-if': { say: 'Thinking about adding a course? Try it here and see what it does to your weeks.', tip: 'Nothing is saved, so play around.' },
   '/review': { say: 'Once a week, tick off what you really did.', tip: 'I learn how long things take you, so your plan fits you better.' },

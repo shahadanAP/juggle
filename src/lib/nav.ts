@@ -97,14 +97,6 @@ export const DESTINATIONS: Destination[] = [
     tabLabel: 'Apps',
   },
   {
-    to: '/meet',
-    label: 'Share free time',
-    hint: 'Send your group a calendar of only your free hours, and find a time everyone can meet',
-    icon: 'users',
-    group: 'plan',
-    keywords: ['meet', 'group', 'group project', 'availability', 'free time', 'schedule meeting', 'when are you free'],
-  },
-  {
     to: '/courses',
     label: 'Courses',
     hint: 'Each course: marks, what you need on the rest, and everything due for it',
