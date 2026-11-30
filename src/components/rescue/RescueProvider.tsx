@@ -1,7 +1,7 @@
 // The rescue plan's working state, shared by the Rescue page and the chat, so the chat can run on any
 // planning screen (the calendar, Today, Deadlines…) and talk about the same plan. Planning takes about
 // half a second, so nothing is worked out until the chat is opened or the Rescue page is shown.
-import { Suspense, createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { DEFAULT_TIMEZONE, localToUtcIso, nowIso, toLocalDate } from '../../lib/format';
@@ -80,14 +80,45 @@ export interface RescueApi {
   planAgain: () => void;
 }
 
-const RescueContext = createContext<RescueApi | null>(null);
+/**
+ * Where the Planner publishes its API. The Planner sits next to the screens, not around them, so a
+ * plan appearing (setup's "Build my plan") never moves the open screen in the tree and remounts it.
+ */
+interface RescueStore {
+  get(): RescueApi | null;
+  set(api: RescueApi | null): void;
+  subscribe(listener: () => void): () => void;
+}
+
+function createRescueStore(): RescueStore {
+  let api: RescueApi | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => api,
+    set(next) {
+      if (next === api) return;
+      api = next;
+      for (const l of [...listeners]) l();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+const RescueContext = createContext<RescueStore | null>(null);
+const noStore = { get: () => null, subscribe: () => () => {} };
 
 /** The shared rescue plan. Only inside the Rescue page, or once the chat has been opened. */
 export function useRescue(): RescueApi | null {
-  return useContext(RescueContext);
+  const store = useContext(RescueContext) ?? noStore;
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
-function Planner({ state, live, wake, children }: { state: UserState; live: boolean; wake: () => void; children: ReactNode }) {
+function Planner({ state, live, wake, publish }: { state: UserState; live: boolean; wake: () => void; publish: (api: RescueApi | null) => void }) {
   const { updateState } = useApp();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -361,9 +392,12 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
 
   const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes };
 
+  // Hand the API to the screens (before paint, so the Rescue page never shows a stale one).
+  useLayoutEffect(() => publish(api));
+  useLayoutEffect(() => () => publish(null), [publish]);
+
   return (
-    <RescueContext.Provider value={api}>
-      {children}
+    <>
       {editing ? (
         <ActivitySheet
           key={editing.id}
@@ -395,7 +429,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           lift={pathname === '/week'}
         />
       </Suspense>
-    </RescueContext.Provider>
+    </>
   );
 }
 
@@ -420,10 +454,13 @@ export function RescueProvider({ children }: { children: ReactNode }) {
     else return whenIdle(() => void RescueChat.preload().catch(() => {}), 4000);
   }, [soon]);
 
-  if (!state || !hasPlan) return <>{children}</>;
+  const [store] = useState(createRescueStore);
+  // The screens always sit at the same place in the tree: creating a plan must not remount them
+  // (it used to throw setup away mid-finish, cancel the trip Home and open a blank setup again).
   return (
-    <Planner key={planKey} state={state} live={live} wake={() => setWoken(true)}>
+    <RescueContext.Provider value={store}>
       {children}
-    </Planner>
+      {state && hasPlan ? <Planner key={planKey} state={state} live={live} wake={() => setWoken(true)} publish={store.set} /> : null}
+    </RescueContext.Provider>
   );
 }
