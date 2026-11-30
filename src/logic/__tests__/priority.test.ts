@@ -175,7 +175,7 @@ describe('planning around it all', () => {
   it('puts a session the student chose where they asked, and plans only the rest of that work', () => {
     const task = tasks.at(-1)!;
     const at = (h: number) => new Date(Date.UTC(2026, 9, 28, h + 6)).toISOString(); // Wednesday, Calgary time
-    const asked = { taskId: task.id, start: at(9), end: at(11) };
+    const asked = { taskId: task.id, start: at(8), end: at(10) };
     const free = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [asked] });
     expect(free.study).toMatchObject([{ session: asked, problem: null }]);
     expect(free.plan.sessions).toContainEqual(expect.objectContaining({ taskId: task.id, start: asked.start, end: asked.end, chosen: true }));

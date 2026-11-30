@@ -127,6 +127,11 @@ export interface Choices {
   study?: ChosenStudy[];
   /** Stretches the student wants kept free of study ("Tuesday 2 to 6"). */
   timeOff?: Piece[];
+  /**
+   * Sessions to keep where they are (the plan as it was when the student moved one by hand), so
+   * moving one never reshuffles the rest. Any that no longer fit are planned again.
+   */
+  keep?: { taskId: string; start: ISODateTime; end: ISODateTime }[];
   /** Hours taken off a task's time because the student agreed to work faster on it, by task id. */
   speedUp?: Record<string, number>;
   /**
@@ -192,6 +197,8 @@ export interface Rescue {
   bumped: string[];
   /** Time still free for study once the plan is placed, without giving anything up. */
   free: Piece[];
+  /** Daily life the calendar sets aside (meals, travel, chores…), named so its time is explained. */
+  life: { label: string; start: ISODateTime; end: ISODateTime }[];
 }
 
 export interface Background {
@@ -269,7 +276,7 @@ interface Cell extends StudySlot {
 const widened = (p: Piece, before: number, after = before): Interval => ({ startMs: instantMs(p.start) - before * 60_000, endMs: instantMs(p.end) + after * 60_000 });
 
 /** Every quarter hour that is free, or would be if the student gave something up for it. */
-function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs: number, daysOff: ISODate[], timeOff: Piece[] = []): { cells: Cell[]; overrides: Override[] } {
+function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs: number, daysOff: ISODate[], timeOff: Piece[] = []): { cells: Cell[]; overrides: Override[]; life: { label: string; start: ISODateTime; end: ISODateTime }[] } {
   const off = timeOff.map((p) => ({ startMs: instantMs(p.start), endMs: instantMs(p.end) }));
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
@@ -328,19 +335,16 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
 
   // Daily life the planner sets aside (day.ts): meals, travel, getting ready and winding down stay;
   // chores and rest can be given to study when time is short, with the student's OK.
-  const realistic = new Set(studySlots(view, fromMs, untilMs, STEP_MIN, true).map((c) => c.startMs));
-  const life: { date: ISODate; label: string; startMs: number; endMs: number; flexible: boolean }[] = [];
+  // The same daily life as the calendar (day.ts, from the student's real week), so a grey gap here
+  // is always a meal, travel or the like that the calendar shows too.
+  const life: (Interval & { date: ISODate; label: string; flexible: boolean })[] = [];
   for (let week = mondayOf(first); week <= last; week = addDays(week, 7)) {
-    for (const b of lifeBlocks(view, week)) {
-      if (b.kind === 'free') continue; // free time is offered below, with protected time
+    for (const b of lifeBlocks(input, week)) {
+      if (b.kind === 'free' || b.endMs <= fromMs || b.startMs >= untilMs) continue; // free time is offered below, with protected time
       life.push({ date: localDateOf(toIso(b.startMs), zone), label: b.kind === 'chores' ? 'Chores' : b.kind === 'rest' ? 'Rest' : b.label, startMs: b.startMs, endMs: b.endMs, flexible: b.kind === 'chores' || b.kind === 'rest' });
     }
   }
-  const open: StudySlot[] = studySlots(view, fromMs, untilMs, STEP_MIN, false).filter((c) => {
-    if (realistic.has(c.startMs)) return true;
-    const under = life.filter((l) => overlaps(l, c));
-    return under.length > 0 && under.every((l) => l.flexible);
-  });
+  const open: StudySlot[] = studySlots(view, fromMs, untilMs, STEP_MIN, false).filter((c) => !life.some((l) => !l.flexible && overlaps(l, c)));
   // One thing to give up per day ("chores and rest on Tuesday"), so there are few choices to weigh.
   for (const l of life.filter((x) => x.flexible)) {
     const same = life.filter((x) => x.flexible && x.date === l.date);
@@ -379,7 +383,7 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
   const overrides = [...new Map(tags.map((t) => [t.override.id, t.override])).values()]
     .filter((o) => used.has(o.id))
     .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
-  return { cells, overrides };
+  return { cells, overrides, life: life.map((l) => ({ label: l.label, start: toIso(l.startMs), end: toIso(l.endMs) })) };
 }
 
 const usable = (cells: Cell[], allowed: ReadonlySet<string>) => cells.filter((c) => c.needs.every((n) => allowed.has(n)));
@@ -566,7 +570,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   });
   const { items, clashes } = resolveClashes(studyItems.length ? itemsBetween(input, fromMs, untilMs, [...activities, ...studyItems]) : base, choices.clashes);
   const timeOff = choices.timeOff ?? [];
-  const { cells, overrides } = timeFor(input, items, fromMs, untilMs, daysOff, timeOff);
+  const { cells, overrides, life } = timeFor(input, items, fromMs, untilMs, daysOff, timeOff);
   const ids = new Set(tasks.map((t) => t.id));
   // Blocks the student pinned for other work stay where they are, unless something they agreed to
   // now takes that time: then the block is planned again elsewhere, never left underneath it.
@@ -622,6 +626,23 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     }
     return { session, problem, canForce: !hard && busy, usually: busy && !hard ? usuallyAt(session) : [], cuts: [] };
   });
+  // Sessions kept where they were, while their time is still open and their work still needs it.
+  const allowedNow = new Set(confirmed);
+  for (const k of [...(choices.keep ?? [])].sort((a, b) => a.start.localeCompare(b.start))) {
+    const task = tasks.find((t) => t.id === k.taskId);
+    const [startMs, endMs] = [instantMs(k.start), instantMs(k.end)];
+    const span = { startMs, endMs };
+    if (!task || startMs < fromMs || endMs > studyBy(task) || taken.some((t) => overlaps(t, span)) || fixed.some((b) => overlaps(span, { startMs: instantMs(b.start), endMs: instantMs(b.end) }))) continue;
+    if (hoursOf(chosenSessions, task.id) + lengthH(k) > task.needH + 0.01) continue;
+    const steps: Cell[] = [];
+    for (let ms = startMs; ms < endMs; ms += STEP_MS) {
+      const cell = byStart.get(ms);
+      if (cell && cell.needs.every((n) => allowedNow.has(n))) steps.push(cell);
+    }
+    if (steps.length * STEP_MS !== endMs - startMs || daysOff.includes(localDateOf(k.start, zone))) continue;
+    taken.push({ startMs, endMs });
+    chosenSessions.push({ taskId: k.taskId, start: k.start, end: k.end, over: [...new Set(steps.flatMap((c) => c.needs))] });
+  }
   const fixedAll: PlanBlock[] = [...fixed, ...chosenSessions.map((s, i) => ({ id: `chosen:${i}`, taskId: s.taskId, title: '', kind: 'study' as const, start: s.start, end: s.end, pinned: true, done: false }))];
   // The hours chosen sessions give count towards their work; the planner places only the rest.
   const open = tasks.flatMap((t) => {
@@ -717,6 +738,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
 
   return {
     free,
+    life,
     plan: {
       sessions: [...result.sessions].sort((a, b) => a.start.localeCompare(b.start)),
       outcomes,

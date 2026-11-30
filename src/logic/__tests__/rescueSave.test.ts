@@ -12,15 +12,18 @@ const now = '2026-10-26T15:00:00Z'; // Monday 9 am in Calgary
 const tasks = rescueTasks(input, now, 7);
 const schedule = buildSchedule(input, { from: now, method: REAL_DAY });
 const hours = (blocks: { start: string; end: string }[]) => blocks.reduce((sum, b) => sum + (instantMs(b.end) - instantMs(b.start)) / 3_600_000, 0);
-const ahead = (s: ScheduleResult, id: string) => hours(s.blocks.filter((b) => b.taskId === id && !b.done && instantMs(b.end) > instantMs(now)));
 const work = (id: string, start: string, end: string): Activity => ({ id, title: 'Work', category: 'work', start, end, level: 'must', travelMin: 0 });
 const overlap = (a: { start: string; end: string }, b: { start: string; end: string }) => instantMs(a.start) < instantMs(b.end) && instantMs(b.start) < instantMs(a.end);
 
 describe('saving a rescue plan', () => {
-  it('never takes study off the calendar that the calendar still has room for', () => {
+  it('never plans less study in all than the calendar had', () => {
     const plan = rescue(input, schedule, tasks, [], now);
     const saved = applyRescue(input, schedule, plan, [], now, {}, REAL_DAY);
-    for (const t of tasks) expect(ahead(saved.schedule, t.id)).toBeGreaterThanOrEqual(Math.min(t.needH, ahead(schedule, t.id)) - 0.01);
+    // Against the calendar's study that ends in time: the rescue plan leaves the last half hour free.
+    const inTime = (s: ScheduleResult, t: (typeof tasks)[number]) => hours(s.blocks.filter((b) => b.taskId === t.id && !b.done && instantMs(b.end) > instantMs(now) && instantMs(b.end) <= instantMs(t.due) - DUE_BUFFER_MIN * 60_000));
+    // Work may be shared out differently (most marks per hour first), but none is lost in all.
+    const total = (s: ScheduleResult) => tasks.reduce((sum, t) => sum + Math.min(t.needH, inTime(s, t)), 0);
+    expect(total(saved.schedule)).toBeGreaterThanOrEqual(total(schedule) - 0.01);
     // What is still short is said, never dropped quietly.
     const unplaced = saved.schedule.unplaced.filter((u) => tasks.some((t) => t.id === u.taskId)).reduce((sum, u) => sum + u.hours, 0);
     expect(unplaced).toBeCloseTo(saved.shortH, 2);

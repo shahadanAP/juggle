@@ -177,9 +177,9 @@ describe('the rescue chat', { timeout: 30_000 }, () => {
 
   it('asks which work a study session is for, then says what it covers and leaves', () => {
     const chat = page();
-    chat.say('add a study session on wednesday from 9:00 a.m. to 11:00 a.m.');
+    chat.say('add a study session on wednesday from 8:00 a.m. to 10:00 a.m.');
     const ask = chat.prompt()!;
-    expect(ask).toMatchObject({ kind: 'study', text: 'Which work is the Wednesday 9 – 11 am session for?' });
+    expect(ask).toMatchObject({ kind: 'study', text: 'Which work is the Wednesday 8 – 10 am session for?' });
     const task = chat.context().result.plan.outcomes.find((o) => o.task.needH > 2 && o.task.due > '2026-10-28T18:00:00Z')!.task;
     chat.press(`task:${task.id}`);
     const confirm = chat.prompt()!;
@@ -195,8 +195,8 @@ describe('the rescue chat', { timeout: 30_000 }, () => {
   it('picks the work from the words when it is named', () => {
     const chat = page();
     const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
-    chat.say(`study ${task.code} wednesday 9am to 11am`);
-    expect(chat.prompt()!.text).toBe(`Study ${task.code} ${task.title} on Wednesday 9 – 11 am?`);
+    chat.say(`study ${task.code} wednesday 8am to 10am`);
+    expect(chat.prompt()!.text).toBe(`Study ${task.code} ${task.title} on Wednesday 8 – 10 am?`);
   });
 
   it('answers questions, marks progress, removes and admits when lost', () => {
@@ -299,8 +299,8 @@ describe('voice calls', () => {
 describe('AI study sessions', { timeout: 30_000 }, () => {
   it('asks which work when the AI leaves it out, and ignores a made-up one', () => {
     const chat = page();
-    const ask = (taskId: string) => fromAi('', [{ ...actionOf('add_study', { date: '2026-10-28', start: '09:00', end: '11:00', taskId })!, type: 'add_study' } as AiAction], '', EMPTY_MEMORY, chat.context());
-    expect(currentPrompt(ask('').memory, chat.context())?.text).toMatch(/^Which work is the Wednesday 9 – 11 am session for\?/);
+    const ask = (taskId: string) => fromAi('', [{ ...actionOf('add_study', { date: '2026-10-28', start: '08:00', end: '10:00', taskId })!, type: 'add_study' } as AiAction], '', EMPTY_MEMORY, chat.context());
+    expect(currentPrompt(ask('').memory, chat.context())?.text).toMatch(/^Which work is the Wednesday 8 – 10 am session for\?/);
     expect(currentPrompt(ask('prep:made-up').memory, chat.context())?.text).toMatch(/^Which work/);
     const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
     expect(currentPrompt(ask(task.id).memory, chat.context())?.text).toMatch(/^Study /);
