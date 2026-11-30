@@ -31,6 +31,8 @@ export interface ChangeSheetProps {
   input: PlannerInput;
   /** The week being viewed: used for default dates and the roster. */
   weekStart: ISODate;
+  /** The week whose roster "Confirm shifts" opens, when it isn't `weekStart`. */
+  rosterWeek?: ISODate;
   /** A change to edit: opens straight into its form, prefilled. */
   initialChange?: ChangeEvent | null;
   /** Open straight into an empty form of this kind. */
@@ -43,12 +45,13 @@ export interface ChangeSheetProps {
 }
 
 /** The "Something came up" panel: pick what changed, fill a short form, replan. */
-export function ChangeSheet({ input, weekStart, initialChange, initialKind, onSubmit, onClose, returnFocusTo }: ChangeSheetProps) {
+export function ChangeSheet({ input, weekStart, rosterWeek, initialChange, initialKind, onSubmit, onClose, returnFocusTo }: ChangeSheetProps) {
   const tz = tzOf(input);
+  const emptyFor = (kind: ChangeKind) => emptyValues(kind, input, kind === 'confirm_week_shifts' ? (rosterWeek ?? weekStart) : weekStart, todayIso(tz));
   const formId = useId();
   const [form, setForm] = useState<FormValues | null>(() => {
     if (initialChange) return valuesFromChange(initialChange, input);
-    if (initialKind) return emptyValues(initialKind, input, weekStart, todayIso(tz));
+    if (initialKind) return emptyFor(initialKind);
     return null;
   });
   const [errors, setErrors] = useState<Errors>({});
@@ -56,7 +59,7 @@ export function ChangeSheet({ input, weekStart, initialChange, initialKind, onSu
   const editing = !!initialChange;
 
   function choose(kind: ChangeKind) {
-    setForm(emptyValues(kind, input, weekStart, todayIso(tz)));
+    setForm(emptyFor(kind));
     setErrors({});
     setSubmitError(null);
   }
@@ -441,6 +444,8 @@ export interface SomethingCameUpHandle {
 export interface SomethingCameUpProps {
   /** The week in view (defaults to the current week). */
   weekStart: ISODate;
+  /** The week whose roster "Confirm shifts" opens, when it isn't `weekStart`. */
+  rosterWeek?: ISODate;
   /** Called right after a successful rebalance, with the change and its result (the diff). */
   onApplied?: (change: ChangeEvent, result: RebalanceResult) => void;
   /** Lets a parent reopen the panel prefilled (Edit on the Rebalance card). */
@@ -455,7 +460,7 @@ export interface SomethingCameUpProps {
  * "Something came up": a button that opens the change panel, applies the change with
  * `applyRebalance`, and reports the result. Reusable on any screen with a plan.
  */
-export function SomethingCameUp({ weekStart, onApplied, ref, hideButton, buttonLabel = 'Something came up', className = '' }: SomethingCameUpProps) {
+export function SomethingCameUp({ weekStart, rosterWeek, onApplied, ref, hideButton, buttonLabel = 'Something came up', className = '' }: SomethingCameUpProps) {
   const { state, applyRebalance } = useApp();
   const [open, setOpen] = useState<{ change: ChangeEvent | null; kind: ChangeKind | null; n: number } | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
@@ -509,6 +514,7 @@ export function SomethingCameUp({ weekStart, onApplied, ref, hideButton, buttonL
           key={open.n}
           input={state.input}
           weekStart={weekStart}
+          rosterWeek={rosterWeek}
           initialChange={open.change}
           initialKind={open.kind}
           onSubmit={submit}

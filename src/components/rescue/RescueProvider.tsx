@@ -10,18 +10,20 @@ import { studyRules } from '../../lib/studyPrefs';
 import { NO_CHOICES, applyRescue, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type RescueTask } from '../../logic';
 import { applicationLabel } from '../../logic/demand';
 import { addDays, mondayOf } from '../../logic/time';
+import { forgetMoves, moveSentences, replayMoves, scheduleMoves, showMoves, lastMoves } from '../week/moves';
 import type { ISODate, ISODateTime, ScheduleResult, UserState } from '../../types';
 import { ActivitySheet } from './ActivitySheet';
 import { ApplySheet } from './ApplySheet';
 import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
+import { VoiceWave } from './VoiceWave';
 import { preloadable, whenIdle } from '../nav/preloadable';
 import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
 import { movesBetween, planImpact } from './impact';
 import { ACTIVITY, at, clashText, moveLines, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
 import { TrialBar } from './TrialBar';
-import { canWriteOn } from './aiActions';
+import { canWriteOn } from './writePages';
 
 // The chat (and its AI and voice code) loads on its own, so the landing page doesn't carry it. It is
 // fetched as soon as a plan may exist, well before the plan has loaded, so it shows up with the screen.
@@ -101,6 +103,14 @@ export interface RescueApi {
   planAgain: () => void;
 }
 
+/** Something that happened outside the chat: shown in it, or with `speak` said aloud in a call. */
+interface Notice {
+  id: number;
+  text: string;
+  lines?: string[];
+  speak?: boolean;
+}
+
 /**
  * Where the Planner publishes its API. The Planner sits next to the screens, not around them, so a
  * plan appearing (setup's "Build my plan") never moves the open screen in the tree and remounts it.
@@ -153,8 +163,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
-  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
-  const tell = (text: string) => setNotice((n) => ({ id: (n?.id ?? 0) + 1, text }));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const tell = (text: string, more?: Pick<Notice, 'lines' | 'speak'>) => setNotice((n) => ({ id: (n?.id ?? 0) + 1, text, ...more }));
 
   const schedule = useMemo(() => (live ? (state.schedule ?? buildPlanSchedule(input, { from: now })) : null), [live, state.schedule, input, now]);
   const tasks = useMemo(() => (live ? rescueTasks(input, now, days, progress) : []), [live, input, now, days, progress]);
@@ -173,7 +183,10 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   // The rest of what Juggle knows, for the chat's questions about any screen.
   const facts = useMemo(() => (live ? appFacts(state, now, tz, pathname) : ''), [live, state, now, tz, pathname]);
   const activities = useMemo(() => forms.map((f) => toActivity(f, tz)), [forms, tz]);
-  const result = useMemo(() => (schedule ? rescue(input, schedule, tasks, activities, now, choices) : null), [input, schedule, tasks, activities, now, choices]);
+  // Every day shown is planned, so days after the last deadline still show what is on and what is free.
+  const until = useMemo(() => localToUtcIso(addDays(toLocalDate(now, tz), days), '00:00', tz), [now, days, tz]);
+  const planned = useMemo((): Choices => ({ ...choices, until }), [choices, until]);
+  const result = useMemo(() => (schedule ? rescue(input, schedule, tasks, activities, now, planned) : null), [input, schedule, tasks, activities, now, planned]);
 
   const blank = (date: ISODate = toLocalDate(now, tz), start = '18:00'): ActivityForm => ({
     id: crypto.randomUUID(),
@@ -249,13 +262,14 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     const key = JSON.stringify(session);
     let found = studyCache.get(key);
     if (!found) {
-      const trial = (force: boolean) => rescue(input, schedule, tasks, activities, now, { ...choices, study: [...(choices.study ?? []), { ...session, force }] }).study.at(-1)!;
+      const trial = (force: boolean) => rescue(input, schedule, tasks, activities, now, { ...planned, study: [...(planned.study ?? []), { ...session, force }] }).study.at(-1)!;
       const plain = trial(false);
       // What using it anyway would cut, worked out by trying it.
       const forced = plain.problem && plain.canForce ? trial(true) : null;
       found = {
         problem: plain.problem,
         canForce: plain.canForce,
+        sleep: plain.sleep,
         usually: plain.usually,
         cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [],
         cutIds: forced?.cuts.map((c) => c.id) ?? [],
@@ -271,7 +285,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     let short = freeCache.get(key);
     if (short === undefined) {
       const kept = activities.filter((a) => !removeIds.includes(a.id));
-      freeCache.set(key, (short = rescue(input, schedule, tasks, kept, now, { ...choices, daysOff: [...(choices.daysOff ?? []), ...dates] }).plan.shortH));
+      freeCache.set(key, (short = rescue(input, schedule, tasks, kept, now, { ...planned, daysOff: [...(planned.daysOff ?? []), ...dates] }).plan.shortH));
     }
     return short;
   }
@@ -284,7 +298,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   function impact(change: Change): Impact {
     const key = JSON.stringify(change);
     let found = impactCache.get(key);
-    if (!found) impactCache.set(key, (found = planImpact({ input, schedule, tasks, forms, choices, now, days, tz, current: result }, change)));
+    if (!found) impactCache.set(key, (found = planImpact({ input, schedule, tasks, forms, choices: planned, now, days, tz, current: result }, change)));
     return found;
   }
 
@@ -294,8 +308,9 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   const draft = draftImpact?.plan ? { plan: draftImpact.plan, moves: draftImpact.moves } : null;
   function previewChange(change: Change | null) {
     setAsking(change);
-    // Shown where the plan is drawn, so the student sees where things go before agreeing.
-    if (change && pathname !== '/rescue' && CHAT_PAGES.includes(pathname)) navigate('/rescue');
+    // Shown where the plan is drawn, so the student sees where things go before agreeing. On the
+    // calendar they stay put: the review opens there once they say yes.
+    if (change && !canWriteOn(pathname) && CHAT_PAGES.includes(pathname)) navigate('/rescue');
   }
 
   const choose = (id: string, choice: ClashChoice | null) =>
@@ -338,12 +353,20 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   function apply() {
     if (!result || !schedule) return;
     const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp, studyRules());
+    // Study that changed time on the calendar: listed, drawn there, and said in the chat.
+    const moved = scheduleMoves(schedule.blocks, next.schedule.blocks, nowIso());
+    const movedLines = moveSentences(moved, tz);
+    showMoves(moved);
+    if (movedLines.length) tell('Here’s what moved:', { lines: movedLines, speak: true });
     // What this change costs on its own, apart from work that didn't fit before it either.
     const baseline = rescue(input, schedule, tasks, [], now);
-    const lostH = Math.max(0, Math.round((result.plan.shortH - baseline.plan.shortH) * 4) / 4);
-    setSaved({ state, shortH: next.shortH, lostH, what: [...changeLines(), ...moveLines(movesBetween(baseline, result), tz, 4).map((l) => `Moved ${l}`)], trial: true });
+    // Counting too whatever the whole calendar now lists as not planned, so "nothing lost" is true.
+    const unplaced = (s: ScheduleResult) => s.unplaced.reduce((sum, u) => sum + u.hours, 0);
+    const lostH = Math.max(0, Math.round(Math.max(result.plan.shortH - baseline.plan.shortH, unplaced(next.schedule) - unplaced(schedule)) * 4) / 4);
+    setSaved({ state, shortH: Math.max(next.shortH, lostH), lostH, what: [...changeLines(), ...movedLines], trial: true });
     setConfirming(false);
     setBefore(null);
+    setUndoEdit(null);
     setForms([]);
     setChoices(NO_CHOICES);
     setNow(nowIso());
@@ -370,6 +393,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   /** Going back puts the calendar exactly as it was, and drops the change itself too. */
   function undo() {
     if (!saved) return;
+    forgetMoves();
     updateState(() => saved.state);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -434,6 +458,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     return out;
   }
   function discard() {
+    setUndoEdit(null);
     setDragged([]);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -456,16 +481,97 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     });
   }
 
+  // The calendar the assistant reads and changes. On the Rescue plan that is the plan as drawn: its
+  // study sessions stand in for the saved study of the same work.
+  const onPlan = pathname === '/rescue';
+  const assistantSchedule = useMemo((): ScheduleResult | null => {
+    if (!schedule || !result || !onPlan) return schedule;
+    const mine = new Set(tasks.map((t) => t.id));
+    const sessions = result.plan.sessions.map((s) => {
+      const task = tasks.find((t) => t.id === s.taskId);
+      return { id: `plan:${s.taskId}@${s.start}`, taskId: s.taskId, title: task ? (task.kind === 'study' ? `${task.code} ${task.title}` : task.title) : 'Study', kind: 'study' as const, start: s.start, end: s.end, pinned: true, done: false };
+    });
+    return { ...schedule, blocks: [...schedule.blocks.filter((b) => !mine.has(b.taskId) || Date.parse(b.start) < Date.parse(now)), ...sessions] };
+  }, [schedule, result, onPlan, tasks, now]);
+
+  // The last calendar change, so it can be taken back in one tap or one word.
+  type Saved_ = Pick<UserState, 'input' | 'schedule'>;
+  const [undoEdit, setUndoEdit] = useState<{ saved: Saved_ | null; after?: Saved_; choices: Choices; forms: ActivityForm[] } | null>(null);
+  // Offered only while the calendar is still as that change left it, so it never takes back anything else.
+  useEffect(() => {
+    const same = (a: Saved_) => a.input === state.input && a.schedule === state.schedule;
+    setUndoEdit((u) => (!u?.saved ? u : u.after ? (same(u.after) ? u : null) : same(u.saved) ? u : { ...u, after: { input: state.input, schedule: state.schedule } }));
+  }, [state.input, state.schedule]);
+
+  function editCalendarNow({ ops, apply: make }: Extract<Effect, { type: 'edit' }>) {
+    if (!assistantSchedule || !make) return;
+    const planOps = ops.filter((o) => 'ref' in o && o.ref.startsWith('block:plan:'));
+    const savedOps = ops.filter((o) => !planOps.includes(o));
+    setUndoEdit({ saved: savedOps.length ? { input: state.input, schedule: state.schedule } : null, choices, forms });
+    if (planOps.length) {
+      // Taken out or moved on the plan; every other session stays exactly where it is.
+      mark();
+      setChoices((c) => {
+        const key = (s: { taskId: string; start: string }) => `block:plan:${s.taskId}@${s.start}`;
+        const touched = new Set(planOps.map((o) => ('ref' in o ? o.ref : '')));
+        const sessions = result?.plan.sessions ?? [];
+        let study = (c.study ?? []).filter((s) => !touched.has(key(s)));
+        const timeOff = [...(c.timeOff ?? [])];
+        for (const op of planOps) {
+          const s = 'ref' in op ? sessions.find((x) => key(x) === op.ref) : undefined;
+          if (!s) continue;
+          // Removed: that time is kept free, so the planner doesn't put the study straight back.
+          if (op.op === 'remove') timeOff.push({ start: s.start, end: s.end });
+          if (op.op === 'move') study = [...study, { taskId: s.taskId, start: op.start, end: op.end }];
+        }
+        const keep = sessions.filter((x) => !x.chosen && !touched.has(key(x))).map(({ taskId, start, end }) => ({ taskId, start, end }));
+        return { ...c, keep, study, timeOff };
+      });
+    }
+    if (savedOps.length) {
+      // The saved calendar takes every change that isn't to the plan's own sessions.
+      updateState((s) => {
+        const next = make(s.input, s.schedule ?? assistantSchedule, nowIso());
+        return next.applied.length ? { ...s, input: next.input, schedule: next.schedule } : s;
+      });
+      // Shown where it happened, with where study went.
+      const { date, moves } = make(state.input, assistantSchedule, nowIso());
+      showMoves(moves);
+      const soon = date && date >= toLocalDate(nowIso(), tz) && date < addDays(toLocalDate(nowIso(), tz), 7);
+      if (date && !onPlan && (pathname !== '/week' || !soon)) navigate(`/week?week=${mondayOf(date)}`);
+    }
+  }
+
+  function takeBack() {
+    if (!undoEdit) return;
+    const { saved: was } = undoEdit;
+    forgetMoves();
+    if (was) updateState((s) => ({ ...s, input: was.input, schedule: was.schedule }));
+    setChoices(undoEdit.choices);
+    setForms(undoEdit.forms);
+    setUndoEdit(null);
+  }
+
+  // On the calendar a yes in the chat is the confirmation: the change is saved without asking again.
+  const [autoSave, setAutoSave] = useState(false);
+  useEffect(() => {
+    if (!autoSave || !result) return;
+    setAutoSave(false);
+    if (pending) handOff();
+  }, [autoSave, result]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function onChat(effect: Effect) {
     // Talking about something new after saving moves on from "it's on your calendar".
     if (saved && effect.type !== 'undo' && effect.type !== 'openCalendar') setSaved(null);
     // Keep the proposal on the screen where the student asked. Other pages use Rescue as the editor.
     if (CHANGES.includes(effect.type)) {
       if (!canWriteOn(pathname)) navigate('/rescue');
-      else if (pathname === '/week') setConfirming(true);
+      else if (pathname === '/week') setAutoSave(true);
     }
     if (HAND_OFF.includes(effect.type)) mark();
-    if (effect.type === 'add') addSaid(effect.drafts, effect.choices);
+    if (effect.type === 'edit') editCalendarNow(effect);
+    else if (effect.type === 'undoEdit') takeBack();
+    else if (effect.type === 'add') addSaid(effect.drafts, effect.choices);
     else if (effect.type === 'remove') remove(effect.ids);
     else if (effect.type === 'freeDays') {
       remove(effect.removeIds);
@@ -485,6 +591,15 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     else if (effect.type === 'undo') undo();
     else if (effect.type === 'openCalendar') navigate('/week');
     else if (effect.type === 'openRescue') navigate('/rescue');
+    else if (effect.type === 'show' && effect.focus.includes('last:change')) {
+      // Plays the last change again, on the week it happened in.
+      const move = lastMoves()[0];
+      if (move) {
+        const date = toLocalDate((move.to[0] ?? move.from[0]).start, tz);
+        navigate(date >= toLocalDate(nowIso(), tz) && date < addDays(toLocalDate(nowIso(), tz), 7) ? '/week' : `/week?week=${mondayOf(date)}`);
+        replayMoves();
+      } else if (pathname !== '/week') navigate('/week');
+    }
     else if (effect.type === 'show') {
       let to = effect.to;
       if (to === '/courses') {
@@ -494,6 +609,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         if (course) to = `/courses?course=${encodeURIComponent(course.id)}`;
       }
       // The calendar opens on the week of what is being shown.
+      // "All my classes" stays on the week already open.
+      if (to === '/week' && pathname === '/week' && effect.focus.some((f) => f.startsWith('kind:'))) to = pathname + search;
       const week = to === '/week' ? weekOf(effect.focus) : null;
       if (week) to = `/week?week=${week}`;
       if (to !== pathname + search) navigate(to);
@@ -541,7 +658,13 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         }
       : null;
 
-  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, savedWhat: saved?.what, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
+  const chat: Omit<Context, 'result'> = {
+    today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, savedWhat: saved?.what, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact,
+    now: nowIso(),
+    board: assistantSchedule ? { input, schedule: assistantSchedule } : undefined,
+    canUndoEdit: !!undoEdit,
+    direct: true,
+  };
 
   // Hand the API to the screens (before paint, so the Rescue page never shows a stale one).
   useLayoutEffect(() => publish(api));
@@ -581,6 +704,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         />
       ) : null}
       {confirming && result ? <ApplySheet result={result} added={forms.length} tz={tz} onConfirm={apply} onClose={() => setConfirming(false)} /> : null}
+      {/* The glow along the foot of the screen during a voice call. */}
+      <VoiceWave />
       {/* Kept mounted on every screen so the conversation carries over; hidden where it isn't useful. */}
       <Suspense fallback={null}>
         <RescueChat

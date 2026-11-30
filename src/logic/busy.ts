@@ -1,7 +1,7 @@
 // Time the scheduler may never use: sleep, classes, shifts, protected time, one-off events and exam sittings.
 import type { ISODate, PlannerInput, WeeklySlot } from '../types/index.js';
 import { shiftsInWeek } from './capacity.js';
-import { classesInWeek } from './classes.js';
+import { classItemId, classesInWeek, skippedClasses } from './classes.js';
 import { examSittings } from './exams.js';
 import { protectedIn } from './limits.js';
 import {
@@ -28,37 +28,53 @@ function rangeOn(date: ISODate, slot: { start: string; end: string }, zone: stri
   return { startMs: instantAt(date, slot.start, zone), endMs: instantAt(endDate, slot.end, zone) };
 }
 
-/**
- * Classes (term weeks only; none in breaks, on no-class days or when cancelled), protected time and
- * the usual shifts of one week.
- */
-function repeatingInWeek(input: PlannerInput, week: ISODate): Interval[] {
-  const n = weekNumberOf(input, week);
-  const slots: WeeklySlot[] = protectedIn(input, week);
-  // The usual shifts stand in until the real roster for the week is confirmed.
-  if (!shiftsInWeek(input, week).confirmed) slots.push(...input.shiftPatterns);
-  const zone = zoneOf(input);
-  const classes = classesInWeek(input, week).map((o) => rangeOn(o.date, o.slot, zone));
-  return [...slots.filter((s) => occursInWeek(s, n, week)).map((s) => rangeOn(dayInWeek(week, s.day), s, zone)), ...classes];
+/** Busy time with what it is, so a refusal can say what is in the way. */
+export interface Busy extends Interval {
+  what: string;
+  sleep?: boolean;
 }
 
-/** Every busy interval that can touch a day from `fromDate` to `toDate`. */
-export function busyTimes(input: PlannerInput, fromDate: ISODate, toDate: ISODate): Interval[] {
+/**
+ * Classes (term weeks only; none in breaks, on no-class days, when cancelled or when the student agreed
+ * to miss one), protected time and the usual shifts of one week.
+ */
+function repeatingInWeek(input: PlannerInput, week: ISODate): Busy[] {
+  const n = weekNumberOf(input, week);
+  const zone = zoneOf(input);
+  // The usual shifts stand in until the real roster for the week is confirmed.
+  const usual = shiftsInWeek(input, week).confirmed ? [] : input.shiftPatterns;
+  const slots: (WeeklySlot & { what: string })[] = [
+    ...protectedIn(input, week).map((p) => ({ ...p, what: p.label })),
+    ...usual.map((p) => ({ ...p, what: `your ${p.jobLabel} shift` })),
+  ];
+  const skipped = new Set(skippedClasses(input));
+  const classes = classesInWeek(input, week)
+    .filter((o) => !skipped.has(classItemId(o.course.id, o.date, o.slot.start)))
+    .map((o): Busy => ({ ...rangeOn(o.date, o.slot, zone), what: `${o.course.code} class` }));
+  return [...slots.filter((s) => occursInWeek(s, n, week)).map((s): Busy => ({ ...rangeOn(dayInWeek(week, s.day), s, zone), what: s.what })), ...classes];
+}
+
+/** Every busy interval that can touch a day from `fromDate` to `toDate`, each named. */
+export function busyNamed(input: PlannerInput, fromDate: ISODate, toDate: ISODate): Busy[] {
   const zone = zoneOf(input);
   const night = { start: input.profile.sleepStart, end: input.profile.sleepEnd };
-  const busy: Interval[] = [];
-  for (let day = addDays(fromDate, -1); day <= toDate; day = addDays(day, 1)) busy.push(rangeOn(day, night, zone));
+  const busy: Busy[] = [];
+  for (let day = addDays(fromDate, -1); day <= toDate; day = addDays(day, 1)) busy.push({ ...rangeOn(day, night, zone), what: 'your sleep time', sleep: true });
   // One week early, so a Sunday night slot running past midnight is included.
   for (let week = mondayOf(addDays(fromDate, -7)); week <= toDate; week = addDays(week, 7)) {
     busy.push(...repeatingInWeek(input, week));
   }
   // Listed shifts always block time, confirmed or not.
-  for (const item of [...input.shifts, ...input.oneOffEvents]) {
-    busy.push({ startMs: instantMs(item.start), endMs: instantMs(item.end) });
-  }
+  for (const s of input.shifts) busy.push({ startMs: instantMs(s.start), endMs: instantMs(s.end), what: `your ${s.jobLabel} shift` });
+  for (const e of input.oneOffEvents) busy.push({ startMs: instantMs(e.start), endMs: instantMs(e.end), what: e.title });
   // Midterms and finals are written in person: the sitting is busy (see EXAM_SITTING_MIN).
-  busy.push(...examSittings(input));
+  busy.push(...examSittings(input).map((x) => ({ ...x, what: 'an exam' })));
   return busy;
+}
+
+/** Every busy interval that can touch a day from `fromDate` to `toDate`. */
+export function busyTimes(input: PlannerInput, fromDate: ISODate, toDate: ISODate): Interval[] {
+  return busyNamed(input, fromDate, toDate).map(({ startMs, endMs }) => ({ startMs, endMs }));
 }
 
 /** The same busy time as non-overlapping intervals in time order. */

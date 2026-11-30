@@ -382,8 +382,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className={hasPlan ? 'lg:flex' : ''}>
         {hasPlan ? <Sidebar /> : null}
-        {/* The chat, when docked at the right edge, gets its own room instead of covering the page. */}
-        <div className="min-w-0 flex-1 transition-[padding] duration-300 xl:pr-[var(--chat-dock,0px)] motion-reduce:transition-none">
+        {/* The docked chat, and the captions of a voice call, get their own room instead of covering the page. */}
+        <div className="min-w-0 flex-1 pb-[var(--call-space,0px)] transition-[padding] duration-300 xl:pr-[var(--chat-dock,0px)] motion-reduce:transition-none">
           <TopBar withPlan={hasPlan} />
           <main
             id="main"

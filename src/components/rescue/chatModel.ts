@@ -5,8 +5,9 @@
 import { DateTime } from 'luxon';
 import { formatHours, toLocalDate } from '../../lib/format';
 import { defaultLevel, endFrom, readCommitments, slotsIn, type Clash, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type Slots } from '../../logic';
-import type { ISODate, ISODateTime, Weekday } from '../../types';
+import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, Weekday } from '../../types';
 import { at, clashText, moveLines, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
+import type { CalendarEntry, CalendarOp, EditResult } from './calendarOps';
 
 export interface Memory {
   /** Complete, waiting for the student's yes. */
@@ -23,6 +24,8 @@ export interface Memory {
   wantApply: boolean;
   /** The student wants to settle waiting clashes one at a time. */
   oneByOne?: boolean;
+  /** A time that would work for a calendar change that was refused, waiting for one yes. */
+  offer?: { ops: CalendarOp[]; label: string } | null;
 }
 
 /** A commitment being put together over several messages. */
@@ -32,6 +35,8 @@ export type Partial_ = Slots & { quote: string };
 export interface StudyCheck {
   problem: string | null;
   canForce: boolean;
+  /** It would use the core of a night's sleep: always asked about first. */
+  sleep?: boolean;
   usually: string[];
   /** What using it anyway cuts, in words, and the clashes to settle with the student's yes. */
   cuts: string[];
@@ -96,6 +101,19 @@ export interface Context {
   zoneTimes: (date: ISODate, start: string, end: string) => { start: ISODateTime; end: ISODateTime };
   /** What a change would do to the plan, and Juggle's way to still finish everything (planner, not AI). */
   impact?: (change: Change) => Impact;
+  now?: ISODateTime;
+  /** The calendar as it stands, which `calendar`, `checkEdit` and `freeOn` are worked out from. */
+  board?: { input: PlannerInput; schedule: ScheduleResult };
+  /** The next two weeks of the calendar, for naming and changing things on it. */
+  calendar?: CalendarEntry[];
+  /** Tries calendar changes against the rules, without saving them. */
+  checkEdit?: (ops: CalendarOp[]) => EditResult;
+  /** The first free time of this length on a date, or null. */
+  freeOn?: (date: ISODate, minutes: number, after?: string, before?: string) => { start: ISODateTime; end: ISODateTime } | null;
+  /** The last calendar change can still be undone. */
+  canUndoEdit?: boolean;
+  /** Changes that cut and move nothing go straight in, with Undo, instead of being asked about. */
+  direct?: boolean;
 }
 
 /** A change the student asked for, before they agree to it. */
@@ -156,7 +174,10 @@ export type Effect =
   /** Show the Rescue page, where the plan is drawn. */
   | { type: 'openRescue' }
   /** Move on from "it's on your calendar" to something new. */
-  | { type: 'resume' };
+  | { type: 'resume' }
+  /** Remove, move or add things on the calendar (already checked against its rules). */
+  | { type: 'edit'; ops: CalendarOp[]; apply?: (input: PlannerInput, schedule: ScheduleResult, now: ISODateTime) => EditResult }
+  | { type: 'undoEdit' };
 
 export interface Message {
   text: string;
@@ -166,13 +187,14 @@ export interface Message {
 }
 
 export interface Reply {
-  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | 'plain' | `task:${string}`;
+  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | 'plain' | 'undo_edit' | `task:${string}`;
   label: string;
 }
 
 /** Where the conversation stands: the question being asked, or what could be done next. */
 export interface Prompt extends Message {
-  kind: 'question' | 'drafts' | 'free' | 'study' | 'clash' | 'room' | 'apply' | 'applied' | 'idle';
+  /** 'edited': nothing is asked; the last calendar change can be undone. */
+  kind: 'question' | 'drafts' | 'free' | 'study' | 'clash' | 'room' | 'apply' | 'applied' | 'offer' | 'edited' | 'idle';
   lines: string[];
   replies: Reply[];
   /** The change being asked about, so the calendar can show it before the student says yes. */
@@ -380,6 +402,7 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   if (memory.drafts.length) return confirmDrafts(memory, ctx);
   if (memory.freeing.length) return confirmFree(memory, ctx);
   if (memory.studying) return confirmStudy(memory.studying, ctx);
+  if (memory.offer) return { kind: 'offer', text: memory.offer.label, lines: [], replies: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] };
   const waiting = result.clashes.filter((c) => !c.choice);
   // Several at once: one question listing every trade, rather than one question each.
   if (waiting.length > 1 && !memory.oneByOne) {
@@ -411,10 +434,11 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
     const n = result.plan.sessions.length;
     return { kind: 'apply', text: `I’ll add ${n} study session${n === 1 ? '' : 's'}${ctx.forms.length ? ' and what you told me' : ''} to your calendar.${shortH ? ` ${formatHours(shortH)} still won’t fit.` : ''} Go ahead?`, lines: [], replies: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'Not yet' }] };
   }
+  if (ctx.canUndoEdit) return { kind: 'edited', text: '', lines: [], replies: [{ id: 'undo_edit', label: 'Undo' }] };
   if (ctx.forms.length === 0 && !result.study.length && !result.daysOff.length) return null;
   return {
     kind: 'idle',
-    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar. Anything else going on?`,
+    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} ${ctx.path === '/week' ? 'It isn’t on your calendar until you confirm it.' : 'It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar.'} Anything else going on?`,
     lines: [],
     replies: [
       ...(shortH && suggested.length ? [{ id: 'find' as const, label: 'Find me more time' }] : []),
@@ -431,6 +455,18 @@ const relief = (imp: Impact | null): Effect[] => (helps(imp) ? [{ type: 'relieve
 const turn = (memory: Memory, say: string | Message[] = [], effects: Effect[] = []): Turn => ({ memory, say: typeof say === 'string' ? [{ text: say }] : say, effects });
 const settled: Memory = EMPTY_MEMORY;
 
+/** Makes calendar changes: says exactly what changed and why anything didn't. */
+export function editTurn(ops: CalendarOp[], memory: Memory, ctx: Context, missing: string[] = []): Turn {
+  const found = ops.length ? ctx.checkEdit?.(ops) : undefined;
+  const done = found?.done ?? [];
+  const refused = [...(found?.refused ?? []), ...missing];
+  const say: Message[] = [
+    ...(done.length ? [done.length === 1 ? { text: done[0] } : { text: 'Done:', lines: done }] : []),
+    ...(refused.length ? [{ text: refused.join(' ') }] : []),
+  ];
+  return { memory: { ...memory, offer: found?.instead ?? null }, say, effects: found?.applied.length ? [{ type: 'edit', ops: found.applied }] : [] };
+}
+
 /** A reply button was pressed (or typed as a word that means the same). */
 export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
   if (id.startsWith('task:') && memory.studying) return turn({ ...memory, studying: { ...memory.studying, taskId: id.slice(5) } });
@@ -439,8 +475,11 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
   }
   if (id === 'calendar') return turn({ ...memory, wantApply: true, wantRoom: false });
   if (id === 'rescue') return turn(memory, [], [{ type: 'openRescue' }]);
+  if (id === 'undo_edit') return turn({ ...memory, offer: null }, 'Undone.', [{ type: 'undoEdit' }]);
   const prompt = currentPrompt(memory, ctx);
   switch (prompt?.kind) {
+    case 'offer':
+      return id === 'yes' ? editTurn(memory.offer!.ops, { ...memory, offer: null }, ctx) : turn({ ...memory, offer: null }, 'OK, left as it was.');
     case 'question':
       return turn({ ...memory, partials: memory.partials.slice(1) }, 'No problem, I left that out.');
     case 'drafts': {
@@ -554,6 +593,33 @@ const KIND_WORDS: [RegExp, (title: string, category: string) => boolean][] = [
   [/\bmeetings?\b/, (title) => /meeting/i.test(title)],
 ];
 
+/** "Remove Tuesday's 7 pm study session": the one thing on the calendar the words point at. */
+function removeFromCalendar(text: string, memory: Memory, ctx: Context): Turn | null {
+  if (!ctx.calendar?.length) return null;
+  const said = slotsIn(text, ctx.today);
+  const nowMs = Date.parse(ctx.now ?? `${ctx.today}T00:00:00Z`);
+  // "Work session" can mean study time or a job shift.
+  const kinds: CalendarEntry['kind'][] = /\bwork sessions?\b/.test(text)
+    ? ['study', 'shift']
+    : [...(/\b(study|session|block)s?\b/.test(text) ? ['study' as const] : []), ...(/\b(work|shifts?|job)\b/.test(text) ? ['shift' as const] : []), ...(/\b(event|meeting|appointment)s?\b/.test(text) ? ['event' as const] : [])];
+  const codes = text.match(/\b[a-z]{3,5} ?\d{3}\b/g)?.map((c) => c.replace(/ /g, '')) ?? [];
+  const named = ctx.calendar.filter((e) => e.kind === 'event' && text.includes(e.title.toLowerCase()));
+  if (!kinds.length && !codes.length && !named.length) return null;
+  // "Tuesday" is the next Tuesday.
+  const dates = datesMeant(said, ctx.today);
+  const matches = (named.length ? named : ctx.calendar).filter((e) => {
+    if (Date.parse(e.end) <= nowMs) return false;
+    const date = toLocalDate(e.start, ctx.tz);
+    if (!named.length && kinds.length && !kinds.includes(e.kind)) return false;
+    if (codes.length && !codes.some((c) => e.title.toLowerCase().replace(/ /g, '').includes(c))) return false;
+    if (dates.length && !dates.includes(date)) return false;
+    return !said.start || at(e.start, ctx.tz, 'HH:mm') === said.start;
+  });
+  if (!matches.length) return turn(memory, 'I couldn’t find that on your calendar.');
+  if (matches.length > 1) return turn(memory, [{ text: 'Which one? Say the day and time.', lines: matches.slice(0, 4).map((e) => `${e.title}, ${at(e.start, ctx.tz, 'ccc LLL d')} ${range(e.start, e.end, ctx.tz)}`) }]);
+  return editTurn([{ op: 'remove', ref: matches[0].ref }], { ...memory, partials: [] }, ctx);
+}
+
 /** "Remove Wednesday work": the added things (or unconfirmed ones) the words point at. */
 function remove(text: string, memory: Memory, ctx: Context): Turn {
   const said = slotsIn(text, ctx.today);
@@ -567,9 +633,45 @@ function remove(text: string, memory: Memory, ctx: Context): Turn {
 
   const gone = ctx.forms.filter((f) => picks(f.title, f.category, onDay(f.date)));
   const drafts = memory.drafts.filter((d) => !picks(d.title, d.category, d.days.some((day) => said.days.includes(day)) || d.dates.some((x) => said.dates.includes(x))));
-  if (gone.length === 0 && drafts.length === memory.drafts.length) return turn(memory, 'I couldn’t find that one. Try “remove Wednesday work”.');
+  if (gone.length === 0 && drafts.length === memory.drafts.length) return removeFromCalendar(text, memory, ctx) ?? turn(memory, 'I couldn’t find that one. Try “remove Wednesday work”.');
   const names = gone.map((f) => `${f.title}, ${dateName(f.date)}`);
   return turn({ ...memory, drafts, partials: [] }, [{ text: gone.length ? 'Removed.' : 'OK, left out.', lines: names }], gone.length ? [{ type: 'remove', ids: gone.map((f) => f.id) }] : []);
+}
+
+const ADD_SESSION = /^(please |can you |could you )?(add|schedule|book|put( in)?)\b.*\b(study|work|revision) (session|block|time)\b/;
+const REMOVE = /^(please |can you |could you )?(remove|delete|cancel|drop|forget)\b/;
+const tidy = (typed: string) => typed.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+
+/**
+ * Plain calendar commands are done at once, without waiting for the AI: "add a study session
+ * Thursday", "remove Tuesday's 7 pm study". Null for anything less clear-cut.
+ */
+export function instant(typed: string, memory: Memory, ctx: Context): Turn | null {
+  if (!ctx.direct || !ctx.checkEdit || ctx.path === '/rescue') return null;
+  const text = tidy(typed);
+  const said = slotsIn(typed, ctx.today);
+  const dates = datesMeant(said, ctx.today);
+  const clean = { ...memory, offer: null };
+  // One thing, one day: anything with "and", "every" or "move" in it is left to the AI.
+  if (/\b(and|every|each|move|instead|then)\b/.test(text)) return null;
+  if (REMOVE.test(text)) {
+    if (/\b(class|lecture)\b/.test(text) || ctx.forms.length || memory.drafts.length) return null;
+    const turn = removeFromCalendar(text, clean, ctx);
+    return turn?.effects.length ? turn : null;
+  }
+  if (!ADD_SESSION.test(text) || dates.length !== 1) return null;
+  const asked = /\b(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b/.exec(text);
+  const minutes = Math.round(Math.min(8, Math.max(0.5, asked ? Number(asked[1]) : 1)) * 60);
+  // A time that wasn't read for certain goes to the AI rather than being guessed.
+  if (!said.start && /\b(at|from|after|before|until)\b|\d\s*(am|pm)|\d:\d\d|morning|afternoon|evening|tonight|noon/.test(text)) return null;
+  const found = tasksMentioned(text, ctx);
+  let when: { start: ISODateTime; end: ISODateTime } | null;
+  if (said.start) {
+    const { start, end } = ctx.zoneTimes(dates[0], said.start, said.end ?? said.start);
+    when = { start, end: said.end ? end : new Date(Date.parse(start) + minutes * 60_000).toISOString() };
+  } else when = ctx.freeOn?.(dates[0], minutes) ?? null;
+  if (!when) return turn(clean, `No free ${formatHours(minutes / 60)} on ${dateName(dates[0])}.`);
+  return editTurn([{ op: 'study', taskId: found.length === 1 ? found[0].id : undefined, ...when }], clean, ctx);
 }
 
 /** Answers about the plan as it stands. */
@@ -663,28 +765,33 @@ function skipClass(s: Slots, text: string, memory: Memory, ctx: Context): Turn |
 
 /** The student typed something. */
 export function reply(typed: string, memory: Memory, ctx: Context): Turn {
-  const text = typed.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+  const text = tidy(typed);
   if (!text) return turn(memory);
+  const now = instant(typed, memory, ctx);
+  if (now) return now;
   const prompt = currentPrompt(memory, ctx);
 
   if (YES.test(text)) {
     if (!prompt || prompt.kind === 'question') return turn(memory, prompt ? prompt.text : 'Tell me what’s taking your time.');
     if (prompt.kind === 'idle') return tap(prompt.replies[0].id, memory, ctx);
-    return prompt.kind === 'applied' ? turn(memory, 'Great.') : tap('yes', memory, ctx);
+    return prompt.kind === 'applied' || prompt.kind === 'edited' ? turn(memory, 'Great.') : tap('yes', memory, ctx);
   }
   if (NO.test(text)) {
-    if (!prompt || prompt.kind === 'idle' || prompt.kind === 'applied') return turn(memory, 'OK. I’m here if anything changes.');
+    if (!prompt || prompt.kind === 'idle' || prompt.kind === 'applied' || prompt.kind === 'edited') return turn(memory, 'OK. I’m here if anything changes.');
     if (prompt.kind === 'clash') {
       const clash = ctx.result.clashes.find((c) => !c.choice)!;
       return turn(memory, clash.canSwap ? `Say “keep ${clash.give.title}” to do it the other way.` : `${clash.keep.title} is a must, so it stays. If it isn’t happening, say “remove ${clash.keep.title.toLowerCase()}”.`);
     }
     return tap('no', memory, ctx);
   }
+  // Anything else moves on from a time offered for an earlier request.
+  if (memory.offer) return reply(typed, { ...memory, offer: null }, ctx);
   if (/^(hi|hey|hello|yo)\b[.! ]*$/.test(text)) return turn(memory, 'Hi! What’s taking your time this week?');
   if (/^(thanks|thank you|thx|great|cool|nice)\b[.! ]*$/.test(text)) return turn(memory, 'Any time.');
   if (/^(help|what can you do)\b/.test(text)) return turn(memory, [HELP]);
-  if (/^(please )?(remove|delete|cancel|drop|forget)\b/.test(text) && !/\b(class|lecture)\b/.test(text)) return remove(text, memory, ctx);
+  if (REMOVE.test(text) && !/\b(class|lecture)\b/.test(text)) return remove(text, memory, ctx);
   if (/\bundo\b/.test(text) && ctx.applied) return tap('undo', memory, ctx);
+  if (/\bundo\b/.test(text) && ctx.canUndoEdit) return tap('undo_edit', memory, ctx);
   if (/\b(add|put|save|apply)\b.*\bcalendar\b/.test(text) && !ctx.applied) {
     return memory.drafts.length || memory.partials.length || ctx.result.clashes.some((c) => !c.choice) ? turn(memory, 'Let’s finish the question below first.') : tap('calendar', memory, ctx);
   }

@@ -7,15 +7,25 @@ import { formatHours } from '../../lib/format';
 import { DESTINATIONS } from '../../lib/nav';
 import { groundDrafts, slotsIn, type ClashChoice } from '../../logic';
 import type { AiAction } from '../../lib/api';
-import { currentPrompt, type Context, type Effect, type Memory, type Message, type Turn } from './chatModel';
+import { currentPrompt, describeDraft, editTurn, tap, type Context, type Effect, type Memory, type Message, type Turn } from './chatModel';
+import type { CalendarEntry, CalendarOp } from './calendarOps';
+import { WRITE_PAGE, canWriteOn } from './writePages';
+
+export { WRITE_PAGE, canWriteOn };
 import { at, clashText, offerText, range, taskName } from './rescueText';
 
 const DONE_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
-/** Where the chat may propose changes in place. Other screens hand changes to Rescue. */
-export const WRITE_PAGE = '/rescue';
-const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar'];
-export const canWriteOn = (path?: string) => !path || path === WRITE_PAGE || path === '/week';
+const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'move', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar', 'undo'];
+/** Changes made straight on the calendar, wherever the student is. */
+const ON_CALENDAR: AiAction['type'][] = ['remove', 'move', 'add_study', 'undo'];
+/** The assistant saying it has done something: only ever true when the app did it. */
+const CLAIMS = /\b(i(’|'| ha)ve (added|removed|moved|changed|scheduled|suggested|updated|cancell?ed|deleted|put)|i (added|removed|moved|changed|scheduled|updated|deleted)|i(’|'| wi)ll (make|add|move|remove|change|update|put|do)\b|^(done|added|removed|moved|updated|deleted)\b)/i;
+/** Words that say sleep time may be used. */
+const SLEEP_OK = /\b(overr?ide|ignore (that|it|my sleep|the sleep)|even (if|though)|(wake|waking|be|get|getting) (up )?(early|then|by then|before)|wake up early|i(’|')?(ll| will| am|m) (be )?(up|awake)|stay(ing)? up|(that(’|')?s|it(’|')?s) (ok|okay|fine|alright|all right)|don(’|')?t (mind|care)|anyway)\b/i;
+const AGREES = /\b(yes|yeah|yep|sure|ok(ay)?|go ahead|do it|please do)\b/i;
+/** Words that ask for the last change to be taken back. */
+const UNDO = /\b(undo|revert|reverse|restore|go back|(take|put|change|switch|bring) (it|that|this|them|those) back|cancel (that|it|this|the change)|never ?mind|didn(’|')?t mean|not what i)\b/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -28,7 +38,8 @@ function datesFor(a: AiAction, ctx: Context): string[] {
   const all: string[] = [];
   for (let d = DateTime.fromISO(ctx.today); all.length < span; d = d.plus({ days: 1 })) all.push(d.toISODate()!);
   const byDay = a.days.flatMap((w) => all.filter((d) => ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(`${d}T12:00:00Z`).getUTCDay()] === w).slice(0, 1));
-  return [...new Set([...a.dates.filter((d) => DATE.test(d) && all.includes(d)), ...byDay])].sort();
+  // A named date may be further off than the days being planned.
+  return [...new Set([...a.dates.filter((d) => DATE.test(d) && d >= ctx.today), ...byDay])].sort();
 }
 
 /**
@@ -49,10 +60,20 @@ export function fitFree(a: AiAction, said: string, ctx: Context): { drafts: Memo
   const notes: string[] = [];
   const ok = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const maxMin = a.hours && a.hours > 0 ? Math.round(a.hours * 4) * 15 : Infinity;
+  const lastPlanned = DateTime.fromISO(ctx.today).plus({ days: (ctx.planDays ?? 7) - 1 }).toISODate()!;
   for (const date of datesFor(a, ctx)) {
     const day = at(`${date}T12:00:00`, tz, 'cccc');
     if (!named(date)) {
       notes.push(`${day}: you didn’t mention that day`);
+      continue;
+    }
+    // On the calendar itself (and past the days the plan covers) free means nothing is saved there:
+    // study that is only being planned never blocks it.
+    if (ctx.freeOn && ((ctx.direct && ctx.path !== WRITE_PAGE) || date > lastPlanned)) {
+      const want = maxMin === Infinity ? 120 : maxMin;
+      const found = ctx.freeOn(date, want, ok(a.start) ? a.start : undefined, ok(a.end) ? a.end : undefined);
+      if (found) drafts.push({ quote: a.quote || said.slice(-200), title: a.title || 'Work', category: a.category, days: [], dates: [date], start: hhmm(found.start, tz), end: hhmm(found.end, tz), level: a.level || 'need', inPerson: a.inPerson });
+      else notes.push(`${day}: no free ${formatHours(want / 60)} there`);
       continue;
     }
     const from = ok(a.start) ? DateTime.fromISO(`${date}T${a.start}`, { zone: tz }).toMillis() : -Infinity;
@@ -159,6 +180,15 @@ export function chatState(memory: Memory, ctx: Context): string {
       'Extra study time Juggle can offer (id | what | adds | state):',
       result.offers.map((o) => `${o.id} | ${offerText(o, tz).title} | ${formatHours(o.addsH)} | ${o.state === 'confirmed' ? 'in use' : o.state}`),
     ),
+    ...(ctx.calendar
+      ? section(
+          'On the calendar (ref | what | when). To remove or move one, copy its ref into ids exactly:',
+          ctx.calendar
+            .filter((e) => e.kind !== 'protected' && (!ctx.now || Date.parse(e.end) > Date.parse(ctx.now)))
+            .slice(0, 70)
+            .map((e) => `${e.ref} | ${e.kind}: ${e.title} | ${at(e.start, tz, 'ccc LLL d')} ${range(e.start, e.end, tz)}`),
+        )
+      : []),
     ...section('Days kept free of study:', result.daysOff),
     ...section('Free time left, 30 min or more (fit_free puts things here):', (result.free ?? []).filter((p) => Date.parse(p.end) - Date.parse(p.start) >= 30 * 60_000).map((p) => `${at(p.start, tz, 'ccc LLL d')} ${range(p.start, p.end, tz)}`).slice(0, 40)),
     ...section('Protected time and blocks the student placed, in the plan’s days (study goes around them):', result.background.map((b) => `${b.title} ${at(b.start, tz, 'ccc LLL d')} ${range(b.start, b.end, tz)}`).slice(0, 40)),
@@ -169,24 +199,93 @@ export function chatState(memory: Memory, ctx: Context): string {
   ].join('\n');
 }
 
+/** The calendar entry an action means: by its ref, or the only one matching the day, time and name. */
+function entryFor(ref: string | undefined, a: AiAction, ctx: Context): CalendarEntry | null {
+  const all = ctx.calendar ?? [];
+  const exact = ref ? all.find((e) => e.ref === ref || e.ref === `block:${ref}` || e.ref === `event:${ref}`) : undefined;
+  if (exact) return exact;
+  // A move's times are where it goes, so only a removal is looked up by them.
+  if (a.type !== 'remove') return null;
+  const title = a.title.toLowerCase();
+  const found = all.filter(
+    (e) =>
+      e.kind !== 'protected' &&
+      (a.dates.length === 0 || a.dates.includes(DateTime.fromISO(e.start, { zone: ctx.tz }).toISODate()!)) &&
+      (!a.start || hhmm(e.start, ctx.tz) === a.start) &&
+      (!title || e.title.toLowerCase().includes(title)),
+  );
+  return (a.start || title) && found.length === 1 ? found[0] : null;
+}
+
+const clockOk = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+
+/** The student's latest words name this draft's day and give a time, whatever way they put it. */
+function saidSo(draft: { days: string[]; dates: string[]; start: string; end: string }, said: string, ctx: Context): boolean {
+  const words = lastSaid(said).toLowerCase();
+  if (!clockOk(draft.start) || !clockOk(draft.end) || draft.end <= draft.start) return false;
+  if (!/\d|noon|midnight|morning|afternoon|evening|tonight|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/.test(words)) return false;
+  const tomorrow = DateTime.fromISO(ctx.today).plus({ days: 1 }).toISODate();
+  const named = (w: number) => words.includes(WEEKDAY_NAMES[w]) || new RegExp(`\\b${WEEKDAY_NAMES[w].slice(0, 3)}\\b`).test(words);
+  const days = [
+    ...draft.days.map((d) => named(['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].indexOf(d))),
+    ...draft.dates.map((d) => named(new Date(`${d}T12:00:00Z`).getUTCDay()) || words.includes(d) || (d === ctx.today && /today|tonight/.test(words)) || (d === tomorrow && words.includes('tomorrow'))),
+  ];
+  return days.length > 0 && days.every(Boolean);
+}
+
+/**
+ * Adds what the student just asked for without a question. On the calendar it is saved straight away
+ * under the calendar's rules. On the Rescue plan it joins the plan when nothing there is cut, moved or
+ * replaced; null when there is something to ask about.
+ */
+function addStraight(memory: Memory, ctx: Context): Turn | null {
+  const { drafts } = memory;
+  if (ctx.path !== WRITE_PAGE && ctx.checkEdit) {
+    const ops: CalendarOp[] = drafts.flatMap((d) => {
+      const weekdays = datesFor({ days: d.days, dates: [] } as unknown as AiAction, ctx);
+      return [...new Set([...d.dates, ...weekdays])].map((date): CalendarOp => ({ op: 'add', title: d.title, category: d.category, ...ctx.zoneTimes(date, d.start, d.end) }));
+    });
+    // What can't go in is said with the reason and a time that works; nothing else is reshuffled.
+    return ops.length ? editTurn(ops, { ...memory, drafts: [] }, ctx) : null;
+  }
+  const { added, replaced, clashes } = ctx.preview(drafts);
+  const impact = ctx.impact?.({ drafts });
+  if (!added.length || replaced.length || clashes.length || !impact || impact.steps.length || impact.movedH > 0 || impact.shortAfter > impact.shortBefore + 0.01) return null;
+  const yes = tap('yes', { ...memory, partials: [], freeing: [], studying: null }, ctx);
+  return { ...yes, say: [{ text: `Added ${drafts.map(describeDraft).join(', ')}.` }] };
+}
+
+/** "You can override that", said to the question about sleep time: a yes, with no new time in it. */
+export const overridesSleep = (said: string, memory: Memory) => !!memory.offer?.ops.some((o) => 'sleep' in o && o.sleep) && SLEEP_OK.test(said) && !/\d/.test(said);
+
 /**
  * Turns the model's answer into a chat turn: its reply, then only the actions that pass the checks.
  * `said` is everything the student has typed, which a new commitment must come from.
  */
 export function fromAi(reply: string, actions: AiAction[], said: string, memory: Memory, ctx: Context): Turn {
   const { result, forms } = ctx;
-  let next: Memory = { ...memory, wantApply: false, wantRoom: false };
+  // A new request replaces a time offered for an earlier one.
+  let next: Memory = { ...memory, wantApply: false, wantRoom: false, offer: null };
   const effects: Effect[] = [];
   const dropped: string[] = [];
   /** What fit_free found in the free time, said before the question about it. */
   const fitted: string[] = [];
   /** fit_free found no time at all: the model's reply can't promise any. */
   let nothingFree = false;
+  /** Changes to the calendar itself, and what couldn't be made out. */
+  const edits: CalendarOp[] = [];
+  const missing: string[] = [];
+  const removed: string[] = [];
+  let undone = false;
   let link: Message['link'];
 
   // A change asked for on a read-only screen: go to the plan first, and propose it there.
-  if (!canWriteOn(ctx.path) && actions.some((a) => WRITES.includes(a.type))) effects.push({ type: 'show', to: WRITE_PAGE, focus: [] });
+  if (!canWriteOn(ctx.path) && actions.some((a) => WRITES.includes(a.type) && !(ctx.direct && ON_CALENDAR.includes(a.type)))) effects.push({ type: 'show', to: WRITE_PAGE, focus: [] });
 
+  // Sleep is used only when they say so: in their words, or agreeing after being told.
+  const latestWords = lastSaid(said).slice(-160);
+  const toldSleep = !!memory.offer?.ops.some((o) => 'sleep' in o && o.sleep);
+  const sleepAgreed = SLEEP_OK.test(latestWords) || (toldSleep && (AGREES.test(latestWords) || actions.some((a) => a.allowSleep)));
   for (const a of actions) {
     switch (a.type) {
       case 'add': {
@@ -203,6 +302,11 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
           level: a.level || words.level || 'need',
           inPerson: a.inPerson,
         };
+        // A new thing can't start in the past.
+        if (ctx.now && draft.dates.length && !draft.days.length && clockOk(draft.end) && draft.dates.every((d) => Date.parse(ctx.zoneTimes(d, draft.start || '00:00', draft.end).end) <= Date.parse(ctx.now!))) {
+          missing.push(`${draft.title} not added. That time has already passed.`);
+          break;
+        }
         const checked = groundDrafts(said, [draft], ctx.today);
         // Only the line the model gave, if it matched; anything the rules found on their own is left out here.
         const same = (d: typeof draft) => d.start === draft.start && d.end === draft.end && d.days.join() === draft.days.join() && d.dates.every((x) => draft.dates.includes(x));
@@ -220,6 +324,9 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
           const options = checked.items.filter(fits).filter((d) => !forms.some((f) => f.title === d.title && f.start === d.start && f.end === d.end));
           if (options.length === 1) ok = options;
         }
+        // The rules couldn't read their phrasing, but their words do name the day and a time: the
+        // times are shown back to them, with Undo.
+        if (!ok.length && ctx.direct && saidSo(draft, said, ctx)) ok = [{ ...draft, level: draft.level || 'need' }];
         if (ok.length) next = { ...next, drafts: [...next.drafts, ...ok.filter((d) => !next.drafts.some((x) => JSON.stringify(x) === JSON.stringify(d)))] };
         else if (wantsFreeTime(said)) {
           // Days but no times ("add shifts Monday to Thursday, 3 hours each", "on all my free hours"):
@@ -244,8 +351,34 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
         break;
       }
       case 'add_study': {
-        const date = a.dates.find((d) => DATE.test(d) && d >= ctx.today);
-        const ok = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+        const date = (ctx.direct ? datesFor(a, ctx)[0] : undefined) ?? a.dates.find((d) => DATE.test(d) && d >= ctx.today);
+        const ok = clockOk;
+        // No day said ("put that study somewhere else"): the next time that works.
+        if (ctx.direct && !date && ctx.checkEdit && ctx.path !== WRITE_PAGE) {
+          const task = a.taskId.startsWith('prep:') || a.taskId.startsWith('app:') ? a.taskId : a.taskId.startsWith('deadline:') ? `prep:${a.taskId.slice(9)}` : undefined;
+          edits.push({ op: 'fit', taskId: task, minutes: Math.round((a.hours && a.hours > 0 ? a.hours : 1) * 60) });
+          break;
+        }
+        if (ctx.direct && date) {
+          // "Add a study session Thursday": Juggle finds the time; a start without an end is an hour.
+          const minutes = Math.round((a.hours && a.hours > 0 ? a.hours : 1) * 60);
+          let when = ok(a.start) ? ctx.zoneTimes(date, a.start, ok(a.end) && a.end > a.start ? a.end : a.start) : (ctx.freeOn?.(date, minutes) ?? null);
+          if (when && when.start === when.end) when = { start: when.start, end: new Date(Date.parse(when.start) + minutes * 60_000).toISOString() };
+          if (when && ok(a.start) && !(ok(a.end) && a.end > a.start)) when = { start: when.start, end: new Date(Date.parse(when.start) + minutes * 60_000).toISOString() };
+          if (!when) {
+            missing.push(`No free ${formatHours(minutes / 60)} on ${at(`${date}T12:00:00`, ctx.tz, 'cccc')}.`);
+            break;
+          }
+          const real = result.plan.outcomes.some((o) => o.task.id === a.taskId) || (ctx.deadlines ?? []).some((d) => d.key === `deadline:${a.taskId.replace(/^prep:/, '')}`);
+          if (ctx.checkEdit && ctx.path !== WRITE_PAGE) {
+            edits.push({ op: 'study', taskId: real ? a.taskId : undefined, ...when, ...(sleepAgreed ? { sleep: true } : {}) });
+            break;
+          }
+          // On the Rescue plan the session joins the plan; with no work named, the next one due.
+          const taskId = real ? a.taskId : result.plan.outcomes.find((o) => o.task.needH > 0 && Date.parse(o.task.due) >= Date.parse(when!.end))?.task.id;
+          next = { ...next, studying: { ...when, taskId } };
+          break;
+        }
         if (!date || !ok(a.start) || !ok(a.end) || a.end <= a.start) {
           dropped.push('the study session: I need the day and both times');
           break;
@@ -257,7 +390,50 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
       }
       case 'remove': {
         const ids = a.ids.filter((id) => forms.some((f) => f.id === id));
-        if (ids.length) effects.push({ type: 'remove', ids });
+        if (ids.length) {
+          effects.push({ type: 'remove', ids });
+          if (ctx.direct) removed.push(...forms.filter((f) => ids.includes(f.id)).map((f) => `${f.title}, ${at(`${f.date}T12:00:00`, ctx.tz, 'ccc LLL d')}`));
+        }
+        if (!ctx.calendar) break;
+        const refs = a.ids.filter((id) => !forms.some((f) => f.id === id));
+        for (const ref of refs.length ? refs : ids.length ? [] : [undefined]) {
+          const entry = entryFor(ref, a, ctx);
+          if (entry) edits.push({ op: 'remove', ref: entry.ref });
+          else missing.push('I couldn’t find that on your calendar. Which day and time?');
+        }
+        break;
+      }
+      case 'move': {
+        const entry = entryFor(a.ids[0], a, ctx);
+        if (!entry) {
+          missing.push('I couldn’t tell which one to move. Which day and time is it now?');
+          break;
+        }
+        const was = DateTime.fromISO(entry.start, { zone: ctx.tz });
+        const named = a.dates.find((d) => DATE.test(d)) ?? datesFor(a, ctx)[0];
+        // Study with no new hour: Juggle finds the time, on the day named or any other one.
+        if (entry.kind === 'study' && (!clockOk(a.start) || (a.start === was.toFormat('HH:mm') && (!named || named === was.toISODate())))) {
+          edits.push({ op: 'relocate', ref: entry.ref, date: named && named !== was.toISODate() ? named : undefined });
+          break;
+        }
+        const date = named ?? was.toISODate()!;
+        const start = ctx.zoneTimes(date, clockOk(a.start) ? a.start : was.toFormat('HH:mm'), '23:59').start;
+        const length = Date.parse(entry.end) - Date.parse(entry.start);
+        const end = clockOk(a.end) && clockOk(a.start) && a.end > a.start ? ctx.zoneTimes(date, a.start, a.end).end : new Date(Date.parse(start) + length).toISOString();
+        edits.push({ op: 'move', ref: entry.ref, start, end, ...(sleepAgreed ? { sleep: true } : {}) });
+        break;
+      }
+      case 'undo': {
+        // Only when asked: a misheard sentence must never take a change back.
+        const asked = lastSaid(said).slice(-160).trim();
+        if (asked && !UNDO.test(asked)) {
+          missing.push('I didn’t undo anything. Say “undo” to take back the last change.');
+          break;
+        }
+        if (ctx.canUndoEdit || ctx.applied) {
+          effects.push({ type: ctx.canUndoEdit ? 'undoEdit' : 'undo' });
+          undone = true;
+        } else missing.push('There’s nothing to undo.');
         break;
       }
       case 'free_day': {
@@ -316,8 +492,54 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
       }
     }
   }
-  const text = nothingFree && !next.drafts.length ? 'There’s no free time then: your study fills it. Tell me the hours to work and I’ll move the study around it, or name other days.' : reply;
+  // "Highlight the change": played again on the calendar, whatever else the model did.
+  if (/\b(highlight|show)\b[^.?!]*\b(change|changes|moved?|moves)\b/i.test(lastSaid(said).slice(-160)) && !actions.some((x) => WRITES.includes(x.type)) && !effects.some((e) => e.type === 'show')) effects.push({ type: 'show', to: '/week', focus: ['last:change'] });
+  let acted = false;
+  const changed: Message[] = [];
+  if (undone) changed.push({ text: 'Undone.' });
+  if (removed.length) changed.push({ text: `Removed ${removed.join('; ')}.` });
+  if (edits.length || missing.length) {
+    const made = editTurn(edits, next, ctx, missing);
+    next = made.memory;
+    effects.push(...made.effects);
+    changed.push(...made.say);
+    acted = true;
+  }
+  if (ctx.direct) {
+    // New things that cut, move and clash with nothing go straight in.
+    const fresh = next.drafts.filter((d) => !memory.drafts.includes(d));
+    if (fresh.length && fresh.length === next.drafts.length && !next.partials.length) {
+      const straight = addStraight(next, ctx);
+      if (straight) {
+        next = straight.memory;
+        effects.push(...straight.effects);
+        changed.push(...straight.say);
+        acted = true;
+        fitted.length = 0;
+      }
+    }
+    // A session on the Rescue plan that cuts nothing needs no second yes.
+    const ask = next.studying;
+    if (ask?.taskId && ask !== memory.studying) {
+      const check = ctx.checkStudy({ taskId: ask.taskId, start: ask.start, end: ask.end });
+      if (!check.problem || (check.canForce && !check.cuts.length && (!check.sleep || sleepAgreed))) {
+        const yes = tap('yes', { ...next, drafts: [], partials: [], freeing: [] }, ctx);
+        next = { ...next, studying: null };
+        effects.push(...yes.effects);
+        changed.push({ text: `Added study, ${at(ask.start, ctx.tz, 'ccc')} ${range(ask.start, ask.end, ctx.tz)}.` });
+      } else changed.push(...(check.problem && !check.canForce ? [{ text: check.problem }] : []));
+      acted = acted || !next.studying;
+    }
+  }
+  // What the app did is said by the app, in its own words: the model can't know how it went. A claim
+  // with nothing behind it is never passed on.
+  const nothing = !effects.length && next.drafts.length === memory.drafts.length && !next.studying && !next.freeing.length && !next.wantApply;
+  const honest = ctx.direct && nothing && !changed.length && CLAIMS.test(reply.trim()) ? 'I haven’t changed anything. Say what, and the day and time.' : reply;
+  // With a change under way, the app's words (or its one question) are the whole answer.
+  const writing = !!ctx.direct && !nothing && actions.some((x) => WRITES.includes(x.type));
+  const text = acted || changed.length || (writing && !nothingFree) ? '' : nothingFree && !next.drafts.length ? 'There’s no free time then: your study fills it. Tell me the hours to work and I’ll move the study around it, or name other days.' : honest;
   const say: Message[] = text ? [{ text, ...(link ? { link } : {}) }] : link ? [{ text: '', link }] : [];
+  say.push(...changed);
   if (fitted.length) say.push({ text: next.drafts.length ? 'From your free time:' : 'What I checked:', lines: fitted });
   if (dropped.length) say.push({ text: 'I left this out:', lines: dropped });
   return { memory: next, say, effects };

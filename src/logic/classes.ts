@@ -14,6 +14,11 @@ export interface ClassOccurrence {
   key: string;
 }
 
+/** Classes the student agreed to miss for something firmer, by item id (`class:<course>@<date>@<start>`). */
+export type PlannerInputWithSkips = PlannerInput & { skippedClasses?: string[] };
+export const skippedClasses = (input: PlannerInput): string[] => (input as PlannerInputWithSkips).skippedClasses ?? [];
+export const classItemId = (courseId: string, date: ISODate, start: string) => `class:${courseId}@${date}@${start}`;
+
 /** A university closure, or a day before the first class or after the last one. */
 export function noClassOn(input: PlannerInput, date: ISODate): boolean {
   return (input.noClassDays ?? []).some((d) => d.date === date);

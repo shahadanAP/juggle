@@ -12,6 +12,7 @@ import { cascadeBox } from './gridModel';
 import { GridEmptyAdd } from './GridEmptyAdd';
 import { placeDay } from './gridModel';
 import { LifeLayer } from './LifeLayer';
+import { MoveMarks } from './MoveMarks';
 import type { WeekItem } from './weekModel';
 
 export interface GridDayProps extends Pick<GridBlockProps, 'tz' | 'now' | 'detail' | 'peek' | 'pinDisabled' | 'onTogglePin' | 'hourPx' | 'movedFrom' | 'addedIds'> {
@@ -174,6 +175,7 @@ export function GridDay(props: GridDayProps) {
             ))}
           </ul>
         )}
+        <MoveMarks date={date} tz={tz} range={props.range} hourPx={hourPx} />
         {nowY !== null && isToday ? (
           <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[300] h-[2px] bg-due-now shadow-[0_0_0_1.5px_white]" style={{ top: nowY - 1 }}>
             <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-due-now ring-2 ring-white" />

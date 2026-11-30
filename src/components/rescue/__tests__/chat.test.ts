@@ -51,7 +51,7 @@ function page({ fit = false } = {}) {
       const trial = (force: boolean) => plan(forms, { ...choices, study: [...(choices.study ?? []), { ...session, force }] }).study.at(-1)!;
       const plain = trial(false);
       const forced = plain.problem && plain.canForce ? trial(true) : null;
-      return { problem: plain.problem, canForce: plain.canForce, usually: plain.usually, cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [], cutIds: forced?.cuts.map((c) => c.id) ?? [] };
+      return { problem: plain.problem, canForce: plain.canForce, sleep: plain.sleep, usually: plain.usually, cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [], cutIds: forced?.cuts.map((c) => c.id) ?? [] };
     },
     zoneTimes: (date, start, end) => ({ start: localToUtcIso(date, start, tz), end: localToUtcIso(date, end, tz) }),
     // Juggle's way to still fit the work, as the page works it out (slow, so only when a test needs it).
@@ -361,11 +361,11 @@ describe('using a busy time anyway', { timeout: 30_000 }, () => {
     expect(work.held.at(-1)!.end < '2026-10-29T00:00:00Z').toBe(true); // cut before 5 pm Calgary (23:00 UTC)
   });
 
-  it('never forces past a must-do, an exam or the core of the night', () => {
+  it('asks before using the core of the night', () => {
     const chat = page();
     const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
     const night = chat.context().checkStudy({ taskId: task.id, start: '2026-10-28T09:00:00Z', end: '2026-10-28T11:00:00Z' }); // 3 to 5 am
-    expect(night).toMatchObject({ canForce: false, problem: expect.stringMatching(/sleep/) });
+    expect(night).toMatchObject({ canForce: true, sleep: true, problem: expect.stringMatching(/sleep/) });
   });
 
   it('before adding work over other things, says what moves and how the work still gets done, and does it in one yes', () => {

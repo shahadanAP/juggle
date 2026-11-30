@@ -7,6 +7,8 @@ import { callActive, onVoiceFrame } from './voiceLevel';
 /** Blocks worth lighting up whole: a row, a card, a list item. */
 const BLOCK = 'li, tr, article, section, [role="listitem"], [role="row"], button, a, h1, h2, h3, dd, dt, p';
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
+/** Counts requests, so one still looking for its target never lights it after a newer one. */
+let latest = 0;
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -21,6 +23,8 @@ interface Light {
   box: HTMLDivElement;
   halo: HTMLDivElement;
   last: string;
+  /** What the element named when it was lit: if it now shows something else, the light goes. */
+  named: string | undefined;
 }
 let lights: Light[] = [];
 let stopFrames: (() => void) | null = null;
@@ -46,7 +50,21 @@ function lightUp(target: HTMLElement): Light {
   ring.className = 'juggle-spot-ring';
   box.append(halo, tint, ring);
   document.body.append(box);
-  return { target, box, halo, last: '' };
+  return { target, box, halo, last: '', named: target.dataset.spot };
+}
+
+/** The part of the element that can be seen inside the boxes that scroll or clip it, or null. */
+function visibleRect(el: HTMLElement): DOMRect | null {
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return null;
+  let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(p);
+    if (!/(auto|scroll|hidden|clip)/.test(`${overflowX} ${overflowY}`)) continue;
+    const c = p.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, c.left), Math.max(top, c.top), Math.min(right, c.right), Math.min(bottom, c.bottom)];
+  }
+  return right - left > 1 && bottom - top > 1 ? new DOMRect(left, top, right - left, bottom - top) : null;
 }
 
 /** Every frame: follow each element as the page scrolls, and let the halo move with the voice. */
@@ -57,13 +75,12 @@ function follow() {
     const breath = 0.5 + 0.5 * Math.sin((f.t * Math.PI * 2) / 4.2);
     const level = f.active ? Math.min(1, 0.22 + Math.max(f.out, f.in * 0.5) * 0.95) : 0.3 + breath * 0.35;
     for (const l of lights) {
-      const r = l.target.getBoundingClientRect();
-      const gone = !l.target.isConnected || (r.width === 0 && r.height === 0);
-      const place = gone ? 'gone' : `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+      const r = l.target.isConnected && l.target.dataset.spot === l.named ? visibleRect(l.target) : null;
+      const place = r ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : 'gone';
       if (place !== l.last) {
         l.last = place;
-        l.box.style.visibility = gone ? 'hidden' : 'visible';
-        if (!gone) {
+        l.box.style.visibility = r ? 'visible' : 'hidden';
+        if (r) {
           l.box.style.transform = `translate(${r.left}px, ${r.top}px)`;
           l.box.style.width = `${r.width}px`;
           l.box.style.height = `${r.height}px`;
@@ -75,19 +92,28 @@ function follow() {
   });
 }
 
+/** The student's next tap or Escape puts the light out: they have seen it. */
+const dismiss = (e: Event) => {
+  if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
+  clearSpotlight();
+};
+
 export function clearSpotlight() {
+  latest++;
   clearTimeout(clearTimer);
-  const leaving = lights;
   lights = [];
   stopFrames?.();
   stopFrames = null;
-  for (const l of leaving) {
-    l.box.classList.add('juggle-spot-out');
-    setTimeout(() => l.box.remove(), 400);
+  document.removeEventListener('pointerdown', dismiss, true);
+  document.removeEventListener('keydown', dismiss, true);
+  // Every light on the page, not only the ones still followed: none may be left behind.
+  for (const box of document.querySelectorAll('.juggle-spot:not(.juggle-spot-out)')) {
+    box.classList.add('juggle-spot-out');
+    setTimeout(() => box.remove(), 400);
   }
 }
 
-const KEY = /^(deadline|app|week|day|course|added|event|work):\S+$/;
+const KEY = /^(deadline|app|week|day|course|added|event|work|kind):\S+$/;
 
 /** Everything on screen named by a key (spotKeys.ts), like "week:2026-12-07" or "deadline:abc". */
 function byKey(key: string): HTMLElement[] {
@@ -98,7 +124,7 @@ function byKey(key: string): HTMLElement[] {
   // Visible ones only (a phone shows one day of the week at a time).
   return [...main.querySelectorAll<HTMLElement>(sel)]
     .filter((el) => el.getClientRects().length > 0 && !el.closest('[data-spotlight-ignore="true"]'))
-    .slice(0, kind === 'deadline' && location.pathname === '/deadlines' ? 1 : 6);
+    .slice(0, kind === 'deadline' && location.pathname === '/deadlines' ? 1 : kind === 'kind' ? 40 : 6);
 }
 
 /** The smallest sensible block on the screen whose text holds the phrase. */
@@ -134,11 +160,12 @@ const isTab = (el: HTMLElement) => el.hasAttribute('aria-pressed') || el.getAttr
  * Lights up the phrases on the screen. Tries for a moment, since a screen just opened may still be
  * drawing. Tabs named in the phrases are opened first. Returns the phrases it found.
  */
-export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Promise<string[]> {
+export async function spotlight(phrases: string[], { keepMs = 8_000, byHand = false } = {}): Promise<string[]> {
   clearSpotlight();
-  // The Rescue calendar already has its own dense, interactive plan cues. A broad overlay there
-  // can look like a stray highlight at the top of the page.
-  if (location.pathname === '/rescue') return [];
+  const mine = latest;
+  // The Rescue calendar already has its own plan cues, so Juggle doesn't light it up by itself;
+  // something the student clicks there still does.
+  if (location.pathname === '/rescue' && !byHand) return [];
   const wanted = phrases.map((p) => p.trim()).filter(Boolean).slice(0, 12);
   if (location.pathname === '/deadlines') {
     // Only spotlight one exact deadline. Ignore broad headings, dates, and secondary phrases.
@@ -183,7 +210,10 @@ export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Pr
       found.set(phrase, el);
     }
     if (found.size < wanted.length) await new Promise((r) => setTimeout(r, 200));
+    // Something newer was asked for, or the light was put out, while this was looking.
+    if (mine !== latest) return [];
   }
+  if (mine !== latest) return [];
   const named = [...new Set(found.values())];
   // Tabs are opened, not lit: the light goes on what they show. Named things are always lit.
   const els = [...new Set([...keyed, ...named.filter((el) => !isTab(el) && !keyed.includes(el))])];
@@ -195,7 +225,11 @@ export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Pr
     if (card) els.push(card.getBoundingClientRect().height < window.innerHeight * 0.7 ? card : panel!);
   }
   lights = els.map(lightUp);
-  if (lights.length) follow();
+  if (lights.length) {
+    follow();
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('keydown', dismiss, true);
+  }
   // Bring the first one into view, unless it already is.
   const first = els[0];
   if (first) {

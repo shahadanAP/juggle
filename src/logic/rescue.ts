@@ -10,7 +10,7 @@
 //   4. Only then: planning the short work a little faster, by at most SPEED_MAX of it.
 //   The student confirms all of it at once, and nothing is done without that.
 import type { DeliverableType, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../types/index.js';
-import { overlaps, type Interval } from './busy.js';
+import { busyTimes, overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
 import { itemsBetween, resolveClashes, skippedClasses, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
@@ -127,6 +127,8 @@ export interface Choices {
   study?: ChosenStudy[];
   /** Stretches the student wants kept free of study ("Tuesday 2 to 6"). */
   timeOff?: Piece[];
+  /** Plan (and show free time) at least this far, even past the last deadline. */
+  until?: ISODateTime;
   /**
    * Sessions to keep where they are (the plan as it was when the student moved one by hand), so
    * moving one never reshuffles the rest. Any that no longer fit are planned again.
@@ -163,6 +165,8 @@ export interface StudyResult {
   problem: string | null;
   /** The student may use the time anyway: nothing there that can't move. */
   canForce: boolean;
+  /** It would use the core of a night's sleep: always asked about first. */
+  sleep?: boolean;
   /** What is usually there, in plain words. */
   usually: string[];
   /** What using the time anyway cuts (forced sessions only). */
@@ -528,17 +532,21 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const cutSoFar = (id: string) => choices.speedUp?.[id] ?? 0;
   const tasks = given.map((t) => (cutSoFar(t.id) ? { ...t, needH: Math.max(0, quarter(t.needH - cutSoFar(t.id))) } : t));
   const fromMs = instantMs(now);
-  const untilMs = Math.max(fromMs, ...tasks.map((t) => instantMs(t.due)));
+  const untilMs = Math.max(fromMs, choices.until ? instantMs(choices.until) : 0, ...tasks.map((t) => instantMs(t.due)));
   const zone = zoneOf(input);
   const base = itemsBetween(input, fromMs, untilMs, activities);
   const daysOff = choices.daysOff ?? [];
   const { sleepEnd } = input.profile;
 
-  /** What can never give way to study: exams, must-dos (and classes with a deadline), the core of a night's sleep. */
+  /** What can never give way to study: exams and must-dos (and classes with a deadline). */
   const hardProblem = (s: ChosenStudy): string | null => {
     const span = { startMs: instantMs(s.start), endMs: instantMs(s.end) };
     const fixedThere = base.find((i) => (i.level === 'must' || i.kind === 'exam') && overlaps(span, { startMs: instantMs(i.start), endMs: instantMs(i.end) }));
-    if (fixedThere) return `It clashes with ${fixedThere.title}, which can’t move.`;
+    return fixedThere ? `It clashes with ${fixedThere.title}, which can’t move.` : null;
+  };
+  /** The core of a night's sleep is never planned over, unless the student says to use it anyway. */
+  const sleepProblem = (s: ChosenStudy): string | null => {
+    const span = { startMs: instantMs(s.start), endMs: instantMs(s.end) };
     const day = localDateOf(s.start, zone);
     const core = [addDays(day, -1), day].map((d) => {
       const wake = instantAt(addDays(d, 1), sleepEnd, zone);
@@ -603,6 +611,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const study = (choices.study ?? []).map((session): StudyResult => {
     const [startMs, endMs] = [instantMs(session.start), instantMs(session.end)];
     const hard = basicProblem(session) ?? hardProblem(session);
+    const sleepy = sleepProblem(session);
     if (session.force) {
       const id = `added:${studyItemId(session)}`;
       const placed = forcedOk.includes(session);
@@ -617,6 +626,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     const busy = steps.length * STEP_MS !== endMs - startMs || daysOff.includes(localDateOf(session.start, zone));
     const problem =
       hard ??
+      sleepy ??
       (busy ? 'That time isn’t free.'
       : taken.some((t) => overlaps(t, { startMs, endMs })) ? 'Another session you chose is already then.'
       : null);
@@ -624,7 +634,8 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
       taken.push({ startMs, endMs });
       chosenSessions.push({ ...session, over: [...new Set(steps.flatMap((c) => c.needs))], chosen: true });
     }
-    return { session, problem, canForce: !hard && busy, usually: busy && !hard ? usuallyAt(session) : [], cuts: [] };
+    const usually = hard ? [] : sleepy ? ['Your sleep time'] : busy ? usuallyAt(session) : [];
+    return { session, problem, canForce: !hard && (busy || !!sleepy), usually, cuts: [], sleep: !hard && !!sleepy };
   });
   // Sessions kept where they were, while their time is still open and their work still needs it.
   const allowedNow = new Set(confirmed);
@@ -851,7 +862,13 @@ export function applyRescue(
   // A pinned block that something agreed to now covers is planned again, not left underneath it.
   const bumped = new Set(result.bumped ?? []);
   const kept = schedule.blocks.filter((b) => !tasks.has(b.taskId) || b.done || instantMs(b.start) < nowMs).map((b) => (bumped.has(b.id) ? { ...b, pinned: false } : b));
-  const planned = replan(freed, { ...schedule, blocks: [...kept, ...fresh] }, now, method);
+  // Study the change doesn't touch stays where it is: only what something now covers is planned again.
+  // It is held in place for this one replan, and is as movable afterwards as it was.
+  const busy = busyTimes(freed, localDateOf(now, zone), freed.semesterEnd);
+  const clear = (b: PlanBlock) => !busy.some((x) => overlaps(x, { startMs: instantMs(b.start), endMs: instantMs(b.end) }));
+  const held = new Set(kept.filter((b) => !b.pinned && !b.done && instantMs(b.start) >= nowMs && !tasks.has(b.taskId) && !bumped.has(b.id) && clear(b)).map((b) => b.id));
+  const again = replan(freed, { ...schedule, blocks: [...kept.map((b) => (held.has(b.id) ? { ...b, pinned: true } : b)), ...fresh] }, now, method);
+  const planned = { ...again, blocks: again.blocks.map((b) => (held.has(b.id) ? { ...b, pinned: false } : b)) };
   const ids = new Set([...kept, ...fresh].map((b) => b.id));
   // The planner doesn't know how far along the student is, so of the rescued work it may only add what
   // the rescue plan couldn't fit: work is never dropped from the calendar while the calendar has room.

@@ -40,7 +40,7 @@ export function WeekSidebar({
 }: {
   input: PlannerInput;
   schedule: ScheduleResult | null;
-  /** The week shown, one entry per day, for the daily breakdown and "Next up". */
+  /** The seven days shown, one entry per day, for the daily breakdown and "Next up". */
   days: { date: ISODate; items: WeekItem[] }[];
   monthStart: ISODate;
   onMonthChange: (monthStart: ISODate) => void;
@@ -123,6 +123,10 @@ export function WeekSidebar({
             {monthDaysShown.map((day) => {
               const isToday = day.date === today;
               const inWeek = days.some((d) => d.date === day.date);
+              // The shaded stretch can run over two rows: round it off at each row's ends too.
+              const weekday = DateTime.fromISO(day.date, { zone: tz }).weekday;
+              const opens = day.date === days[0].date || weekday === 1;
+              const closes = day.date === days[days.length - 1].date || weekday === 7;
               return (
                 <button
                   key={day.date}
@@ -132,7 +136,7 @@ export function WeekSidebar({
                     isToday
                       ? 'rounded-full bg-brand-700 font-extrabold text-white'
                       : inWeek
-                        ? `bg-brand-50 text-brand-900 ${day.date === days[0].date ? 'rounded-l-full' : ''} ${day.date === days[days.length - 1].date ? 'rounded-r-full' : ''}`
+                        ? `bg-brand-50 text-brand-900 ${opens ? 'rounded-l-full' : ''} ${closes ? 'rounded-r-full' : ''}`
                         : day.inMonth
                           ? 'rounded-full text-ink hover:bg-paper-sunk'
                           : 'rounded-full text-ink-muted/50 hover:bg-paper-sunk'
@@ -169,7 +173,7 @@ export function WeekSidebar({
         <section className="flex min-h-0 flex-1 flex-col p-3">
           <p className={heading}>{focusDay ? 'Schedule' : 'Coming up'}</p>
           {upcoming.length === 0 ? (
-            <p className="mt-1.5 text-[13px] text-ink-muted">{focusDay ? 'A free day.' : 'Nothing else this week.'}</p>
+            <p className="mt-1.5 text-[13px] text-ink-muted">{focusDay ? 'A free day.' : 'Nothing coming up.'}</p>
           ) : (
             // Fills whatever height is left; whatever runs past the bottom fades out rather than being
             // cut through mid-card.

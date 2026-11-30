@@ -206,7 +206,7 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
                       <button
                         type="button"
                         data-spot={taskSpot(o.task)}
-                        onClick={() => void spotlight([taskSpot(o.task)])}
+                        onClick={() => void spotlight([taskSpot(o.task)], { byHand: true })}
                         title={`${o.task.exam ? 'Exam' : word}: ${more}. ${state}.`}
                         className={`w-full rounded-[12px] border border-l-4 border-line bg-paper-raised px-2.5 py-2 text-left hover:bg-paper-sunk focus-visible:outline-2 focus-visible:outline-brand-700 ${EDGE[look]}`}
                       >
@@ -292,6 +292,15 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   /** The work being looked at (hovered or dragged): the time after its deadline is shaded. */
   const [focus, setFocus] = useState<RescueTask | null>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
+  /** The day whose grey time is named (tapped, for screens with no pointer to hover with). */
+  const [named, setNamed] = useState<ISODate | null>(null);
+  /** Why the last drop didn't stick, said for a few seconds. */
+  const [refused, setRefused] = useState<string | null>(null);
+  useEffect(() => {
+    if (!refused) return;
+    const id = setTimeout(() => setRefused(null), 6000);
+    return () => clearTimeout(id);
+  }, [refused]);
 
   // The move player: each moved block starts where it was, waits, glides slowly to its new place and
   // rests there, a few times over, one after another. It plays when the moves first show and on
@@ -377,7 +386,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const open = [...(result.free ?? []), ...plan.sessions].map((p) => ({ startMs: Date.parse(p.start), endMs: Date.parse(p.end) }));
   function problem(task: RescueTask, startMs: number, endMs: number): string | null {
     if (startMs < nowMs) return 'That time is over';
-    if (endMs > studyBy(task)) return `Ends less than ${DUE_BUFFER_MIN} min before it’s due`;
+    if (endMs > studyBy(task)) return `${task.code} is due ${at(task.due, tz, 'ccc')} ${clock(task.due, tz)}: study ends ${DUE_BUFFER_MIN} min before`;
     for (let ms = startMs; ms < endMs; ms += STEP_MIN * MIN_MS) {
       if (!open.some((o) => o.startMs <= ms && ms + STEP_MIN * MIN_MS <= o.endMs)) return 'Something else is planned then';
     }
@@ -424,7 +433,11 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
     if (!drag.moved) return;
     const start = momentAt(drag.date, drag.from, tz);
     const end = new Date(Date.parse(start) + drag.minutes * MIN_MS).toISOString();
-    if (problem(drag.task, Date.parse(start), Date.parse(end))) return;
+    const why = problem(drag.task, Date.parse(start), Date.parse(end));
+    if (why) {
+      setRefused(`Not moved. ${why}.`);
+      return;
+    }
     if (start === drag.start && Date.parse(end) === Date.parse(drag.end)) return;
     onMoveStudy?.({ taskId: drag.task.id, start: drag.start }, { start, end });
   }
@@ -446,6 +459,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
               <button type="button" aria-label="Later days" disabled={shown === pages - 1} onClick={() => setPage(shown + 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
             </div>
           ) : null}
+          {refused ? <p role="alert" className="rounded-card border border-over-line bg-over-bg px-3 py-2 text-sm font-semibold text-ink">{refused}</p> : null}
           <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised lg:overflow-x-visible">
             <div className="min-w-fit lg:min-w-0">
               <div className={`${grid} rounded-t-[23px] border-b border-line bg-paper-raised`} style={columns}>
@@ -453,13 +467,20 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                 {days.map((date) => {
                   const freeH = free.filter((f) => f.date === date).reduce((sum, f) => sum + hoursBetween(f.start, f.end), 0);
                   return (
-                    <p key={date} className="border-l border-line px-2 py-2">
+                    <button
+                    key={date}
+                    type="button"
+                    aria-pressed={named === date}
+                    title="Name the grey time on this day"
+                    onClick={() => setNamed((d) => (d === date ? null : date))}
+                    className={`border-l border-line px-2 py-2 text-left last:rounded-tr-[23px] hover:bg-paper-sunk focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${named === date ? 'bg-paper-sunk' : ''}`}
+                  >
                       <span className="flex items-baseline gap-1.5">
                         <span className={`nums font-display text-xl leading-none font-extrabold ${date === today ? 'text-brand-700' : 'text-ink'}`}>{at(`${date}T12:00:00`, tz, 'd')}</span>
                         <span className={`text-xs font-bold ${date === today ? 'text-brand-700' : 'text-ink-muted'}`}>{date === today ? 'Today' : at(`${date}T12:00:00`, tz, 'ccc')}</span>
                       </span>
                       <span className="nums mt-0.5 block h-4 text-[11px] font-bold text-ok">{freeH >= 0.25 ? `${formatHours(Math.round(freeH * 4) / 4)} free` : <span className="sr-only">No free time</span>}</span>
-                    </p>
+                    </button>
                   );
                 })}
               </div>
@@ -478,7 +499,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                   const dueAt = looking ? placed(new Date(studyBy(looking)).toISOString(), tz) : null;
                   const lateFrom = dueAt ? (date > dueAt.date ? first * 60 : date === dueAt.date ? dueAt.from : null) : null;
                   return (
-                    <div key={date} data-date={date} className="group/day relative border-l border-line bg-paper-sunk last:rounded-br-[23px]" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
+                    <div key={date} data-date={date} data-named={named === date} className="group/day relative border-l border-line bg-paper-sunk last:rounded-br-[23px]" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
                       <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
                       {daily
                         .filter((l) => l.date === date)
@@ -487,7 +508,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                           const h = Math.min(height - y, tall(l.start, l.end));
                           return (
                             <div key={`life:${l.start}`} aria-label={`${l.label} ${range(l.start, l.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[1] overflow-hidden rounded-[4px] bg-paper-sunk" style={{ top: y, height: h }}>
-                              {h >= 14 ? <span className="block truncate px-1 text-[10px] leading-[13px] font-medium text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100">{l.label}</span> : null}
+                              {h >= 14 ? <span className="block truncate px-1 text-[10px] leading-[13px] font-medium text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100 group-data-[named=true]/day:opacity-100">{l.label}</span> : null}
                             </div>
                           );
                         })}
@@ -510,7 +531,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                           const h = Math.min(height - y, Math.max(16, tall(b.start, b.end)));
                           return (
                             <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1]" style={{ top: y, height: h, backgroundImage: PROTECTED_HATCH }}>
-                              <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100">{b.title}</span>
+                              <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100 group-data-[named=true]/day:opacity-100">{b.title}</span>
                             </div>
                           );
                         })}

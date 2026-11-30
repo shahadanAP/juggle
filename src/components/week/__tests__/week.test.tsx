@@ -60,9 +60,12 @@ afterEach(() => {
 });
 
 describe('This week', () => {
-  it('shows blocks, classes, estimated shifts, protected time and events for the week', async () => {
+  it('shows blocks, classes, estimated shifts, protected time and events for the next seven days', async () => {
     renderWeek();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument();
+    expect(screen.getByText('Next 7 days · Weeks 7–8')).toBeInTheDocument();
+    // Yesterday is gone; next Monday has taken its place.
+    expect(screen.queryByRole('region', { name: /^Mon, Oct 19/ })).not.toBeInTheDocument();
 
     const day = (name: RegExp) => screen.getByRole('region', { name });
     expect(within(day(/^Mon/)).getByText('FNCE 341')).toBeInTheDocument();
@@ -87,9 +90,9 @@ describe('This week', () => {
 
   it('navigates weeks: confirmed shifts are solid, biweekly classes skip even weeks, empty days say so', async () => {
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' });
+    await screen.findByRole('heading', { level: 1, name: 'Oct 20 – 26' });
     fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 27 – Nov 2' })).toBeInTheDocument();
     const tue = screen.getByRole('region', { name: /^Tue/ });
     expect(within(tue).getByText('Cafe')).toBeInTheDocument();
     expect(within(tue).queryByText('est.')).not.toBeInTheDocument();
@@ -97,17 +100,37 @@ describe('This week', () => {
     expect(screen.queryByText('Shifts are estimates')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument();
+  });
+
+  it('moves on a day at midnight, without a reload', async () => {
+    renderWeek();
+    await screen.findByRole('heading', { level: 1, name: 'Oct 20 – 26' });
+    vi.setSystemTime(new Date('2026-10-21T16:00:00Z'));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 21 – 27' })).toBeInTheDocument();
   });
 
   it('opens the week a link asks for, clamped to the semester, and keeps navigation in the URL', async () => {
     renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2026-10-28'); // a Wednesday: its week
     expect(await screen.findByRole('heading', { level: 1, name: 'Oct 26 – Nov 1' })).toBeInTheDocument();
+    // Going back stops at today on the way past; one more step shows the days gone by.
     fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Previous week/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 13 – 19' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next week/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument();
+    cleanup();
+    // This week's own link starts today; `from` asks for a day gone by.
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2026-10-19');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument();
+    cleanup();
+    renderWithPlan(<Week />, testInput(), testSchedule(), '/week?from=2026-10-19');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument();
     cleanup();
     renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=nonsense');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 19 – 25' })).toBeInTheDocument(); // this week
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oct 20 – 26' })).toBeInTheDocument(); // today
     cleanup();
     renderWithPlan(<Week />, testInput(), testSchedule(), '/week?week=2030-01-07');
     expect(await screen.findByRole('heading', { level: 1, name: /Dec/ })).toBeInTheDocument(); // the last week of term
@@ -116,7 +139,7 @@ describe('This week', () => {
   it('stops at the semester bounds', async () => {
     vi.setSystemTime(new Date('2026-09-08T16:00:00Z'));
     renderWeek();
-    await screen.findByRole('heading', { level: 1, name: 'Sep 7 – 13' });
+    await screen.findByRole('heading', { level: 1, name: 'Sep 8 – 14' });
     expect(screen.getByRole('button', { name: /Previous week/ })).toBeDisabled();
   });
 

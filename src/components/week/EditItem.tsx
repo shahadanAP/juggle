@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { formatTimeRange } from '../../lib/format';
+import { SLEEP_PROBLEM } from '../../logic';
 import { Button, Icon, TextInput } from '../ui';
 import { CATEGORY, categoryOf } from './category';
 import { LOCKED, scopeOf, validateEdit, valuesOf, type EditValues } from './editItemModel';
@@ -28,6 +29,7 @@ export function EditItem({
   onDragInstead,
   initial,
   onClose,
+  check,
 }: {
   item: WeekItem;
   /** After unlocking: move it by dragging on the calendar instead of typing times (desktop). */
@@ -39,16 +41,22 @@ export function EditItem({
   /** Only for the student's own events. */
   onRemove?: () => void;
   onClose: () => void;
+  /** Why these times break a calendar rule, or null: nothing that does can be saved. */
+  check?: (values: EditValues) => string | null;
 }) {
   const locked = LOCKED.has(item.kind);
   const [step, setStep] = useState<Step>(initial ? (locked ? 'review' : 'form') : locked ? 'locked' : 'form');
   const [understood, setUnderstood] = useState(!!initial);
   const [v, setV] = useState<EditValues>(() => initial ?? valuesOf(item, tz));
   const [errors, setErrors] = useState<ReturnType<typeof validateEdit>>({});
+  const [refused, setRefused] = useState<string | null>(null);
   const look = CATEGORY[categoryOf(item)];
   const scope = scopeOf(item, tz);
   const titled = item.kind === 'event' || item.kind === 'protected';
-  const set = (patch: Partial<EditValues>) => setV((cur) => ({ ...cur, ...patch }));
+  const set = (patch: Partial<EditValues>) => {
+    setRefused(null);
+    setV((cur) => ({ ...cur, ...patch }));
+  };
   const when = (vals: EditValues) => {
     const s = DateTime.fromISO(`${vals.date}T${vals.start}`, { zone: tz });
     const e = DateTime.fromISO(`${vals.date}T${vals.end}`, { zone: tz });
@@ -62,6 +70,11 @@ export function EditItem({
     const e = validateEdit(item, v);
     setErrors(e);
     if (Object.keys(e).length) return;
+    const why = check?.(v) ?? null;
+    // Sleep can be overruled: told once, and the next press saves it.
+    const agreed = why === SLEEP_PROBLEM && refused === SLEEP_PROBLEM;
+    setRefused(why);
+    if (why && !agreed) return;
     if (locked) setStep('review');
     else onSave(v);
   }
@@ -85,7 +98,7 @@ export function EditItem({
         {onRemove ? <Button variant="secondary" onClick={onRemove} icon={<Icon name="trash" size={15} />}>Remove</Button> : <span />}
         <div className="flex gap-2">
           <Button variant="secondary" onClick={locked ? () => setStep('unlock') : onClose}>{locked ? 'Back' : 'Cancel'}</Button>
-          <Button onClick={next}>{locked ? 'Review change' : 'Save'}</Button>
+          <Button onClick={next}>{refused === SLEEP_PROBLEM ? 'Save anyway' : locked ? 'Review change' : 'Save'}</Button>
         </div>
       </div>
     ) : (
@@ -139,6 +152,7 @@ export function EditItem({
             <TextInput label="Starts" type="time" value={v.start} error={errors.start} onChange={(e) => set({ start: e.target.value })} />
             <TextInput label="Ends" type="time" value={v.end} error={errors.end} onChange={(e) => set({ end: e.target.value })} />
           </div>
+          {refused ? <p role="alert" className="rounded-card border border-over-line bg-over-bg px-3 py-2 text-sm font-semibold text-ink">{refused}</p> : null}
           <p className="text-sm text-ink-muted">Changes {scope}.</p>
         </div>
       ) : (

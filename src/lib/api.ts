@@ -238,7 +238,7 @@ export function lessonNotes(req: LessonNotesRequest, opts: RequestOptions = {}) 
 
 /** One change the rescue chat's AI proposes. The browser checks it before anything happens. */
 export interface AiAction {
-  type: 'add' | 'fit_free' | 'add_study' | 'remove' | 'free_day' | 'allow_study' | 'settle_clash' | 'use_time' | 'progress' | 'put_in_calendar' | 'open_page';
+  type: 'add' | 'fit_free' | 'add_study' | 'remove' | 'move' | 'free_day' | 'allow_study' | 'settle_clash' | 'use_time' | 'progress' | 'put_in_calendar' | 'open_page' | 'undo';
   quote: string;
   title: string;
   category: 'work' | 'social' | 'family' | 'health' | 'exercise' | 'club' | 'errand' | 'custom';
@@ -255,6 +255,8 @@ export interface AiAction {
   done: number;
   /** fit_free: the most hours to take on each day (0 or missing: the whole free stretch). */
   hours?: number;
+  /** add_study and move: the student said sleep time may be used. */
+  allowSleep?: boolean;
   /** open_page: a screen's path, like "/courses". */
   page?: string;
   /** open_page: short phrases on that screen to highlight. */
