@@ -32,8 +32,8 @@ const action = z.object({
   category: z.enum(['work', 'social', 'family', 'health', 'exercise', 'club', 'errand', 'custom']).describe('add only.'),
   days: z.array(z.enum(WEEKDAYS)).describe('add only: weekdays it happens.'),
   dates: z.array(z.string()).describe('add: YYYY-MM-DD dates it happens. free_day / allow_study: the dates.'),
-  start: z.string().describe('add only: 24-hour HH:MM.'),
-  end: z.string().describe('add only: 24-hour HH:MM.'),
+  start: z.string().describe('add, and free_day when only some hours are kept free: 24-hour HH:MM. "" for a whole free day.'),
+  end: z.string().describe('add, and free_day when only some hours are kept free: 24-hour HH:MM. "" for a whole free day.'),
   level: z.enum(['must', 'need', 'optional']).describe('add only: must = mandatory; need = has to; optional = would like.'),
   inPerson: z.boolean().describe('add only: false when online.'),
   ids: z.array(z.string()).describe('remove: ids of added things. use_time: ids of offered times. Copy ids exactly from the data.'),
@@ -66,6 +66,8 @@ How you work:
 - inPerson is true unless the student says online, remote or a call.
 - For "add", copy the student's exact words into "quote", with the day and the times in it. A start and a length ("10 hours from 8 am") gives both times: start 08:00, end 18:00. Several days in one sentence ("Monday, Tuesday and Wednesday") are one action with all those days.
 - Ask only for what is truly missing, once, and only that part. Never ask again for a day or time the student already said; if the app couldn't read it, say what you understood and ask them to confirm.
+- When a change takes time from study (new work or a meeting, a free day, free hours), the app works out how the work still gets done, always in the same order: free time, then protected time, then later nights (never under 6 h sleep), then skipping optional plans or classes, then planning the work a little faster (at most a fifth). It shows this in one question. Pass that question on in a sentence or two; never make up your own options or numbers. "other" means "Just add it" (the change without the extra steps) when no swap is offered.
+- "Make Wednesday free" is a whole day; "keep Tuesday and Wednesday free from 2 to 6" is free_day with those dates and start/end. The work from that time is moved, never dropped.
 - Only use ids that appear in <data>. Never make one up.
 - Never say you added, changed or scheduled anything. Changes only happen when the student confirms in the app, so say "Shall I…?" or "I've suggested…".
 - When the student wants to study at a set time, use add_study. If they haven't said which work it is for, leave taskId empty: the app asks them, showing how many hours that work needs and how many the session covers.

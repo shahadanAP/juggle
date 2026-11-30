@@ -315,8 +315,10 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, startOpen
     if (action.type === 'answer') {
       const asked = currentPrompt(before, ctx);
       if (!asked || asked.kind === 'idle') return 'There is no question waiting.';
-      const id = action.answer === 'no' ? (asked.replies.find((r) => r.id === 'no') ? 'no' : 'yes') : action.answer === 'other' ? 'swap' : 'yes';
-      if (id === 'swap' && !asked.replies.some((r) => r.id === 'swap')) return 'That alternative isn’t allowed here: a must always stays. Tell the student.';
+      // "Other" is the alternative on screen: keeping the other thing, or adding without Juggle's extra steps.
+      const other = asked.replies.some((r) => r.id === 'swap') ? 'swap' : asked.replies.some((r) => r.id === 'plain') ? 'plain' : null;
+      const id = action.answer === 'no' ? (asked.replies.find((r) => r.id === 'no') ? 'no' : 'yes') : action.answer === 'other' ? (other ?? 'swap') : 'yes';
+      if (id === 'swap' && !other) return 'That alternative isn’t allowed here: a must always stays. Tell the student.';
       turn = tap(id, before, ctx);
     } else {
       moveOn();

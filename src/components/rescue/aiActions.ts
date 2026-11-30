@@ -134,8 +134,11 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
         break;
       }
       case 'free_day': {
-        const dates = a.dates.filter((d) => DATE.test(d) && d >= ctx.today && !result.daysOff.includes(d));
-        if (dates.length) next = { ...next, freeing: [...new Set([...next.freeing, ...dates])].sort() };
+        // Only some hours ("Tuesday 2 to 6") when both times are given; otherwise the whole day.
+        const ok = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+        const times = ok(a.start) && ok(a.end) && a.end > a.start ? { start: a.start, end: a.end } : undefined;
+        const dates = a.dates.filter((d) => DATE.test(d) && d >= ctx.today && (times || !result.daysOff.includes(d)));
+        if (dates.length) next = { ...next, freeing: [...new Set([...next.freeing, ...dates])].sort(), freeTimes: times };
         break;
       }
       case 'allow_study': {

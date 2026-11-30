@@ -236,7 +236,7 @@ export function actionOf(name: string, args: Record<string, unknown>): AiAction 
     case 'remove_commitments':
       return { ...base, type: 'remove', ids: asList(args.ids) };
     case 'free_day':
-      return { ...base, type: 'free_day', dates: asList(args.dates) };
+      return { ...base, type: 'free_day', dates: asList(args.dates), start: text('start'), end: text('end') };
     case 'allow_study':
       return { ...base, type: 'allow_study', dates: asList(args.dates) };
     case 'settle_clash':

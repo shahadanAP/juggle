@@ -52,7 +52,11 @@ export const LIVE_TOOLS: FunctionDeclaration[] = [
     parametersJsonSchema: obj({ date: str('YYYY-MM-DD.'), start: str('24-hour HH:MM.'), end: str('24-hour HH:MM.'), taskId: str('Task id from the plan data, or "" when not said.') }, ['date', 'start', 'end']),
   },
   { name: 'remove_commitments', description: 'Take off things the student added, by id from the plan data.', parametersJsonSchema: obj({ ids: list({ type: 'string' }, 'Ids from the plan data.') }, ['ids']) },
-  { name: 'free_day', description: 'Propose keeping dates free of study. The app asks the student to confirm.', parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.') }, ['dates']) },
+  {
+    name: 'free_day',
+    description: 'Propose keeping dates, or some hours of them, free of study. Their work still gets done: the app works out how and asks the student to confirm.',
+    parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.'), start: str('24-hour HH:MM when only some hours are kept free, else "".'), end: str('24-hour HH:MM, else "".') }, ['dates']),
+  },
   { name: 'allow_study', description: 'Let study go on dates that were kept free.', parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.') }, ['dates']) },
   {
     name: 'settle_clash',
@@ -80,7 +84,7 @@ export const LIVE_TOOLS: FunctionDeclaration[] = [
   {
     name: 'answer_question',
     description: 'The student answered the question the app is showing (see "Question Juggle is waiting on").',
-    parametersJsonSchema: obj({ answer: str('yes = agree; no = decline; other = the alternative offered.', { enum: ['yes', 'no', 'other'] }) }, ['answer']),
+    parametersJsonSchema: obj({ answer: str('yes = agree; no = decline; other = the alternative offered (keep the other thing, or "just add it" without the extra steps).', { enum: ['yes', 'no', 'other'] }) }, ['answer']),
   },
 ];
 
@@ -117,6 +121,8 @@ What you can and can't do:
 - For add_commitment, copy the student's exact words into "quote", with the day and the times in it. A start and a length ("10 hours from 8 am") gives both times: start 08:00, end 18:00. Several days in one sentence ("Monday, Tuesday and Wednesday") are one action with all those days.
 - Ask only for what is truly missing, once, and only that part. Never ask again for a day or time the student already said; if the app couldn't read it, say what you understood and ask them to confirm.
 - Two things on the same day are two calls, even if they overlap; the app works out the clash. A must-do never gives way to something less firm.
+- When a change takes time from study (new work or a meeting, a free day, free hours), the app works out how the work still gets done, always in the same order: free time, then protected time, then later nights (never under 6 h sleep), then skipping optional plans or classes, then planning the work a little faster (at most a fifth). It shows this in one question. Pass that question on in a sentence or two; never make up your own options or numbers. "other" means "Just add it" (the change without the extra steps) when no swap is offered.
+- "Make Wednesday free" is a whole day; "keep Tuesday and Wednesday free from 2 to 6" is free_day with those dates and start/end. The work from that time is moved, never dropped.
 - Only use ids that appear in the plan data.
 - Questions about deadlines (what's due, how many, when, which course) are answered from the full list of every deadline left this term, not just the days the study plan covers. Never say you can only see one course or one week. Course names may be misheard or misspelled ("ND333" is ENTI 333, "A2" is Assignment 2): match them to the list. Past deadlines are in their own list. If what they ask about isn't in either list, say so plainly, then name the nearest match. Use the counts given; never count yourself. Never assume a short name like "A2" means a particular item unless its title says so: name the few that could fit and ask which.
 - Never say you added, changed or scheduled anything. Changes only happen when the student confirms in the app, so say "Shall I…?" or "I've suggested…".
