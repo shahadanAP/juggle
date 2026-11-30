@@ -388,8 +388,8 @@ export function Layout({ children }: { children: ReactNode }) {
             id="main"
             tabIndex={-1}
             className={`mx-auto w-full px-4 sm:px-6 ${
-              // This week is a full calendar with its own side panel: it takes the whole screen width.
-              hasPlan ? `${pathname === '/week' ? 'max-w-none lg:px-5' : 'max-w-5xl lg:px-10'} pt-5 pb-32 lg:pt-10 lg:pb-16` : pathname === '/' ? 'max-w-6xl pb-16' : 'max-w-5xl pt-6 pb-16'
+              // This week and the Rescue plan are full calendars with their own side panel: they take the whole screen width.
+              hasPlan ? `${pathname === '/week' || pathname === '/rescue' ? 'max-w-none lg:px-5' : 'max-w-5xl lg:px-10'} pt-5 pb-32 lg:pt-10 lg:pb-16` : pathname === '/' ? 'max-w-6xl pb-16' : 'max-w-5xl pt-6 pb-16'
             }`}
           >
             {notices}

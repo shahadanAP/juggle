@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import type { MouseEvent } from 'react';
+import { useState, type CSSProperties, type MouseEvent } from 'react';
 import { hoursBetween, toLocalDate } from '../../lib/format';
 import type { Rescue, RescueTask, TaskOutcome } from '../../logic';
 import { EXAM_SITTING_MIN } from '../../logic/exams';
@@ -13,6 +13,8 @@ import { spotKey } from './spotKeys';
 import { spotlight } from './spotlight';
 
 const HOUR_PX = 52;
+/** Days on one page of the calendar. */
+const PAGE_DAYS = 7;
 
 /**
  * What a block is, said in a word and an icon as well as a colour, with the calendar's own colours:
@@ -183,8 +185,13 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   const { plan } = result;
   const today = toLocalDate(now, tz);
   const lastDay = [today, ...plan.outcomes.map((o) => toLocalDate(o.task.due, tz))].sort().at(-1)!;
-  const days: ISODate[] = [];
-  for (let d = today; d <= lastDay; d = addDays(d, 1)) days.push(d);
+  const all: ISODate[] = [];
+  for (let d = today; d <= lastDay; d = addDays(d, 1)) all.push(d);
+  // A week at a time, so the days fill the width instead of scrolling sideways.
+  const pages = Math.ceil(all.length / PAGE_DAYS);
+  const [page, setPage] = useState(0);
+  const shown = Math.min(page, pages - 1);
+  const days = all.slice(shown * PAGE_DAYS, (shown + 1) * PAGE_DAYS);
   const blocks = blocksFor(result, tz, onOpenActivity, onUseClass).filter((b) => days.includes(b.date));
   // Protected time (family time, days kept free of study) is drawn behind everything, as on the calendar.
   const kept = result.background.filter((b) => b.kind === 'protected').map((b) => ({ ...b, ...placed(b.start, tz) })).filter((b) => days.includes(b.date));
@@ -198,7 +205,9 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   const hours = Array.from({ length: Math.max(1, finish - first) }, (_, i) => first + i);
   const height = hours.length * HOUR_PX;
   const top = (minutes: number) => Math.max(0, ((minutes - first * 60) / 60) * HOUR_PX);
-  const columns = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(9.5rem, 1fr))` };
+  // Phones scroll sideways through the days; wider screens fit them all.
+  const columns = { '--days': days.length } as CSSProperties;
+  const grid = 'grid grid-cols-[3.25rem_repeat(var(--days),minmax(7.5rem,1fr))] lg:grid-cols-[3.25rem_repeat(var(--days),minmax(0,1fr))]';
   const hourName = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
 
   function addAt(date: ISODate, e: MouseEvent<HTMLButtonElement>) {
@@ -210,9 +219,17 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   return (
     <div className="grid items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
       <DueList outcomes={plan.outcomes} tz={tz} />
-      <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised">
-        <div className="min-w-fit">
-          <div className="grid border-b border-line bg-paper-raised" style={columns}>
+      <div className="min-w-0 space-y-2">
+      {pages > 1 ? (
+        <div className="flex items-center justify-end gap-2">
+          <p className="nums text-sm font-bold text-ink">{at(`${days[0]}T12:00:00`, tz, 'LLL d')} – {at(`${days.at(-1)}T12:00:00`, tz, 'LLL d')}</p>
+          <button type="button" aria-label="Earlier days" disabled={shown === 0} onClick={() => setPage(shown - 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} className="rotate-180" /></button>
+          <button type="button" aria-label="Later days" disabled={shown === pages - 1} onClick={() => setPage(shown + 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
+        </div>
+      ) : null}
+      <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised lg:overflow-x-visible">
+        <div className="min-w-fit lg:min-w-0">
+          <div className={`${grid} border-b border-line bg-paper-raised`} style={columns}>
             <span />
             {days.map((date) => (
               <p key={date} className="flex items-baseline gap-1.5 border-l border-line px-2 py-2">
@@ -222,7 +239,7 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
             ))}
           </div>
 
-          <div className="grid pt-2" style={columns}>
+          <div className={`${grid} pt-2`} style={columns}>
             <div className="sticky left-0 z-30 bg-paper-raised" style={{ height }}>
               {hours.map((h) => (
                 <p key={h} className="nums -mt-1.5 pr-2 text-right text-[11px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
@@ -290,6 +307,7 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
             ))}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
