@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { formatHours, hoursBetween, localToUtcIso, toLocalDate } from '../../lib/format';
 import type { Rescue, RescueTask, TaskOutcome } from '../../logic';
 import { DUE_BUFFER_MIN, studyBy } from '../../logic';
@@ -271,6 +271,50 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const [focus, setFocus] = useState<RescueTask | null>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
 
+  // The move player: each moved block starts where it was, waits, glides slowly to its new place and
+  // rests there, a few times over, one after another. It plays when the moves first show and on
+  // "Show the moves again".
+  const moveKey = (moves ?? []).map((m) => `${m.taskId}:${m.to.map((p) => p.start).join()}`).join('|');
+  useEffect(() => {
+    const root = columnsRef.current;
+    if (!root || !moveKey || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const running: Animation[] = [];
+    const frame = requestAnimationFrame(() => {
+      const columnOf = (date: string) => root.querySelector<HTMLElement>(`[data-date="${date}"]`);
+      root.querySelectorAll<HTMLElement>('[data-move]').forEach((el) => {
+        const order = Number(el.dataset.move) || 0;
+        const fromDate = el.dataset.fromDate ?? '';
+        const fromMin = Number(el.dataset.fromMin);
+        const own = el.parentElement;
+        const there = fromDate ? columnOf(fromDate) : null;
+        const timing = { duration: 3200, iterations: 3, delay: order * 450, easing: 'linear', fill: 'both' as const };
+        if (!own || !there || !Number.isFinite(fromMin)) {
+          // From another page of days: it fades in where it lands.
+          running.push(el.animate([{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 0, offset: 0.2 }, { opacity: 1, transform: 'none', offset: 0.6 }, { opacity: 1, transform: 'none' }], timing));
+          return;
+        }
+        const dx = there.getBoundingClientRect().left - own.getBoundingClientRect().left;
+        const dy = ((fromMin - first * 60) / 60) * HOUR_PX + 1 - el.offsetTop;
+        const at = `translate(${dx}px, ${dy}px)`;
+        running.push(
+          el.animate(
+            [
+              { transform: at, zIndex: 60, offset: 0 },
+              { transform: at, zIndex: 60, offset: 0.2, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' },
+              { transform: 'none', zIndex: 60, offset: 0.7 },
+              { transform: 'none', zIndex: 60, offset: 1 },
+            ],
+            timing,
+          ),
+        );
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      running.forEach((a) => a.cancel());
+    };
+  }, [moveKey, replay, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const blocks = blocksFor(result, tz, onOpenActivity, onUseClass, moves).filter((b) => days.includes(b.date));
   // Where moved study was: drawn as an empty outline saying where it went.
   const left = (moves ?? [])
@@ -477,9 +521,7 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                       const h = Math.min(height - y, Math.max(22, tall(b.start, b.end) - 3));
                       // A moved block glides in from where it was (the column and the hour), one after another.
                       const from = b.movedFrom ? placed(b.movedFrom.start, tz) : null;
-                      const glide = b.order !== undefined
-                        ? { '--dx': from && days.includes(from.date) ? days.indexOf(from.date) - days.indexOf(b.date) : 0, '--dy': `${from && days.includes(from.date) ? ((from.from - b.from) / 60) * HOUR_PX : -24}px`, '--delay': `${b.order * 180}ms` }
-                        : {};
+                      const glide = {};
                       const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)`, ...glide } as CSSProperties;
                       const when = range(b.start, b.end, tz);
                       const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}${b.movedFrom ? `, moved here from ${at(b.movedFrom.start, tz, 'cccc')} ${range(b.movedFrom.start, b.movedFrom.end, tz)}` : ''}${b.task && onMoveStudy ? '. Drag to move it, or drag its bottom edge to change its length' : ''}`;
@@ -506,12 +548,15 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                             {showTime ? <span className="nums mt-0.5 block truncate text-[11px] font-semibold opacity-75">{when}</span> : null}
                           </>
                         );
-                      const key = b.order !== undefined ? `${b.key}:${replay}` : b.key;
+                      const key = b.key;
+                      // Read by the move player (below): where this block was before.
+                      const moveData = b.order !== undefined ? { 'data-move': b.order, 'data-from-date': from?.date ?? '', 'data-from-min': from?.from ?? '' } : {};
                       if (b.task && onMoveStudy) {
                         return (
                           <div
                             key={key}
                             data-spot={b.spot}
+                            {...moveData}
                             role="button"
                             tabIndex={0}
                             title={label}
@@ -530,9 +575,9 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                         );
                       }
                       return b.open ? (
-                        <button key={key} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
+                        <button key={key} {...moveData} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
                       ) : (
-                        <div key={key} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
+                        <div key={key} {...moveData} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
                       );
                     })}
                     {/* Where a dragged block would land, and whether it can. */}
