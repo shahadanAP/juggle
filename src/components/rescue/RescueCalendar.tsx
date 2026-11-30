@@ -285,6 +285,8 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const kept = result.background.filter((b) => b.kind === 'protected').map((b) => ({ ...b, ...placed(b.start, tz) })).filter((b) => days.includes(b.date));
   const freed = (result.timeOff ?? []).map((p, i) => ({ id: `off:${i}`, title: 'Kept free of study', start: p.start, end: p.end, ...placed(p.start, tz) })).filter((b) => days.includes(b.date));
   const behind = [...kept, ...freed];
+  // Meals, travel, chores…: named in the grey, so no gap is left unexplained.
+  const daily = (result.life ?? []).map((l) => ({ ...l, ...placed(l.start, tz) })).filter((l) => days.includes(l.date));
   // Only stretches long enough to sit down and work in.
   const free = (result.free ?? []).filter((p) => hoursBetween(p.start, p.end) * 60 >= SHORTEST_MIN).map((p) => ({ ...p, ...placed(p.start, tz) })).filter((f) => days.includes(f.date));
 
@@ -411,6 +413,17 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                 return (
                   <div key={date} data-date={date} className="relative border-l border-line bg-paper-sunk" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
                     <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
+                    {daily
+                      .filter((l) => l.date === date)
+                      .map((l) => {
+                        const y = top(l.from);
+                        const h = Math.min(height - y, tall(l.start, l.end));
+                        return (
+                          <div key={`life:${l.start}`} aria-label={`${l.label} ${range(l.start, l.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[1] overflow-hidden rounded-[4px] border border-line/70 bg-paper-sunk" style={{ top: y, height: h }}>
+                            {h >= 14 ? <span className="block truncate px-1 text-[10px] leading-[13px] font-medium text-ink-muted">{l.label}</span> : null}
+                          </div>
+                        );
+                      })}
                     {/* Free time: the thing this calendar is for finding. */}
                     {free
                       .filter((f) => f.date === date)

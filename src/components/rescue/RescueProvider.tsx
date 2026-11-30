@@ -377,7 +377,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   // Changes stay on the Rescue plan, drawn against the plan from before them, until the student
   // presses Confirm: only then do they go on the calendar.
   const [before, setBefore] = useState<Rescue | null>(null);
-  const pending = forms.length > 0 || (choices.daysOff?.length ?? 0) > 0 || (choices.timeOff?.length ?? 0) > 0 || (choices.study?.length ?? 0) > 0 || choices.overrides.length > 0 || Object.keys(choices.clashes).length > 0;
+  const pending = (choices.keep?.length ?? 0) > 0 || forms.length > 0 || (choices.daysOff?.length ?? 0) > 0 || (choices.timeOff?.length ?? 0) > 0 || (choices.study?.length ?? 0) > 0 || choices.overrides.length > 0 || Object.keys(choices.clashes).length > 0;
   const mark = () => setBefore((b) => b ?? result);
   useEffect(() => {
     if (!pending) setBefore(null);
@@ -396,7 +396,9 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
       const list = c.study ?? [];
       const i = list.findIndex((x) => x.taskId === from.taskId && x.start === from.start);
       const next = { taskId: from.taskId, start: to.start, end: to.end };
-      return { ...c, study: i >= 0 ? list.map((x, n) => (n === i ? { ...next, force: x.force } : x)) : [...list, next] };
+      // Everything else stays exactly where it is: only the moved session changes.
+      const keep = (result?.plan.sessions ?? []).filter((x) => !x.chosen && !(x.taskId === from.taskId && x.start === from.start)).map(({ taskId, start, end }) => ({ taskId, start, end }));
+      return { ...c, keep, study: i >= 0 ? list.map((x, n) => (n === i ? { ...next, force: x.force } : x)) : [...list, next] };
     });
   }
 
