@@ -21,4 +21,10 @@ describe('a start and a length make the times', () => {
     const out = groundDrafts(quote, [{ quote, title: 'Work', category: 'work', days: ['MON'], dates: [], start: '08:00', end: '18:00', level: 'need', inPerson: true }], today);
     expect(out.items.map((i) => [i.start, i.end])).toEqual([['08:00', '18:00']]);
   });
+
+  it('reads "after 3" as when it starts', () => {
+    const read = (t: string) => readCommitments(t, today).items.map((i) => [i.days.join(), i.start, i.end]);
+    expect(read('put a 4 hour shift on tuesday after 3')).toEqual([['TUE', '15:00', '19:00']]);
+    expect(read('work tuesday after 3 for 4 hours')).toEqual([['TUE', '15:00', '19:00']]);
+  });
 });

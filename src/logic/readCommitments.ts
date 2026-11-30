@@ -150,7 +150,7 @@ function timeRange(a: string, b: string): { start: number; end: number } | null 
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const LENGTH = /\b(half an? hour|\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(hours?|hrs?|h|minutes?|mins?)?\b(?:\s+and\s+a\s+half)?/g;
 /** A start: a time with am/pm, or a bare one after "from", "at" or "starting". */
-const STARTS = new RegExp(`(?:\\b(?:from|at|starting(?:\\s+(?:at|from))?|beginning(?:\\s+at)?|start(?:s|ing)?\\s+at)\\s+${CLOCK})|(?<![\\d:])(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|noon)(?![\\d:])`);
+const STARTS = new RegExp(`(?:\\b(?:from|at|after|starting(?:\\s+(?:at|from))?|beginning(?:\\s+at)?|start(?:s|ing)?\\s+at)\\s+${CLOCK})|(?<![\\d:])(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|noon)(?![\\d:])`);
 
 /** How long something lasts, in minutes, when the words give a length ("10 hours", "an hour and a half"). */
 function lengthIn(clause: string): number | null {
