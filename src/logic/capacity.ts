@@ -45,7 +45,7 @@ export function shiftsInWeek(input: PlannerInput, weekStart: ISODate): { confirm
   if (roster.length > 0) return { confirmed: true, shifts: roster.map(worked) };
   const n = weekNumberOf(input, weekStart);
   const usual = input.shiftPatterns
-    .filter((p) => occursInWeek(p, n))
+    .filter((p) => occursInWeek(p, n, weekStart))
     .map((p) => {
       const hours = clockHours(p.start, p.end);
       return {

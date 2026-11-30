@@ -40,8 +40,8 @@ export function visitsIn(input: PlannerInput, week: ISODate): Visit[] {
   const { startMs, endMs } = weekBounds(week, zone);
   const dated = (start: number, end: number, place: Place) => ({ place, startMs: start, endMs: end });
   return [
-    ...classes.filter((c) => occursInWeek(c, n)).map((c) => slot(c, 'campus')),
-    ...usual.filter((p) => occursInWeek(p, n)).map((p) => slot(p, p.offCampus ? 'work' : 'campus')),
+    ...classes.filter((c) => occursInWeek(c, n, week)).map((c) => slot(c, 'campus')),
+    ...usual.filter((p) => occursInWeek(p, n, week)).map((p) => slot(p, p.offCampus ? 'work' : 'campus')),
     ...listed.map((s) => dated(instantMs(s.start), instantMs(s.end), s.offCampus ? 'work' : 'campus')),
     ...input.oneOffEvents.filter((e) => thisWeek(e.start)).map((e) => dated(instantMs(e.start), instantMs(e.end), 'away')),
     ...examSittings(input).filter((x) => x.startMs >= startMs && x.startMs < endMs).map((x) => dated(x.startMs, x.endMs, 'campus')),

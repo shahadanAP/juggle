@@ -31,7 +31,16 @@ Rules:
 - weight_pct is the percent of the final grade. Copy it; don't adjust weights to make them add up.
 - confidence is how sure you are about the row. Use below 0.8 when the text is ambiguous or hard to read.
 - class_meetings are the regular weekly lectures, labs and tutorials, with 24-hour HH:mm times.
-- If the outline lists several sections (e.g. L01, L02, T01, T02), give every section's meetings, each with its section code and kind. Never pick one section yourself.`;
+- If the outline lists several sections (e.g. L01, L02, T01, T02), give every section's meetings, each with its section code and kind. Never pick one section yourself.
+- If the classes only run on certain dates (a Block Week course, an intensive or half-term course), give first_date and last_date for those meetings exactly as written. Leave them null for classes that run all term.`;
+}
+
+/** A real calendar day as "YYYY-MM-DD", or null. */
+function isoDay(value: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((value ?? '').trim());
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? m[0] : null;
 }
 
 export function toExtractedSyllabus(raw: ModelSyllabus): ExtractedSyllabus {
@@ -41,7 +50,13 @@ export function toExtractedSyllabus(raw: ModelSyllabus): ExtractedSyllabus {
   for (const m of raw.class_meetings) {
     const start = normaliseHHMM(m.start);
     const end = normaliseHHMM(m.end);
-    if (start && end) class_meetings.push({ day: m.day, start, end, recurrence: m.recurrence, kind: m.kind, ...(m.section.trim() ? { section: m.section.trim().toUpperCase() } : {}) });
+    if (start && end) {
+      // Dates only when both are real days in order; a half-read range is worse than none.
+      const from = isoDay(m.first_date);
+      const until = isoDay(m.last_date);
+      const dated = from && until && from <= until ? { from, until } : {};
+      class_meetings.push({ day: m.day, start, end, recurrence: m.recurrence, kind: m.kind, ...(m.section.trim() ? { section: m.section.trim().toUpperCase() } : {}), ...dated });
+    }
     else warnings.push(SYLLABUS_WARNINGS.badMeeting(m.day));
   }
 

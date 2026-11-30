@@ -233,6 +233,12 @@ export function clockHours(start: HHMM, end: HHMM): number {
 }
 
 /** Biweekly slots run in weeks 1, 3, 5... */
-export function occursInWeek(slot: WeeklySlot, weekNumber: number): boolean {
-  return slot.recurrence !== 'biweekly' || Math.abs(weekNumber % 2) === 1;
+export function occursInWeek(slot: WeeklySlot, weekNumber: number, monday?: ISODate): boolean {
+  if (slot.recurrence === 'biweekly' && Math.abs(weekNumber % 2) !== 1) return false;
+  // A slot limited to some dates (a block-week course) meets only when its day falls inside them.
+  if ((slot.from || slot.until) && monday) {
+    const date = dayInWeek(monday, slot.day);
+    if ((slot.from && date < slot.from) || (slot.until && date > slot.until)) return false;
+  }
+  return true;
 }

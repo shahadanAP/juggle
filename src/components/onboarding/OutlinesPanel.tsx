@@ -4,6 +4,7 @@ import { Button, Card, Icon } from '../ui';
 import { dayLabel, formatHHMM, termHint, type Draft } from './model';
 import { NO_SECTION, outlineNeed, questionsFor, withOutline, withOutlineDismissed, withSectionPick, type MeetingKind } from './outlines';
 import { readOutlineFile } from './useOutlineReader';
+import { classDatesLabel } from '../../lib/blockWeek';
 
 /** The course whose outline is being read right now (set by the wizard). */
 export const OutlineReadingContext = createContext<string | null>(null);
@@ -11,7 +12,9 @@ export const OutlineReadingContext = createContext<string | null>(null);
 const KIND_WORD: Record<MeetingKind, string> = { lecture: 'lecture', tutorial: 'tutorial', lab: 'lab', other: 'section' };
 
 export function slotText(slots: WeeklySlot[]): string {
-  return slots.map((s) => `${dayLabel(s.day)} ${formatHHMM(s.start)}–${formatHHMM(s.end)}${s.recurrence === 'biweekly' ? ' (every 2 weeks)' : ''}`).join(', ');
+  const dates = slots.map(classDatesLabel).find(Boolean);
+  const text = slots.map((s) => `${dayLabel(s.day)} ${formatHHMM(s.start)}–${formatHHMM(s.end)}${s.recurrence === 'biweekly' ? ' (every 2 weeks)' : ''}`).join(', ');
+  return dates ? `${text} (${dates} only)` : text;
 }
 
 function fileBase64(file: File): Promise<string> {

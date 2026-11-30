@@ -5,6 +5,7 @@
  */
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { rebuildPlan } from '../components/pipeline/planRebuild';
 import { autoSyncGoogle, cancelGoogleSync } from '../components/settings/googleSync';
 import type { ChangeEvent, ExplainResponse, ISODateTime, PlannerInput, RebalanceResult, ScheduleResult, UserState } from '../types';
 import {
@@ -19,6 +20,7 @@ import {
   type DemoStatus,
   type SaveStatus,
 } from './appReducer';
+import { withBlockWeeks } from './blockWeek';
 import { loadDemoInput } from './demo';
 import { buildPlanSchedule, engineReady, rebalance, reportPreviewUse } from './engine';
 import { nowIso } from './format';
@@ -84,6 +86,14 @@ export interface AppContextValue {
   exportData(): void;
 }
 
+/** The plan with intensive courses held to Block Week and its future study re-placed, or null if none changed. */
+export function withBlockWeekPlan(state: UserState, now: ISODateTime): UserState | null {
+  const input = withBlockWeeks(state.input);
+  if (input === state.input) return null;
+  const { schedule } = rebuildPlan(input, state.schedule, now, { release: () => true });
+  return { ...state, input, schedule };
+}
+
 function message(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
@@ -117,11 +127,18 @@ function createAppStore(): AppStore {
 
   const load = async () => {
     dispatch({ type: 'STATE_LOADING' });
+    let loaded: UserState | null;
     try {
-      dispatch({ type: 'STATE_LOADED', state: await loadState() });
+      loaded = await loadState();
     } catch (err) {
       dispatch({ type: 'STATE_LOAD_FAILED', message: message(err, "Couldn't load your plan. Try again.") });
+      return;
     }
+    dispatch({ type: 'STATE_LOADED', state: loaded });
+    // Plans saved before Block Week was understood: hold those courses to their week and re-place
+    // the study time they were crowding out. Saved like any other change.
+    const fixed = loaded ? withBlockWeekPlan(loaded, nowIso()) : null;
+    if (fixed) dispatch({ type: 'STATE_TRANSFORMED', fn: () => fixed });
   };
 
   const flushSave = async (): Promise<void> => {

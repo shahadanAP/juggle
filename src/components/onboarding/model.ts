@@ -101,6 +101,9 @@ export interface MeetingRow {
   start: HHMM;
   end: HHMM;
   recurrence: 'weekly' | 'biweekly';
+  /** Only between these dates (Block Week and other short courses). Kept through edits. */
+  from?: ISODate;
+  until?: ISODate;
 }
 
 export interface DeliverableRow {
@@ -374,7 +377,7 @@ export function draftFromExtraction(x: ExtractedSyllabus, timezone: string): Cou
     credits: String(x.credits > 0 ? x.credits : 3),
     difficulty: 'normal',
     targetBand: 'B',
-    meetings: (x.class_meetings ?? []).map((m) => ({ key: newKey('meet'), day: m.day, start: m.start, end: m.end, recurrence: m.recurrence ?? 'weekly' })),
+    meetings: (x.class_meetings ?? []).map((m) => ({ key: newKey('meet'), day: m.day, start: m.start, end: m.end, recurrence: m.recurrence ?? 'weekly', ...(m.from ? { from: m.from } : {}), ...(m.until ? { until: m.until } : {}) })),
     rows: (x.deliverables ?? []).map((d) => {
       const due = d.due ? DateTime.fromISO(d.due, { setZone: true }).setZone(timezone) : null;
       const valid = !!due && due.isValid;
@@ -405,7 +408,7 @@ export function draftFromCourse(course: Course, timezone: string): CourseDraft {
     credits: String(course.credits),
     difficulty: course.difficulty,
     targetBand: course.targetBand,
-    meetings: course.classMeetings.map((m) => ({ key: newKey('meet'), day: m.day, start: m.start, end: m.end, recurrence: m.recurrence ?? 'weekly' })),
+    meetings: course.classMeetings.map((m) => ({ key: newKey('meet'), day: m.day, start: m.start, end: m.end, recurrence: m.recurrence ?? 'weekly', ...(m.from ? { from: m.from } : {}), ...(m.until ? { until: m.until } : {}) })),
     rows: course.deliverables.map((d) => {
       const due = d.due ? DateTime.fromISO(d.due, { setZone: true }).setZone(timezone) : null;
       const valid = !!due && due.isValid;
@@ -497,7 +500,7 @@ export function extractionFromDraft(cd: CourseDraft, timezone: string): Extracte
     course_code: cd.code.trim(),
     course_name: cd.name.trim(),
     credits: Number(cd.credits),
-    class_meetings: cd.meetings.map((m) => ({ day: m.day, start: m.start, end: m.end, recurrence: m.recurrence })),
+    class_meetings: cd.meetings.map((m) => ({ day: m.day, start: m.start, end: m.end, recurrence: m.recurrence, ...(m.from ? { from: m.from } : {}), ...(m.until ? { until: m.until } : {}) })),
     deliverables,
     weights_sum_pct: weightsTotal(cd.rows),
     warnings: cd.warnings,

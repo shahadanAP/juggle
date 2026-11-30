@@ -5,7 +5,8 @@ import { formatDate, formatHours } from '../../lib/format';
 import { DEFAULT_SCALE, gradeOutlook, letterCheck, scaleFor, targetLetterFor, validScale, type LetterCheck, type ScaleStep, type TargetCheck } from '../../logic/gradePlan';
 import { projectByCourse } from '../../logic/semesterStats';
 import { TYPE } from '../today/dueDetails';
-import type { Course, Deliverable, PlannerInput, ScheduleResult } from '../../types';
+import type { Course, Deliverable, PlannerInput, ScheduleResult, WeeklySlot } from '../../types';
+import { classDatesLabel } from '../../lib/blockWeek';
 import { Button, Icon } from '../ui';
 
 const byDue = (a: Deliverable, b: Deliverable) => (a.due ?? '9999').localeCompare(b.due ?? '9999');
@@ -321,11 +322,16 @@ export function CourseDetail({
   const totalPlanned = items.reduce((sum, d) => sum + prepHoursFor(schedule, d.id), 0);
   const work = courseWork(input, schedule, Date.now()).find((w) => w.course.id === course.id);
   const term = projectByCourse(input).find((p) => p.course.id === course.id);
-  const classH = course.classMeetings.reduce((sum, s) => {
+  const slotH = (s: WeeklySlot) => {
     const [sh, sm] = s.start.split(':').map(Number);
     const [eh, em] = s.end.split(':').map(Number);
-    return sum + (eh * 60 + em - (sh * 60 + sm)) / 60;
-  }, 0);
+    return (eh * 60 + em - (sh * 60 + sm)) / 60;
+  };
+  // A Block Week course meets only in its week: say when, not "a week".
+  const weekly = course.classMeetings.filter((s) => !s.from && !s.until);
+  const dated = course.classMeetings.filter((s) => s.from || s.until);
+  const classDates = weekly.length === 0 && dated.length > 0 ? classDatesLabel(dated[0]) : null;
+  const classH = (classDates ? dated : weekly.length > 0 ? weekly : course.classMeetings).reduce((sum, s) => sum + slotH(s), 0);
   const h = headline(check, targetStep.letter, outlook.neededPct, rowOutlook.neededPct, outlook.gradedWeight === 0);
   const tone = TONE[check.verdict];
   const numbers: [string, number | null, string][] = [
@@ -421,7 +427,7 @@ export function CourseDetail({
       {/* Study time: quieter, at the end */}
       <div className="mx-5 mt-6 mb-5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-[18px] bg-paper-sunk/70 px-4 py-3 text-sm sm:mx-8 sm:mb-7 sm:grid-cols-4">
         <p className="col-span-2 text-[11px] font-semibold text-ink-muted sm:col-span-4">Study time this term</p>
-        <p><span className="nums font-bold text-ink">{formatHours(classH)}</span> <span className="text-ink-soft">class a week</span></p>
+        <p><span className="nums font-bold text-ink">{formatHours(classH)}</span> <span className="text-ink-soft">{classDates ? `class, ${classDates}` : 'class a week'}</span></p>
         <p><span className="nums font-bold text-ink">{formatHours(term?.upkeep ?? 0)}</span> <span className="text-ink-soft">weekly work</span></p>
         <p><span className="nums font-bold text-ink">{formatHours(term?.prep ?? 0)}</span> <span className="text-ink-soft">assignment &amp; exam prep</span></p>
         <p><span className="nums font-bold text-ink">{formatHours(totalPlanned)}</span> <span className="text-ink-soft">prep planned</span></p>

@@ -63,6 +63,8 @@ export function courseFromExtraction(x: ExtractedSyllabus, opts: CourseOptions =
       start: m.start,
       end: m.end,
       recurrence: m.recurrence,
+      ...(m.from ? { from: m.from } : {}),
+      ...(m.until ? { until: m.until } : {}),
     })),
     deliverables,
   };

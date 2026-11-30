@@ -128,7 +128,7 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
   const usual = weeks.flatMap((week) => {
     if (input.shifts.some((s) => s.confirmed && mondayOf(localDateOf(s.start, zone)) === week)) return [];
     const n = weekNumberOf(input, week);
-    return input.shiftPatterns.flatMap((p, i) => (occursInWeek(p, n) ? [shift(`usual:${i}@${dayInWeek(week, p.day)}`, p.jobLabel, at(dayInWeek(week, p.day), p.start, p.end))] : []));
+    return input.shiftPatterns.flatMap((p, i) => (occursInWeek(p, n, week) ? [shift(`usual:${i}@${dayInWeek(week, p.day)}`, p.jobLabel, at(dayInWeek(week, p.day), p.start, p.end))] : []));
   });
   const events = input.oneOffEvents.map((e): Item => ({ id: `event:${e.id}`, kind: 'event', title: e.title, start: e.start, end: e.end, level: 'need', travelMin: 0, trimmable: false }));
   const exams = scheduled

@@ -173,7 +173,7 @@ const clearAround = (span: Interval, clearMs: number): Interval[] => [
 function protectedSpans(input: PlannerInput, week: ISODate): Interval[] {
   const zone = zoneOf(input);
   return protectedIn(input, week)
-    .filter((p) => occursInWeek(p, weekNumberOf(input, week)))
+    .filter((p) => occursInWeek(p, weekNumberOf(input, week), week))
     .map((p) => {
       const date = dayInWeek(week, p.day);
       return { startMs: instantAt(date, p.start, zone), endMs: instantAt(p.end < p.start ? addDays(date, 1) : date, p.end, zone) };

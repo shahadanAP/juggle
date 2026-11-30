@@ -22,12 +22,15 @@ import { OutlineList } from './OutlineList';
 import { useOutlines } from './outlineQueue';
 import { SyllabusImport } from './SyllabusImport';
 import type { StepProps } from './types';
+import { classDatesLabel } from '../../lib/blockWeek';
 
 function meetingSummary(course: Course): string {
   if (course.classMeetings.length === 0) return 'No class times';
-  return course.classMeetings
+  const dates = course.classMeetings.map(classDatesLabel).find(Boolean);
+  const text = course.classMeetings
     .map((m) => `${dayLabel(m.day)} ${formatHHMM(m.start)}${m.recurrence === 'biweekly' ? ' (every 2 weeks)' : ''}`)
     .join(', ');
+  return dates ? `${text} (${dates} only)` : text;
 }
 
 const focusEditor = () => setTimeout(() => document.getElementById('course-editor')?.querySelector<HTMLElement>('input')?.focus(), 0);

@@ -5,6 +5,7 @@
  */
 import { DateTime } from 'luxon';
 import type { Course, D2lSnapshot, Deliverable, ExtractedSyllabus, WeeklySlot } from '../../types';
+import { withBlockWeekCourse } from '../../lib/blockWeek';
 import { slugify } from '../../lib/fromExtraction';
 import type { Draft } from './model';
 
@@ -82,7 +83,15 @@ const sameSlot = (a: WeeklySlot, b: WeeklySlot) => a.day === b.day && a.start ==
 function slotsOf(meetings: ExtractedSyllabus['class_meetings']): WeeklySlot[] {
   const out: WeeklySlot[] = [];
   for (const m of meetings) {
-    const slot: WeeklySlot = { day: m.day, start: m.start, end: m.end, ...(m.recurrence === 'biweekly' ? { recurrence: 'biweekly' as const } : {}) };
+    const slot: WeeklySlot = {
+      day: m.day,
+      start: m.start,
+      end: m.end,
+      ...(m.recurrence === 'biweekly' ? { recurrence: 'biweekly' as const } : {}),
+      // Block Week and other short courses: only the dates the outline gives.
+      ...(m.from ? { from: m.from } : {}),
+      ...(m.until ? { until: m.until } : {}),
+    };
     if (!out.some((s) => sameSlot(s, slot))) out.push(slot);
   }
   return out;
@@ -187,7 +196,7 @@ function withTimes(draft: Draft, code: string): Draft {
   if (state?.status !== 'read' || !state.extracted) return draft;
   const { slots, questions } = resolveSections(state.extracted, draft.fromD2l?.units?.[code]?.sections ?? [], state.picks);
   if (questions.length > 0 || slots.length === 0) return draft;
-  return updateCourse(draft, code, (c) => ({ ...c, classMeetings: slots }));
+  return updateCourse(draft, code, (c) => withBlockWeekCourse({ ...c, classMeetings: slots }, draft.term));
 }
 
 /** The draft with a course's outline read (or not found): weights and items once, then times. */

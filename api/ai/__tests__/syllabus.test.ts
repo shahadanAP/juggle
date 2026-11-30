@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtractedSyllabus } from '../../../src/types/index.js';
 import { DbError } from '../_lib/db.js';
 import { MESSAGES } from '../_lib/messages.js';
-import { localDueToUtc } from '../_lib/syllabus.js';
+import { localDueToUtc, toExtractedSyllabus } from '../_lib/syllabus.js';
+import { modelSyllabusSchema } from '../_lib/schemas.js';
 import handler from '../syllabus.js';
 import { apiError, fakeReq, fakeRes, hangUntilAborted } from './_fakes.js';
 
@@ -69,6 +70,21 @@ describe('localDueToUtc (local → UTC)', () => {
   it('rejects text that is not a date', () => {
     expect(localDueToUtc('week 7')).toBeNull();
     expect(localDueToUtc('2026-13-40')).toBeNull();
+  });
+});
+
+describe('toExtractedSyllabus: classes limited to some dates (Block Week)', () => {
+  const meeting = { day: 'MON', start: '9:00', end: '17:00', recurrence: 'weekly', kind: 'lecture', section: '' };
+  const read = (extra: object) => toExtractedSyllabus(modelSyllabusSchema.parse({ ...modelOutput, class_meetings: [{ ...meeting, ...extra }] })).class_meetings[0];
+  it('keeps the first and last date the outline gives', () => {
+    expect(read({ first_date: '2026-08-24', last_date: '2026-08-28' })).toMatchObject({ from: '2026-08-24', until: '2026-08-28', start: '09:00', end: '17:00' });
+  });
+  it('drops a half-read, impossible or backwards range, and is fine without one', () => {
+    for (const extra of [{ first_date: '2026-08-24', last_date: null }, { first_date: '2026-02-30', last_date: '2026-03-02' }, { first_date: '2026-08-28', last_date: '2026-08-24' }, {}]) {
+      const m = read(extra);
+      expect(m.from).toBeUndefined();
+      expect(m.until).toBeUndefined();
+    }
   });
 });
 

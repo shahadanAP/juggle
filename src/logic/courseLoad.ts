@@ -47,6 +47,8 @@ export const HORIZON_WEEKS = 3;
 export function courseWork(input: PlannerInput, schedule: ScheduleResult | null, nowMs: number, weeks = HORIZON_WEEKS): CourseWork[] {
   const zone = zoneOf(input);
   const untilMs = nowMs + weeks * 7 * DAY;
+  const today = localDateOf(new Date(nowMs).toISOString(), zoneOf(input));
+  const horizonEnd = localDateOf(new Date(untilMs).toISOString(), zoneOf(input));
   const planned = new Map<string, number>();
   const done = new Map<string, number>();
   const unplaced = new Map<string, number>();
@@ -74,7 +76,8 @@ export function courseWork(input: PlannerInput, schedule: ScheduleResult | null,
       : null;
     const target = targetPct(input, course);
     const outlook = gradeOutlook(course, input.grades, target);
-    const classH = course.classMeetings.reduce((sum, s) => {
+    // Weekly class hours in the weeks ahead: a block-week course that is over (or not started) adds none.
+    const classH = course.classMeetings.filter((s) => (!s.until || s.until >= today) && (!s.from || s.from <= horizonEnd)).reduce((sum, s) => {
       const [sh, sm] = s.start.split(':').map(Number);
       const [eh, em] = s.end.split(':').map(Number);
       return sum + (eh * 60 + em - (sh * 60 + sm)) / 60;

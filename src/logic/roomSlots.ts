@@ -18,7 +18,7 @@ const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 export function newSlot(input: PlannerInput, block: ProtectedBlock, weekStart: ISODate, fromMs: number, afterMs: number, kept: PlanBlock[]): PlanChange | null {
   const week = weekNumberOf(input, weekStart);
   const current = protectedIn(input, weekStart).find((b) => b.id === block.id);
-  if (!current || !occursInWeek(current, week)) return null;
+  if (!current || !occursInWeek(current, week, weekStart)) return null;
   const zone = zoneOf(input);
   const oldStart = instantAt(dayInWeek(weekStart, current.day), current.start, zone);
   const length = Math.round(clockHours(current.start, current.end) * 60);
