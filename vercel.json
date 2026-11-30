@@ -3,5 +3,11 @@
     { "source": "/api/integrations/:path*", "destination": "/api/integrations/router?path=:path*" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ],
-  "crons": [{ "path": "/api/integrations/nightly", "schedule": "0 9 * * *" }]
+  "crons": [{ "path": "/api/integrations/nightly", "schedule": "0 9 * * *" }],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
 }

@@ -1,37 +1,41 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { SCREENS } from './components/nav/screens';
 import { LoadingState } from './components/ui';
 import { AppProvider } from './lib/appState';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Settings } from './pages/Settings';
-import { Start } from './pages/Start';
-import { Today } from './pages/Today';
-import { Week } from './pages/Week';
 
-// Later screens load on demand, so the first screen stays fast on a phone.
-const ImportHub = lazy(() => import('./pages/ImportHub').then((m) => ({ default: m.ImportHub })));
-const WhatIf = lazy(() => import('./pages/WhatIf').then((m) => ({ default: m.WhatIf })));
-const Review = lazy(() => import('./pages/Review').then((m) => ({ default: m.Review })));
-const Retro = lazy(() => import('./pages/Retro').then((m) => ({ default: m.Retro })));
-const Pipeline = lazy(() => import('./pages/Pipeline').then((m) => ({ default: m.Pipeline })));
-const Courses = lazy(() => import('./pages/Courses').then((m) => ({ default: m.Courses })));
-const Pricing = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.Pricing })));
-const Cohort = lazy(() => import('./pages/Cohort').then((m) => ({ default: m.Cohort })));
-const Buddy = lazy(() => import('./pages/Buddy').then((m) => ({ default: m.Buddy })));
-const Radar = lazy(() => import('./pages/Radar').then((m) => ({ default: m.Radar })));
-const Exams = lazy(() => import('./pages/Exams').then((m) => ({ default: m.Exams })));
-const Deadlines = lazy(() => import('./pages/Deadlines').then((m) => ({ default: m.Deadlines })));
-const Rescue = lazy(() => import('./pages/Rescue').then((m) => ({ default: m.Rescue })));
-const Meet = lazy(() => import('./pages/Meet').then((m) => ({ default: m.Meet })));
-const Progress = lazy(() => import('./pages/Progress').then((m) => ({ default: m.Progress })));
-const Study = lazy(() => import('./pages/Study').then((m) => ({ default: m.Study })));
-const Lessons = lazy(() => import('./pages/Lessons').then((m) => ({ default: m.Lessons })));
-const Connect = lazy(() => import('./pages/Connect').then((m) => ({ default: m.Connect })));
-const More = lazy(() => import('./pages/More').then((m) => ({ default: m.More })));
-const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })));
+// Home (and Settings, which is small) ship with the app; every other screen loads on demand and is
+// fetched ahead of time (see components/nav/screens.ts).
+const {
+  start: Start,
+  today: Today,
+  week: Week,
+  radar: Radar,
+  exams: Exams,
+  progress: Progress,
+  study: Study,
+  lessons: Lessons,
+  connect: Connect,
+  import: ImportHub,
+  'what-if': WhatIf,
+  review: Review,
+  retro: Retro,
+  pipeline: Pipeline,
+  meet: Meet,
+  rescue: Rescue,
+  deadlines: Deadlines,
+  courses: Courses,
+  pricing: Pricing,
+  cohort: Cohort,
+  buddy: Buddy,
+  more: More,
+  privacy: Privacy,
+} = SCREENS;
 
 export default function App() {
   return (
