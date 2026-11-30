@@ -485,7 +485,8 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
                 })}
               </div>
 
-              <div ref={columnsRef} className={`${grid} pt-2`} style={columns} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { setDrag(null); setFocus(null); }}>
+              {/* Its layers stay its own: without `isolate` the past hours sat over the phone's tab bar and took its taps. */}
+              <div ref={columnsRef} className={`isolate ${grid} pt-2`} style={columns} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { setDrag(null); setFocus(null); }}>
                 <div className="sticky left-0 z-30 rounded-bl-[23px] bg-paper-raised" style={{ height }}>
                   {hours.map((h) => (
                     <p key={h} className="nums -mt-1.5 pr-2 text-right text-[11px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
