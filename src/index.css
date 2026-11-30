@@ -603,3 +603,23 @@ html.lenis body {
     animation: none;
   }
 }
+
+/* Call captions rise in gently, like subtitles. */
+@keyframes juggle-caption {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.juggle-caption {
+  animation: juggle-caption 0.28s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .juggle-caption {
+    animation: none;
+  }
+}

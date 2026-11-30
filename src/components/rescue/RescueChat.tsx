@@ -98,6 +98,23 @@ function useModalOpen(): boolean {
   return open;
 }
 
+/** The docked chat's width, in rem; the page leaves this much room for it (Layout, --chat-dock). */
+const DOCK_REM = 24;
+
+/** A screen wide enough to keep the chat beside the page rather than over it. */
+function useWide(): boolean {
+  const query = '(min-width: 1280px)';
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return;
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
 const corner = (lift?: boolean) =>
   `fixed right-3 z-[460] flex flex-col items-end gap-2 lg:right-6 lg:bottom-12 ${lift ? 'bottom-[calc(env(safe-area-inset-bottom)+140px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+76px)]'}`;
 const launcherLook = 'relative grid size-14 place-items-center rounded-full bg-brand-700 text-white shadow-float transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none';
@@ -145,6 +162,10 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const told = useRef(false);
   /** A live voice conversation with Gemini. */
   const [voice, setVoice] = useState<'off' | 'connecting' | 'listening' | 'speaking'>('off');
+  /** During a call the chat folds into captions, so nothing covers the screen; the full chat is a tap away. */
+  const [full, setFull] = useState(false);
+  const captions = voice !== 'off' && !full;
+  const wide = useWide();
   const live = useRef<LiveSession | null>(null);
   const heard = useRef('');
   /** What the student is saying right now, until Juggle starts answering. */
@@ -172,6 +193,13 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   useEffect(() => {
     if (notice) setHistory((h) => [...h, { from: 'juggle', text: notice.text }]);
   }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On a wide screen the open chat is a column at the right edge, and the page makes room for it.
+  const docked = open && !captions && wide;
+  useEffect(() => {
+    document.documentElement.style.setProperty('--chat-dock', docked ? `${DOCK_REM}rem` : '0px');
+    return () => document.documentElement.style.setProperty('--chat-dock', '0px');
+  }, [docked]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -357,6 +385,7 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
       setVoice('off');
       return;
     }
+    setFull(false);
     quiet();
     setMicProblem(null);
     const { memory: now, context: ctx } = latest.current;
@@ -417,15 +446,49 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const chip = 'min-h-10 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50';
 
   if (hidden || covered) return null;
+  if (open && captions) {
+    // Captions: what Juggle last said and what the student is saying, over the voice glow.
+    const lines = history.filter((l) => l.text).slice(-2);
+    return createPortal(
+      <div role="region" aria-label="Call with Juggle" className="pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-[460] mx-auto flex max-w-2xl flex-col items-center gap-2 lg:bottom-10">
+        <div role="log" aria-live="polite" className="flex w-full flex-col items-center gap-1.5">
+          {lines.map((l, i) => (
+            <p
+              key={`${history.length}:${i}`}
+              className={`juggle-caption max-w-full rounded-[14px] px-3.5 py-1.5 text-center text-[15px] leading-snug font-semibold shadow-float backdrop-blur-md ${l.from === 'me' ? 'bg-paper-raised/85 text-ink-soft' : 'bg-ink/85 text-white'} ${i < lines.length - 1 ? 'opacity-70' : ''}`}
+            >
+              <span className="sr-only">{l.from === 'me' ? 'You: ' : 'Juggle: '}</span>
+              {l.text}
+              {l.lines?.length ? <span className="mt-0.5 block text-[13px] font-medium opacity-85">{l.lines.slice(0, 3).join(' · ')}{l.lines.length > 3 ? ' …' : ''}</span> : null}
+            </p>
+          ))}
+          {prompt && prompt.kind !== 'idle' ? (
+            <p className="juggle-caption max-w-full rounded-[14px] bg-ink/85 px-3.5 py-1.5 text-center text-[15px] leading-snug font-semibold text-white shadow-float backdrop-blur-md">{prompt.text}</p>
+          ) : null}
+        </div>
+        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+          {prompt && prompt.kind !== 'idle' ? prompt.replies.map((r) => (
+            <button key={r.id} type="button" onClick={() => press(r)} className="min-h-10 rounded-full bg-paper-raised px-3.5 text-sm font-bold text-brand-800 shadow-float hover:bg-brand-50">{r.label}</button>
+          )) : null}
+          <button type="button" onClick={() => setFull(true)} className="flex min-h-10 items-center gap-1.5 rounded-full bg-paper-raised/90 px-3.5 text-sm font-bold text-ink shadow-float backdrop-blur-md hover:bg-paper-raised"><Icon name="message" size={15} />Show chat</button>
+          <button type="button" onClick={() => void toggleVoice()} className="flex min-h-10 items-center gap-1.5 rounded-full bg-brand-700 px-3.5 text-sm font-bold text-white shadow-float hover:bg-brand-800">
+            <span aria-hidden="true" className={`size-2 rounded-full ${voice === 'speaking' ? 'animate-pulse bg-white' : 'bg-ok-line'} motion-reduce:animate-none`} />
+            {voice === 'connecting' ? 'Starting…' : voice === 'speaking' ? 'Juggle is talking · End call' : 'Listening · End call'}
+          </button>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
   // On <body>, so an animated page around it can't move a fixed panel.
   return createPortal(
-    <div className={corner(lift)}>
+    <div className={docked ? 'fixed inset-y-0 right-0 z-[460] flex' : corner(lift)}>
       {open ? (
         <section
           role="dialog"
           aria-label="Chat with Juggle"
           onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
-          className="flex h-[min(34rem,calc(100dvh-10rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float sm:w-[24rem]"
+          className={docked ? 'flex h-dvh w-[24rem] flex-col overflow-hidden border-l border-line bg-paper-raised shadow-[-8px_0_24px_-16px_rgb(58_55_96/0.35)]' : 'flex h-[min(34rem,calc(100dvh-10rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float sm:w-[24rem]'}
         >
           <header className="flex items-center justify-between gap-2 bg-brand-700 py-1.5 pr-1.5 pl-4 text-white">
             <div>
@@ -439,6 +502,9 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
                 {voice === 'speaking' || voice === 'listening' ? <span aria-hidden="true" className={`size-2 rounded-full ${voice === 'speaking' ? 'animate-pulse bg-brand-700' : 'bg-ok'} motion-reduce:animate-none`} /> : <Icon name="mic" size={15} />}
                 {voice === 'off' ? 'Talk' : voice === 'connecting' ? 'Starting…' : 'End call'}
               </button>
+            ) : null}
+            {voice !== 'off' ? (
+              <button type="button" onClick={() => setFull(false)} className="flex min-h-10 items-center rounded-full bg-white/15 px-3 text-xs font-bold text-white hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white">Captions</button>
             ) : null}
             <button type="button" aria-label="Close chat" onClick={close} className="grid size-11 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white">
               <Icon name="x" size={18} />
