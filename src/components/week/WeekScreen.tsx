@@ -25,6 +25,7 @@ import { dayAtX, hoursAtY } from './dragTarget';
 import { DropGhost } from './DropGhost';
 import { hourRange } from './gridModel';
 import { MonthView } from './MonthView';
+import { MoveList } from './MoveMarks';
 import { defaultMonth, semesterMonths, semesterYears } from './monthModel';
 import { RebalanceCard } from './RebalanceCard';
 import { MakeRoom } from './room/MakeRoom';
@@ -822,7 +823,15 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             if (view !== 'week' && view !== 'day') setView('week');
           }}
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-2">
+          <MoveList
+            tz={tz}
+            onShow={(move) => {
+              const date = toLocalDate((move.to[0] ?? move.from[0]).start, tz);
+              setStart(startFor(date));
+              setDayPick(date);
+            }}
+          />
           <WeekTimetable
             input={input}
             schedule={schedule}

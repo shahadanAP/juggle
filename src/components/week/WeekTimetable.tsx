@@ -16,6 +16,7 @@ import { examSittingsOn, type ExamSitting } from './exams';
 import { GridDay } from './GridDay';
 import { hourOn, hourRange } from './gridModel';
 import { ItemSheet } from './ItemSheet';
+import { useMoveGlide } from './MoveMarks';
 import { useFitHeight } from './useFitHeight';
 import { useWide } from './useWide';
 import { weeksTouched, type WeekItem } from './weekModel';
@@ -99,6 +100,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const [first, last] = useMemo(() => hourRange(days, tz, now), [days, tz, now]);
   const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
   const hourPx = height / (last - first);
+  const grid = useRef<HTMLDivElement>(null);
+  useMoveGlide(grid, `${hourPx}:${firstDate}`);
   // A label on every hour when there is room, else every other hour.
   const step = hourPx >= 22 ? 1 : 2;
   // `now` (the minute tick) keeps the details' "still to do" blocks as fresh as before.
@@ -206,6 +209,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
       <DayPicker days={days} tz={tz} today={today} chosen={chosen} due={due} onChoose={setPicked} desktop={forceDay} />
       {items.length === 0 ? <p className="text-center text-sm text-ink-muted">A quiet week. Add something with +</p> : null}
       <div
+        ref={grid}
         onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (swipe.current = null)}
