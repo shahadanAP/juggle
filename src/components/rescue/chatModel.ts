@@ -19,6 +19,8 @@ export interface Memory {
   studying: StudyAsk | null;
   wantRoom: boolean;
   wantApply: boolean;
+  /** The student wants to settle waiting clashes one at a time. */
+  oneByOne?: boolean;
 }
 
 /** A commitment being put together over several messages. */
@@ -287,13 +289,23 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: 'Done, it’s on your calendar.', lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
+  if (ctx.applied) return { kind: 'applied', text: `Done. Juggle saved it and replanned around it.${result.plan.shortH ? ` ${formatHours(result.plan.shortH)} of work still doesn’t fit before it’s due.` : ''}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);
   if (memory.freeing.length) return confirmFree(memory, ctx);
   if (memory.studying) return confirmStudy(memory.studying, ctx);
-  const clash = result.clashes.find((c) => !c.choice);
+  const waiting = result.clashes.filter((c) => !c.choice);
+  // Several at once: one question listing every trade, rather than one question each.
+  if (waiting.length > 1 && !memory.oneByOne) {
+    return {
+      kind: 'clash',
+      text: `${waiting.length} things overlap. Here is what I’d do. OK?`,
+      lines: waiting.map((c) => clashText(c, tz).title),
+      replies: [{ id: 'yes', label: 'Yes, do all of that' }, ...(waiting.some((c) => c.canSwap) ? [{ id: 'pick' as const, label: 'Let me choose' }] : [])],
+    };
+  }
+  const clash = waiting[0];
   if (clash) {
     const words = clashText(clash, tz);
     return { kind: 'clash', text: `${words.title}. Is that OK?`, lines: [words.detail], replies: [{ id: 'yes', label: 'Yes' }, ...(clash.canSwap ? [{ id: 'swap' as const, label: words.swap }] : [])] };
@@ -368,7 +380,12 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
       return turn({ ...memory, freeing: [] }, `${list(memory.freeing.map(dateName))} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds }]);
     }
     case 'clash': {
-      const clash = ctx.result.clashes.find((c) => !c.choice)!;
+      const waiting = ctx.result.clashes.filter((c) => !c.choice);
+      if (waiting.length > 1 && !memory.oneByOne) {
+        if (id === 'pick') return turn({ ...memory, oneByOne: true });
+        return turn(memory, 'Done.', waiting.map((c): Effect => ({ type: 'choose', id: c.id, choice: 'accept' })));
+      }
+      const clash = waiting[0];
       const swap = id === 'swap' && clash.canSwap;
       return turn(memory, swap ? `OK, keeping ${clash.give.title}.` : 'Done.', [{ type: 'choose', id: clash.id, choice: swap ? 'swap' : 'accept' }]);
     }
