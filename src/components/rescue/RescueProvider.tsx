@@ -16,14 +16,15 @@ import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
 import { VoiceWave } from './VoiceWave';
-import type { Context, Effect, StudyCheck, Upcoming } from './chatModel';
+import type { Change, Context, Effect, Impact, StudyCheck, Upcoming } from './chatModel';
+import { planImpact } from './impact';
 import { ACTIVITY, clashText, offerText, toActivity, withDrafts, type ActivityForm } from './rescueText';
 
 /** What the chat changes: only ever on the Rescue plan screen. */
-const CHANGES: Effect['type'][] = ['add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
+const CHANGES: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
 
 /** Changes that alter the student's time, handed to Juggle to replan once agreed. */
-const HAND_OFF: Effect['type'][] = ['add', 'remove', 'freeDays', 'unfreeDays', 'study', 'choose', 'toggleTime', 'useSuggested'];
+const HAND_OFF: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'study', 'choose', 'toggleTime', 'useSuggested'];
 
 /** Screens where the chat is useful. Elsewhere (settings, pricing, recruiting) it stays out of the way. */
 const CHAT_PAGES = ['/', '/today', '/rescue', '/week', '/radar', '/deadlines', '/exams', '/what-if', '/study', '/review', '/courses', '/progress'];
@@ -220,6 +221,18 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     return short;
   }
 
+  /**
+   * What a change would do, before the student agrees: the planner runs with it (and with the clashes
+   * it raises settled the suggested way), then says what moves and how the rest still fits.
+   */
+  const impactCache = useMemo(() => new Map<string, Impact>(), [input, schedule, tasks, activities, now, choices]);
+  function impact(change: Change): Impact {
+    const key = JSON.stringify(change);
+    let found = impactCache.get(key);
+    if (!found) impactCache.set(key, (found = planImpact({ input, schedule, tasks, forms, choices, now, days, tz, current: result }, change)));
+    return found;
+  }
+
   const choose = (id: string, choice: ClashChoice | null) =>
     setChoices((c) => {
       const clashes = { ...c.clashes };
@@ -231,7 +244,14 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   const toggle = (id: string) => setChoices((c) => ({ ...c, overrides: c.overrides.includes(id) ? c.overrides.filter((o) => o !== id) : [...c.overrides, id] }));
   const useSuggested = (only?: OverrideKind[]) =>
     result && setChoices((c) => ({ ...c, overrides: [...c.overrides, ...result.offers.filter((o) => o.state === 'suggested' && (!only || only.includes(o.kind))).map((o) => o.id)] }));
-  const freeDays = (dates: ISODate[], free: boolean) => setChoices((c) => ({ ...c, daysOff: [...(c.daysOff ?? []).filter((d) => !dates.includes(d)), ...(free ? dates : [])] }));
+  const freeDays = (dates: ISODate[], free: boolean, times?: { start: string; end: string }) =>
+    setChoices((c) => {
+      // Freeing hours keeps the day; allowing study again clears both whole days and hours.
+      if (free && times) return { ...c, timeOff: [...(c.timeOff ?? []), ...dates.map((d) => zoneTimes(d, times.start, times.end))] };
+      const daysOff = [...(c.daysOff ?? []).filter((d) => !dates.includes(d)), ...(free ? dates : [])];
+      const timeOff = free ? c.timeOff : (c.timeOff ?? []).filter((p) => !dates.includes(toLocalDate(p.start, tz)));
+      return { ...c, daysOff, timeOff };
+    });
   const unstudy = (i: number) => setChoices((c) => ({ ...c, study: (c.study ?? []).filter((_, n) => n !== i) }));
 
   /** Clicking a class on the calendar asks before study is planned over it, and puts it back on a second click. */
@@ -252,7 +272,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
    */
   function apply() {
     if (!result || !schedule) return;
-    const next = applyRescue(input, schedule, result, activities, nowIso());
+    const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp);
     setSaved({ state, forms, choices });
     setConfirming(false);
     setForms([]);
@@ -321,7 +341,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     else if (effect.type === 'remove') remove(effect.ids);
     else if (effect.type === 'freeDays') {
       remove(effect.removeIds);
-      freeDays(effect.dates, true);
+      freeDays(effect.dates, true, effect.times);
     } else if (effect.type === 'unfreeDays') freeDays(effect.dates, false);
     else if (effect.type === 'progress') setProgressMap((p) => ({ ...p, [effect.taskId]: effect.done }));
     else if (effect.type === 'toggleTime') toggle(effect.id);
@@ -332,6 +352,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     }
     else if (effect.type === 'choose') choose(effect.id, effect.choice);
     else if (effect.type === 'useSuggested') useSuggested(effect.only);
+    else if (effect.type === 'relieve') setChoices((c) => ({ ...c, overrides: [...new Set([...c.overrides, ...effect.overrides])], speedUp: { ...(c.speedUp ?? {}), ...effect.speedUp } }));
     else if (effect.type === 'apply') handOff();
     else if (effect.type === 'undo') undo();
     else if (effect.type === 'openCalendar') navigate('/week');
@@ -381,7 +402,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
         }
       : null;
 
-  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes };
+  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
 
   return (
     <RescueContext.Provider value={api}>

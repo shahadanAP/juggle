@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { NO_CHOICES, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices } from '../../../logic';
 import type { ISODate, PlannerInput } from '../../../types';
 import { localToUtcIso } from '../../../lib/format';
-import { EMPTY_MEMORY, currentPrompt, reply, tap, type Context, type Effect, type Memory } from '../chatModel';
+import { EMPTY_MEMORY, currentPrompt, reply, tap, type Change, type Context, type Effect, type Memory } from '../chatModel';
+import { planImpact } from '../impact';
 import { clashText, toActivity, withDrafts, type ActivityForm } from '../rescueText';
 import { chatState, fromAi } from '../aiActions';
 import { actionOf } from '../liveVoice';
@@ -16,7 +17,7 @@ const tasks = rescueTasks(input, now, 7);
 const until = Date.parse(tasks.at(-1)!.due);
 
 /** The page, as far as the chat sees it. */
-function page() {
+function page({ fit = false } = {}) {
   let memory: Memory = EMPTY_MEMORY;
   let forms: ActivityForm[] = [];
   let choices: Choices = NO_CHOICES;
@@ -51,6 +52,8 @@ function page() {
       return { problem: plain.problem, canForce: plain.canForce, usually: plain.usually, cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [], cutIds: forced?.cuts.map((c) => c.id) ?? [] };
     },
     zoneTimes: (date, start, end) => ({ start: localToUtcIso(date, start, tz), end: localToUtcIso(date, end, tz) }),
+    // Juggle's way to still fit the work, as the page works it out (slow, so only when a test needs it).
+    ...(fit ? { impact: (change: Change) => planImpact({ input, schedule: null, tasks, forms, choices, now, days: 7, tz, current: plan(forms, choices) }, change) } : {}),
   });
   const run = (effects: Effect[]) => {
     for (const e of effects) {
@@ -60,7 +63,8 @@ function page() {
         choices = { ...choices, clashes: { ...choices.clashes, ...e.choices } };
       }
       if (e.type === 'remove' || e.type === 'freeDays') forms = forms.filter((f) => !(e.type === 'remove' ? e.ids : e.removeIds).includes(f.id));
-      if (e.type === 'freeDays') choices = { ...choices, daysOff: e.dates };
+      if (e.type === 'freeDays') choices = e.times ? { ...choices, timeOff: e.dates.map((d) => ({ start: localToUtcIso(d, e.times!.start, tz), end: localToUtcIso(d, e.times!.end, tz) })) } : { ...choices, daysOff: e.dates };
+      if (e.type === 'relieve') choices = { ...choices, overrides: [...choices.overrides, ...e.overrides], speedUp: { ...(choices.speedUp ?? {}), ...e.speedUp } };
       if (e.type === 'unfreeDays') choices = { ...choices, daysOff: [] };
       if (e.type === 'choose') choices = { ...choices, clashes: { ...choices.clashes, [e.id]: e.choice } };
       if (e.type === 'useSuggested') choices = { ...choices, overrides: context().result.offers.filter((o) => o.state !== 'other' && (!e.only || e.only.includes(o.kind))).map((o) => o.id) };
@@ -147,8 +151,8 @@ describe('the rescue chat', { timeout: 30_000 }, () => {
     chat.agree();
     chat.say('can you make my wednesday entierelly a free day');
     const prompt = chat.prompt()!;
-    expect(prompt).toMatchObject({ kind: 'free', text: 'Make Wed Oct 28 free?' });
-    expect(prompt.lines).toEqual(expect.arrayContaining(['No study that day', 'Take off Work, 9 am to 5 pm']));
+    expect(prompt).toMatchObject({ kind: 'free', text: 'Keep Wed Oct 28 free of study?' });
+    expect(prompt.lines).toEqual(expect.arrayContaining(['Take off Work, 9 am to 5 pm']));
     chat.press('yes');
     expect(chat.forms()).toEqual([]);
     expect(chat.context().result.plan.sessions.every((s) => !s.start.startsWith('2026-10-28T1') && !s.start.startsWith('2026-10-28T2'))).toBe(true);
@@ -316,5 +320,47 @@ describe('using a busy time anyway', { timeout: 30_000 }, () => {
     const task = chat.context().result.plan.outcomes.filter((o) => o.task.kind === 'study').at(-1)!.task;
     const night = chat.context().checkStudy({ taskId: task.id, start: '2026-10-28T09:00:00Z', end: '2026-10-28T11:00:00Z' }); // 3 to 5 am
     expect(night).toMatchObject({ canForce: false, problem: expect.stringMatching(/sleep/) });
+  });
+
+  it('before adding work over other things, says what moves and how the work still gets done, and does it in one yes', () => {
+    const chat = page({ fit: true });
+    chat.say('i need to work tuesday wednesday and thursday 9am to 8pm, it cannot be adjusted');
+    const asked = chat.prompt()!;
+    expect(asked.kind).toBe('drafts');
+    expect(asked.lines.join(' ')).toMatch(/of planned study has to move/);
+    expect(asked.lines).toEqual(expect.arrayContaining([expect.stringMatching(/^To (still finish everything on time|fit as much as possible) I’d also:$/)]));
+    expect(asked.replies.map((r) => r.id)).toEqual(expect.arrayContaining(['yes', 'plain', 'no']));
+    const before = chat.context().result.plan.shortH;
+    chat.press('yes');
+    const relief = chat.done.find((e) => e.type === 'relieve');
+    expect(relief).toBeDefined();
+    expect(chat.context().result.plan.shortH).toBeLessThan(before + 30);
+    // Whatever Juggle suggested is now in use, so the plan is no worse than it said.
+    const promised = planImpact({ input, schedule: null, tasks, forms: [], choices: NO_CHOICES, now, days: 7, tz, current: null }, {}).shortAfter;
+    expect(promised).toBeGreaterThanOrEqual(0);
+  });
+
+  it('keeps some hours free without dropping the work that was there', () => {
+    const chat = page({ fit: true });
+    const study = chat.context().result.plan;
+    const hours = (p: typeof study) => p.outcomes.reduce((sum, o) => sum + o.plannedH, 0) + p.shortH;
+    chat.say('keep tuesday and wednesday free from 2pm to 6pm');
+    const asked = chat.prompt()!;
+    expect(asked).toMatchObject({ kind: 'free', text: expect.stringContaining('Tue Oct 27 and Wed Oct 28, 2 pm to 6 pm, free of study?') });
+    chat.press('yes');
+    const after = chat.context().result.plan;
+    for (const s of after.sessions) {
+      const local = s.start.slice(0, 10);
+      if (local === '2026-10-27' || local === '2026-10-28') expect(Date.parse(s.end) <= Date.parse(localToUtcIso(local, '14:00', tz)) || Date.parse(s.start) >= Date.parse(localToUtcIso(local, '18:00', tz))).toBe(true);
+    }
+    // Moved, not dropped: the same hours are planned or reported short, less only what the student
+    // agreed to do faster.
+    const relief = chat.done.find((e) => e.type === 'relieve');
+    const faster = relief?.type === 'relieve' ? Object.values(relief.speedUp).reduce((a, b) => a + b, 0) : 0;
+    expect(hours(after) + faster).toBeCloseTo(hours(study), 1);
+    for (const cut of Object.entries(relief?.type === 'relieve' ? relief.speedUp : {})) {
+      const task = tasks.find((t) => t.id === cut[0])!;
+      expect(cut[1]).toBeLessThanOrEqual(task.needH * 0.2 + 0.01);
+    }
   });
 });

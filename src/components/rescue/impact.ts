@@ -1,0 +1,78 @@
+// What a change the student asks for would do to the plan, worked out by the planner before they
+// agree: how much planned study it takes, and Juggle's fixed way to still finish everything (free
+// time, protected time, later nights, other plans, then working a little faster; see rescue.ts).
+import { formatHours, localToUtcIso, toLocalDate } from '../../lib/format';
+import { rescue, type Choices, type OverrideKind, type Rescue, type RescueTask } from '../../logic';
+import { addDays } from '../../logic/time';
+import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
+import type { Change, Impact } from './chatModel';
+import { at, clock, toActivity, withDrafts, type ActivityForm } from './rescueText';
+
+export interface PlanState {
+  input: PlannerInput;
+  schedule: ScheduleResult | null;
+  tasks: RescueTask[];
+  forms: ActivityForm[];
+  choices: Choices;
+  now: ISODateTime;
+  days: number;
+  tz: string;
+  /** The plan as it stands, to see what the change takes from it. */
+  current: Rescue | null;
+}
+
+const zoneTimes = (date: ISODate, start: string, end: string, tz: string) => ({ start: localToUtcIso(date, start, tz), end: localToUtcIso(end <= start ? addDays(date, 1) : date, end, tz) });
+
+export function planImpact({ input, schedule, tasks, forms, choices, now, days, tz, current }: PlanState, change: Change): Impact {
+  const fresh = change.drafts ? withDrafts(forms, change.drafts, now, days, tz) : null;
+  const kept = (fresh?.forms ?? forms).filter((f) => !(change.removeIds ?? []).includes(f.id));
+  const acts = kept.map((f) => toActivity(f, tz));
+  const pieces = change.dates && change.times ? change.dates.map((d) => zoneTimes(d, change.times!.start, change.times!.end, tz)) : [];
+  let trial: Choices = {
+    ...choices,
+    daysOff: [...(choices.daysOff ?? []), ...(change.dates && !change.times ? change.dates : [])],
+    timeOff: [...(choices.timeOff ?? []), ...pieces],
+  };
+  let r = rescue(input, schedule, tasks, acts, now, trial);
+  const waiting = r.clashes.filter((c) => !c.choice);
+  if (waiting.length) {
+    trial = { ...trial, clashes: { ...trial.clashes, ...Object.fromEntries(waiting.map((c) => [c.id, 'accept' as const])) } };
+    r = rescue(input, schedule, tasks, acts, now, trial);
+  }
+  // Study now planned in the time the change takes.
+  const taken = [...(fresh?.added ?? []).map((f) => toActivity(f, tz)), ...pieces];
+  const ms = (iso: string) => Date.parse(iso);
+  const movedH = current
+    ? current.plan.sessions
+        .filter((x) => taken.some((p) => ms(x.start) < ms(p.end) && ms(p.start) < ms(x.end)) || (!change.times && (change.dates ?? []).includes(toLocalDate(x.start, tz))))
+        .reduce((sum, x) => sum + (ms(x.end) - ms(x.start)) / 3_600_000, 0)
+    : 0;
+  const suggested = r.offers.filter((o) => o.state === 'suggested');
+  const name = (id: string) => {
+    const t = r.plan.outcomes.find((o) => o.task.id === id)?.task;
+    return t ? `${t.code} ${t.title}` : 'that work';
+  };
+  const day = (iso: string) => at(iso, tz, 'ccc');
+  const byKind = (kind: OverrideKind) => suggested.filter((o) => o.kind === kind);
+  const steps = [
+    ...(byKind('free').length ? [`Study in protected time: ${byKind('free').map((o) => `${o.label} ${day(o.start)}`).join(', ')}`] : []),
+    ...(byKind('sleep').length ? [`Stay up later on ${byKind('sleep').map((o) => `${day(o.start)} (until ${clock(o.end, tz)})`).join(', ')}; still 6 h of sleep`] : []),
+    ...byKind('optional').map((o) => `Skip ${o.label} on ${day(o.start)}`),
+    ...byKind('class').map((o) => `Skip ${o.label} on ${day(o.start)} (catch up on it later)`),
+    ...r.speedUp.map((u) => `Work a bit faster on ${name(u.taskId)}: ${formatHours(u.fromH)} → ${formatHours(u.fromH - u.cutH)}`),
+  ];
+  const after = r.plan.shortH;
+  const shortLeft = after > 0 ? (r.speedUp.length ? r.shortIfSpedUpH : suggested.length ? r.shortIfSuggestedH : after) : 0;
+  const lost = r.plan.outcomes.filter((o) => o.shortH > 0).slice(0, 3).map((o) => `${name(o.task.id)} (${formatHours(o.shortH)})`);
+  const out: Impact = {
+    movedH: Math.round(movedH * 4) / 4,
+    shortBefore: current?.plan.shortH ?? 0,
+    shortAfter: after,
+    steps,
+    overrides: suggested.map((o) => o.id),
+    speedUp: Object.fromEntries(r.speedUp.map((u) => [u.taskId, (choices.speedUp?.[u.taskId] ?? 0) + u.cutH])),
+    shortLeft: Math.round(shortLeft * 4) / 4,
+    lost,
+  };
+  return out;
+}

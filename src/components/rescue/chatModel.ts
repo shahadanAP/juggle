@@ -15,6 +15,8 @@ export interface Memory {
   partials: Partial_[];
   /** Dates the student asked to have free, waiting for their yes. */
   freeing: ISODate[];
+  /** Only these hours of those dates ("Tuesday 2 to 6"); the whole day when absent. */
+  freeTimes?: { start: string; end: string };
   /** A study session being set up: the time, and the work once the student says which. */
   studying: StudyAsk | null;
   wantRoom: boolean;
@@ -88,12 +90,39 @@ export interface Context {
   /** Why a chosen session can't go in, or null when it can. */
   checkStudy: (session: { taskId: string; start: ISODateTime; end: ISODateTime }) => StudyCheck;
   zoneTimes: (date: ISODate, start: string, end: string) => { start: ISODateTime; end: ISODateTime };
+  /** What a change would do to the plan, and Juggle's way to still finish everything (planner, not AI). */
+  impact?: (change: Change) => Impact;
+}
+
+/** A change the student asked for, before they agree to it. */
+export interface Change {
+  drafts?: CommitmentDraft[];
+  dates?: ISODate[];
+  times?: { start: string; end: string };
+  removeIds?: string[];
+}
+
+/** How a change lands, worked out by the planner. */
+export interface Impact {
+  /** Planned study hours that sit in the time the change takes. */
+  movedH: number;
+  shortBefore: number;
+  shortAfter: number;
+  /** The ways to still finish, in the fixed order, in plain words. */
+  steps: string[];
+  overrides: string[];
+  speedUp: Record<string, number>;
+  /** What still won't fit with every step taken, and whose work it is. */
+  shortLeft: number;
+  lost: string[];
 }
 
 export type Effect =
   | { type: 'add'; drafts: CommitmentDraft[]; choices: Record<string, ClashChoice> }
   | { type: 'remove'; ids: string[] }
-  | { type: 'freeDays'; dates: ISODate[]; removeIds: string[] }
+  | { type: 'freeDays'; dates: ISODate[]; removeIds: string[]; times?: { start: string; end: string } }
+  /** Use the time and the speed-up Juggle worked out, so the work still gets done. */
+  | { type: 'relieve'; overrides: string[]; speedUp: Record<string, number> }
   | { type: 'unfreeDays'; dates: ISODate[] }
   | { type: 'progress'; taskId: string; done: number }
   | { type: 'toggleTime'; id: string }
@@ -119,7 +148,7 @@ export interface Message {
 }
 
 export interface Reply {
-  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | `task:${string}`;
+  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | 'plain' | `task:${string}`;
   label: string;
 }
 
@@ -212,16 +241,40 @@ function consequences(clashes: Clash[], tz: string): string[] {
   });
 }
 
+/** The plan side of a change, in a few plain lines: what moves, how it still fits, what doesn't. */
+function impactLines(imp: Impact | null): string[] {
+  if (!imp) return [];
+  const moved = imp.movedH > 0 ? [`${formatHours(imp.movedH)} of planned study has to move`] : [];
+  if (!imp.steps.length) {
+    if (imp.shortAfter <= imp.shortBefore + 0.01) return [...moved, imp.shortAfter ? `It moves to free time; ${formatHours(imp.shortAfter)} still doesn’t fit, as before` : moved.length ? 'It moves to free time. Everything still fits' : 'Everything still fits'];
+    return [...moved, `${formatHours(imp.shortAfter - imp.shortBefore)} more won’t fit, and there’s no other time to use: ${list(imp.lost)}`];
+  }
+  return [
+    ...moved,
+    imp.shortLeft ? 'To fit as much as possible I’d also:' : 'To still finish everything on time I’d also:',
+    ...imp.steps,
+    ...(imp.shortLeft ? [`Even then ${formatHours(imp.shortLeft)} won’t fit: ${list(imp.lost)}`] : []),
+  ];
+}
+
+const helps = (imp: Impact | null) => !!imp && imp.steps.length > 0;
+
 function confirmDrafts(memory: Memory, ctx: Context): Prompt {
   const { added, replaced, clashes } = ctx.preview(memory.drafts);
   const said = `${list(memory.drafts.map(describeDraft))}.`;
-  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz)];
+  const imp = added.length ? (ctx.impact?.({ drafts: memory.drafts }) ?? null) : null;
+  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz), ...impactLines(imp)];
   const one = clashes.length === 1 && clashes[0].canSwap ? clashes[0] : null;
   return {
     kind: 'drafts',
-    text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That clashes, so here is what I’d do. OK?` : `${said} Shall I add it?`,
+    text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That overlaps other things. Here’s what I’d do. OK?` : helps(imp) ? `${said} Here’s how the rest still fits. OK?` : `${said} Shall I add it?`,
     lines,
-    replies: [{ id: 'yes', label: clashes.length ? 'Yes, do that' : 'Yes' }, ...(one ? [{ id: 'swap' as const, label: `Keep ${one.give.title} instead` }] : []), { id: 'no', label: 'No' }],
+    replies: [
+      { id: 'yes', label: helps(imp) ? 'Yes, do all that' : clashes.length ? 'Yes, do that' : 'Yes' },
+      ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just add it' }] : []),
+      ...(one ? [{ id: 'swap' as const, label: `Keep ${one.give.title} instead` }] : []),
+      { id: 'no', label: 'No' },
+    ],
   };
 }
 
@@ -240,21 +293,28 @@ function offerWords(result: Rescue, tz: string): string {
 
 function confirmFree(memory: Memory, ctx: Context): Prompt {
   const dates = memory.freeing;
-  const mine = ctx.forms.filter((f) => dates.includes(f.date));
+  const times = memory.freeTimes;
+  const within = (f: ActivityForm) => dates.includes(f.date) && (!times || (f.start < times.end && times.start < f.end));
+  const mine = ctx.forms.filter(within);
   const days = list(dates.map(dateName));
+  const when = times ? `${days}, ${time(times.start)} to ${time(times.end)},` : days;
   const classes = [...new Set(ctx.result.items.filter((i) => i.kind === 'class' && i.held.length && dates.includes(toLocalDate(i.start, ctx.tz))).map((i) => i.title))];
-  const now = ctx.result.plan.shortH;
-  const short = ctx.shortIfFree(dates, mine.map((f) => f.id));
+  const imp = ctx.impact?.({ dates, times, removeIds: mine.map((f) => f.id) }) ?? null;
+  const fallback = ctx.shortIfFree(dates, mine.map((f) => f.id));
   return {
     kind: 'free',
-    text: `Make ${days} free?`,
+    text: `Keep ${when} free of study?${helps(imp) ? ' Your work still has to get done, so here’s how.' : ''}`,
     lines: [
-      'No study that day',
       ...mine.map((f) => `Take off ${f.title}, ${time(f.start)} to ${time(f.end)}`),
-      ...(classes.length ? [`${list(classes)} stays on your calendar`] : []),
-      short > now ? `${formatHours(short)} of work then won’t fit (${formatHours(short - now)} more)` : short ? `${formatHours(short)} of work still won’t fit` : 'Everything still fits',
+      ...(classes.length && !times ? [`${list(classes)} stays on your calendar`] : []),
+      ...(imp ? impactLines(imp) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
     ],
-    replies: [{ id: 'yes', label: 'Yes, make it free' }, ...(mine.length ? [{ id: 'swap' as const, label: 'Only stop study' }] : []), { id: 'no', label: 'No' }],
+    replies: [
+      { id: 'yes', label: helps(imp) ? 'Yes, do all that' : 'Yes, keep it free' },
+      ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just keep it free' }] : []),
+      ...(mine.length ? [{ id: 'swap' as const, label: 'Only stop study' }] : []),
+      { id: 'no', label: 'No' },
+    ],
   };
 }
 
@@ -340,6 +400,9 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   };
 }
 
+/** Juggle's way of still fitting the work, as one change. */
+const relief = (imp: Impact | null): Effect[] => (helps(imp) ? [{ type: 'relieve', overrides: imp!.overrides, speedUp: imp!.speedUp }] : []);
+
 const turn = (memory: Memory, say: string | Message[] = [], effects: Effect[] = []): Turn => ({ memory, say: typeof say === 'string' ? [{ text: say }] : say, effects });
 const settled: Memory = EMPTY_MEMORY;
 
@@ -360,7 +423,8 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
       const { clashes } = ctx.preview(memory.drafts);
       const swapped = id === 'swap' ? clashes[0] : null;
       const choices = Object.fromEntries(clashes.map((c): [string, ClashChoice] => [c.id, c === swapped ? 'swap' : 'accept']));
-      return turn(settled, 'Added.', [{ type: 'add', drafts: memory.drafts, choices }]);
+      const imp = id === 'yes' ? (ctx.impact?.({ drafts: memory.drafts }) ?? null) : null;
+      return turn(settled, helps(imp) ? 'Added, and the rest is fitted around it.' : 'Added.', [{ type: 'add', drafts: memory.drafts, choices }, ...relief(imp)]);
     }
     case 'study': {
       const ask = memory.studying!;
@@ -375,9 +439,12 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
       ]);
     }
     case 'free': {
-      if (id === 'no') return turn({ ...memory, freeing: [] }, 'OK, I left it as it was.');
-      const removeIds = id === 'swap' ? [] : ctx.forms.filter((f) => memory.freeing.includes(f.date)).map((f) => f.id);
-      return turn({ ...memory, freeing: [] }, `${list(memory.freeing.map(dateName))} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds }]);
+      if (id === 'no') return turn({ ...memory, freeing: [], freeTimes: undefined }, 'OK, I left it as it was.');
+      const times = memory.freeTimes;
+      const within = (f: ActivityForm) => memory.freeing.includes(f.date) && (!times || (f.start < times.end && times.start < f.end));
+      const removeIds = id === 'swap' ? [] : ctx.forms.filter(within).map((f) => f.id);
+      const imp = id === 'yes' ? (ctx.impact?.({ dates: memory.freeing, times, removeIds }) ?? null) : null;
+      return turn({ ...memory, freeing: [], freeTimes: undefined }, `${list(memory.freeing.map(dateName))}${times ? `, ${time(times.start)} to ${time(times.end)},` : ''} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds, times }, ...relief(imp)]);
     }
     case 'clash': {
       const waiting = ctx.result.clashes.filter((c) => !c.choice);
@@ -528,8 +595,9 @@ function freeDay(s: Slots, text: string, memory: Memory, ctx: Context): Turn | n
     return turn(memory, `OK, study can go on ${list(taken.map(dateName))} again.`, [{ type: 'unfreeDays', dates: taken }]);
   }
   if (!FREE.test(text)) return null;
-  if (dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
-  return turn({ ...memory, freeing: dates, partials: [], wantApply: false, wantRoom: false });
+  const times = s.start && s.end ? { start: s.start, end: s.end } : undefined;
+  if (!times && dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
+  return turn({ ...memory, freeing: dates, freeTimes: times, partials: [], wantApply: false, wantRoom: false });
 }
 
 /** The deliverables a message names, best match first ("CPSC 399", "the portfolio"). Ties are all kept. */
@@ -627,8 +695,10 @@ export function reply(typed: string, memory: Memory, ctx: Context): Turn {
     const done = skipClass(said, text, memory, ctx) ?? (QUESTION.test(text) && !/^(can|could|will) (you|u)\b/.test(text) ? null : (freeDay(said, text, memory, ctx) ?? progressSaid(text, ctx)));
     if (done) return done;
   } else if (/\bfree\b/.test(text) && hasDay && said.start && said.end) {
-    // "Keep Friday 6 to 9 free" is time nothing may use.
-    return turn({ ...memory, drafts: withNew(memory.drafts, [{ quote: text, title: 'Kept free', category: 'custom', days: said.days, dates: said.dates, start: said.start, end: said.end, level: 'must', inPerson: false }]) });
+    // "Keep Friday 6 to 9 free" keeps study off those hours; classes and work there stay as they are,
+    // and the study that was there is moved (asked about first).
+    const done = freeDay(said, text, memory, ctx);
+    if (done) return done;
   }
 
   if (IS_IT_IN.test(text) && !hasTime) {
