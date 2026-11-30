@@ -91,6 +91,59 @@ alter table public.cohort_members enable row level security;
 create policy "members: read own" on public.cohort_members for select to authenticated
   using ((select auth.uid()) = user_id);
 
+-- ---------- Cost pass (Nov 30 2026): nightly email job and lookups. Safe to run again. ----------
+-- The app keeps working before this is applied: the nightly job falls back to its old full read.
+
+-- What the nightly job remembers per student between runs (last night's week loads). Kept out of
+-- user_state so the job never rewrites a student's whole plan, or bumps its updated_at, to store it.
+create table if not exists public.nightly_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  prev_weeks jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.nightly_state enable row level security; -- no policies: server only
+
+-- One row per nightly run (UTC day): where the next cron tick carries on, and a lease so two ticks
+-- never work on the same run at once.
+create table if not exists public.nightly_runs (
+  day date primary key,
+  after_id uuid,                                  -- last student finished; the next tick starts after it
+  done boolean not null default false,
+  lease_until timestamptz,                        -- a tick holds the run until then (null = free)
+  started_at timestamptz not null default now()   -- "today" for every student is taken at this moment
+);
+alter table public.nightly_runs enable row level security; -- no policies: server only
+
+-- Students with email on, in id order (how the job pages), so it never reads anyone else's plan.
+-- On a big table, run this one alone as `create index concurrently` so saves aren't blocked.
+create index if not exists user_state_email_on_idx on public.user_state (user_id)
+  where (state #>> '{input,profile,notifications,email}') = 'true';
+
+-- One page of students with email on: only their planner input and last week loads (not the
+-- schedule or the rebalance undo copy). Service role only; the browser roles can't call it.
+create or replace function public.nightly_email_users(after_id uuid, page_size int)
+returns table (user_id uuid, input jsonb, prev_weeks jsonb, updated_at timestamptz)
+language sql
+stable
+set search_path = ''
+as $$
+  select s.user_id, s.state -> 'input', coalesce(n.prev_weeks, s.state -> 'prevWeeks'), s.updated_at
+  from public.user_state s
+  left join public.nightly_state n on n.user_id = s.user_id
+  where (s.state #>> '{input,profile,notifications,email}') = 'true'
+    and s.user_id > coalesce(after_id, '00000000-0000-0000-0000-000000000000'::uuid)
+  order by s.user_id
+  limit greatest(1, least(coalesce(page_size, 100), 1000));
+$$;
+revoke all on function public.nightly_email_users(uuid, int) from public, anon, authenticated;
+grant execute on function public.nightly_email_users(uuid, int) to service_role;
+
+-- Lookups that were full-table scans: rotating or revoking a student's links (and the cascade when
+-- an account is deleted), and finding a subscription from a Stripe webhook.
+create index if not exists access_tokens_user_id_idx on public.access_tokens (user_id);
+create index if not exists subscriptions_customer_idx on public.subscriptions (stripe_customer_id)
+  where stripe_customer_id is not null;
+
 -- Shared AI answers for inputs that are the same for every student (course outlines, lecture
 -- excerpts), so a class of 200 uploading one outline costs one AI read, not 200. Only the server
 -- (service role) reads or writes it; no user id, no file. The app works the same without it.

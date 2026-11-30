@@ -19,6 +19,8 @@ vi.mock('../store', () => ({
   exportMyData: vi.fn(),
   setTrackingEnabled: vi.fn(),
   track: vi.fn(async () => {}),
+  flushEvents: vi.fn(async () => {}),
+  forgetSavedState: vi.fn(),
 }));
 vi.mock('../api', async (importActual) => ({
   ...(await importActual<typeof import('../api')>()),

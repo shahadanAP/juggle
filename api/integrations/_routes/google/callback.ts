@@ -2,7 +2,7 @@
 // the consent screen. Stores the refresh token in google_tokens, creates (or reuses) the "Juggle"
 // calendar, then redirects to /settings?google=connected (or =denied / =error).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getGoogleToken, getUserState, upsertGoogleToken } from '../../_lib/db.js';
+import { getGoogleToken, getPlanBlocks, upsertGoogleToken } from '../../_lib/db.js';
 import {
   calendarExists,
   clearStateCookie,
@@ -55,8 +55,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let calendarId = existing?.calendar_id ?? null;
     if (!calendarId || !(await calendarExists(tokens.accessToken, calendarId))) {
-      const saved = await getUserState(userId);
-      calendarId = await createJuggleCalendar(tokens.accessToken, saved?.input.profile.timezone || DEFAULT_TZ);
+      const saved = await getPlanBlocks(userId); // only the time zone is used here
+      calendarId = await createJuggleCalendar(tokens.accessToken, saved?.timezone || DEFAULT_TZ);
     }
     await upsertGoogleToken({ user_id: userId, refresh_token: refreshToken, calendar_id: calendarId });
     back(res, 'connected');

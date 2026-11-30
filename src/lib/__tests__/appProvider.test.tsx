@@ -28,6 +28,8 @@ vi.mock('../store', () => ({
   exportMyData: vi.fn(),
   setTrackingEnabled: vi.fn(),
   track: vi.fn(async () => {}),
+  flushEvents: vi.fn(async () => {}),
+  forgetSavedState: vi.fn(),
 }));
 vi.mock('../engine', async (importActual) => ({
   ...(await importActual<typeof import('../engine')>()),
@@ -37,7 +39,8 @@ vi.mock('../engine', async (importActual) => ({
 import { newUserState } from '../appReducer';
 import { AppProvider, useApp, type AppContextValue } from '../appState';
 import { rebalance } from '../engine';
-import { loadState, saveState } from '../store';
+import { flushEvents, forgetSavedState, loadState, saveState } from '../store';
+import { supabase } from '../supabase';
 import { priyaPreviewInput } from '../__preview__/fixture';
 
 const schedule = { blocks: [], unplaced: [], options: [] };
@@ -180,6 +183,28 @@ describe('AppProvider saving', () => {
     });
     await settle();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('hiding the tab also sends queued analytics events', async () => {
+    await start();
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(vi.mocked(flushEvents)).toHaveBeenCalled();
+  });
+
+  it('signing out sends queued events while signed in, then forgets this device’s copy of the plan', async () => {
+    await start();
+    await act(async () => {
+      await ref.app!.signOut();
+    });
+    const flushed = vi.mocked(flushEvents).mock.invocationCallOrder[0];
+    const signedOut = vi.mocked(supabase!.auth.signOut).mock.invocationCallOrder[0];
+    const forgot = vi.mocked(forgetSavedState).mock.invocationCallOrder[0];
+    expect(flushed).toBeLessThan(signedOut);
+    expect(signedOut).toBeLessThan(forgot);
+    expect(ref.app!.mode).toBe('anonymous');
   });
 
   it('an update that returns the same state is not saved', async () => {

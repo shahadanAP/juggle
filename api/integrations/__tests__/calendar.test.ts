@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlannerInput, PlanBlock, UserState } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { newToken } from '../_lib/tokens.js';
-import feed from '../_routes/calendar/[token].js';
+import { toICS } from '../../../src/playbooks/index.js';
+import feed, { etagMatches, feedEtag } from '../_routes/calendar/[token].js';
 import createToken from '../_routes/calendar/token.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
@@ -46,6 +47,10 @@ const twoBlocks = state({
   unplaced: [],
   options: [],
 });
+
+const STAMP = '2026-11-26T08:00:00.123456+00:00';
+/** The row the feed reads: only updated_at, the blocks and the time zone. */
+const slim = (s: UserState) => ({ updated_at: STAMP, blocks: s.schedule?.blocks ?? null, timezone: s.input.profile.timezone });
 
 describe('POST /api/integrations/calendar/token', () => {
   it('needs a signed-in user', async () => {
@@ -98,7 +103,7 @@ describe('GET /api/integrations/calendar/:token', () => {
   };
 
   it('serves the plan as text/calendar, cached for at most 60 s', async () => {
-    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: { state: twoBlocks }, error: null });
+    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: slim(twoBlocks), error: null });
     const out = await get();
     expect(out.statusCode).toBe(200);
     expect(out.headers['content-type']).toBe('text/calendar; charset=utf-8');
@@ -113,7 +118,7 @@ describe('GET /api/integrations/calendar/:token', () => {
   });
 
   it('serves an empty calendar when there is no plan yet', async () => {
-    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: { state: state(null) }, error: null });
+    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: slim(state(null)), error: null });
     const out = await get();
     expect(out.statusCode).toBe(200);
     expect(out.body).toContain('END:VCALENDAR');
@@ -121,7 +126,7 @@ describe('GET /api/integrations/calendar/:token', () => {
   });
 
   it('answers HEAD too', async () => {
-    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: { state: twoBlocks }, error: null });
+    db.queue({ data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null }, { data: slim(twoBlocks), error: null });
     expect((await get(token, 'HEAD')).statusCode).toBe(200);
   });
 
@@ -159,5 +164,68 @@ describe('GET /api/integrations/calendar/:token', () => {
 
   it('rejects POST', async () => {
     expect((await get(token, 'POST')).statusCode).toBe(405);
+  });
+
+  const tokenRow = { data: { user_id: 'user-1', kind: 'ics', revoked: false }, error: null };
+  const conditional = async (ifNoneMatch: string) => {
+    const out = fakeRes();
+    await feed(fakeReq({ method: 'GET', query: { token }, headers: { 'if-none-match': ifNoneMatch } }), out.res);
+    return out;
+  };
+
+  it('reads only updated_at, the blocks and the time zone, never the whole saved state', async () => {
+    db.queue(tokenRow, { data: slim(twoBlocks), error: null });
+    const out = await get();
+    expect(out.headers.etag).toBe(feedEtag(STAMP));
+    const select = db.calls[1].ops.find((o) => o.op === 'select')!.args[0] as string;
+    expect(select).toBe('updated_at, blocks:state->schedule->blocks, timezone:state->input->profile->>timezone');
+  });
+
+  it('gives exactly the file the whole saved state would give', async () => {
+    const full: UserState = {
+      ...twoBlocks,
+      input: { ...input, profile: { timezone: 'America/Toronto' }, courses: [{ code: 'FNCE 341' }] } as unknown as PlannerInput,
+    };
+    db.queue(tokenRow, { data: slim(full), error: null });
+    const out = await get();
+    expect(out.body).toBe(toICS(full.schedule!, full.input));
+  });
+
+  it('answers 304 with no body when the app already has this version, reading only a timestamp', async () => {
+    db.queue(tokenRow, { data: { updated_at: STAMP }, error: null });
+    const out = await conditional(feedEtag(STAMP));
+    expect(out.statusCode).toBe(304);
+    expect(out.body).toBeUndefined();
+    expect(out.headers.etag).toBe(feedEtag(STAMP));
+    expect(out.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
+    expect(db.calls[1].ops.find((o) => o.op === 'select')!.args[0]).toBe('updated_at');
+    expect(db.calls).toHaveLength(2);
+  });
+
+  it('sends the new file when the plan changed since the app’s version', async () => {
+    db.queue(tokenRow, { data: { updated_at: STAMP }, error: null }, { data: slim(twoBlocks), error: null });
+    const out = await conditional(feedEtag('2026-11-20T00:00:00+00:00'));
+    expect(out.statusCode).toBe(200);
+    expect((out.body as string).match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(out.headers.etag).toBe(feedEtag(STAMP));
+  });
+
+  it('a new deployment changes the ETag, so apps fetch the file again', () => {
+    const before = feedEtag(STAMP);
+    process.env.VERCEL_DEPLOYMENT_ID = 'dpl_next';
+    try {
+      expect(feedEtag(STAMP)).not.toBe(before);
+    } finally {
+      delete process.env.VERCEL_DEPLOYMENT_ID;
+    }
+  });
+
+  it('matches If-None-Match lists, weak tags and *', () => {
+    const tag = feedEtag(STAMP);
+    expect(etagMatches(tag, tag)).toBe(true);
+    expect(etagMatches(`"other", ${tag.replace(/^W\//, '')}`, tag)).toBe(true);
+    expect(etagMatches('*', tag)).toBe(true);
+    expect(etagMatches('"other"', tag)).toBe(false);
+    expect(etagMatches(undefined, tag)).toBe(false);
   });
 });

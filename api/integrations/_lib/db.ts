@@ -1,6 +1,6 @@
 // Service-role Supabase client (server only; bypasses row-level security) and typed table helpers.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { PlanTier, UserState } from '../../../src/types/index.js';
+import type { PlanBlock, PlannerInput, PlanTier, UserState, WeekLoad } from '../../../src/types/index.js';
 import { HttpError, requireEnv } from './http.js';
 
 // ---------- Row types (mirror supabase/schema.sql) ----------
@@ -117,9 +117,118 @@ export async function saveUserState(userId: string, state: UserState): Promise<v
   );
 }
 
+/** When the saved plan last changed, or null when there's none. A few bytes, for "has it changed?" checks. */
+export async function getStateUpdatedAt(userId: string): Promise<string | null> {
+  const data = check(await getDb().from('user_state').select('updated_at').eq('user_id', userId).maybeSingle()) as {
+    updated_at: string;
+  } | null;
+  return data?.updated_at ?? null;
+}
+
+/**
+ * Only the plan's blocks and time zone (what the .ics feed and Google sync use), not the whole
+ * saved state: the lessons, check-ins and the rebalance undo copy stay in the database.
+ */
+export async function getPlanBlocks(userId: string): Promise<{ updatedAt: string; blocks: PlanBlock[]; timezone: string | null } | null> {
+  const data = check(
+    await getDb()
+      .from('user_state')
+      .select('updated_at, blocks:state->schedule->blocks, timezone:state->input->profile->>timezone')
+      .eq('user_id', userId)
+      .maybeSingle(),
+  ) as { updated_at: string; blocks: unknown; timezone: unknown } | null;
+  if (!data) return null;
+  return {
+    updatedAt: data.updated_at,
+    blocks: Array.isArray(data.blocks) ? (data.blocks as PlanBlock[]) : [],
+    timezone: typeof data.timezone === 'string' && data.timezone ? data.timezone : null,
+  };
+}
+
+// ---------- Nightly email job (supabase/schema.sql "Cost pass") ----------
+
+/** PostgREST / Postgres codes for "that function or table isn't there" (the migration isn't applied yet). */
+const MISSING = new Set(['PGRST202', 'PGRST205', '42883', '42P01']);
+const isMissing = (error: unknown): boolean => MISSING.has(String((error as { code?: unknown } | null)?.code ?? ''));
+
+/** One student with email on, as the nightly job reads them: only what planning needs. */
+export interface NightlyUserRow {
+  user_id: string;
+  input: PlannerInput | null;
+  prev_weeks: WeekLoad[] | null;
+  updated_at: string;
+}
+
+/**
+ * Up to `limit` students with email on and ids after `afterUserId`, in id order, from the
+ * `nightly_email_users` SQL function. Resolves null when that function doesn't exist yet: the
+ * caller then falls back to listUserStatePage (the old full read).
+ */
+export async function listNightlyUsers(afterUserId: string | null, limit: number): Promise<NightlyUserRow[] | null> {
+  const { data, error } = await getDb().rpc('nightly_email_users', { after_id: afterUserId, page_size: limit });
+  if (error) {
+    if (isMissing(error)) return null;
+    throw new HttpError(500, 'Database error.');
+  }
+  return Array.isArray(data) ? (data as NightlyUserRow[]) : null;
+}
+
+/** Stores the week loads the nightly job computed, for the whole page in one request. */
+export async function saveNightlyWeeks(rows: { user_id: string; prev_weeks: WeekLoad[] }[]): Promise<void> {
+  if (rows.length === 0) return;
+  const updated_at = new Date().toISOString();
+  check(await getDb().from('nightly_state').upsert(rows.map((r) => ({ ...r, updated_at })), { onConflict: 'user_id' }));
+}
+
+export interface NightlyRun {
+  day: string;
+  after_id: string | null;
+  done: boolean;
+  lease_until: string | null;
+  started_at: string;
+}
+
+/** Today's run row, created on first use. Null when the `nightly_runs` table doesn't exist yet. */
+export async function openNightlyRun(day: string): Promise<NightlyRun | null> {
+  const read = async () => getDb().from('nightly_runs').select('day, after_id, done, lease_until, started_at').eq('day', day).maybeSingle();
+  let result = await read();
+  if (!result.error && !result.data) {
+    const created = await getDb().from('nightly_runs').upsert({ day }, { onConflict: 'day', ignoreDuplicates: true });
+    if (created.error && !isMissing(created.error)) throw new HttpError(500, 'Database error.');
+    result = await read();
+  }
+  if (result.error) {
+    if (isMissing(result.error)) return null;
+    throw new HttpError(500, 'Database error.');
+  }
+  return (result.data as NightlyRun | null) ?? null;
+}
+
+/**
+ * Takes the run for one tick, only if nobody took it since `seenLease` was read (atomic: one
+ * conditional update). The new lease value is also this tick's proof of ownership.
+ */
+export async function claimNightlyRun(day: string, seenLease: string | null, lease: string): Promise<boolean> {
+  let query = getDb().from('nightly_runs').update({ lease_until: lease }).eq('day', day).eq('done', false);
+  query = seenLease === null ? query.is('lease_until', null) : query.eq('lease_until', seenLease);
+  const data = check(await query.select('day')) as unknown[] | null;
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Saves progress while this tick still holds the run. False when another tick has taken it over. */
+export async function saveNightlyRun(
+  day: string,
+  lease: string,
+  patch: Partial<Pick<NightlyRun, 'after_id' | 'done' | 'lease_until'>>,
+): Promise<boolean> {
+  const data = check(await getDb().from('nightly_runs').update(patch).eq('day', day).eq('lease_until', lease).select('day')) as unknown[] | null;
+  return Array.isArray(data) && data.length > 0;
+}
+
 /**
  * Up to `limit` saved states with user ids after `afterUserId`, in id order (keyset paging). Paging
  * keeps the nightly job's memory flat and gets past Supabase's 1000-row cap on a single select.
+ * The nightly job's fallback before the migration; it reads every student's whole state.
  */
 export async function listUserStatePage(afterUserId: string | null, limit: number): Promise<UserStateRow[]> {
   let query = getDb().from('user_state').select('user_id, state, updated_at').order('user_id', { ascending: true });
@@ -183,11 +292,13 @@ export async function getSentKeysFor(userIds: string[]): Promise<Map<string, str
 }
 
 export async function logNotification(userId: string, key: string): Promise<void> {
-  check(
-    await getDb()
-      .from('notification_log')
-      .upsert({ user_id: userId, key }, { onConflict: 'user_id,key', ignoreDuplicates: true }),
-  );
+  await logNotifications([{ user_id: userId, key }]);
+}
+
+/** Logs several sent keys in one request (the nightly job logs a whole page at once). */
+export async function logNotifications(rows: { user_id: string; key: string }[]): Promise<void> {
+  if (rows.length === 0) return;
+  check(await getDb().from('notification_log').upsert(rows, { onConflict: 'user_id,key', ignoreDuplicates: true }));
 }
 
 export async function getSubscription(userId: string): Promise<SubscriptionRow | null> {

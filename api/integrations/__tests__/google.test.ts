@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlanBlock, UserState } from '../../../src/types/index.js';
+import type { PlanBlock } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
 import { createState, eventFor, eventIdFor, STATE_COOKIE, verifyState } from '../_lib/google.js';
 import callback from '../_routes/google/callback.js';
@@ -62,14 +62,8 @@ const block = (id: string, start: string, end: string, extra: Partial<PlanBlock>
   ...extra,
 });
 
-const stateWith = (blocks: PlanBlock[]): UserState =>
-  ({
-    tier: 'free',
-    upgradeIntentAt: null,
-    input: { profile: { timezone: 'America/Edmonton' } },
-    schedule: { blocks, unplaced: [], options: [] },
-    lastRebalance: null,
-  }) as unknown as UserState;
+/** The row the sync reads: only the blocks and the time zone. */
+const slim = (blocks: PlanBlock[]) => ({ updated_at: '2026-11-26T00:00:00+00:00', blocks, timezone: 'America/Edmonton' });
 
 const tokenRow = { user_id: 'user-1', refresh_token: 'refresh-1', calendar_id: 'cal-1', updated_at: '2026-11-26T00:00:00Z' };
 const TOKEN_OK = json({ access_token: 'access-1', expires_in: 3600 });
@@ -177,7 +171,7 @@ describe('GET /api/integrations/google/callback', () => {
       ],
       ['POST https://www.googleapis.com/calendar/v3/calendars', json({ id: 'cal-new' })],
     );
-    db.queue({ data: null, error: null }, { data: { state: stateWith([]) }, error: null });
+    db.queue({ data: null, error: null }, { data: slim([]), error: null });
     const out = fakeRes();
     await callback(fakeReq({ method: 'GET', headers: { cookie }, query: { code: 'the-code', state } }), out.res);
 
@@ -249,7 +243,7 @@ describe('POST /api/integrations/google/sync', () => {
     const gone = { id: eventIdFor('gone'), summary: 'Old block', start: { dateTime: '2026-11-29T16:00:00Z' }, end: { dateTime: '2026-11-29T17:00:00Z' } };
 
     db.setUser('user-1');
-    db.queue({ data: tokenRow, error: null }, { data: { state: stateWith([keep, moved, fresh]) }, error: null });
+    db.queue({ data: tokenRow, error: null }, { data: slim([keep, moved, fresh]), error: null });
     const events = 'https://www.googleapis.com/calendar/v3/calendars/cal-1/events';
     routes.push(
       ['POST https://oauth2.googleapis.com/token', TOKEN_OK],
@@ -275,7 +269,7 @@ describe('POST /api/integrations/google/sync', () => {
   it('an id Google already used (deleted earlier) is revived with an update', async () => {
     const b = block('back', '2026-12-03T16:00:00Z', '2026-12-03T17:00:00Z');
     db.setUser('user-1');
-    db.queue({ data: tokenRow, error: null }, { data: { state: stateWith([b]) }, error: null });
+    db.queue({ data: tokenRow, error: null }, { data: slim([b]), error: null });
     const events = 'https://www.googleapis.com/calendar/v3/calendars/cal-1/events';
     routes.push(
       ['POST https://oauth2.googleapis.com/token', TOKEN_OK],
@@ -292,7 +286,7 @@ describe('POST /api/integrations/google/sync', () => {
 
   it('Google failing mid-sync → a plain 5xx', async () => {
     db.setUser('user-1');
-    db.queue({ data: tokenRow, error: null }, { data: { state: stateWith([]) }, error: null });
+    db.queue({ data: tokenRow, error: null }, { data: slim([]), error: null });
     routes.push(
       ['POST https://oauth2.googleapis.com/token', TOKEN_OK],
       ['GET https://www.googleapis.com/calendar/v3/calendars/cal-1/events', json({ error: 'boom' }, 500)],

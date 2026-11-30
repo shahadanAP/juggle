@@ -27,7 +27,7 @@ import { buildPlanSchedule, engineReady, rebalance, reportPreviewUse } from './e
 import { nowIso } from './format';
 import { loadStudyMethod } from './studyPrefs';
 import { clearLocal, exportLocal } from './localData';
-import { deleteMyData, exportMyData, loadState, saveState, setTrackingEnabled, track } from './store';
+import { deleteMyData, exportMyData, flushEvents, forgetSavedState, loadState, saveState, setTrackingEnabled, track } from './store';
 import { supabase } from './supabase';
 
 export type { AppMode, DemoStatus, SaveStatus } from './appReducer';
@@ -190,6 +190,7 @@ function createAppStore(): AppStore {
             const { error } = await supabase.auth.getUser();
             if (error && error.status !== undefined && error.status >= 400 && error.status < 500) {
               await supabase.auth.signOut({ scope: 'local' });
+              forgetSavedState();
               session = null;
             }
           } catch {
@@ -213,7 +214,11 @@ function createAppStore(): AppStore {
         const cur = store;
         if (cancelled || !cur.ready) return;
         if (!session) {
-          if (cur.session) dispatch({ type: 'SIGNED_OUT' });
+          // Signed out elsewhere (another tab, or the session ended): this device's copy goes too.
+          if (cur.session) {
+            forgetSavedState();
+            dispatch({ type: 'SIGNED_OUT' });
+          }
           return;
         }
         if (cur.session?.user.id === session.user.id) {
@@ -265,6 +270,7 @@ function createAppStore(): AppStore {
         return;
       }
       await flushSave();
+      await flushEvents(); // while the session can still send them
       cancelGoogleSync();
       if (supabase) {
         try {
@@ -273,6 +279,7 @@ function createAppStore(): AppStore {
           // Signed out locally even if the network call failed.
         }
       }
+      forgetSavedState();
       dispatch({ type: 'SIGNED_OUT' });
     },
     reloadState: load,
@@ -396,9 +403,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // browsers that skip visibilitychange on close).
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === 'hidden') void app.flushSave();
+      if (document.visibilityState !== 'hidden') return;
+      void app.flushSave();
+      void flushEvents();
     };
-    const onPageHide = () => void app.flushSave();
+    const onPageHide = () => {
+      void app.flushSave();
+      void flushEvents();
+    };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onPageHide);
     return () => {

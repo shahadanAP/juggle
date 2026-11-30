@@ -4,7 +4,7 @@
 // Not connected, or access revoked in Google → 403 (the front end then offers "Connect again").
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireUser } from '../../_lib/auth.js';
-import { deleteGoogleToken, getGoogleToken, getUserState } from '../../_lib/db.js';
+import { deleteGoogleToken, getGoogleToken, getPlanBlocks } from '../../_lib/db.js';
 import { accessTokenFor, deleteEvent, eventFor, type EventBody, forEachLimit, GoogleAccessLost, listEvents, unchanged, upsertEvent } from '../../_lib/google.js';
 import { allowMethods, handleError, HttpError, sendJson } from '../../_lib/http.js';
 
@@ -23,10 +23,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const calendarId = row.calendar_id;
 
     const accessToken = await accessTokenFor(row.refresh_token);
-    const state = await getUserState(userId);
-    const timeZone = state?.input.profile.timezone || DEFAULT_TZ;
+    // Only the blocks and time zone, not the whole saved plan.
+    const plan = await getPlanBlocks(userId);
+    const timeZone = plan?.timezone || DEFAULT_TZ;
     const wanted = new Map<string, EventBody>();
-    for (const b of state?.schedule?.blocks ?? []) {
+    for (const b of plan?.blocks ?? []) {
       if (!(Date.parse(b.end) > Date.parse(b.start))) continue; // skip malformed blocks
       const event = eventFor(b, timeZone);
       wanted.set(event.id, event);

@@ -64,29 +64,42 @@ type Result = { data: unknown; error: unknown };
 export function fakeSupabase() {
   const calls: Call[] = [];
   const results: Result[] = [];
+  /** Tables (or `rpc:<name>`) answered by a function instead of the shared queue. */
+  const responders = new Map<string, (call: Call) => Result>();
   let getUserResult: { data: { user: { id: string } | null }; error: unknown } = {
     data: { user: null },
     error: { message: 'invalid' },
   };
 
+  const answer = (call: Call): Result => responders.get(call.table)?.(call) ?? results.shift() ?? { data: null, error: null };
+
   const from = (table: string) => {
     const call: Call = { table, ops: [] };
     calls.push(call);
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'gt', 'in', 'order', 'range', 'limit', 'maybeSingle', 'single']) {
+    for (const op of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'is', 'gt', 'lte', 'in', 'order', 'range', 'limit', 'maybeSingle', 'single']) {
       builder[op] = (...args: unknown[]) => {
         call.ops.push({ op, args });
         return builder;
       };
     }
-    builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
-      Promise.resolve(results.shift() ?? { data: null, error: null }).then(resolve, reject);
+    builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) => Promise.resolve(answer(call)).then(resolve, reject);
     return builder;
+  };
+
+  // A SQL function call. Without a responder it answers like a function that doesn't exist yet
+  // (the migration isn't applied), so tests written before it keep their queue order.
+  const rpc = (name: string, args: unknown) => {
+    const call: Call = { table: `rpc:${name}`, ops: [{ op: 'rpc', args: [args] }] };
+    calls.push(call);
+    const missing: Result = { data: null, error: { code: 'PGRST202', message: 'not found' } };
+    return Promise.resolve().then(() => responders.get(call.table)?.(call) ?? missing);
   };
 
   const emails = new Map<string, string>();
   const client = {
     from,
+    rpc,
     auth: {
       getUser: async (_jwt: string) => getUserResult,
       admin: {
@@ -101,6 +114,10 @@ export function fakeSupabase() {
     calls,
     queue(...r: Result[]) {
       results.push(...r);
+    },
+    /** Answer every call to `table` (or `rpc:<name>`) with `fn` instead of the queue. */
+    respond(table: string, fn: (call: Call) => Result) {
+      responders.set(table, fn);
     },
     /** What `auth.admin.getUserById` returns for this user. */
     setEmail(id: string, email: string) {
