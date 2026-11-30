@@ -74,6 +74,8 @@ export interface Context {
   applied: boolean;
   /** What didn't fit in the plan just saved (said after saving). */
   savedShortH?: number;
+  /** What the saved change did, a line each (moves included). */
+  savedWhat?: string[];
   /** The screen the student is looking at, in words ("the calendar (This week)"). */
   page?: string;
   /** Its path, like "/week". */
@@ -117,6 +119,20 @@ export interface Impact {
   /** What still won't fit with every step taken, and whose work it is. */
   shortLeft: number;
   lost: string[];
+  /** Where each piece of work's study goes: the sessions it loses and the ones it gets instead. */
+  moves: Move[];
+  /** The plan as it would be, drawn on the Rescue calendar while the student decides. */
+  plan?: Rescue;
+}
+
+/** One piece of work's study, moved by a change. */
+export interface Move {
+  taskId: string;
+  title: string;
+  from: { start: ISODateTime; end: ISODateTime }[];
+  to: { start: ISODateTime; end: ISODateTime }[];
+  /** Hours it has less before its deadline. */
+  lessH: number;
 }
 
 export type Effect =
@@ -159,6 +175,8 @@ export interface Prompt extends Message {
   kind: 'question' | 'drafts' | 'free' | 'study' | 'clash' | 'room' | 'apply' | 'applied' | 'idle';
   lines: string[];
   replies: Reply[];
+  /** The change being asked about, so the calendar can show it before the student says yes. */
+  change?: Change;
 }
 
 export interface Turn {
@@ -248,9 +266,9 @@ function consequences(clashes: Clash[], tz: string): string[] {
 }
 
 /** The plan side of a change, in a few plain lines: what moves, how it still fits, what doesn't. */
-function impactLines(imp: Impact | null): string[] {
+function impactLines(imp: Impact | null, tz: string): string[] {
   if (!imp) return [];
-  const moved = imp.movedH > 0 ? [`${formatHours(imp.movedH)} of planned study has to move`] : [];
+  const moved = imp.movedH > 0 ? [`${formatHours(imp.movedH)} of planned study has to move:`, ...moveLines(imp.moves, tz)] : [];
   const worse = Math.max(0, imp.shortLeft - imp.shortBefore);
   const still = worse >= 0.25 ? [`Even then ${formatHours(worse)} more won’t fit${imp.lost.length ? `: ${list(imp.lost)}` : ''}`] : [];
   if (!imp.steps.length) {
@@ -261,18 +279,34 @@ function impactLines(imp: Impact | null): string[] {
   return [...moved, worse >= 0.25 ? 'To fit as much as I can, I’d also:' : 'To still get it all done in time, I’d also:', ...imp.steps, ...still];
 }
 
+/** "ENTI 333 Final project: Thu 5 – 6:30 pm → Mon 9 – 10:30 am", for each piece of work that moves. */
+export function moveLines(moves: Move[], tz: string, most = 5): string[] {
+  const when = (pieces: Move['from']) => {
+    const shown = pieces.slice(0, 2).map((p) => `${at(p.start, tz, 'ccc')} ${range(p.start, p.end, tz)}`).join(', ');
+    return pieces.length > 2 ? `${shown} and ${pieces.length - 2} more` : shown;
+  };
+  const less = (m: Move) => (m.lessH >= 0.25 ? `${formatHours(m.lessH)} less before it’s due` : '');
+  const lines = moves.flatMap((m) => {
+    if (m.from.length) return [`${m.title}: ${when(m.from)} → ${m.to.length ? `${when(m.to)}${less(m) ? `; ${less(m)}` : ''}` : less(m) || 'fits in its other sessions'}`];
+    if (m.to.length) return [`${m.title}: new time ${when(m.to)}`];
+    return less(m) ? [`${m.title}: ${less(m)}`] : [];
+  });
+  return lines.length > most ? [...lines.slice(0, most), `and ${lines.length - most} more`] : lines;
+}
+
 const helps = (imp: Impact | null) => !!imp && imp.steps.length > 0;
 
 function confirmDrafts(memory: Memory, ctx: Context): Prompt {
   const { added, replaced, clashes } = ctx.preview(memory.drafts);
   const said = `${list(memory.drafts.map(describeDraft))}.`;
   const imp = added.length ? (ctx.impact?.({ drafts: memory.drafts }) ?? null) : null;
-  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz), ...impactLines(imp)];
+  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz), ...impactLines(imp, ctx.tz)];
   const one = clashes.length === 1 && clashes[0].canSwap ? clashes[0] : null;
   return {
     kind: 'drafts',
     text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That overlaps other things. Here’s what I’d do. OK?` : helps(imp) ? `${said} Here’s how the rest still fits. OK?` : `${said} Shall I add it?`,
     lines,
+    change: added.length ? { drafts: memory.drafts } : undefined,
     replies: [
       { id: 'yes', label: helps(imp) ? 'Yes, do all that' : clashes.length ? 'Yes, do that' : 'Yes' },
       ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just add it' }] : []),
@@ -311,8 +345,9 @@ function confirmFree(memory: Memory, ctx: Context): Prompt {
     lines: [
       ...mine.map((f) => `Take off ${f.title}, ${time(f.start)} to ${time(f.end)}`),
       ...(classes.length && !times ? [`${list(classes)} stays on your calendar`] : []),
-      ...(imp ? (impactLines(imp).length ? impactLines(imp) : ['Nothing is planned then, so nothing has to move']) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
+      ...(imp ? (impactLines(imp, ctx.tz).length ? impactLines(imp, ctx.tz) : ['Nothing is planned then, so nothing has to move']) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
     ],
+    change: { dates, times, removeIds: mine.map((f) => f.id) },
     replies: [
       { id: 'yes', label: helps(imp) ? 'Yes, do all that' : 'Yes, keep it free' },
       ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just keep it free' }] : []),
@@ -353,7 +388,7 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: `Here’s the new plan on your calendar. Look it over: keep it, or go back to exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Go back to before' }] };
+  if (ctx.applied) return { kind: 'applied', text: `Here’s the new plan on your calendar. Look it over: keep it, or go back to exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}${ctx.savedWhat?.length ? ' What changed:' : ''}`, lines: ctx.savedWhat ?? [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Go back to before' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);

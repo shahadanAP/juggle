@@ -331,6 +331,13 @@ describe('using a busy time anyway', { timeout: 30_000 }, () => {
     expect(asked.lines.join(' ')).toMatch(/of planned study has to move/);
     expect(asked.lines).toEqual(expect.arrayContaining([expect.stringMatching(/^To (still get it all done in time|fit as much as I can), I’d also:$/)]));
     expect(asked.replies.map((r) => r.id)).toEqual(expect.arrayContaining(['yes', 'plain', 'no']));
+    // Where the moved study goes, work by work ("ENTI 333 …: Tue 9 – 10:30 am → Mon 1 – 2:30 pm").
+    expect(asked.lines.some((l) => / → /.test(l))).toBe(true);
+    // The calendar can draw the same change before the yes.
+    expect(asked.change?.drafts?.length).toBeGreaterThan(0);
+    const preview = chat.context().impact!(asked.change!);
+    expect(preview.plan).toBeDefined();
+    for (const m of preview.moves) for (const p of m.to) expect(preview.plan!.plan.sessions.some((s) => s.taskId === m.taskId && s.start === p.start)).toBe(true);
     const promised = chat.context().impact!({ drafts: chat.context().result && [] }).shortBefore;
     const said = planImpact({ input, schedule: null, tasks, forms: [], choices: NO_CHOICES, now, days: 7, tz, current: chat.context().result }, { drafts: readCommitments('i need to work tuesday wednesday and thursday 9am to 8pm, it cannot be adjusted', '2026-10-26').items });
     chat.press('yes');
