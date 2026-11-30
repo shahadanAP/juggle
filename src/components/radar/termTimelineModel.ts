@@ -48,12 +48,13 @@ export function daysFrom(a: ISODate, b: ISODate): number {
 }
 
 function marksOf(input: PlannerInput, tz: string, kinds: DeliverableType[], context = false): TimelineMark[] {
-  const out: TimelineMark[] = [];
+  const out = new Map<string, TimelineMark>();
+  const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   for (const course of input.courses) {
     for (const item of course.deliverables) {
       if (!item.due || item.status === 'TBA' || !kinds.includes(item.type)) continue;
       const due = DateTime.fromISO(item.due, { setZone: true }).setZone(tz);
-      out.push({
+      const mark: TimelineMark = {
         id: item.id,
         date: toLocalDate(item.due, tz),
         code: course.code,
@@ -63,10 +64,15 @@ function marksOf(input: PlannerInput, tz: string, kinds: DeliverableType[], cont
         time: due.toFormat('HH:mm') === '23:59' ? null : due.toFormat('h:mm a').toLowerCase(),
         done: item.status === 'done',
         context: context || undefined,
-      });
+      };
+      // An outline and a calendar import can describe the same sitting with different ids.
+      // Keep one visible mark when the course, type, title, local date and time all match.
+      const key = [normalize(mark.code), mark.kind, normalize(mark.title), mark.date, mark.time ?? 'no time'].join('|');
+      const existing = out.get(key);
+      if (!existing || (!existing.done && mark.done)) out.set(key, mark);
     }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
 }
 
 export const examMarks = (input: PlannerInput, tz: string) => marksOf(input, tz, EXAMS);
@@ -75,8 +81,8 @@ export const deadlineMarks = (input: PlannerInput, tz: string) => marksOf(input,
 export const examContext = (input: PlannerInput, tz: string) => marksOf(input, tz, EXAMS, true);
 
 /** Exams with no date yet (status TBA), so the page can say they're missing rather than hide them. */
-export function undatedExams(input: PlannerInput): { code: string; kind: DeliverableType }[] {
-  return input.courses.flatMap((c) => c.deliverables.filter((d) => EXAMS.includes(d.type) && (!d.due || d.status === 'TBA')).map((d) => ({ code: c.code, kind: d.type })));
+export function undatedExams(input: PlannerInput): { id: string; courseId: string; code: string; title: string; kind: DeliverableType }[] {
+  return input.courses.flatMap((c) => c.deliverables.filter((d) => EXAMS.includes(d.type) && (!d.due || d.status === 'TBA')).map((d) => ({ id: d.id, courseId: c.id, code: c.code, title: d.title, kind: d.type })));
 }
 
 /** Gaps between every pair of neighbouring distinct dates, with today slotted in as a stop. */
