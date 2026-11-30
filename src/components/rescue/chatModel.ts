@@ -414,7 +414,7 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   if (ctx.forms.length === 0 && !result.study.length && !result.daysOff.length) return null;
   return {
     kind: 'idle',
-    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar. Anything else going on?`,
+    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} ${ctx.path === '/week' ? 'It isn’t on your calendar until you confirm it.' : 'It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar.'} Anything else going on?`,
     lines: [],
     replies: [
       ...(shortH && suggested.length ? [{ id: 'find' as const, label: 'Find me more time' }] : []),

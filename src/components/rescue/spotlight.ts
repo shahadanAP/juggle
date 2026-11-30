@@ -134,11 +134,11 @@ const isTab = (el: HTMLElement) => el.hasAttribute('aria-pressed') || el.getAttr
  * Lights up the phrases on the screen. Tries for a moment, since a screen just opened may still be
  * drawing. Tabs named in the phrases are opened first. Returns the phrases it found.
  */
-export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Promise<string[]> {
+export async function spotlight(phrases: string[], { keepMs = 14_000, byHand = false } = {}): Promise<string[]> {
   clearSpotlight();
-  // The Rescue calendar already has its own dense, interactive plan cues. A broad overlay there
-  // can look like a stray highlight at the top of the page.
-  if (location.pathname === '/rescue') return [];
+  // The Rescue calendar already has its own plan cues, so Juggle doesn't light it up by itself;
+  // something the student clicks there still does.
+  if (location.pathname === '/rescue' && !byHand) return [];
   const wanted = phrases.map((p) => p.trim()).filter(Boolean).slice(0, 12);
   if (location.pathname === '/deadlines') {
     // Only spotlight one exact deadline. Ignore broad headings, dates, and secondary phrases.

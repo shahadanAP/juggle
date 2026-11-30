@@ -295,8 +295,9 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   const draft = draftImpact?.plan ? { plan: draftImpact.plan, moves: draftImpact.moves } : null;
   function previewChange(change: Change | null) {
     setAsking(change);
-    // Shown where the plan is drawn, so the student sees where things go before agreeing.
-    if (change && pathname !== '/rescue' && CHAT_PAGES.includes(pathname)) navigate('/rescue');
+    // Shown where the plan is drawn, so the student sees where things go before agreeing. On the
+    // calendar they stay put: the review opens there once they say yes.
+    if (change && !canWriteOn(pathname) && CHAT_PAGES.includes(pathname)) navigate('/rescue');
   }
 
   const choose = (id: string, choice: ClashChoice | null) =>
