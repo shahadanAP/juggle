@@ -37,11 +37,22 @@ export interface Rules {
 export function findSpot(grid: Grid, chunk: Chunk, rules: Rules): { date: ISODate; span: Interval } | null {
   const cells = chunk.minutes / grid.stepMin;
   const hours = chunk.minutes / 60;
+  const lengthMs = chunk.minutes * 60_000;
+  const perDay = rules.perDay ?? MAX_PER_TASK_PER_DAY;
+  // The grid doesn't change during a search, so whether a day still has room is worked out once per
+  // day (cells are in time order, so a day's cells come together).
+  let day: ISODate | null = null;
+  let dayHasRoom = false;
   for (let i = lowerBound(grid.cells, rules.earliestMs, (c) => c.startMs); i < grid.cells.length; i++) {
     const { date, startMs } = grid.cells[i];
-    if (startMs + chunk.minutes * 60_000 > rules.dueMs) break;
-    if (grid.taken[i] || (grid.dayHours.get(date) ?? 0) + hours > rules.maxDayHours(date) + EPS) continue;
-    if (rules.spread && blocksOfTaskOn(grid, chunk.task.id, date) >= (rules.perDay ?? MAX_PER_TASK_PER_DAY)) continue;
+    if (startMs + lengthMs > rules.dueMs) break;
+    if (grid.taken[i]) continue;
+    if (date !== day) {
+      day = date;
+      dayHasRoom =
+        !((grid.dayHours.get(date) ?? 0) + hours > rules.maxDayHours(date) + EPS) && !(rules.spread && blocksOfTaskOn(grid, chunk.task.id, date) >= perDay);
+    }
+    if (!dayHasRoom) continue;
     const span = freeRun(grid, i, cells);
     if (!span || span.endMs > rules.dueMs || needsBreak(grid.spans, span) || rules.avoid?.(span)) continue;
     if (!rules.longBreak || !needsLongBreak(grid.spans, span, rules.longBreak)) return { date, span };

@@ -8,7 +8,16 @@ const HOUR_MS = 3_600_000;
 /** The most study hours allowed on a date. */
 export function dayLimit(input: PlannerInput): (date: ISODate) => number {
   const base = input.profile.maxFlexHoursPerDay;
-  return (date) => base + changesIn(input, mondayOf(date)).reduce((most, c) => (c.type === 'more_study' ? Math.max(most, c.extraDayHours) : most), 0);
+  // The scheduler asks about the same few dates thousands of times while it plans.
+  const known = new Map<ISODate, number>();
+  return (date) => {
+    let limit = known.get(date);
+    if (limit === undefined) {
+      limit = base + changesIn(input, mondayOf(date)).reduce((most, c) => (c.type === 'more_study' ? Math.max(most, c.extraDayHours) : most), 0);
+      known.set(date, limit);
+    }
+    return limit;
+  };
 }
 
 /** How much earlier and later than usual study may go on a date. */

@@ -44,8 +44,9 @@ const GAP_MS = 30 * 60_000;
 /** True when a session at `span` would sit right next to another session of the same group. */
 export function crowdsGroup(input: PlannerInput, blocks: PlanBlock[], taskId: string, span: { startMs: number; endMs: number }): boolean {
   const group = groupOf(input, taskId);
+  // The cheap time check first: most blocks are nowhere near, so their group is never looked up.
   return blocks.some(
-    (b) => groupOf(input, b.taskId) === group && instantMs(b.start) < span.endMs + GAP_MS + 1 && instantMs(b.end) > span.startMs - GAP_MS - 1,
+    (b) => instantMs(b.start) < span.endMs + GAP_MS + 1 && instantMs(b.end) > span.startMs - GAP_MS - 1 && groupOf(input, b.taskId) === group,
   );
 }
 

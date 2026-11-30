@@ -7,8 +7,17 @@ import { isFlexible } from './weights.js';
 
 const baseId = (taskId: string) => taskId.replace(/^(carry:)+/, '');
 
-/** The course a weekly reading task belongs to, or null. */
-const readingCourse = (taskId: string) => (baseId(taskId).startsWith('upkeep:') ? baseId(taskId).split(':')[1] : null);
+const readingCourses = new Map<string, string | null>();
+/** The course a weekly reading task belongs to, or null. Remembered, as the scheduler asks often. */
+function readingCourse(taskId: string): string | null {
+  let course = readingCourses.get(taskId);
+  if (course === undefined) {
+    course = baseId(taskId).startsWith('upkeep:') ? baseId(taskId).split(':')[1] : null;
+    if (readingCourses.size > 100_000) readingCourses.clear();
+    readingCourses.set(taskId, course);
+  }
+  return course;
+}
 
 /**
  * The latest a task is still worth doing. Reading supports the course's next graded item, so it may
@@ -37,11 +46,15 @@ export function weekIsFull(input: PlannerInput, blocks: PlanBlock[], due: Readon
   const found = input.courses.find((c) => c.id === course);
   if (!found) return false;
   const zone = zoneOf(input);
-  const week = mondayOf(localDateOf(toIso(startMs), zone));
-  const late = blocks
-    .filter((b) => readingCourse(b.taskId) === course && instantMs(b.end) > (due.get(b.taskId) ?? Infinity))
-    .filter((b) => mondayOf(localDateOf(b.start, zone)) === week)
-    .reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)), 0);
+  // Late reading of this course in the same week, added up in block order. The week is only worked
+  // out once a late block turns up.
+  let week: string | null = null;
+  let late = 0;
+  for (const b of blocks) {
+    if (readingCourse(b.taskId) !== course || !(instantMs(b.end) > (due.get(b.taskId) ?? Infinity))) continue;
+    week ??= mondayOf(localDateOf(toIso(startMs), zone));
+    if (mondayOf(localDateOf(b.start, zone)) === week) late += elapsedHours(instantMs(b.start), instantMs(b.end));
+  }
   // At least one session may always catch up, however light the course.
-  return late > 0 && late + hours > Math.ceil(weeklyStudyHours(input, found, week) * 2) / 2;
+  return late > 0 && week !== null && late + hours > Math.ceil(weeklyStudyHours(input, found, week) * 2) / 2;
 }
