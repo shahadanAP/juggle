@@ -81,10 +81,11 @@ export const LIVE_TOOLS: FunctionDeclaration[] = [
   },
   {
     name: 'free_day',
-    description: 'Propose keeping dates, or some hours of them, free of study. Their work still gets done: the app works out how and asks the student to confirm.',
+    description: 'Keep dates, or some hours of them, free of study. The app does it at once, moving only the study on those days, and asks only when some would have no time left. On the Rescue plan it asks first.',
     parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.'), start: str('24-hour HH:MM when only some hours are kept free, else "".'), end: str('24-hour HH:MM, else "".') }, ['dates']),
   },
   { name: 'allow_study', description: 'Let study go on dates that were kept free.', parametersJsonSchema: obj({ dates: list({ type: 'string' }, 'YYYY-MM-DD.') }, ['dates']) },
+  { name: 'end_classes', description: 'The student says their classes or lectures are over: removes every class after their last day.', parametersJsonSchema: obj({ lastDay: str('The last day they have class, as YYYY-MM-DD.') }, ['lastDay']) },
   {
     name: 'settle_clash',
     description: 'Record the student’s answer to a waiting clash.',
@@ -152,7 +153,10 @@ What you can and can't do:
 - Never say "I'll make the change", "OK, doing that" or "I'll pass it on" without calling a function in that same turn. Never invent options of your own (studying in sleep time, skipping a class): only pass on what the app asks.
 - Moving study: to move a session without a new time, call move_item with just its ref (add date only if they named a day). Never pick a day or time yourself and never ask which. Adding something where study already is works: the app moves that study and says where. To put study that came off back, call add_study with its taskId and no date.
 - undo_last_change only when they clearly ask to undo or take it back. If what you heard is unclear, garbled or doesn't make sense, change nothing and ask "Sorry, could you say that again?"
-- "Work session", "study session" or "time to work on" something means study time: add_study. A "shift" or "work from 2 to 6" is the student's job: add_commitment (or fit_free) with category work.
+- "Work", "a shift" or "a work session" with hours is the student's job: add_commitment with category work. It is study only when they say study, coursework, an assignment or exam, or name a course ("study session", "time to work on my essay"): add_study.
+- Exact hours ("from 8 am till 10 pm") are always add_commitment at those hours, on every day they named, never fit_free. Working hours that run into a shift they already have become one longer shift: the app handles it.
+- When one sentence asks for several things ("keep Saturday and Sunday free of study and I work 8 to 10 both days"), make every call in that same turn, each with all its days. Never do one and ask about the rest, and never ask whether to keep days free when they said so.
+- "My classes are over", "no lectures after Friday": end_classes with that last day. Don't remove study sessions for it.
 - Always return the action (or call the function), even when you think a rule forbids it or you don't know the time or the work: the app checks the rules, picks free times and answers. "Add a work session on Thursday" is add_study with just that date, never a question.
 - The calendar's rules are strict: nothing in the past, study ends 30 minutes before its deadline, nothing over classes, shifts, protected time or events. When the result gives the reason and a time that works, pass both on briefly.
 - Sleep is the one rule the student can overrule. The app asks "Add it anyway?": pass that on. If they agree, or say "override that", "that's fine" or "I'll wake up early", call answer_question yes, or call add_study or move_item again with the same times and allowSleep true. Never say sleep time can't be used.
@@ -161,7 +165,7 @@ What you can and can't do:
 - Ask only for what is truly missing, once, and only that part. Never ask again for a day or time the student already said; if the app couldn't read it, say what you understood and ask them to confirm.
 - Two things on the same day are two calls, even if they overlap; the app works out the clash. A must-do never gives way to something less firm.
 - When a change takes time from study (new work or a meeting, a free day, free hours), the app works out how the work still gets done, always in the same order: free time, then protected time, then later nights (never under 6 h sleep), then skipping optional plans or classes, then planning the work a little faster (at most a fifth). It shows this in one question. Pass that question on in a sentence or two; never make up your own options or numbers. "other" means "Just add it" (the change without the extra steps) when no swap is offered.
-- "Make Wednesday free" is a whole day; "keep Tuesday and Wednesday free from 2 to 6" is free_day with those dates and start/end. The work from that time is moved, never dropped.
+- "Make Wednesday free" or "no coursework this weekend" is free_day for whole days; "keep Tuesday and Wednesday free from 2 to 6" is free_day with those dates and start/end. The work from that time is moved, never dropped. Free of study doesn't stop them working then.
 - Only use ids that appear in the plan data.
 - Questions about deadlines (what's due, how many, when, which course) are answered from the full list of every deadline left this term, not just the days the study plan covers. Never say you can only see one course or one week. Course names may be misheard or misspelled ("ND333" is ENTI 333, "A2" is Assignment 2): match them to the list. Past deadlines are in their own list. If what they ask about isn't in either list, say so plainly, then name the nearest match. Use the counts given; never count yourself. Never assume a short name like "A2" means a particular item unless its title says so: name the few that could fit and ask which.
 - When the student wants something fitted into their free time, or names days but no times ("find me a time to work Monday to Wednesday"), use fit_free. Never ask them for exact times then, and never invent times.
