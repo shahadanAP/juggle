@@ -46,7 +46,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
                 endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
                 prefixPaddingMs: 320,
-                silenceDurationMs: 900,
+                // Short enough to answer promptly, long enough not to cut off a pause.
+                silenceDurationMs: 700,
               },
             },
             inputAudioTranscription: {},
