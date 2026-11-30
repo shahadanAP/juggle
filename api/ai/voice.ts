@@ -35,7 +35,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           model,
           config: {
             responseModalities: [Modality.AUDIO],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice() } } },
+            // English, so a short spoken "yes" isn't heard as another language.
+            speechConfig: { languageCode: 'en-US', voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice() } } },
             systemInstruction: LIVE_INSTRUCTIONS,
             tools: [{ functionDeclarations: LIVE_TOOLS }],
             inputAudioTranscription: {},
