@@ -147,7 +147,43 @@ function timeRange(a: string, b: string): { start: number; end: number } | null 
   return endMin > start.min ? { start: start.min, end: endMin } : null;
 }
 
-const rangesIn = (clause: string) => [...clause.matchAll(RANGE)].flatMap((m) => timeRange(m[1].replace(/\s+/g, ''), m[2].replace(/\s+/g, '')) ?? []);
+const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const LENGTH = /\b(half an? hour|\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(hours?|hrs?|h|minutes?|mins?)?\b(?:\s+and\s+a\s+half)?/g;
+/** A start: a time with am/pm, or a bare one after "from", "at" or "starting". */
+const STARTS = new RegExp(`(?:\\b(?:from|at|starting(?:\\s+(?:at|from))?|beginning(?:\\s+at)?|start(?:s|ing)?\\s+at)\\s+${CLOCK})|(?<![\\d:])(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|noon)(?![\\d:])`);
+
+/** How long something lasts, in minutes, when the words give a length ("10 hours", "an hour and a half"). */
+function lengthIn(clause: string): number | null {
+  for (const m of clause.matchAll(LENGTH)) {
+    if (m[1].startsWith('half')) return 30;
+    if (!m[2]) continue;
+    const n = NUMBER_WORDS[m[1]] ?? Number(m[1]);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const mins = /^h/.test(m[2]) ? n * 60 : n;
+    return Math.round(mins + (/and a half/.test(m[0]) ? 30 : 0));
+  }
+  return null;
+}
+
+/** "10 hours from 8 am", "8am for 2 hours": a start and a length make a range. */
+function lengthRange(clause: string): { start: number; end: number } | null {
+  const long = lengthIn(clause);
+  if (!long || long > 24 * 60) return null;
+  const m = STARTS.exec(clause);
+  const word = (m?.[1] ?? m?.[2])?.replace(/\s+/g, '');
+  const at = word ? minutes(word) : null;
+  if (!at) return null;
+  // A bare small hour is the afternoon ("from 6 for 2 hours"), as with ranges.
+  const start = !at.ap && at.min < 7 * 60 ? at.min + 720 : at.min;
+  return { start, end: start + long };
+}
+
+const rangesIn = (clause: string) => {
+  const said = [...clause.matchAll(RANGE)].flatMap((m) => timeRange(m[1].replace(/\s+/g, ''), m[2].replace(/\s+/g, '')) ?? []);
+  if (said.length) return said;
+  const long = lengthRange(clause);
+  return long ? [long] : [];
+};
 
 const KINDS: [RegExp, ActivityCategory, string][] = [
   [/\b(work(?:ing|s)?|shifts?|job)\b/, 'work', 'Work'],
@@ -167,7 +203,7 @@ const kindOf = (clause: string) => {
   return KINDS.find(([re]) => re.test(text));
 };
 
-const MUST = /\b(mandatory|compulsory|must|required|can(?:'?t| ?not) miss|have to (?:attend|be)|need to attend|non[- ]negotiable)\b/;
+const MUST = /\b(mandatory|compulsory|must|required|can(?:'?t| ?not) miss|have to (?:attend|be)|need to attend|non[- ]negotiable|can(?:'?t| ?not) (?:be )?(?:adjust(?:ed)?|mov(?:e|ed)|chang(?:e|ed)|skip(?:ped)?|shift(?:ed)?)|not (?:flexible|adjustable|movable)|fixed)\b/;
 const OPTIONAL = /\b(would like|i'?d like|want to|wanna|maybe|might|optional|if possible|if i can|hoping to)\b/;
 const NEED = /\b(need to|have to|has to|got to|gotta|supposed to|scheduled)\b/;
 
