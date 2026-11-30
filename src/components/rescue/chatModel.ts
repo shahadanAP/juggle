@@ -72,6 +72,8 @@ export interface Context {
   result: Rescue;
   forms: ActivityForm[];
   applied: boolean;
+  /** What didn't fit in the plan just saved (said after saving). */
+  savedShortH?: number;
   /** The screen the student is looking at, in words ("the calendar (This week)"). */
   page?: string;
   /** Its path, like "/week". */
@@ -245,16 +247,14 @@ function consequences(clashes: Clash[], tz: string): string[] {
 function impactLines(imp: Impact | null): string[] {
   if (!imp) return [];
   const moved = imp.movedH > 0 ? [`${formatHours(imp.movedH)} of planned study has to move`] : [];
+  const worse = Math.max(0, imp.shortLeft - imp.shortBefore);
+  const still = worse >= 0.25 ? [`Even then ${formatHours(worse)} more won’t fit${imp.lost.length ? `: ${list(imp.lost)}` : ''}`] : [];
   if (!imp.steps.length) {
-    if (imp.shortAfter <= imp.shortBefore + 0.01) return [...moved, imp.shortAfter ? `It moves to free time; ${formatHours(imp.shortAfter)} still doesn’t fit, as before` : moved.length ? 'It moves to free time. Everything still fits' : 'Everything still fits'];
-    return [...moved, `${formatHours(imp.shortAfter - imp.shortBefore)} more won’t fit, and there’s no other time to use: ${list(imp.lost)}`];
+    const extra = Math.max(0, imp.shortAfter - imp.shortBefore);
+    if (extra < 0.25) return moved.length ? [...moved, 'It all goes into free time'] : [];
+    return [...moved, `${formatHours(extra)} more won’t fit, and there’s no other time to use${imp.lost.length ? `: ${list(imp.lost)}` : ''}`];
   }
-  return [
-    ...moved,
-    imp.shortLeft ? 'To fit as much as possible I’d also:' : 'To still finish everything on time I’d also:',
-    ...imp.steps,
-    ...(imp.shortLeft ? [`Even then ${formatHours(imp.shortLeft)} won’t fit: ${list(imp.lost)}`] : []),
-  ];
+  return [...moved, worse >= 0.25 ? 'To fit as much as I can, I’d also:' : 'To still get it all done in time, I’d also:', ...imp.steps, ...still];
 }
 
 const helps = (imp: Impact | null) => !!imp && imp.steps.length > 0;
@@ -307,7 +307,7 @@ function confirmFree(memory: Memory, ctx: Context): Prompt {
     lines: [
       ...mine.map((f) => `Take off ${f.title}, ${time(f.start)} to ${time(f.end)}`),
       ...(classes.length && !times ? [`${list(classes)} stays on your calendar`] : []),
-      ...(imp ? impactLines(imp) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
+      ...(imp ? (impactLines(imp).length ? impactLines(imp) : ['Nothing is planned then, so nothing has to move']) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
     ],
     replies: [
       { id: 'yes', label: helps(imp) ? 'Yes, do all that' : 'Yes, keep it free' },
@@ -349,7 +349,7 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: `Done. Juggle saved it and replanned around it.${result.plan.shortH ? ` ${formatHours(result.plan.shortH)} of work still doesn’t fit before it’s due.` : ''}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
+  if (ctx.applied) return { kind: 'applied', text: `Done. Juggle saved it and replanned around it.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);

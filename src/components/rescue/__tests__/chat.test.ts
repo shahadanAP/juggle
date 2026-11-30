@@ -5,6 +5,7 @@ import type { ISODate, PlannerInput } from '../../../types';
 import { localToUtcIso } from '../../../lib/format';
 import { EMPTY_MEMORY, currentPrompt, reply, tap, type Change, type Context, type Effect, type Memory } from '../chatModel';
 import { planImpact } from '../impact';
+import { readCommitments } from '../../../logic';
 import { clashText, toActivity, withDrafts, type ActivityForm } from '../rescueText';
 import { chatState, fromAi } from '../aiActions';
 import { actionOf } from '../liveVoice';
@@ -328,16 +329,15 @@ describe('using a busy time anyway', { timeout: 30_000 }, () => {
     const asked = chat.prompt()!;
     expect(asked.kind).toBe('drafts');
     expect(asked.lines.join(' ')).toMatch(/of planned study has to move/);
-    expect(asked.lines).toEqual(expect.arrayContaining([expect.stringMatching(/^To (still finish everything on time|fit as much as possible) I’d also:$/)]));
+    expect(asked.lines).toEqual(expect.arrayContaining([expect.stringMatching(/^To (still get it all done in time|fit as much as I can), I’d also:$/)]));
     expect(asked.replies.map((r) => r.id)).toEqual(expect.arrayContaining(['yes', 'plain', 'no']));
-    const before = chat.context().result.plan.shortH;
+    const promised = chat.context().impact!({ drafts: chat.context().result && [] }).shortBefore;
+    const said = planImpact({ input, schedule: null, tasks, forms: [], choices: NO_CHOICES, now, days: 7, tz, current: chat.context().result }, { drafts: readCommitments('i need to work tuesday wednesday and thursday 9am to 8pm, it cannot be adjusted', '2026-10-26').items });
     chat.press('yes');
-    const relief = chat.done.find((e) => e.type === 'relieve');
-    expect(relief).toBeDefined();
-    expect(chat.context().result.plan.shortH).toBeLessThan(before + 30);
-    // Whatever Juggle suggested is now in use, so the plan is no worse than it said.
-    const promised = planImpact({ input, schedule: null, tasks, forms: [], choices: NO_CHOICES, now, days: 7, tz, current: null }, {}).shortAfter;
-    expect(promised).toBeGreaterThanOrEqual(0);
+    expect(chat.done.some((e) => e.type === 'relieve')).toBe(true);
+    // What the confirmation said is what happens: the plan ends up no worse than it promised.
+    expect(chat.context().result.plan.shortH).toBeLessThanOrEqual(said.shortLeft + 1);
+    expect(said.shortBefore).toBe(promised);
   });
 
   it('keeps some hours free without dropping the work that was there', () => {

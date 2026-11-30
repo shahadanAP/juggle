@@ -47,6 +47,8 @@ interface Saved {
   state: UserState;
   forms: ActivityForm[];
   choices: Choices;
+  /** What didn't fit in the plan that was saved. */
+  shortH: number;
 }
 
 export interface RescueApi {
@@ -273,7 +275,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   function apply() {
     if (!result || !schedule) return;
     const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp);
-    setSaved({ state, forms, choices });
+    setSaved({ state, forms, choices, shortH: result.plan.shortH });
     setConfirming(false);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -402,7 +404,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
         }
       : null;
 
-  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
+  const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
 
   return (
     <RescueContext.Provider value={api}>

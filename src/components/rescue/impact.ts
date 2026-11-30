@@ -28,8 +28,10 @@ export function planImpact({ input, schedule, tasks, forms, choices, now, days, 
   const kept = (fresh?.forms ?? forms).filter((f) => !(change.removeIds ?? []).includes(f.id));
   const acts = kept.map((f) => toActivity(f, tz));
   const pieces = change.dates && change.times ? change.dates.map((d) => zoneTimes(d, change.times!.start, change.times!.end, tz)) : [];
+  // Make up for this change only: the plan should be no worse than it is now.
   let trial: Choices = {
     ...choices,
+    aimShortH: current?.plan.shortH ?? 0,
     daysOff: [...(choices.daysOff ?? []), ...(change.dates && !change.times ? change.dates : [])],
     timeOff: [...(choices.timeOff ?? []), ...pieces],
   };
@@ -55,15 +57,17 @@ export function planImpact({ input, schedule, tasks, forms, choices, now, days, 
   const day = (iso: string) => at(iso, tz, 'ccc');
   const byKind = (kind: OverrideKind) => suggested.filter((o) => o.kind === kind);
   const steps = [
-    ...(byKind('free').length ? [`Study in protected time: ${byKind('free').map((o) => `${o.label} ${day(o.start)}`).join(', ')}`] : []),
-    ...(byKind('sleep').length ? [`Stay up later on ${byKind('sleep').map((o) => `${day(o.start)} (until ${clock(o.end, tz)})`).join(', ')}; still 6 h of sleep`] : []),
-    ...byKind('optional').map((o) => `Skip ${o.label} on ${day(o.start)}`),
-    ...byKind('class').map((o) => `Skip ${o.label} on ${day(o.start)} (catch up on it later)`),
+    ...(byKind('free').length ? [`Study in time you keep free: ${byKind('free').map((o) => `${o.label} on ${day(o.start)} (up to ${formatHours(o.addsH)})`).join(', ')}`] : []),
+    ...(byKind('sleep').length ? [`Stay up later: ${byKind('sleep').map((o) => `${day(o.start)} until ${clock(o.end, tz)} (up to ${formatHours(o.addsH)})`).join(', ')}. Still 6 h of sleep`] : []),
+    ...byKind('optional').map((o) => `Skip ${o.label} on ${day(o.start)} (${formatHours(o.addsH)}); it would need a new time`),
+    ...byKind('class').map((o) => `Skip ${o.label} on ${day(o.start)} (${formatHours(o.addsH)}); catch up on it later`),
     ...r.speedUp.map((u) => `Work a bit faster on ${name(u.taskId)}: ${formatHours(u.fromH)} → ${formatHours(u.fromH - u.cutH)}`),
   ];
   const after = r.plan.shortH;
   const shortLeft = after > 0 ? (r.speedUp.length ? r.shortIfSpedUpH : suggested.length ? r.shortIfSuggestedH : after) : 0;
-  const lost = r.plan.outcomes.filter((o) => o.shortH > 0).slice(0, 3).map((o) => `${name(o.task.id)} (${formatHours(o.shortH)})`);
+  // Only the work this change leaves worse off than it is now.
+  const was = new Map((current?.plan.outcomes ?? []).map((o) => [o.task.id, o.shortH]));
+  const lost = r.plan.outcomes.filter((o) => o.shortH > (was.get(o.task.id) ?? 0) + 0.01).slice(0, 3).map((o) => name(o.task.id));
   const out: Impact = {
     movedH: Math.round(movedH * 4) / 4,
     shortBefore: current?.plan.shortH ?? 0,
