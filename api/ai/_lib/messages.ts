@@ -75,6 +75,7 @@ export const SYLLABUS_WARNINGS = {
   lowConfidence: (title: string) => `Check ${title}: Juggle wasn't sure it read this one right.`,
   unreadableDate: (title: string) => `Check ${title}: Juggle couldn't read its due date.`,
   weightsSum: (sum: number) => `Weights add up to ${sum}%, not 100%. Check the syllabus.`,
+  foundInSchedule: (title: string) => `Check ${title}: its date comes from the course schedule.`,
   noDeliverables: "Juggle didn't find any graded items. Add them by hand.",
   badMeeting: (day: string) => `A ${day} class time couldn't be read. Add it by hand.`,
 } as const;

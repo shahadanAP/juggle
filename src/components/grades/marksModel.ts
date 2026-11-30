@@ -3,7 +3,7 @@
  * Code matches and does the maths; the student checks every mark before it's saved. Pure.
  */
 import type { Course, D2lSnapshot, Deliverable, PlannerInput } from '../../types';
-import { normTitle } from '../imports/d2lModel';
+import { ALIKE, inGroup, readTitle, titleLikeness } from '../../lib/titles';
 import { matchCourse } from '../imports/lessonsModel';
 import { planItem } from '../today/d2lTrack';
 import { withMark } from './gradeText';
@@ -45,63 +45,6 @@ export function markPct(g: Pick<D2lGrade, 'pointsNumerator' | 'pointsDenominator
   return round2(Math.min(100, (n / d) * 100));
 }
 
-const ALIAS: Record<string, string> = { hw: 'homework', asg: 'assignment', asgn: 'assignment', assn: 'assignment', assgn: 'assignment', pset: 'problem set' };
-/** Words that don't tell two items apart. */
-const FILLER = new Set(['exam', 'examination', 'grade', 'mark', 'score', 'the', 'of', 'a', 'and', 'for', 'in', 'no', 'number', 'total']);
-
-function singular(w: string): string {
-  if (w.endsWith('zzes')) return w.slice(0, -3);
-  return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('sis') ? w.slice(0, -1) : w;
-}
-
-interface Title {
-  words: Set<string>;
-  /** The first number in it ("Quiz 3" → 3), or null. */
-  number: number | null;
-  plural: boolean;
-}
-
-function readTitle(title: string, code: string): Title {
-  const words = new Set<string>();
-  let number: number | null = null;
-  let plural = false;
-  const text = normTitle(title, code)
-    .replace(/\bmid term\b/g, 'midterm')
-    .replace(/([a-z])(\d)/g, '$1 $2');
-  for (const raw of text.split(' ')) {
-    if (!raw) continue;
-    if (/^\d+$/.test(raw)) {
-      number ??= Number(raw);
-      continue;
-    }
-    for (const w of (ALIAS[raw] ?? raw).split(' ')) {
-      const one = singular(w);
-      if (one !== w) plural = true;
-      if (!FILLER.has(one)) words.add(one);
-    }
-  }
-  return { words, number, plural };
-}
-
-/** How alike two titles are, 0 to 1. Different numbers ("Quiz 1", "Quiz 2") are never alike. */
-export function titleLikeness(a: string, b: string, code: string): number {
-  const compare = (x: Title, y: Title): number => {
-    if (x.number !== y.number || x.words.size === 0 || y.words.size === 0) return 0;
-    const shared = [...x.words].filter((w) => y.words.has(w)).length;
-    return shared / (x.words.size + y.words.size - shared);
-  };
-  const full = compare(readTitle(a, code), readTitle(b, code));
-  // "Quiz 1: Chapters 1-3" is "Quiz 1". Only when the part before is numbered: "Project - Report" and
-  // "Project - Presentation" are not the same thing.
-  const head = (t: string) => {
-    const h = t.split(/:|\s[-–—]\s|\(/)[0];
-    return readTitle(h, code).number !== null ? h : t;
-  };
-  return Math.max(full, compare(readTitle(head(a), code), readTitle(head(b), code)) * 0.95);
-}
-
-const ALIKE = 0.6;
-
 interface Entry {
   grade: D2lGrade;
   /** The plan item made from the assignment or quiz D2L marks under this grade item. */
@@ -139,8 +82,7 @@ function matchMarks(course: Course, list: Entry[]): (string | null)[] {
   list.forEach(({ grade }, i) => {
     if (out[i] || grade.rollup) return;
     const t = readTitle(grade.name, course.code);
-    if (t.number === null) return;
-    const hits = groups.filter(({ title: g }) => g.plural && g.number === null && g.words.size === t.words.size && [...t.words].every((w) => g.words.has(w)));
+    const hits = groups.filter(({ title: g }) => g.plural && inGroup(t, g));
     if (hits.length === 1) out[i] = hits[0].id;
   });
   return out;

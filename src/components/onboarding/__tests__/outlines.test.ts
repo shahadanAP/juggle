@@ -100,4 +100,40 @@ describe('weightsFromOutline', () => {
     expect(r.differences).toEqual(['Assignment 1: the outline says Oct 30, D2L says Oct 29. Juggle uses D2L\'s date.']);
     expect([r.weighted, r.added]).toEqual([2, 1]);
   });
+
+  const item = (title: string, type: 'quiz' | 'assignment' | 'midterm', due: string | null, weightPct = 0) => ({ id: `x:${title}`, courseId: 'c1', title, type, due, weightPct, status: 'scheduled' as const });
+
+  it('keeps a dated quiz the outline gives no weight of its own (best 2 of 3)', () => {
+    const r = weightsFromOutline({ ...course, deliverables: [] }, outline([], [
+      { title: 'Lab Quiz 2', type: 'quiz', due: '2026-11-03T18:50:00Z', weight_pct: 10, confidence: 0.9 },
+      { title: 'Lab Quiz 3', type: 'quiz', due: '2026-12-01T18:50:00Z', weight_pct: 0, confidence: 0.9 },
+      { title: 'Something ungraded', type: 'assignment', due: null, weight_pct: 0, confidence: 0.9 },
+      { title: 'Class participation', type: 'assignment', due: null, weight_pct: 3, confidence: 0.9 },
+    ]), 'America/Edmonton');
+    expect(r.course.deliverables.map((d) => [d.title, d.due, d.status])).toEqual([
+      ['Lab Quiz 2', '2026-11-03T18:50:00Z', 'scheduled'],
+      ['Lab Quiz 3', '2026-12-01T18:50:00Z', 'scheduled'],
+      ['Class participation', null, 'scheduled'],
+    ]);
+  });
+
+  it('knows "Assignment Four" is Assignment 4, but not that quiz results are the quiz', () => {
+    const r = weightsFromOutline({ ...course, deliverables: [item('Assignment Four', 'assignment', '2026-11-27T21:30:00Z'), item('Lab Quiz Two Results Upload', 'quiz', '2026-11-17T17:55:00Z')] }, outline([], [
+      { title: 'Assignment 4', type: 'assignment', due: '2026-11-28T05:59:00Z', weight_pct: 5, confidence: 0.9 },
+      { title: 'Lab Quiz 2', type: 'quiz', due: '2026-11-03T18:50:00Z', weight_pct: 10, confidence: 0.9 },
+    ]), 'America/Edmonton');
+    expect(r.course.deliverables.map((d) => [d.title, d.weightPct])).toEqual([['Assignment Four', 5], ['Lab Quiz Two Results Upload', 0], ['Lab Quiz 2', 10]]);
+  });
+
+  it('shares one line’s weight between its numbered items instead of giving it to the first', () => {
+    const due = '2026-09-05T05:59:00Z';
+    const reports = [1, 2, 3, 4, 5].map((n) => item(`Group Work Report ${n}`, 'assignment', due));
+    const talks = [1, 2].map((n) => item(`Report on Presentations ${n}`, 'assignment', due));
+    const r = weightsFromOutline({ ...course, deliverables: [...reports, ...talks] }, outline([], [
+      { title: 'Group Work Reports', type: 'assignment', due, weight_pct: 40, confidence: 0.9 },
+      { title: 'Reports on Presentations', type: 'assignment', due, weight_pct: 22, confidence: 0.9 },
+    ]), 'America/Edmonton');
+    expect(r.course.deliverables.map((d) => d.weightPct)).toEqual([8, 8, 8, 8, 8, 11, 11]);
+    expect(r.added).toBe(0);
+  });
 });

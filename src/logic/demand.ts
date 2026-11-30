@@ -67,8 +67,18 @@ export function weightFactor(weightPct: number): number {
   return Math.min(3, Math.max(0.5, weightPct / 15));
 }
 
+/**
+ * A short course (Block Week) that is over by `date`: its last class is past and nothing dated is
+ * left in it. It needs no more study, whatever undated items it still lists.
+ */
+export function courseOver(input: PlannerInput, course: Course, date: ISODate): boolean {
+  if (course.classMeetings.length === 0 || !course.classMeetings.every((s) => s.until && s.until < date)) return false;
+  return !course.deliverables.some((d) => d.status !== 'done' && d.due && localDateOf(d.due, zoneOf(input)) >= date);
+}
+
 /** Weekly reading and review for one course (30% of it in break weeks). */
 export function upkeepHours(input: PlannerInput, course: Course, weekStart: ISODate): number {
+  if (courseOver(input, course, weekStart)) return 0;
   const hours =
     course.credits * UPKEEP_H_PER_CREDIT * DIFFICULTY[course.difficulty] * TARGET[course.targetBand] * paceFor(input, 'upkeep');
   return isBreakWeek(input, weekStart) ? hours * BREAK_UPKEEP_FACTOR : hours;
@@ -107,8 +117,10 @@ export function rampDays(dueDate: ISODate, lead: number, hours: number): WorkIte
 }
 
 /** The date a deliverable's work is planned towards, or null when it isn't scheduled at all. */
-function deliverableDueDate(input: PlannerInput, d: Deliverable): ISODate | null {
+function deliverableDueDate(input: PlannerInput, course: Course, d: Deliverable): ISODate | null {
   if (d.status === 'done') return null;
+  // A Block Week course that ended before the term's last weeks has nothing left to announce.
+  if (!d.due && courseOver(input, course, input.semesterEnd)) return null;
   if (d.status === 'TBA') return input.semesterEnd;
   if (d.due) return localDateOf(d.due, zoneOf(input));
   return d.softDeadline ? addDays(input.semesterStart, ROLLING_DAYS) : null;
@@ -117,7 +129,7 @@ function deliverableDueDate(input: PlannerInput, d: Deliverable): ISODate | null
 function prepItems(input: PlannerInput): WorkItem[] {
   return input.courses.flatMap((course) =>
     course.deliverables.flatMap((d): WorkItem[] => {
-      const dueDate = deliverableDueDate(input, d);
+      const dueDate = deliverableDueDate(input, course, d);
       if (dueDate === null) return [];
       const hours = prepHours(input, course, d);
       return [
@@ -161,9 +173,10 @@ export function weeklyStudyLabel(input: PlannerInput, course: Course, weekStart:
 
 function upkeepItems(input: PlannerInput): WorkItem[] {
   return termWeeks(input).flatMap((week) =>
-    input.courses.map((course): WorkItem => {
+    input.courses.flatMap((course): WorkItem[] => {
       const hours = weeklyStudyHours(input, course, week);
-      return {
+      if (hours <= 0) return [];
+      return [{
         taskId: `upkeep:${course.id}:${week}`,
         kind: 'upkeep',
         label: weeklyStudyLabel(input, course, week),
@@ -172,7 +185,7 @@ function upkeepItems(input: PlannerInput): WorkItem[] {
         dueAt: null,
         leadDays: WEEKLY_LEAD_DAYS,
         days: [{ date: inTerm(input, week), hours }],
-      };
+      }];
     }),
   );
 }

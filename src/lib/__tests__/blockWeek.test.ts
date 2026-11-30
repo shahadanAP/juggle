@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildWorkItems } from '../../logic/demand';
 import { weeklyCapacity } from '../../logic/capacity';
 import { classesInWeek } from '../../logic/classes';
 import { occursInWeek } from '../../logic/time';
@@ -74,6 +75,13 @@ describe('Block Week', () => {
     expect(germClasses(fixed)).toHaveLength(0);
     // The 40 phantom hours of class come back as free time in every term week...
     expect(weeklyCapacity(fixed, termWeek) - weeklyCapacity(phantom, termWeek)).toBeGreaterThan(30);
+  });
+
+  it('plans no weekly study for the course once its week is over', () => {
+    const work = buildWorkItems(withBlockWeeks(withGerm(priyaPreviewInput())));
+    // Its report is due in the first week of term; after that, nothing.
+    expect(work.filter((w) => w.taskId.startsWith('upkeep:course:germ-357')).map((w) => w.taskId)).toEqual(['upkeep:course:germ-357:2026-08-31']);
+    expect(work.some((w) => w.taskId.startsWith('upkeep:'))).toBe(true);
   });
 
   it('fixes a plan saved before Block Week was understood, re-placing its future study', () => {

@@ -66,6 +66,19 @@ export const modelSyllabusSchema = z.object({
       }),
     )
     .describe("Regular lectures, labs and tutorials that repeat every week. Every section's times when several are listed."),
+  // Asked for before the items: going through the whole document for dates first means the items
+  // below are written with every date in view, and code checks that none of them got lost.
+  dated_mentions: z
+    .array(
+      z.object({
+        quote: z.string().describe('The few words that say it, copied from the document (at most 15 words).'),
+        title: z.string().describe('Short name of the graded item, e.g. "Lab Quiz 3".'),
+        type: z.enum(DELIVERABLE_TYPES).describe('Closest type of graded item.'),
+        date_local: z.string().describe('"YYYY-MM-DDTHH:mm" (24-hour) when a time is given, otherwise "YYYY-MM-DD".'),
+      }),
+    )
+    .optional()
+    .describe('Every place in the whole document that gives a date to a quiz, test, exam, assignment, lab hand-in, presentation, report or project: the grading table AND the weekly schedule, calendar, lab schedule and footnotes. One entry per item and date.'),
   deliverables: z
     .array(
       z.object({
@@ -78,7 +91,9 @@ export const modelSyllabusSchema = z.object({
             'Local Calgary due date as written: "YYYY-MM-DDTHH:mm" (24-hour) when a time is given, "YYYY-MM-DD" when only a date is given, null when there is no single fixed date.',
           ),
         tba: z.boolean().describe('true when the date is TBA/TBD or set by the Registrar; then due_local is null.'),
-        weight_pct: z.number().min(0).max(100).describe('Percent of the final grade.'),
+        weight_pct: z.number().min(0).max(100).describe('Percent of the final grade. 0 when only its group has a weight.'),
+        group: z.string().nullable().optional().describe('When several items share one weight ("Quizzes, best 2 of 3: 20%"): the name of that group, the same on each of its rows. Otherwise null.'),
+        group_weight_pct: z.number().min(0).max(100).nullable().optional().describe('The weight the whole group counts for. Null without a group.'),
         confidence: z.number().min(0).max(1).describe('0..1: how sure you are the title, date and weight are right.'),
       }),
     )
@@ -104,7 +119,11 @@ export function geminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
   return stripUnsupported(z.toJSONSchema(schema)) as Record<string, unknown>;
 }
 
-export const modelSyllabusJsonSchema = geminiJsonSchema(modelSyllabusSchema);
+/** Optional for zod (an answer without them is still used), but the model is always asked for them. */
+export const modelSyllabusJsonSchema = ((): Record<string, unknown> => {
+  const schema = geminiJsonSchema(modelSyllabusSchema);
+  return { ...schema, required: [...new Set([...((schema.required as string[] | undefined) ?? []), 'dated_mentions'])] };
+})();
 
 // ---------- POST /api/ai/explain ----------
 

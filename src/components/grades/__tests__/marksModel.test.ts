@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Course, D2lSnapshot, Deliverable, PlannerInput } from '../../../types';
-import { applyMarks, d2lMarks, markPct, newMarks, startsTicked, titleLikeness, undoMarks } from '../marksModel';
+import { applyMarks, d2lMarks, markPct, newMarks, startsTicked, undoMarks } from '../marksModel';
 
 // Every name and mark here is made up.
 const TZ = 'America/Edmonton';
@@ -67,8 +67,6 @@ describe('matching D2L marks to the plan', () => {
       ['A completely different thing', null, 50],
       ['Final Exam', 'fin', 60],
     ]);
-    expect(titleLikeness('Quiz 1', 'Quiz 10', 'X 100')).toBe(0);
-    expect(titleLikeness('HW 3', 'Homework 3', 'X 100')).toBe(1);
   });
 
   it('never mixes up two parts of a project, or the final exam with a final project', () => {

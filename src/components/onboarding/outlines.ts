@@ -7,6 +7,7 @@ import { DateTime } from 'luxon';
 import type { Course, D2lSnapshot, Deliverable, ExtractedSyllabus, WeeklySlot } from '../../types';
 import { withBlockWeekCourse } from '../../lib/blockWeek';
 import { slugify } from '../../lib/fromExtraction';
+import { ALIKE, inGroup, readTitle, titleLikeness } from '../../lib/titles';
 import type { Draft } from './model';
 
 export type MeetingKind = 'lecture' | 'tutorial' | 'lab' | 'other';
@@ -129,23 +130,6 @@ export function resolveSections(x: ExtractedSyllabus, d2lSections: string[], pic
   return { slots, questions };
 }
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/#/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
-function titlesMatch(a: string, b: string): boolean {
-  const x = norm(a);
-  const y = norm(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
-  // "Assignment 1" ~ "Assignment 1: Budget", but "Quiz 1" isn't "Quiz 10".
-  return short.length >= 4 && new RegExp(`(^| )${short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(long);
-}
-
 function localDate(iso: string | null, tz: string): string | null {
   if (!iso) return null;
   const d = DateTime.fromISO(iso, { zone: 'utc' }).setZone(tz);
@@ -156,34 +140,108 @@ function nice(date: string, tz: string): string {
   return DateTime.fromISO(date, { zone: tz }).toFormat('MMM d');
 }
 
-/**
- * Weights from the outline onto D2L's items (matched by title, or same type and date), plus graded
- * items only the outline has (often the final exam). D2L's dates win; differences are listed.
- */
-export function weightsFromOutline(course: Course, x: ExtractedSyllabus, tz: string): { course: Course; differences: string[]; weighted: number; added: number } {
+/** An outline's graded item, as the merge needs it. */
+export interface OutlineItem {
+  title: string;
+  type: Deliverable['type'];
+  due: string | null;
+  tba: boolean;
+  weightPct: number;
+}
+
+/** Same title, but dates this far apart mean two things ("Lab Quiz 2" and the day its results go up). */
+const MAX_DAYS_APART = 7;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Which outline item each course item is (by index), each used once. */
+function pairItems(course: Course, list: OutlineItem[], tz: string): (number | null)[] {
+  const out: (number | null)[] = course.deliverables.map(() => null);
   const used = new Set<number>();
+  const dates = list.map((o) => localDate(o.due, tz));
+  const pairs = course.deliverables.flatMap((d, i) => {
+    const dDate = localDate(d.due, tz);
+    return list.flatMap((o, at) => {
+      const score = titleLikeness(o.title, d.title, course.code);
+      const apart = dDate && dates[at] ? Math.abs(DateTime.fromISO(dDate).diff(DateTime.fromISO(dates[at] ?? dDate), 'days').days) : 0;
+      return score >= ALIKE && (score >= 0.95 || apart <= MAX_DAYS_APART) ? [{ i, at, score, apart }] : [];
+    });
+  });
+  // An exact title wins over a near one; between equals, the closer date.
+  pairs.sort((a, b) => b.score - a.score || a.apart - b.apart || a.i - b.i);
+  for (const p of pairs) {
+    if (out[p.i] !== null || used.has(p.at)) continue;
+    out[p.i] = p.at;
+    used.add(p.at);
+  }
+  // Different titles, same type and day ("Online quiz" and "Quiz 1"): only when nothing else fits that day.
+  const free = (at: number, type: string, date: string) => !used.has(at) && list[at].type === type && dates[at] === date;
+  course.deliverables.forEach((d, i) => {
+    const date = localDate(d.due, tz);
+    if (out[i] !== null || !date) return;
+    const theirs = list.map((_, at) => at).filter((at) => free(at, d.type, date));
+    const mine = course.deliverables.filter((e, j) => out[j] === null && e.type === d.type && localDate(e.due, tz) === date);
+    if (theirs.length !== 1 || mine.length !== 1) return;
+    out[i] = theirs[0];
+    used.add(theirs[0]);
+  });
+  return out;
+}
+
+/**
+ * Weights from the outline onto the course's items, plus graded items only the outline has (often
+ * the final exam). The course's own dates (D2L's) win; differences are listed. An item with a date is
+ * always kept, even when the outline gives it no weight of its own ("best 2 of 3 quizzes"): a quiz
+ * that counts for little is still a quiz to be at.
+ */
+export function mergeOutline(course: Course, list: OutlineItem[], tz: string): { course: Course; differences: string[]; weighted: number; added: Deliverable[] } {
+  const pairs = pairItems(course, list, tz);
+  const used = new Set(pairs.filter((at) => at !== null));
   const differences: string[] = [];
   let weighted = 0;
-  const deliverables = course.deliverables.map((d): Deliverable => {
-    const dDate = localDate(d.due, tz);
-    let at = x.deliverables.findIndex((o, i) => !used.has(i) && titlesMatch(o.title, d.title));
-    if (at < 0) at = x.deliverables.findIndex((o, i) => !used.has(i) && o.type === d.type && !!dDate && localDate(o.due, tz) === dDate);
-    if (at < 0) return d;
-    used.add(at);
-    const o = x.deliverables[at];
+  const deliverables = course.deliverables.map((d, i): Deliverable => {
+    const at = pairs[i];
+    if (at === null) return d;
+    const o = list[at];
     const oDate = localDate(o.due, tz);
+    const dDate = localDate(d.due, tz);
     if (oDate && dDate && oDate !== dDate) differences.push(`${d.title}: the outline says ${nice(oDate, tz)}, D2L says ${nice(dDate, tz)}. Juggle uses D2L's date.`);
-    if (o.weight_pct > 0 && d.weightPct === 0) weighted++;
-    return d.weightPct === 0 ? { ...d, weightPct: o.weight_pct } : d;
+    const weight = d.weightPct === 0 && o.weightPct > 0 ? o.weightPct : d.weightPct;
+    if (weight !== d.weightPct) weighted++;
+    // Announced since (or only in the outline): an undated item takes the outline's date.
+    if (!d.due && o.due && d.status !== 'done') return { ...d, weightPct: weight, due: o.due, status: 'scheduled' };
+    return weight === d.weightPct ? d : { ...d, weightPct: weight };
   });
-  let added = 0;
-  x.deliverables.forEach((o, i) => {
-    if (used.has(i) || o.weight_pct <= 0) return;
-    const tba = o.status === 'TBA' || !o.due;
-    deliverables.push({ id: `${course.id}:outline-${i + 1}-${slugify(o.title)}`, courseId: course.id, title: o.title, type: o.type, due: tba ? null : o.due, weightPct: o.weight_pct, status: tba ? 'TBA' : 'scheduled' });
-    added++;
+  // One outline line for several items ("Group Work Reports, 40%"): its weight is shared between them.
+  list.forEach((o, at) => {
+    if (used.has(at) || o.weightPct <= 0) return;
+    const group = readTitle(o.title, course.code);
+    const members = deliverables.map((_, i) => i).filter((i) => pairs[i] === null && deliverables[i].weightPct === 0 && inGroup(readTitle(deliverables[i].title, course.code), group));
+    if (members.length < 2) return;
+    used.add(at);
+    for (const i of members) deliverables[i] = { ...deliverables[i], weightPct: round2(o.weightPct / members.length) };
+    weighted += members.length;
   });
-  return { course: { ...course, deliverables }, differences, weighted, added };
+  const taken = new Set(deliverables.map((d) => d.id));
+  const added: Deliverable[] = [];
+  list.forEach((o, i) => {
+    if (used.has(i) || (o.weightPct <= 0 && !o.due)) return;
+    let id = `${course.id}:outline-${i + 1}-${slugify(o.title)}`;
+    while (taken.has(id)) id += '-b';
+    taken.add(id);
+    // No date and not "to be announced" (participation, say): nothing to plan for, as in the outline table.
+    added.push({ id, courseId: course.id, title: o.title, type: o.type, due: o.tba ? null : o.due, weightPct: o.weightPct, status: o.tba ? 'TBA' : 'scheduled' });
+  });
+  return { course: { ...course, deliverables: [...deliverables, ...added] }, differences, weighted, added };
+}
+
+/** An outline as the AI read it, as merge items. */
+export function outlineItems(x: ExtractedSyllabus): OutlineItem[] {
+  return x.deliverables.map((o) => ({ title: o.title, type: o.type, due: o.due, tba: o.status === 'TBA', weightPct: o.weight_pct }));
+}
+
+export function weightsFromOutline(course: Course, x: ExtractedSyllabus, tz: string): { course: Course; differences: string[]; weighted: number; added: number } {
+  const r = mergeOutline(course, outlineItems(x), tz);
+  return { ...r, added: r.added.length };
 }
 
 function updateCourse(draft: Draft, code: string, fn: (c: Course) => Course): Draft {

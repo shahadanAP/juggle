@@ -56,6 +56,41 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('dates found while reading', () => {
+  const raw = (deliverables: unknown[], dated_mentions: unknown[]) => toExtractedSyllabus(modelSyllabusSchema.parse({ ...modelOutput, deliverables, dated_mentions }));
+  const row = (title: string, due_local: string | null, extra = {}) => ({ title, type: 'quiz', due_local, tba: false, weight_pct: 10, confidence: 0.95, ...extra });
+  const mention = (title: string, date_local: string, type = 'quiz') => ({ quote: `${title} ${date_local}`, title, type, date_local });
+
+  it('adds a dated quiz the list left out, marked to check', () => {
+    const r = raw([row('Lab Quiz 1', '2026-09-22T12:50')], [mention('Lab Quiz 1', '2026-09-22'), mention('Lab quiz 3', '2026-10-20T12:50')]);
+    expect(r.deliverables.map((d) => [d.title, d.due, d.weight_pct, d.confidence])).toEqual([
+      ['Lab Quiz 1', '2026-09-22T18:50:00Z', 10, 0.95],
+      ['Lab quiz 3', '2026-10-20T18:50:00Z', 0, 0.6],
+    ]);
+    expect(r.warnings).toContain('Check Lab quiz 3: its date comes from the course schedule.');
+  });
+
+  it('dates an undated row, but never overrules the grading table or a Registrar final', () => {
+    const r = raw(
+      [row('Quiz 1', null), row('Midterm', '2026-10-14', { type: 'midterm' }), row('Final exam', null, { type: 'final', tba: true })],
+      [mention('Quiz One', '2026-10-02'), mention('Midterm', '2026-10-15', 'midterm'), mention('Final exam', '2026-10-30', 'final'), mention('Nonsense', 'next week')],
+    );
+    expect(r.deliverables.map((d) => [d.title, d.due])).toEqual([['Quiz 1', '2026-10-03T05:59:00Z'], ['Midterm', '2026-10-15T05:59:00Z'], ['Final exam', null]]);
+  });
+
+  it('leaves something that repeats without one date', () => {
+    const r = raw([row('Weekly Quiz', null)], [mention('Weekly Quiz', '2026-09-14')]);
+    expect(r.deliverables.map((d) => d.due)).toEqual([null]);
+  });
+
+  it('shares a group weight between its rows', () => {
+    const g = { group: 'Lab quizzes', group_weight_pct: 20, weight_pct: 0 };
+    const r = raw([row('Lab Quiz 1', '2026-09-22', g), row('Lab Quiz 2', '2026-10-13', g), row('Lab Quiz 3', '2026-10-20', g), row('Midterm', '2026-10-14', { type: 'midterm', weight_pct: 80 })], []);
+    expect(r.deliverables.map((d) => d.weight_pct)).toEqual([6.67, 6.67, 6.67, 80]);
+    expect(r.warnings.some((w) => w.startsWith('Weights'))).toBe(false);
+  });
+});
+
 // Calgary dates in these tests are before Nov 1, 2026 (UTC-6 in every tz database version).
 // Clock-change handling is tested with Denver, which still changes clocks (Alberta stays on
 // UTC-6 from Nov 2026), so the tests don't depend on the runtime's zone data.
