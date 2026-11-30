@@ -207,7 +207,7 @@ export interface Turn {
   effects: Effect[];
 }
 
-export const GREETING: Message = { text: 'Hi! Tell me what’s taking your time this week, like “I work Monday 9 to 5”. I’ll fit your study around it.' };
+export const GREETING: Message = { text: 'Hi, I’m Jot! I help you organize your week. Tell me what’s taking your time, like “I work Monday 9 to 5”, or ask what’s due. I’ll fit your study around it, and you can always undo.' };
 
 const HELP: Message = {
   text: 'You can say things like:',

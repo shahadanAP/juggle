@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { Jot } from '../mascot/Jot';
+import { JotLauncher } from '../mascot/JotLauncher';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
 import { aiChat } from '../../lib/api';
@@ -40,7 +42,7 @@ const Bubble = memo(function Bubble({ line, onLink }: { line: Line; onLink?: (to
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[85%] rounded-[18px] px-3.5 py-2 text-sm break-words ${mine ? 'rounded-br-[6px] bg-brand-700 text-white' : 'rounded-bl-[6px] bg-paper-sunk text-ink'}`}>
-        <span className="sr-only">{mine ? 'You: ' : 'Juggle: '}</span>
+        <span className="sr-only">{mine ? 'You: ' : 'Jot: '}</span>
         <p>{line.text}</p>
         {line.link ? (
           <button type="button" onClick={() => onLink?.(line.link!.to)} className="mt-2 flex min-h-10 items-center gap-1.5 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50">
@@ -124,7 +126,6 @@ function useWide(): boolean {
 
 const corner = (lift?: boolean) =>
   `fixed right-3 z-[460] flex flex-col items-end gap-2 lg:right-6 lg:bottom-12 ${lift ? 'bottom-[calc(env(safe-area-inset-bottom)+140px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+76px)]'}`;
-const launcherLook = 'relative grid size-14 place-items-center rounded-full bg-brand-700 text-white shadow-float transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none';
 
 /**
  * A chat in the bottom corner of every planning screen. The student types or talks about what is
@@ -154,19 +155,15 @@ export function RescueChat(props: ChatProps) {
           <Icon name="mic" size={21} />
         </button>
       ) : null}
-      <button
-        type="button"
-        aria-label={asked ? 'Opening chat' : 'Open chat'}
-        aria-busy={asked}
-        onClick={() => {
+      <JotLauncher
+        label={asked ? 'Opening chat' : 'Open chat'}
+        busy={asked}
+        onOpen={() => {
           setAsked(true);
           // Let the button show it's working before the plan is worked out.
           setTimeout(props.onWake, 0);
         }}
-        className={launcherLook}
-      >
-        {asked ? <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" /> : <Icon name="message" size={24} />}
-      </button>
+      />
     </div>,
     document.body,
   );
@@ -187,6 +184,17 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   const [history, setHistory] = useState<Line[]>([{ ...GREETING, from: 'juggle' }]);
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
+  /** Jot hops for a moment when something was done. */
+  const [cheering, setCheering] = useState(false);
+  const cheerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (cheerTimer.current) clearTimeout(cheerTimer.current);
+  }, []);
+  function cheer() {
+    setCheering(true);
+    if (cheerTimer.current) clearTimeout(cheerTimer.current);
+    cheerTimer.current = setTimeout(() => setCheering(false), 2200);
+  }
   /** Whether the AI answered last time; it is tried again on every message. */
   const [aiOn, setAiOn] = useState(true);
   const told = useRef(false);
@@ -326,6 +334,7 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
       ...(said === null ? [] : [{ from: 'me' as const, text: said }]),
       ...next.say.map((m) => ({ ...m, from: 'juggle' as const })),
     ]);
+    if (next.effects.length > 0) cheer();
     setMemory(next.memory);
     // Several voice calls can arrive at once; each must see the one before.
     latest.current = { ...latest.current, memory: next.memory };
@@ -637,7 +646,7 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
             ) : null}
             <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-full border border-white/15 bg-[#15172e]/95 py-2 pr-2 pl-5 text-white shadow-float backdrop-blur-xl">
               <div className="min-w-0 flex-1">
-                <p role="status" className="text-center text-xs font-bold">{voice === 'connecting' ? 'Connecting…' : voice === 'speaking' ? 'Juggle is talking' : 'Listening'}</p>
+                <p role="status" className="text-center text-xs font-bold">{voice === 'connecting' ? 'Connecting…' : voice === 'speaking' ? 'Jot is talking' : 'Listening'}</p>
                 <Waveform className="block h-7 w-full" />
               </div>
               <button type="button" aria-label="Show chat" title="Show chat" onClick={() => setFull(true)} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-white"><Icon name="message" size={17} /></button>
@@ -659,11 +668,14 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
           onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
           className={docked ? 'flex h-dvh w-[24rem] flex-col overflow-hidden border-l border-line bg-paper-raised shadow-[-8px_0_24px_-16px_rgb(58_55_96/0.35)]' : 'flex h-[min(34rem,calc(100dvh-10rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel border border-line bg-paper-raised shadow-float sm:w-[24rem]'}
         >
-          <header className="flex items-center justify-between gap-2 bg-brand-700 py-1.5 pr-1.5 pl-4 text-white">
-            <div>
-              <h2 className="text-sm font-extrabold">Juggle</h2>
+          <header className="flex items-center justify-between gap-2 bg-brand-700 py-1.5 pr-1.5 pl-2.5 text-white">
+            <span className="-my-1 grid size-11 shrink-0 place-items-center rounded-full bg-white">
+              <Jot size={38} mood={voice === 'speaking' ? 'talk' : voice === 'listening' || hearing ? 'listen' : thinking || voice === 'connecting' ? 'think' : cheering ? 'happy' : history.length === 1 ? 'wave' : 'idle'} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-extrabold">Jot</h2>
               <p className="text-xs text-white/80">
-                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : 'Makes your changes · Undo anytime'}
+                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : 'Here to help · Undo anytime'}
               </p>
             </div>
             {canTalkLive() ? (
@@ -681,11 +693,16 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
           </header>
 
           <div ref={box} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3" data-lenis-prevent>
+            {history.length === 1 ? (
+              <div className="flex justify-center pt-2 pb-1">
+                <Jot size={104} mood={thinking ? 'think' : 'wave'} className="jot-arrive" />
+              </div>
+            ) : null}
             {history.map((line, i) => (
               <Bubble key={i} line={line} onLink={openLink} />
             ))}
             {thinking ? (
-              <div className="flex" aria-label="Juggle is typing">
+              <div className="flex" aria-label="Jot is typing">
                 <div className="flex gap-1 rounded-[18px] rounded-bl-[6px] bg-paper-sunk px-4 py-3">
                   {[0, 1, 2].map((i) => (
                     <span key={i} className="size-2 animate-bounce rounded-full bg-ink-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 150}ms` }} />
@@ -742,7 +759,6 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
         </section>
       ) : (
         <>
-          {nudge && !seen ? <p aria-hidden="true" className="rounded-[18px] rounded-br-[6px] border border-line bg-paper-raised px-3.5 py-2 text-sm font-bold text-ink shadow-float">Something taking your time?</p> : null}
           {canTalkLive() ? (
             <button
               type="button"
@@ -754,16 +770,16 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
               <Icon name="mic" size={21} />
             </button>
           ) : null}
-          <button
-            ref={launcher}
-            type="button"
-            aria-label={waiting ? 'Open chat, one question waiting' : 'Open chat'}
-            onClick={() => { setOpen(true); setSeen(true); }}
-            className={launcherLook}
-          >
-            <Icon name="message" size={24} />
-            {waiting ? <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-today text-xs font-extrabold text-ink">1</span> : null}
-          </button>
+          <JotLauncher
+            buttonRef={launcher}
+            label={waiting ? 'Open chat, one question waiting' : 'Open chat'}
+            waiting={waiting}
+            nudge={nudge && !seen ? 'Something taking your time?' : null}
+            onOpen={() => {
+              setOpen(true);
+              setSeen(true);
+            }}
+          />
         </>
       )}
     </div>,
