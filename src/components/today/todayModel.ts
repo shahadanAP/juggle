@@ -68,7 +68,8 @@ export function dueOn(input: PlannerInput, date: ISODate): DueItem[] {
       out.push({ key: `b:${a.id}`, title, due: localToUtcIso(a.applyBy, '23:59', tz) });
     }
   }
-  return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
+  // Numbers in order: "application 2 of 10" before "application 10 of 10".
+  return out.sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title, 'en', { numeric: true }) || a.key.localeCompare(b.key));
 }
 
 export interface UpcomingDue extends DueItem {

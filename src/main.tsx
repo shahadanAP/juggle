@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { prefetchScreens, preloadScreen } from './components/nav/screens'
+import { watchForUpdates } from './lib/appUpdate'
 import { initTheme } from './lib/theme'
 
 initTheme()
+watchForUpdates()
 
 const root = createRoot(document.getElementById('root')!)
 const show = () => {

@@ -21,20 +21,19 @@ export function DueDayCards({ details, tz, onOpen, focus }: { details: DueDetail
               {focus ? (
                 <>
                   {/* Home's due-today card: the name and the time are the key facts, so they lead. */}
-                  {d.typeLabel.toLowerCase() !== d.title.toLowerCase() ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-800">
-                      <span className="grid size-6 place-items-center rounded-full bg-brand-50">
-                        <Icon name={d.icon} size={13} />
+                  {/* The clock sits on its own row with the kind, so it never covers a long name. */}
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    {d.typeLabel.toLowerCase() !== d.title.toLowerCase() ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-800">
+                        <span className="grid size-6 place-items-center rounded-full bg-brand-50">
+                          <Icon name={d.icon} size={13} />
+                        </span>
+                        {d.typeLabel}
                       </span>
-                      {d.typeLabel}
-                    </span>
-                  ) : null}
-                  <span className="mt-1 flex items-start justify-between gap-3">
-                    <span className="min-w-0 font-display text-xl leading-snug font-extrabold text-ink">{d.course ? `${d.course.code} ${d.title}` : d.title}</span>
-                    <span className="shrink-0">
-                      <Countdown due={d.due.due} tone={d.exam ? 'exam' : 'brand'} size="md" />
-                    </span>
+                    ) : null}
+                    <Countdown due={d.due.due} tone={d.exam ? 'exam' : 'brand'} size="md" />
                   </span>
+                  <span className="mt-1.5 font-display text-xl leading-snug font-extrabold break-words text-ink">{d.course ? `${d.course.code} ${d.title}` : d.title}</span>
                   <span className="nums mt-1 text-base font-semibold text-ink">Today at {formatTime(d.due.due, tz)}</span>
                   <span className="nums mt-auto pt-2 text-sm text-ink-soft">{d.plannedHours > 0 ? `${formatHours(d.plannedHours)} of prep planned` : 'No prep left'}</span>
                 </>
