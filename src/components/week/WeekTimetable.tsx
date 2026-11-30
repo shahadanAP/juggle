@@ -212,7 +212,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
               if (nowY !== null && Math.abs(y - nowY) < 14) return null;
               // Like an iOS picker wheel: hours shrink and fade the further they are from now.
               const away = nowY === null ? null : Math.abs(y - nowY) / hourPx;
-              const wheel = away === null ? undefined : { fontSize: Math.max(9, 12.5 - away * 0.9), opacity: Math.max(0.3, 1 - away * 0.13) };
+              const wheel = away === null ? undefined : { fontSize: Math.max(9, 12.5 - away * 0.9), opacity: `max(var(--hour-fade, 0.3), ${1 - away * 0.13})` };
               return (
                 <span
                   key={h}

@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 import type { ISODate } from '../../types';
-import { DeadlineCard } from './DeadlineCard';
+import { DeadlineCard, dayTone } from './DeadlineCard';
 import { examCount, shortDate, type BoardRow, type DeadlineWeek } from './deadlinesModel';
 
 const range = (start: ISODate, end: ISODate) => `${shortDate(start)} – ${shortDate(end)}`;
@@ -9,45 +9,40 @@ function Week({ week, today, onOpen }: { week: DeadlineWeek; today: ISODate; onO
   const name = week.number === null ? `Week of ${shortDate(week.start)}` : `Week ${week.number}`;
   const count = week.items.length;
   return (
-    <section aria-label={name} className={`overflow-hidden rounded-panel border bg-paper-raised shadow-card ${week.current ? 'border-brand-700 ring-1 ring-brand-700' : 'border-line'}`}>
-      <header className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${week.current ? 'on-brand bg-brand-700 text-white' : 'border-b border-line'}`}>
-        <h2 className="flex flex-wrap items-baseline gap-x-2 font-display text-lg font-extrabold">
-          {name}
-          <span className={`nums text-sm font-semibold ${week.current ? 'text-brand-100' : 'text-ink-muted'}`}>{range(week.start, week.days[6].date)}</span>
-          {week.current ? <span className="self-center rounded-full bg-today px-2 py-0.5 text-[11px] font-extrabold text-ink">This week</span> : null}
-        </h2>
-        <p className={`nums rounded-full px-2.5 py-1 text-xs font-bold ${week.current ? 'bg-white/15' : 'bg-brand-50 text-brand-800'}`}>
-          {count === 0 ? 'Nothing due' : `${count} due${week.exams ? ` · ${examCount(week.exams)}` : ''}`}
-        </p>
+    <section aria-label={`${name}, ${count === 0 ? 'nothing due' : `${count} due`}`} className={`flex h-full flex-col overflow-hidden rounded-panel border bg-paper-raised shadow-card ${week.current ? 'border-line-strong' : 'border-line'}`}>
+      <header className={`flex min-h-[76px] items-start justify-between gap-2 border-b border-line px-3 py-3 ${week.current ? 'bg-paper-sunk/70' : ''}`}>
+        <div>
+          <h2 className="font-display text-lg leading-tight font-extrabold text-ink">{name}</h2>
+          <p className="nums mt-0.5 text-xs font-semibold text-ink-muted">{range(week.start, week.days[6].date)}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {week.current ? <span className="rounded-full bg-today px-2 py-0.5 text-[10px] font-extrabold text-ink">This week</span> : null}
+          <span className="nums text-xs font-bold text-ink-muted">{count === 0 ? 'Clear' : `${count} due${week.exams ? ` · ${examCount(week.exams)}` : ''}`}</span>
+        </div>
       </header>
-      {/* Seven day columns on wide screens; on narrow ones, a list of just the days with something on. */}
-      <ol className="lg:grid lg:grid-cols-7">
+
+      <ol aria-label={`${name} dates`} className="grid grid-cols-7 gap-1.5 border-b border-line p-2">
         {week.days.map((day) => {
           const isToday = day.date === today;
-          const empty = day.items.length === 0;
           return (
-            <li
-              key={day.date}
-              data-date={day.date}
-              aria-current={isToday ? 'date' : undefined}
-              className={`gap-3 border-line p-2 not-first:border-t lg:flex lg:flex-col lg:gap-1.5 lg:not-first:border-t-0 lg:not-first:border-l ${count === 0 ? 'lg:min-h-16' : 'lg:min-h-28'} ${empty && !isToday ? 'hidden' : 'flex'} ${isToday ? 'bg-brand-50' : ''}`}
-            >
-              <p className="flex w-14 shrink-0 flex-col items-center lg:w-auto lg:flex-row lg:justify-between lg:px-0.5">
-                <span className={`text-[11px] font-bold uppercase ${isToday ? 'text-brand-800' : 'text-ink-muted'}`}>{isToday ? 'Today' : shortDate(day.date, 'ccc')}</span>
-                <span className={`nums grid size-7 place-items-center rounded-full font-display text-sm font-extrabold ${isToday ? 'bg-brand-700 text-white' : empty ? 'text-ink-muted' : 'text-ink'}`}>{shortDate(day.date, 'd')}</span>
-              </p>
-              <ul className="min-w-0 flex-1 space-y-1.5">
-                {day.items.map((item) => (
-                  <li key={item.id}>
-                    <DeadlineCard item={item} onOpen={onOpen} />
-                  </li>
-                ))}
-                {empty && isToday && count > 0 ? <li className="py-1 text-xs font-semibold text-ink-muted">Nothing due</li> : null}
-              </ul>
+            <li key={day.date} data-date={day.date} aria-current={isToday ? 'date' : undefined} className={`min-w-0 rounded-control px-0.5 py-1.5 text-center ${isToday ? 'bg-today/50' : ''}`}>
+              <span className="block text-[9px] font-bold uppercase text-ink-muted">{shortDate(day.date, 'ccc')}</span>
+              <span className="nums mt-0.5 block text-sm font-extrabold text-ink">{shortDate(day.date, 'd')}</span>
+              <span className="mt-1 flex min-h-3 items-center justify-center gap-0.5" aria-label={day.items.length ? `${day.items.length} deadlines: ${day.items.map((item) => `${item.code} ${item.title}`).join(', ')}` : 'No deadlines'}>
+                {day.items.map((item) => <span key={item.id} aria-hidden="true" className={`size-2 rounded-full ${dayTone(day.date).dot}`} />)}
+              </span>
             </li>
           );
         })}
       </ol>
+
+      {week.items.length ? (
+        <ul aria-label={`${name} deadlines`} className="flex-1 space-y-1.5 p-2">
+          {week.items.map((item) => <li key={item.id}><DeadlineCard item={item} onOpen={onOpen} showDate /></li>)}
+        </ul>
+      ) : (
+        <p className="flex flex-1 items-center justify-center px-3 py-5 text-sm text-ink-muted">No deadlines this week</p>
+      )}
     </section>
   );
 }
@@ -55,26 +50,15 @@ function Week({ week, today, onOpen }: { week: DeadlineWeek; today: ISODate; onO
 /** Every week in order, each deadline on its day. Quiet weeks fold into one line. */
 export function WeekBoard({ rows, today, onOpen }: { rows: BoardRow[]; today: ISODate; onOpen: (id: string) => void }) {
   const still = useReducedMotion();
+  const weeks = rows.flatMap((row) => row.kind === 'week' ? [row.week] : row.weeks);
+  const columns = weeks.length >= 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : weeks.length === 2 ? 'sm:grid-cols-2' : '';
   return (
-    <ol className="space-y-3">
-      {rows.map((row, i) => {
-        const first = row.kind === 'week' ? row.week : row.weeks[0];
-        return (
-          <motion.li key={first.start} initial={still ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: Math.min(i, 6) * 0.05 }}>
-            {row.kind === 'week' ? (
-              <Week week={row.week} today={today} onOpen={onOpen} />
-            ) : (
-              <p className="flex items-center gap-3 px-2 text-sm font-semibold text-ink-muted">
-                <span aria-hidden="true" className="h-px flex-1 bg-line-strong" />
-                <span className="nums">
-                  {row.weeks.length === 1 ? `Week of ${shortDate(row.weeks[0].start)}` : `${range(row.weeks[0].start, row.weeks.at(-1)!.days[6].date)} (${row.weeks.length} weeks)`}: nothing due
-                </span>
-                <span aria-hidden="true" className="h-px flex-1 bg-line-strong" />
-              </p>
-            )}
-          </motion.li>
-        );
-      })}
+    <ol className={`grid items-stretch gap-3 ${columns}`}>
+      {weeks.map((week, i) => (
+        <motion.li key={week.start} initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(i, 8) * 0.025 }}>
+          <Week week={week} today={today} onOpen={onOpen} />
+        </motion.li>
+      ))}
     </ol>
   );
 }

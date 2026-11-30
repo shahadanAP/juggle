@@ -19,7 +19,7 @@ interface Question {
 }
 
 /** A few quick questions about real life, one at a time. The plan is rebuilt around the answers, and can be undone. */
-export function RoutineCard({ state }: { state: UserState }) {
+export function RoutineCard({ state, applicationsOnly = false }: { state: UserState; applicationsOnly?: boolean }) {
   const { canUndo, updateInput, setSchedule } = useApp();
   const { input, schedule } = state;
   const [answers, setAnswers] = useState<Routine>(() => readRoutine(input));
@@ -44,12 +44,14 @@ export function RoutineCard({ state }: { state: UserState }) {
     setTouched(false);
   }
 
-  const questions: Question[] = [
+  const questions: Question[] = applicationsOnly
+    ? [{ key: 'applicationsPerWeek', ask: 'How many applications would you like to work on each week?', options: [[0, 'Not now'], [2, '2 a week'], [3, '3 a week'], [5, '5 a week']] }]
+    : [
     { key: 'gymPerWeek', ask: 'Gym or sport?', options: [[0, 'Not now'], [2, '2 a week'], [3, '3 a week'], [4, '4 a week']] },
     ...(wanted > 0 ? [{ key: 'gymTime', ask: 'When do you like to train?', options: [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']] } satisfies Question] : []),
     { key: 'studyTime', ask: 'When do you study best?', options: [['morning', 'Mornings'], ['day', 'Daytime'], ['evening', 'Afternoons and evenings'], ['any', 'Any time']] },
     { key: 'applicationsPerWeek', ask: 'Internship applications?', options: [[0, 'Not now'], [2, '2 a week'], [3, '3 a week'], [5, '5 a week']] },
-  ];
+    ];
   const question = questions[at];
   const back = () => setAt(Math.max(0, at - 1));
 

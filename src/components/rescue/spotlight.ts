@@ -29,6 +29,12 @@ let stopFrames: (() => void) | null = null;
 function lightUp(target: HTMLElement): Light {
   const box = document.createElement('div');
   box.className = 'juggle-spot';
+  if (location.pathname === '/deadlines' && target.dataset.spot?.split(/\s+/).some((key) => key.startsWith('deadline:'))) {
+    box.classList.add(target.dataset.spotTone === 'exam' ? 'juggle-spot-exam' : 'juggle-spot-deadline');
+  }
+  // The first animation frame may be delayed (especially after navigation). Never flash the
+  // fixed layer at 0,0 while waiting for follow() to measure its target.
+  box.style.visibility = 'hidden';
   box.setAttribute('aria-hidden', 'true');
   const radius = Math.max(10, parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0);
   box.style.setProperty('--spot-r', `${radius}px`);
@@ -90,7 +96,9 @@ function byKey(key: string): HTMLElement[] {
   const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   const sel = kind === 'day' ? `[data-date="${CSS.escape(id)}"]` : `[data-spot~="${CSS.escape(key)}"]`;
   // Visible ones only (a phone shows one day of the week at a time).
-  return [...main.querySelectorAll<HTMLElement>(sel)].filter((el) => el.getClientRects().length > 0).slice(0, 6);
+  return [...main.querySelectorAll<HTMLElement>(sel)]
+    .filter((el) => el.getClientRects().length > 0 && !el.closest('[data-spotlight-ignore="true"]'))
+    .slice(0, kind === 'deadline' && location.pathname === '/deadlines' ? 1 : 6);
 }
 
 /** The smallest sensible block on the screen whose text holds the phrase. */
@@ -103,7 +111,12 @@ function find(phrase: string): HTMLElement | null {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const el = node as HTMLElement;
     if (!el.offsetParent && el.tagName !== 'BODY') continue; // hidden
-    if (!norm(el.innerText ?? '').includes(want)) continue;
+    if (el.closest('[data-spotlight-ignore="true"]')) continue;
+    const text = norm(el.innerText ?? '');
+    if (!text.includes(want)) continue;
+    // Ancestors include their descendants' text. Don't let a match inside ignored top chrome
+    // bubble up and turn into a highlight on the whole page or its header.
+    if ([...el.querySelectorAll<HTMLElement>('[data-spotlight-ignore="true"]')].some((ignored) => norm(ignored.innerText ?? '').includes(want))) continue;
     best = el; // deeper matches come later, so the last one is the tightest
   }
   if (!best) return null;
@@ -123,7 +136,16 @@ const isTab = (el: HTMLElement) => el.hasAttribute('aria-pressed') || el.getAttr
  */
 export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Promise<string[]> {
   clearSpotlight();
+  // The Rescue calendar already has its own dense, interactive plan cues. A broad overlay there
+  // can look like a stray highlight at the top of the page.
+  if (location.pathname === '/rescue') return [];
   const wanted = phrases.map((p) => p.trim()).filter(Boolean).slice(0, 12);
+  if (location.pathname === '/deadlines') {
+    // Only spotlight one exact deadline. Ignore broad headings, dates, and secondary phrases.
+    const deadline = wanted.find((phrase) => /^deadline:\S+$/.test(phrase));
+    if (!deadline) return [];
+    wanted.splice(0, wanted.length, deadline);
+  }
   if (!wanted.length) return [];
   const found = new Map<string, HTMLElement>();
   const keyed: HTMLElement[] = [];
@@ -131,12 +153,22 @@ export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Pr
     for (const phrase of wanted) {
       if (found.has(phrase)) continue;
       if (KEY.test(phrase)) {
-        const all = byKey(phrase);
+        let all = byKey(phrase);
         if (!all.length) continue;
+        // A course key should open its card on Courses, then point at the actual detail view.
+        if (phrase.startsWith('course:') && location.pathname === '/courses') {
+          const card = all.find((el) => el.matches('button')) ?? all[0];
+          const opener = card.matches('button') ? card : card.querySelector<HTMLElement>('button');
+          if (opener) {
+            opener.click();
+            await new Promise((r) => setTimeout(r, 250));
+            all = byKey(phrase);
+          }
+        }
         // A week picked on Crunch Radar opens its detail as well.
         all.filter(isClosedTab).slice(0, 1).forEach((el) => el.click());
         keyed.push(...all);
-        found.set(phrase, all[0]);
+        found.set(phrase, phrase.startsWith('course:') && location.pathname === '/courses' ? all.at(-1)! : all[0]);
         continue;
       }
       const el = find(phrase);

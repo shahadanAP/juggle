@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { nowIso, toLocalDate } from '../../lib/format';
 import type { DeliverableType, ISODate, PlannerInput } from '../../types';
-import { Icon } from '../ui';
+import { Button, Icon } from '../ui';
 import { MARK_STYLE, Marker, TermTimeline } from './TermTimeline';
 import { daysFrom, deadlineMarks, examContext, examMarks, nextMark, timelineRuns, undatedExams, type TimelineMark } from './termTimelineModel';
 
@@ -132,18 +132,48 @@ function sameDayClashes(marks: TimelineMark[]) {
   return [...byDate].filter(([, ms]) => ms.some((a, i) => ms.slice(i + 1).some((b) => a.code !== b.code && (!a.time || !b.time || a.time === b.time))));
 }
 
+function UndatedExamDates({ exams, onSetDate }: { exams: ReturnType<typeof undatedExams>; onSetDate: (id: string, date: string) => void }) {
+  if (exams.length === 0) return null;
+  return (
+    <section aria-label="Exam dates to add" className="rounded-panel border border-dashed border-line-strong bg-paper-raised p-4 shadow-card sm:px-6">
+      <h2 className="font-display text-lg font-extrabold text-ink">Exam dates to add</h2>
+      <p className="mt-1 text-sm text-ink-muted">Enter the date when your course publishes its exam schedule.</p>
+      <ul className="mt-3 grid gap-2 md:grid-cols-2">
+        {exams.map((exam) => (
+          <li key={exam.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-paper-sunk/50 p-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-extrabold text-ink-muted">{exam.code} · {exam.kind === 'final' ? 'Final exam' : 'Midterm'}</p>
+              <p className="truncate text-sm font-semibold text-ink">{exam.title}</p>
+            </div>
+            <form className="flex min-w-0 items-center gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const date = String(new FormData(event.currentTarget).get('examDate') ?? '');
+              onSetDate(exam.id, date);
+            }}>
+              <label className="sr-only" htmlFor={`exam-date-${exam.id}`}>Exam date for {exam.code} {exam.title}</label>
+              <input id={`exam-date-${exam.id}`} name="examDate" type="date" required className="min-h-10 min-w-0 rounded-control border border-line bg-paper px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand-700" />
+              <Button type="submit" size="sm" variant="secondary">Save</Button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Midterms and finals on one line, with the full days between each and the countdown to the next. */
-export function ExamSpacing({ input, tz }: { input: PlannerInput; tz: string }) {
+export function ExamSpacing({ input, tz, onSetDate }: { input: PlannerInput; tz: string; onSetDate: (id: string, date: string) => void }) {
   const marks = examMarks(input, tz);
-  if (marks.length === 0) return null;
+  const tba = undatedExams(input);
+  if (marks.length === 0 && tba.length === 0) return null;
   const today = toLocalDate(nowIso(), tz);
   const next = nextMark(marks, today);
   const runs = timelineRuns(marks);
   const tightest = [...runs].sort((a, b) => b.marks.length - a.marks.length || a.span - b.span)[0];
-  const tba = undatedExams(input);
   const clashes = sameDayClashes(marks);
   return (
-    <TimelineCard
+    <>
+    {marks.length > 0 ? <TimelineCard
       id="exam-spacing"
       title="Exam spacing"
       marks={marks}
@@ -172,7 +202,9 @@ export function ExamSpacing({ input, tz }: { input: PlannerInput; tz: string }) 
           </p>
         ) : null
       }
-    />
+    /> : null}
+    <UndatedExamDates exams={tba} onSetDate={onSetDate} />
+    </>
   );
 }
 

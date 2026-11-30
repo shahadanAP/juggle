@@ -63,7 +63,7 @@ export function MonthView({
   };
 
   return (
-    <div className="lg:rounded-[22px] lg:bg-[linear-gradient(150deg,#e9edff_0%,#f3efff_45%,#e8f5f8_100%)] lg:p-3 lg:shadow-[inset_0_1px_0_rgb(255_255_255/0.7)]">
+    <div className="lg:rounded-[22px] lg:bg-[linear-gradient(150deg,var(--color-wash-1)_0%,var(--color-wash-2)_45%,var(--color-wash-3)_100%)] lg:p-3 lg:shadow-[inset_0_1px_0_var(--color-wash-edge)]">
       <div className="overflow-hidden rounded-[16px] border border-white/70 bg-paper-raised shadow-[0_1px_2px_rgb(15_16_19/0.05),0_18px_40px_-24px_rgb(55_48_163/0.45)]">
         <div aria-hidden="true" className="grid grid-cols-7 border-b border-line bg-paper-raised">
           {DAY_NAMES.map((d, i) => (
@@ -93,11 +93,11 @@ export function MonthView({
             const bg = isToday
               ? 'bg-[linear-gradient(160deg,var(--color-brand-100)_0%,var(--color-brand-50)_70%)]'
               : !day.inMonth
-                ? 'bg-[repeating-linear-gradient(135deg,#eff1f5_0_7px,#e8ebf0_7px_8px)]'
+                ? 'bg-[repeating-linear-gradient(135deg,var(--color-cell-out)_0_7px,var(--color-cell-out-line)_7px_8px)]'
                 : thisWeekRow
-                  ? 'bg-[#fafaff]'
+                  ? 'bg-cell-week'
                   : weekend
-                    ? 'bg-[#fafbfc]'
+                    ? 'bg-cell-weekend'
                     : 'bg-paper-raised';
             return (
               <motion.li

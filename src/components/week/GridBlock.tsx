@@ -255,7 +255,7 @@ export function GridBlock({ placed, hourPx, tz, now, detail, peek, hours, dimmed
             {resizing.ok ? `ends ${DateTime.fromISO(run.end, { zone: tz }).plus({ minutes: resizing.delta }).toFormat('h:mm a').toLowerCase()}` : "doesn't fit"}
           </span>
         ) : null}
-        {px >= 96 ? (
+        {px >= 96 && first.kind !== 'protected' ? (
           <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 grid size-5 place-items-center rounded-full bg-current ring-2 ring-white">
             <Icon name={CATEGORY[category].icon} size={10} className="text-white" />
           </span>

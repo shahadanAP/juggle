@@ -1,0 +1,325 @@
+/*
+ * Dark mode. Light is the default and looks exactly as before: every token here either only applies
+ * under html[data-theme='dark'], or holds the light value the component used to hard-code.
+ *
+ * The rule that makes it work: in dark, a colour used as a FILL and the same colour used as TEXT need
+ * different values. `--color-brand-*` (and ink, ok, over) stay deep enough to carry white text; text,
+ * borders and icons read the `--juggle-*` values, which are light enough to read on charcoal.
+ */
+
+/* Surfaces that were written as one-off colours. */
+@theme static {
+  --color-tray: #eef1f5;
+  --color-wash-1: #e9edff;
+  --color-wash-2: #f3efff;
+  --color-wash-3: #e8f5f8;
+  --color-wash-edge: rgb(255 255 255 / 0.7);
+  --color-cell-week: #fafaff;
+  --color-cell-weekend: #fafbfc;
+  --color-cell-out: #eff1f5;
+  --color-cell-out-line: #e8ebf0;
+  --color-glow-1: #e7eaff;
+  --color-glow-2: #eef2ff;
+
+  /* Deadlines: one quiet colour per weekday, Monday first. */
+  --color-day-1-soft: #e8efe9;
+  --color-day-1-ink: #355b43;
+  --color-day-1: #66836c;
+  --color-day-2-soft: #e4efed;
+  --color-day-2-ink: #285e56;
+  --color-day-2: #4d8278;
+  --color-day-3-soft: #eef0e5;
+  --color-day-3-ink: #58613e;
+  --color-day-3: #89915f;
+  --color-day-4-soft: #eee9f3;
+  --color-day-4-ink: #5a4771;
+  --color-day-4: #8872a0;
+  --color-day-5-soft: #f2ecdf;
+  --color-day-5-ink: #70552f;
+  --color-day-5: #a18452;
+  --color-day-6-soft: #e9edf0;
+  --color-day-6-ink: #465965;
+  --color-day-6: #788d98;
+  --color-day-7-soft: #f0eae2;
+  --color-day-7-ink: #6c5239;
+  --color-day-7: #987957;
+}
+
+@theme inline {
+  --text-color-brand-50: var(--juggle-text-brand-50, var(--color-brand-50));
+  --text-color-brand-100: var(--juggle-text-brand-100, var(--color-brand-100));
+  --text-color-brand-200: var(--juggle-text-brand-200, var(--color-brand-200));
+  --text-color-brand-300: var(--juggle-text-brand-300, var(--color-brand-300));
+  --text-color-brand-500: var(--juggle-text-brand-500, var(--color-brand-500));
+  --text-color-brand-600: var(--juggle-text-brand-600, var(--color-brand-600));
+  --text-color-brand-700: var(--juggle-text-brand-700, var(--color-brand-700));
+  --text-color-brand-800: var(--juggle-text-brand-800, var(--color-brand-800));
+  --text-color-brand-900: var(--juggle-text-brand-900, var(--color-brand-900));
+  --text-color-brand-950: var(--juggle-text-brand-950, var(--color-brand-950));
+  --border-color-brand-600: var(--juggle-line-brand-600, var(--color-brand-600));
+  --border-color-brand-700: var(--juggle-line-brand-700, var(--color-brand-700));
+  --border-color-brand-800: var(--juggle-line-brand-800, var(--color-brand-800));
+  --outline-color-brand-600: var(--juggle-line-brand-600, var(--color-brand-600));
+  --outline-color-brand-700: var(--juggle-line-brand-700, var(--color-brand-700));
+  --outline-color-brand-800: var(--juggle-line-brand-800, var(--color-brand-800));
+  --ring-color-brand-600: var(--juggle-line-brand-600, var(--color-brand-600));
+  --ring-color-brand-700: var(--juggle-line-brand-700, var(--color-brand-700));
+  --ring-color-brand-800: var(--juggle-line-brand-800, var(--color-brand-800));
+  --fill-brand-600: var(--juggle-line-brand-600, var(--color-brand-600));
+  --fill-brand-700: var(--juggle-line-brand-700, var(--color-brand-700));
+  --fill-brand-800: var(--juggle-line-brand-800, var(--color-brand-800));
+  --stroke-brand-600: var(--juggle-line-brand-600, var(--color-brand-600));
+  --stroke-brand-700: var(--juggle-line-brand-700, var(--color-brand-700));
+  --stroke-brand-800: var(--juggle-line-brand-800, var(--color-brand-800));
+  --background-color-ink: var(--juggle-bg-ink, var(--color-ink));
+  --background-color-ok: var(--juggle-bg-ok, var(--color-ok));
+  --background-color-over: var(--juggle-bg-over, var(--color-over));
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-brand-50: #20233a;
+  --color-brand-100: #272b4b;
+  --color-brand-200: #353a66;
+  --color-brand-300: #4b5090;
+  --color-brand-500: #8082f5;
+  --color-brand-600: #6b6be8;
+  --color-brand-700: #4b49c2;
+  --color-brand-800: #6866e2;
+  --color-brand-900: #3b3999;
+  --color-brand-950: #1d1b48;
+
+  --color-load-class: #6a9af0;
+  --color-load-class-on: #111722;
+  --color-load-class-soft: #263754;
+  --color-load-class-ink: #c3d8ff;
+  --color-class-a: #6a9af0;
+  --color-class-a-soft: #263754;
+  --color-class-a-ink: #c3d8ff;
+  --color-class-b: #52c4b5;
+  --color-class-b-soft: #203d39;
+  --color-class-b-ink: #a6e5dc;
+  --color-class-c: #58bcd6;
+  --color-class-c-soft: #1d3943;
+  --color-class-c-ink: #a9e3f4;
+  --color-class-d: #9b95f5;
+  --color-class-d-soft: #302d55;
+  --color-class-d-ink: #d0ccff;
+  --color-class-e: #9eacbd;
+  --color-class-e-soft: #303a42;
+  --color-class-e-ink: #d0d8e1;
+  --color-class-f: #c8a66d;
+  --color-class-f-soft: #453a29;
+  --color-class-f-ink: #ecd7b1;
+  --color-load-study: #a679ee;
+  --color-load-study-on: #17131e;
+  --color-load-study-soft: #3d2c52;
+  --color-load-study-ink: #ddbaff;
+  --color-load-work: #f0ac4e;
+  --color-load-work-on: #24190b;
+  --color-load-work-soft: #493719;
+  --color-load-work-ink: #ffda99;
+  --color-load-work-edge: #f0a33a;
+  --color-load-apply: #60c783;
+  --color-load-apply-on: #102117;
+  --color-load-apply-soft: #203b2d;
+  --color-load-apply-ink: #a9e5bd;
+  --color-load-exam: #ed7fa2;
+  --color-load-exam-on: #24121a;
+  --color-load-exam-soft: #482534;
+  --color-load-exam-ink: #ffb4ce;
+  --color-load-event: #56bfd2;
+  --color-load-event-on: #102126;
+  --color-load-event-soft: #1e3c42;
+  --color-load-event-ink: #afe5f1;
+  --color-load-due: #d875c2;
+  --color-load-due-soft: #432840;
+  --color-load-due-ink: #f0b9e3;
+  --color-load-protected: #302d3d;
+  --color-load-protected-ink: #ddd8f0;
+
+  --color-highlight: #f2d654;
+  --color-highlight-soft: #40391f;
+  --color-course-sky: #2c2e4b;
+  --color-course-sky-fg: #cfceff;
+  --color-course-coral: #40391f;
+  --color-course-coral-fg: #f3dc83;
+  --color-course-lilac: #292845;
+  --color-course-lilac-fg: #c6c2ff;
+  --color-course-teal: #242c2a;
+  --color-course-teal-fg: #c3d0ca;
+  --color-course-rose: #2b283e;
+  --color-course-rose-fg: #d6d2ff;
+
+  --color-paper: #15191e;
+  --color-paper-raised: #1d2329;
+  --color-paper-sunk: #222a31;
+  --color-line: #303a42;
+  --color-line-strong: #48545e;
+  --color-ink: #edf1f4;
+  --color-ink-soft: #c3ccd2;
+  --color-ink-muted: #9ca8b0;
+  --color-due-now: #ef8e83;
+  --color-due-now-ink: #241514;
+  --color-due-next: #c7aa48;
+  --color-due-next-ink: #1d1a11;
+  --color-due-soon: #3c3520;
+  --color-due-soon-ink: #f2e4a8;
+  --color-today: #c7aa48;
+  --color-ok: #91d0a7;
+  --color-ok-bg: #20352a;
+  --color-ok-line: #466651;
+  --color-tight: #e9bd7d;
+  --color-tight-bg: #392f21;
+  --color-tight-line: #665233;
+  --color-caution: #d8bd55;
+  --color-over: #ffaaa0;
+  --color-over-bg: #402624;
+  --color-over-line: #70413c;
+  --color-info: #ced7e4;
+  --color-info-bg: #272e38;
+  --color-info-line: #434d5b;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.24), 0 2px 8px -4px rgb(0 0 0 / 0.32);
+  --shadow-float: 0 24px 48px -20px rgb(0 0 0 / 0.68), 0 2px 6px rgb(0 0 0 / 0.28);
+}
+
+html[data-theme='dark'] {
+  --juggle-text-brand-50: #eef0ff;
+  --juggle-text-brand-100: #e0e3ff;
+  --juggle-text-brand-200: #c9cdff;
+  --juggle-text-brand-300: #b3b8ff;
+  --juggle-text-brand-500: #a5a7ff;
+  --juggle-text-brand-600: #a9abff;
+  --juggle-text-brand-700: #b2b4ff;
+  --juggle-text-brand-800: #c8c9ff;
+  --juggle-text-brand-900: #dddeff;
+  --juggle-text-brand-950: #ebecff;
+  --juggle-line-brand-600: #8486f2;
+  --juggle-line-brand-700: #9092f7;
+  --juggle-line-brand-800: #b2b4ff;
+  /* Selected pills, tooltips and bars that are ink on light become raised slate here. */
+  --juggle-bg-ink: #414c58;
+  --juggle-bg-ok: #35825a;
+  --juggle-bg-over: #b8483d;
+  /* The calendar's fading hour labels stop fading sooner. */
+  --hour-fade: 0.62;
+
+  --color-tray: #11151a;
+  --color-wash-1: #1b2036;
+  --color-wash-2: #211f34;
+  --color-wash-3: #172429;
+  --color-wash-edge: rgb(255 255 255 / 0.05);
+  --color-cell-week: #202634;
+  --color-cell-weekend: #1a2026;
+  --color-cell-out: #161b20;
+  --color-cell-out-line: #1c2228;
+  --color-glow-1: #151a30;
+  --color-glow-2: #12161f;
+  --color-day-1-soft: #1f2d25;
+  --color-day-1-ink: #a9d3b6;
+  --color-day-2-soft: #1b2f2d;
+  --color-day-2-ink: #9fd8cd;
+  --color-day-3-soft: #2b2e1f;
+  --color-day-3-ink: #cdd6a2;
+  --color-day-4-soft: #2c2637;
+  --color-day-4-ink: #cdb8e6;
+  --color-day-5-soft: #332b1d;
+  --color-day-5-ink: #e6cb9c;
+  --color-day-6-soft: #232d34;
+  --color-day-6-ink: #b4c9d6;
+  --color-day-7-soft: #322a22;
+  --color-day-7-ink: #e0c3a6;
+}
+
+html[data-theme='dark'] :focus-visible {
+  outline-color: var(--juggle-line-brand-700);
+}
+
+/* The big page banners: deeper, so they don't glare. */
+html[data-theme='dark'] .planner-rule-blue {
+  background-color: #3c3a9c;
+}
+html[data-theme='dark'] .planner-rule-blue > .bg-highlight {
+  background-color: #d9bb45;
+}
+
+/* Yellow stays bright, so what sits on it turns dark. */
+html[data-theme='dark'] :is(.bg-highlight, .bg-highlight\!, .bg-today, .bg-due-next, .bg-caution) {
+  --color-ink: #1f1c0d;
+  --color-ink-soft: #37321a;
+  --color-ink-muted: #4a4423;
+  --juggle-text-brand-700: #33307f;
+  --juggle-text-brand-800: #2b2870;
+  --juggle-text-brand-900: #211f58;
+}
+html[data-theme='dark'] .text-ink\!:is(.bg-highlight\!) { color: #1f1c0d !important; }
+/* Yellow words and swipes take their colour from around them, so it is set here. */
+html[data-theme='dark'] :is(.highlight:not([data-inked='false']), .bg-highlight:not([class*='text-'])) {
+  color: #1f1c0d;
+}
+/* On calm screens the highlight is a deep indigo tint, which keeps light text. */
+html[data-theme='dark'] .calm .bg-highlight {
+  --color-ink: #edf1f4;
+  --color-ink-soft: #c3ccd2;
+  --color-ink-muted: #9ca8b0;
+  --juggle-text-brand-700: #b2b4ff;
+  --juggle-text-brand-800: #c8c9ff;
+  --juggle-text-brand-900: #dddeff;
+}
+html[data-theme='dark'] .bg-today\/50 {
+  background-color: color-mix(in srgb, var(--color-today) 22%, transparent);
+}
+
+/* Bright status and load fills keep readable text. */
+html[data-theme='dark'] .bg-load-exam.text-white { color: var(--color-load-exam-on); }
+html[data-theme='dark'] .bg-load-due.text-white { color: #24121f; }
+html[data-theme='dark'] .bg-ink.text-paper { color: #ffffff; }
+html[data-theme='dark'] .bg-ink.border-ink { border-color: #66737f; }
+
+/* Ink used as shade (behind sheets, over past time) has to darken, not lighten. */
+html[data-theme='dark'] :is(.bg-ink\/20, .bg-ink\/40) { background-color: rgb(4 6 9 / 0.62); }
+html[data-theme='dark'] :is(.bg-ink\/\[0\.10\], .bg-ink\/\[0\.12\]) { background-color: rgb(4 6 9 / 0.38); }
+
+/* White surfaces become raised charcoal… */
+html[data-theme='dark'] .bg-white { background-color: var(--color-paper-raised); }
+html[data-theme='dark'] :is(.bg-white\/55, .bg-white\/60) { background-color: rgb(37 45 54 / 0.82); }
+html[data-theme='dark'] :is(.bg-white\/70, .bg-white\/80, .bg-white\/85) { background-color: rgb(45 54 65 / 0.88); }
+html[data-theme='dark'] .bg-white\/95 { background-color: var(--color-paper-sunk); }
+html[data-theme='dark'] :is(.hover\:bg-white, .hover\:bg-white\/70, .hover\:bg-white\/80, .hover\:bg-white\/90):hover { background-color: #36414c; }
+html[data-theme='dark'] :is(.border-white\/70, .border-white\/75) { border-color: rgb(255 255 255 / 0.1); }
+html[data-theme='dark'] .ring-white { --tw-ring-color: var(--color-paper-raised); }
+html[data-theme='dark'] .bg-current > .text-white { color: var(--color-paper); }
+
+/* …except on the indigo cards and banners, where a white button is still the right one. */
+html[data-theme='dark'] :is(.bg-brand-700, .on-brand) :is(.bg-white, .bg-white\!),
+html[data-theme='dark'] .bg-white\! {
+  background-color: #eef0ff;
+  --color-ink: #23252e;
+  --color-ink-muted: #565a6b;
+  --juggle-text-brand-800: #34318f;
+  --juggle-text-brand-900: #262367;
+}
+html[data-theme='dark'] [role='switch'] .bg-white { background-color: #e8ecf2; }
+
+/* In a segmented control the chosen part is the lighter one. */
+html[data-theme='dark'] .rounded-full.bg-paper-sunk > .bg-paper-raised { background-color: #39444f; }
+/* Small round markers on calendar boxes stay quiet. */
+html[data-theme='dark'] .bg-current.ring-white { opacity: 0.75; }
+
+/* A quiet backdrop, so dark isn't one flat sheet: three soft pools of colour and a faint dot grid,
+   like squared planner paper. It stays still, behind everything; cards stay solid for reading. */
+html[data-theme='dark'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(rgb(190 196 255 / 0.07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+    radial-gradient(70rem 46rem at 88% -8%, rgb(99 102 241 / 0.24), transparent 70%),
+    radial-gradient(56rem 44rem at -6% 46%, rgb(45 170 220 / 0.13), transparent 70%),
+    radial-gradient(64rem 44rem at 72% 112%, rgb(150 90 240 / 0.18), transparent 70%);
+}
+html[data-theme='dark'] aside.bg-paper {
+  background-color: color-mix(in srgb, var(--color-paper) 62%, transparent);
+}

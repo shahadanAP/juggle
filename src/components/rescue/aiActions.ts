@@ -12,10 +12,10 @@ import { at, clashText, offerText, range, taskName } from './rescueText';
 
 const DONE_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
-/** Where the chat may change things. Everywhere else it only reads. */
+/** Where the chat may propose changes in place. Other screens hand changes to Rescue. */
 export const WRITE_PAGE = '/rescue';
 const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'free_day', 'allow_study', 'settle_clash', 'use_time', 'progress', 'put_in_calendar'];
-export const canWriteOn = (path?: string) => !path || path === WRITE_PAGE;
+export const canWriteOn = (path?: string) => !path || path === WRITE_PAGE || path === '/week';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -292,9 +292,26 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
         break;
       case 'open_page': {
         // Only real screens. Juggle goes there and lights up what it is talking about.
-        const page = DESTINATIONS.find((d) => d.to === (a.page || ctx.path || '').split('?')[0]);
-        const focus = (a.focus ?? []).map((f) => String(f).slice(0, 80)).filter(Boolean).slice(0, 4);
-        if (page && !effects.some((e) => e.type === 'show') && !(actions.some((x) => WRITES.includes(x.type)) && !canWriteOn(ctx.path))) effects.push({ type: 'show', to: page.to, focus });
+        const requested = a.page || ctx.path || '';
+        const page = DESTINATIONS.find((d) => d.to === requested.split('?')[0]);
+        const to = requested === '/study?view=routine' ? requested : page?.to;
+        let focus = (a.focus ?? []).map((f) => String(f).slice(0, 80)).filter(Boolean).slice(0, 4);
+        if (page?.to === '/deadlines') {
+          const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+          const keyed = focus.map((f) => f.startsWith('deadline:') ? f : `deadline:${f}`);
+          let match = (ctx.deadlines ?? []).find((d) => d.key && keyed.includes(d.key));
+          if (!match) {
+            const words = focus.map(compact).filter((f) => f.length >= 3);
+            match = (ctx.deadlines ?? []).find((d) => words.some((f) => {
+              const title = compact(d.title);
+              const code = compact(d.code);
+              return f === title || f === code || f.includes(title) || (title.includes(f) && f.length >= 5);
+            }));
+          }
+          // The deadlines page should point at exactly one real deadline, never its headings or dates.
+          focus = match?.key ? [match.key] : [];
+        }
+        if (page && to && !effects.some((e) => e.type === 'show') && !(actions.some((x) => WRITES.includes(x.type)) && !canWriteOn(ctx.path))) effects.push({ type: 'show', to, focus });
         break;
       }
     }

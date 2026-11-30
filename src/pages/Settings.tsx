@@ -5,6 +5,7 @@ import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
 import { NeedsAccount, SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
 import { useApp } from '../lib/appState';
+import { readTheme, setTheme, type Theme } from '../lib/theme';
 
 function SaveLine() {
   const { mode, saveStatus } = useApp();
@@ -40,6 +41,7 @@ function AccountStatus({ children }: { children: ReactNode }) {
 
 const NAV = [
   { id: 'account', label: 'Account' },
+  { id: 'appearance', label: 'Appearance' },
   { id: 'study-style', label: 'Study style' },
   ...SETTINGS_SECTIONS.map((s) => ({ id: s.id, label: s.label })),
   { id: 'your-data', label: 'Your data' },
@@ -150,6 +152,15 @@ export function Settings() {
                 }
               />
             )}
+          </Card>
+
+          <Card
+            id="appearance"
+            className="scroll-mt-24"
+            title={<SectionTitle icon="sparkle" tone="brand">Appearance</SectionTitle>}
+            description="Choose the color theme for this device."
+          >
+            <ThemePicker />
           </Card>
 
           <Card
@@ -276,6 +287,38 @@ export function Settings() {
           </Card>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ThemePicker() {
+  const [theme, chooseTheme] = useState<Theme>(() => readTheme());
+  const options: { value: Theme; label: string; description: string }[] = [
+    { value: 'light', label: 'Light', description: 'Bright paper and soft borders' },
+    { value: 'dark', label: 'Dark', description: 'Low-glare charcoal surfaces' },
+  ];
+
+  return (
+    <div role="group" aria-label="Color theme" className="grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
+      {options.map((option) => {
+        const selected = theme === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => {
+              setTheme(option.value);
+              chooseTheme(option.value);
+            }}
+            className={`min-h-16 rounded-card border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${selected ? 'border-brand-600 bg-brand-50 text-ink' : 'border-line bg-paper-raised text-ink-soft hover:bg-paper-sunk'}`}
+          >
+            <span className="block font-semibold text-ink">{option.label}</span>
+            <span className="mt-0.5 block text-sm text-ink-muted">{option.description}</span>
+          </button>
+        );
+      })}
+      <p className="text-sm text-ink-muted sm:col-span-2">Your choice is saved on this device.</p>
     </div>
   );
 }

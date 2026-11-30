@@ -16,18 +16,18 @@ import { ApplySheet } from './ApplySheet';
 import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
-import { VoiceWave } from './VoiceWave';
 import { preloadable, whenIdle } from '../nav/preloadable';
 import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
 import { movesBetween, planImpact } from './impact';
 import { ACTIVITY, at, clashText, moveLines, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
 import { TrialBar } from './TrialBar';
+import { canWriteOn } from './aiActions';
 
 // The chat (and its AI and voice code) loads on its own, so the landing page doesn't carry it. It is
 // fetched as soon as a plan may exist, well before the plan has loaded, so it shows up with the screen.
 const RescueChat = preloadable(() => import('./RescueChat').then((m) => m.RescueChat));
 
-/** What the chat changes: only ever on the Rescue plan screen. */
+/** Changes can be proposed on the calendar or Rescue plan, with confirmation before saving. */
 const CHANGES: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
 
 /** Changes that alter the student's time, handed to Juggle to replan once agreed. */
@@ -459,8 +459,11 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   function onChat(effect: Effect) {
     // Talking about something new after saving moves on from "it's on your calendar".
     if (saved && effect.type !== 'undo' && effect.type !== 'openCalendar') setSaved(null);
-    // Changes are only made where the plan is drawn, so the student sees what changed.
-    if (CHANGES.includes(effect.type) && pathname !== '/rescue') navigate('/rescue');
+    // Keep the proposal on the screen where the student asked. Other pages use Rescue as the editor.
+    if (CHANGES.includes(effect.type)) {
+      if (!canWriteOn(pathname)) navigate('/rescue');
+      else if (pathname === '/week') setConfirming(true);
+    }
     if (HAND_OFF.includes(effect.type)) mark();
     if (effect.type === 'add') addSaid(effect.drafts, effect.choices);
     else if (effect.type === 'remove') remove(effect.ids);
@@ -484,6 +487,12 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     else if (effect.type === 'openRescue') navigate('/rescue');
     else if (effect.type === 'show') {
       let to = effect.to;
+      if (to === '/courses') {
+        const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const requested = effect.focus.map((f) => f.startsWith('course:') ? f.slice('course:'.length) : f);
+        const course = input.courses.find((c) => requested.some((f) => normalize(c.code) === normalize(f) || normalize(c.name) === normalize(f)));
+        if (course) to = `/courses?course=${encodeURIComponent(course.id)}`;
+      }
       // The calendar opens on the week of what is being shown.
       const week = to === '/week' ? weekOf(effect.focus) : null;
       if (week) to = `/week?week=${week}`;
@@ -572,8 +581,6 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         />
       ) : null}
       {confirming && result ? <ApplySheet result={result} added={forms.length} tz={tz} onConfirm={apply} onClose={() => setConfirming(false)} /> : null}
-      {/* The glow at the foot of the screen during a voice call. */}
-      <VoiceWave />
       {/* Kept mounted on every screen so the conversation carries over; hidden where it isn't useful. */}
       <Suspense fallback={null}>
         <RescueChat

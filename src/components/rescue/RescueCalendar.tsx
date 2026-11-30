@@ -40,15 +40,26 @@ const LOOKS: Record<Look, { box: string; icon: IconName; quiet?: boolean }> = {
   clash: { box: 'bg-highlight-soft text-ink border-ink', icon: 'alert' },
 };
 
-/** The legend, in the same words the blocks use. */
+const EDGE: Record<Look, string> = {
+  assignment: CATEGORY.study.stripe,
+  examPrep: 'border-l-brand-500',
+  apply: CATEGORY.apply.stripe,
+  class: CATEGORY.class.stripe,
+  work: CATEGORY.work.stripe,
+  event: CATEGORY.event.stripe,
+  own: CATEGORY.personal.stripe,
+  sitting: 'border-l-ink',
+  clash: 'border-l-ink',
+};
+
+/** The legend, one short word per colour. */
 export const RESCUE_KEY: { look: Look; word: string }[] = [
-  { look: 'assignment', word: 'Assignment or project work' },
-  { look: 'examPrep', word: 'Exam or quiz prep' },
+  { look: 'assignment', word: 'Study' },
+  { look: 'examPrep', word: 'Exam prep' },
   { look: 'apply', word: 'Application' },
-  { look: 'class', word: 'Class (fixed)' },
-  { look: 'work', word: 'Work (fixed)' },
-  { look: 'event', word: 'Your plans (fixed)' },
-  { look: 'clash', word: 'Waiting for your OK' },
+  { look: 'class', word: 'Class' },
+  { look: 'work', word: 'Work' },
+  { look: 'event', word: 'Your plans' },
 ];
 export const keySwatch = (look: Look) => LOOKS[look].box;
 
@@ -62,9 +73,12 @@ interface Block {
   from: number;
   start: ISODateTime;
   end: ISODateTime;
-  /** The kind, in a word ("Assignment", "Class"), and its name. */
+  /** The kind, in a word ("Assignment", "Class"), and its name: read out and shown on hover. */
   word: string;
   title: string;
+  /** What the box itself says: a short name, and a second line when there is room. */
+  name: string;
+  sub: string;
   look: Look;
   /** Study in time the student gave up for it (a late night, a skipped class). */
   given?: boolean;
@@ -113,7 +127,7 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
   const { plan, items, clashes, offers } = result;
   const outcomes = new Map(plan.outcomes.map((o) => [o.task.id, o]));
   const last = new Map(plan.sessions.map((s) => [s.taskId, s.start]));
-  const make = (key: string, when: { start: ISODateTime; end: ISODateTime }, word: string, title: string, look: Look, extra: Partial<Block> = {}): Block => ({ key, ...placed(when.start, tz), start: when.start, end: when.end, word, title, look, ...extra });
+  const make = (key: string, when: { start: ISODateTime; end: ISODateTime }, word: string, title: string, look: Look, extra: Partial<Block> = {}): Block => ({ key, ...placed(when.start, tz), start: when.start, end: when.end, word, title, name: title, sub: '', look, ...extra });
   // In a preview, each new session of a piece of work is paired with one it lost, in time order.
   let order = 0;
   const study = plan.sessions.map((s, i) => {
@@ -122,11 +136,11 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
     const move = moves.find((m) => m.taskId === s.taskId);
     const n = move ? move.to.findIndex((p) => p.start === s.start && p.end === s.end) : -1;
     const moved = move && n >= 0 ? { movedFrom: move.from.length ? move.from[Math.min(n, move.from.length - 1)] : undefined, order: order++ } : {};
-    return make(`study:${i}`, s, word, o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title, look, { given: s.over.length > 0, spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start, task: o.task, ...moved });
+    return make(`study:${i}`, s, word, o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title, look, { ...(o.task.kind === 'study' ? { name: o.task.code, sub: look === 'examPrep' ? `${word}: ${o.task.title}` : o.task.title } : {}), given: s.over.length > 0, spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start, task: o.task, ...moved });
   });
   const exams = plan.outcomes
     .filter((o) => o.task.exam)
-    .map((o) => make(`exam:${o.task.id}`, { start: o.task.due, end: new Date(Date.parse(o.task.due) + EXAM_SITTING_MIN * MIN_MS).toISOString() }, 'Exam', `${o.task.code} ${o.task.title}`, 'sitting', { spot: taskSpot(o.task) }));
+    .map((o) => make(`exam:${o.task.id}`, { start: o.task.due, end: new Date(Date.parse(o.task.due) + EXAM_SITTING_MIN * MIN_MS).toISOString() }, 'Exam', `${o.task.code} ${o.task.title}`, 'sitting', { name: o.task.code, sub: 'Exam', spot: taskSpot(o.task) }));
   const busy = items
     // A session the student forced in is drawn as study, not as a second block.
     .filter((i) => i.kind !== 'exam' && !i.id.startsWith('added:study:'))
@@ -144,11 +158,22 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
       const look: Look = asking ? 'clash' : item.kind === 'class' ? 'class' : item.kind === 'work' ? 'work' : 'event';
       const word = asking ? 'Confirm' : item.kind === 'class' ? 'Class' : item.kind === 'work' ? 'Work' : added ? 'Your plan' : 'Event';
       const spot = item.id.startsWith('added:') ? spotKey('added', item.id.slice('added:'.length)) : undefined;
-      return pieces.map((p, n) => make(`${item.id}:${n}`, p, word, item.title.replace(/ class$/, ''), look, { open, spot }));
+      // A class says enough with its code; a shift or plan also says its hours.
+      return pieces.map((p, n) => make(`${item.id}:${n}`, p, word, item.title.replace(/ class$/, ''), look, { open, spot, sub: asking ? 'Needs your OK' : item.kind === 'class' ? '' : range(p.start, p.end, tz) }));
     });
   // Study the student placed themselves for other work: it stays put, like a class.
   const pinned = result.background.filter((b) => b.kind === 'pinned').map((b) => make(b.id, b, 'Your block', b.title, 'own'));
   return [...busy, ...pinned, ...study, ...exams];
+}
+
+/** The deadlines of one day, grouped by their minute. */
+function dueTimes(outcomes: TaskOutcome[], tz: string): [number, RescueTask[]][] {
+  const out = new Map<number, RescueTask[]>();
+  for (const o of outcomes) {
+    const minute = placed(o.task.due, tz).from;
+    out.set(minute, [...(out.get(minute) ?? []), o.task]);
+  }
+  return [...out];
 }
 
 /** What is due, by day, beside the calendar: the hours planned before each deadline. */
@@ -156,9 +181,9 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
   const open = outcomes.filter((o) => o.task.needH > 0 || o.task.exam);
   const byDay = [...new Set(open.map((o) => toLocalDate(o.task.due, tz)))].sort();
   return (
-    <aside aria-label="Due" className="rounded-panel border border-line bg-paper-raised p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" data-lenis-prevent>
+    <aside aria-label="Due" className="rounded-panel border border-line bg-paper-raised p-3 @4xl:sticky @4xl:top-4 @4xl:max-h-[calc(100dvh-6rem)] @4xl:overflow-y-auto" data-lenis-prevent>
       <h3 className="px-1 text-sm font-extrabold text-ink">Due</h3>
-      <p className="mb-2 px-1 text-[11px] text-ink-muted">Hours planned before each deadline. Study ends at least {DUE_BUFFER_MIN} minutes before it&rsquo;s due.</p>
+      <p className="mb-2 px-1 text-[11px] text-ink-muted">Hours planned by {DUE_BUFFER_MIN} min before.</p>
       {byDay.length === 0 ? <p className="px-1 text-sm text-ink-muted">Nothing due in these days.</p> : null}
       <div className="space-y-3">
         {byDay.map((date) => (
@@ -173,36 +198,33 @@ function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
                   const need = o.task.needH;
                   const share = need > 0 ? Math.min(1, o.plannedH / need) : 1;
                   const all = need > 0 && o.shortH === 0;
+                  const name = o.task.kind === 'study' ? o.task.code : o.task.title;
+                  const more = o.task.kind === 'study' ? o.task.title : word;
+                  const state = need <= 0 ? 'Nothing left to plan' : all && o.finish ? `Done by ${at(o.finish, tz, 'ccc')} ${clock(o.finish, tz)}` : `${formatHours(o.shortH)} still needs time`;
                   return (
                     <li key={o.task.id}>
                       <button
                         type="button"
                         data-spot={taskSpot(o.task)}
                         onClick={() => void spotlight([taskSpot(o.task)])}
-                        title="Show its study on the calendar"
-                        className={`w-full rounded-[10px] border border-l-4 px-2.5 py-2 text-left ${LOOKS[look].box} hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-brand-700`}
+                        title={`${o.task.exam ? 'Exam' : word}: ${more}. ${state}.`}
+                        className={`w-full rounded-[12px] border border-l-4 border-line bg-paper-raised px-2.5 py-2 text-left hover:bg-paper-sunk focus-visible:outline-2 focus-visible:outline-brand-700 ${EDGE[look]}`}
                       >
-                        <span className="flex items-center justify-between gap-2 text-[11px] font-bold tracking-wide uppercase opacity-80">
-                          <span className="flex items-center gap-1"><Icon name={LOOKS[look].icon} size={12} />{o.task.exam ? 'Exam' : word}</span>
-                          <span className="nums">{clock(o.task.due, tz)}</span>
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-sm font-extrabold text-ink">{name}</span>
+                          <span className="nums shrink-0 text-[11px] font-semibold text-ink-muted">{clock(o.task.due, tz)}</span>
                         </span>
-                        <span className="mt-0.5 block text-sm leading-snug font-bold">{o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title}</span>
+                        <span className="block truncate text-xs text-ink-soft">{o.task.exam ? `Exam: ${more}` : more}</span>
                         {need > 0 ? (
-                          <>
-                            <span className="nums mt-1.5 flex items-baseline justify-between gap-2 text-xs font-bold">
-                              <span>{formatHours(o.plannedH)} of {formatHours(need)} planned</span>
-                              {all ? <Icon name="check-circle" size={12} className="shrink-0 text-ok" /> : null}
+                          <span className="mt-1.5 flex items-center gap-2">
+                            <span aria-hidden="true" className="block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-paper-sunk">
+                              <span className={`block h-full rounded-full ${all ? 'bg-ok' : 'bg-load-study'}`} style={{ width: `${share * 100}%` }} />
                             </span>
-                            <span aria-hidden="true" className="mt-1 block h-1.5 overflow-hidden rounded-full bg-paper-raised/80">
-                              <span className={`block h-full rounded-full ${all ? 'bg-ok' : 'bg-current opacity-60'}`} style={{ width: `${share * 100}%` }} />
-                            </span>
-                            <span className="nums mt-1 block text-[11px] font-semibold opacity-80">
-                              {all && o.finish ? `Done by ${at(o.finish, tz, 'ccc')} ${clock(o.finish, tz)}` : `${formatHours(o.shortH)} still needs time`}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="mt-1 block text-[11px] font-semibold opacity-80">Nothing left to plan</span>
-                        )}
+                            <span className="nums shrink-0 text-[11px] font-bold text-ink-soft">{formatHours(o.plannedH)} of {formatHours(need)}</span>
+                            {all ? <Icon name="check-circle" size={12} className="shrink-0 text-ok" /> : null}
+                          </span>
+                        ) : null}
+                        <span className="sr-only">{state}</span>
                       </button>
                     </li>
                   );
@@ -414,204 +436,194 @@ export function RescueCalendar({ result, now, tz, horizon, dayHours, onAddAt, on
   const looking = drag?.task ?? focus;
 
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_16rem]">
-      <div className="min-w-0 space-y-2">
-        {pages > 1 ? (
-          <div className="flex items-center justify-end gap-2">
-            <p className="nums text-sm font-bold text-ink">{at(`${days[0]}T12:00:00`, tz, 'LLL d')} – {at(`${days.at(-1)}T12:00:00`, tz, 'LLL d')}</p>
-            <button type="button" aria-label="Earlier days" disabled={shown === 0} onClick={() => setPage(shown - 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} className="rotate-180" /></button>
-            <button type="button" aria-label="Later days" disabled={shown === pages - 1} onClick={() => setPage(shown + 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
-          </div>
-        ) : null}
-        <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised lg:overflow-x-visible">
-          <div className="min-w-fit lg:min-w-0">
-            <div className={`${grid} border-b border-line bg-paper-raised`} style={columns}>
-              <span />
-              {days.map((date) => {
-                const freeH = free.filter((f) => f.date === date).reduce((sum, f) => sum + hoursBetween(f.start, f.end), 0);
-                return (
-                  <p key={date} className="border-l border-line px-2 py-2">
-                    <span className="flex items-baseline gap-1.5">
-                      <span className={`nums font-display text-xl leading-none font-extrabold ${date === today ? 'text-brand-700' : 'text-ink'}`}>{at(`${date}T12:00:00`, tz, 'd')}</span>
-                      <span className={`text-xs font-bold ${date === today ? 'text-brand-700' : 'text-ink-muted'}`}>{date === today ? 'Today' : at(`${date}T12:00:00`, tz, 'ccc')}</span>
-                    </span>
-                    <span className={`nums mt-0.5 block text-[11px] font-bold ${freeH >= 0.25 ? 'text-ok' : 'text-ink-muted'}`}>{freeH >= 0.25 ? `${formatHours(Math.round(freeH * 4) / 4)} free` : 'No free time'}</span>
-                  </p>
-                );
-              })}
+    <div className="@container">
+      <div className="grid items-start gap-3 @4xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="min-w-0 space-y-2">
+          {pages > 1 ? (
+            <div className="flex items-center justify-end gap-2">
+              <p className="nums text-sm font-bold text-ink">{at(`${days[0]}T12:00:00`, tz, 'LLL d')} – {at(`${days.at(-1)}T12:00:00`, tz, 'LLL d')}</p>
+              <button type="button" aria-label="Earlier days" disabled={shown === 0} onClick={() => setPage(shown - 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} className="rotate-180" /></button>
+              <button type="button" aria-label="Later days" disabled={shown === pages - 1} onClick={() => setPage(shown + 1)} className="grid size-10 place-items-center rounded-full border border-line bg-paper-raised text-ink disabled:opacity-40"><Icon name="chevron-right" size={16} /></button>
             </div>
-
-            <div ref={columnsRef} className={`${grid} pt-2`} style={columns} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { setDrag(null); setFocus(null); }}>
-              <div className="sticky left-0 z-30 bg-paper-raised" style={{ height }}>
-                {hours.map((h) => (
-                  <p key={h} className="nums -mt-1.5 pr-2 text-right text-[11px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
-                ))}
+          ) : null}
+          <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised lg:overflow-x-visible">
+            <div className="min-w-fit lg:min-w-0">
+              <div className={`${grid} rounded-t-[23px] border-b border-line bg-paper-raised`} style={columns}>
+                <span />
+                {days.map((date) => {
+                  const freeH = free.filter((f) => f.date === date).reduce((sum, f) => sum + hoursBetween(f.start, f.end), 0);
+                  return (
+                    <p key={date} className="border-l border-line px-2 py-2">
+                      <span className="flex items-baseline gap-1.5">
+                        <span className={`nums font-display text-xl leading-none font-extrabold ${date === today ? 'text-brand-700' : 'text-ink'}`}>{at(`${date}T12:00:00`, tz, 'd')}</span>
+                        <span className={`text-xs font-bold ${date === today ? 'text-brand-700' : 'text-ink-muted'}`}>{date === today ? 'Today' : at(`${date}T12:00:00`, tz, 'ccc')}</span>
+                      </span>
+                      <span className="nums mt-0.5 block h-4 text-[11px] font-bold text-ok">{freeH >= 0.25 ? `${formatHours(Math.round(freeH * 4) / 4)} free` : <span className="sr-only">No free time</span>}</span>
+                    </p>
+                  );
+                })}
               </div>
-              {days.map((date) => {
-                const past = pastUntil(date);
-                const mine = blocks.filter((b) => b.date === date);
-                const places = lanes(mine.map((x) => ({ startMs: Date.parse(x.start), endMs: Date.parse(x.end) })));
-                // After the deadline of the work being looked at: shaded, since its study can't go there.
-                const dueAt = looking ? placed(new Date(studyBy(looking)).toISOString(), tz) : null;
-                const lateFrom = dueAt ? (date > dueAt.date ? first * 60 : date === dueAt.date ? dueAt.from : null) : null;
-                return (
-                  <div key={date} data-date={date} className="relative border-l border-line bg-paper-sunk" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
-                    <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
-                    {daily
-                      .filter((l) => l.date === date)
-                      .map((l) => {
-                        const y = top(l.from);
-                        const h = Math.min(height - y, tall(l.start, l.end));
-                        return (
-                          <div key={`life:${l.start}`} aria-label={`${l.label} ${range(l.start, l.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[1] overflow-hidden rounded-[4px] border border-line/70 bg-paper-sunk" style={{ top: y, height: h }}>
-                            {h >= 14 ? <span className="block truncate px-1 text-[10px] leading-[13px] font-medium text-ink-muted">{l.label}</span> : null}
-                          </div>
-                        );
-                      })}
-                    {/* Free time: the thing this calendar is for finding. */}
-                    {free
-                      .filter((f) => f.date === date)
-                      .map((f) => {
-                        const y = top(f.from);
-                        const h = Math.min(height - y, tall(f.start, f.end));
-                        return (
-                          <div key={`free:${f.start}`} aria-label={`Free ${range(f.start, f.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[2] rounded-[6px] border-[1.5px] border-dashed border-ok bg-paper-raised" style={{ top: y, height: h }}>
-                            {h >= 22 ? <span className="nums m-1 inline-block rounded-[4px] px-1 text-[10px] font-bold text-ok">Free · {formatHours(hoursBetween(f.start, f.end))}</span> : null}
-                          </div>
-                        );
-                      })}
-                    {behind
-                      .filter((b) => b.date === date)
-                      .map((b) => {
+
+              <div ref={columnsRef} className={`${grid} pt-2`} style={columns} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { setDrag(null); setFocus(null); }}>
+                <div className="sticky left-0 z-30 rounded-bl-[23px] bg-paper-raised" style={{ height }}>
+                  {hours.map((h) => (
+                    <p key={h} className="nums -mt-1.5 pr-2 text-right text-[11px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
+                  ))}
+                </div>
+                {days.map((date) => {
+                  const past = pastUntil(date);
+                  const mine = blocks.filter((b) => b.date === date);
+                  const places = lanes(mine.map((x) => ({ startMs: Date.parse(x.start), endMs: Date.parse(x.end) })));
+                  // After the deadline of the work being looked at: shaded, since its study can't go there.
+                  const dueAt = looking ? placed(new Date(studyBy(looking)).toISOString(), tz) : null;
+                  const lateFrom = dueAt ? (date > dueAt.date ? first * 60 : date === dueAt.date ? dueAt.from : null) : null;
+                  return (
+                    <div key={date} data-date={date} className="group/day relative border-l border-line bg-paper-sunk last:rounded-br-[23px]" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
+                      <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
+                      {daily
+                        .filter((l) => l.date === date)
+                        .map((l) => {
+                          const y = top(l.from);
+                          const h = Math.min(height - y, tall(l.start, l.end));
+                          return (
+                            <div key={`life:${l.start}`} aria-label={`${l.label} ${range(l.start, l.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[1] overflow-hidden rounded-[4px] bg-paper-sunk" style={{ top: y, height: h }}>
+                              {h >= 14 ? <span className="block truncate px-1 text-[10px] leading-[13px] font-medium text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100">{l.label}</span> : null}
+                            </div>
+                          );
+                        })}
+                      {/* Free time: the thing this calendar is for finding. */}
+                      {free
+                        .filter((f) => f.date === date)
+                        .map((f) => {
+                          const y = top(f.from);
+                          const h = Math.min(height - y, tall(f.start, f.end));
+                          return (
+                            <div key={`free:${f.start}`} aria-label={`Free ${range(f.start, f.end, tz)}`} className="pointer-events-none absolute inset-x-0.5 z-[2] rounded-[6px] border-[1.5px] border-dashed border-ok bg-paper-raised" style={{ top: y, height: h }}>
+                              {h >= 22 ? <span className="nums m-1 inline-block rounded-[4px] px-1 text-[10px] font-bold text-ok">Free · {formatHours(hoursBetween(f.start, f.end))}</span> : null}
+                            </div>
+                          );
+                        })}
+                      {behind
+                        .filter((b) => b.date === date)
+                        .map((b) => {
+                          const y = top(b.from);
+                          const h = Math.min(height - y, Math.max(16, tall(b.start, b.end)));
+                          return (
+                            <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1]" style={{ top: y, height: h, backgroundImage: PROTECTED_HATCH }}>
+                              <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted opacity-0 transition-opacity group-hover/day:opacity-100">{b.title}</span>
+                            </div>
+                          );
+                        })}
+                      {/* Time already gone: greyed and out of reach, not free. */}
+                      {past > first * 60 ? (
+                        <div aria-label="Already past" className="absolute inset-x-0 top-0 z-[35] cursor-not-allowed bg-ink/[0.12] backdrop-grayscale" style={{ height: Math.min(height, top(past)) }}>
+                          <span className="m-1 inline-block rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">Past</span>
+                        </div>
+                      ) : null}
+                      {lateFrom !== null && looking ? (
+                        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[34] border-t-2 border-ink bg-ink/[0.10]" style={{ top: top(lateFrom) }}>
+                          <span className="m-1 inline-block rounded-[4px] bg-ink px-1 text-[10px] font-bold text-white">Too late for {looking.code}</span>
+                        </div>
+                      ) : null}
+                      {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : null}
+                      {left
+                        .filter((g) => g.date === date)
+                        .map((g) => {
+                          const y = top(g.from);
+                          const h = Math.min(height - y, Math.max(22, tall(g.start, g.end) - 3));
+                          return (
+                            <div key={g.key} className="juggle-was pointer-events-none absolute right-1 z-[25] w-[58%] overflow-hidden rounded-[8px] border-2 border-dashed border-ink/50 bg-paper-raised/90 px-1.5 py-1 text-[11px] leading-tight font-bold text-ink-soft shadow-card" style={{ top: y + 1, height: h }}>
+                              <span className="line-clamp-2">{g.title}</span>
+                              <span className="mt-0.5 flex items-center gap-1 text-ink"><Icon name="arrow-right" size={11} />{g.to ? `${at(g.to.start, tz, 'ccc')} ${clock(g.to.start, tz)}` : g.lessH >= 0.25 ? `${formatHours(g.lessH)} less in all` : 'Fits in its other sessions'}</span>
+                            </div>
+                          );
+                        })}
+                      {mine.map((b, i) => {
+                        const spot = places[i];
                         const y = top(b.from);
-                        const h = Math.min(height - y, Math.max(16, tall(b.start, b.end)));
-                        return (
-                          <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1]" style={{ top: y, height: h, backgroundImage: PROTECTED_HATCH }}>
-                            <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">{b.title}</span>
-                          </div>
-                        );
-                      })}
-                    {/* Time already gone: greyed and out of reach, not free. */}
-                    {past > first * 60 ? (
-                      <div aria-label="Already past" className="absolute inset-x-0 top-0 z-[35] cursor-not-allowed bg-ink/[0.12] backdrop-grayscale" style={{ height: Math.min(height, top(past)) }}>
-                        <span className="m-1 inline-block rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">Past</span>
-                      </div>
-                    ) : null}
-                    {lateFrom !== null && looking ? (
-                      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[34] border-t-2 border-ink bg-ink/[0.10]" style={{ top: top(lateFrom) }}>
-                        <span className="m-1 inline-block rounded-[4px] bg-ink px-1 text-[10px] font-bold text-white">Too late for {looking.code}</span>
-                      </div>
-                    ) : null}
-                    {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : null}
-                    {left
-                      .filter((g) => g.date === date)
-                      .map((g) => {
-                        const y = top(g.from);
-                        const h = Math.min(height - y, Math.max(22, tall(g.start, g.end) - 3));
-                        return (
-                          <div key={g.key} className="juggle-was pointer-events-none absolute right-1 z-[25] w-[58%] overflow-hidden rounded-[8px] border-2 border-dashed border-ink/50 bg-paper-raised/90 px-1.5 py-1 text-[11px] leading-tight font-bold text-ink-soft shadow-card" style={{ top: y + 1, height: h }}>
-                            <span className="line-clamp-2">{g.title}</span>
-                            <span className="mt-0.5 flex items-center gap-1 text-ink"><Icon name="arrow-right" size={11} />{g.to ? `${at(g.to.start, tz, 'ccc')} ${clock(g.to.start, tz)}` : g.lessH >= 0.25 ? `${formatHours(g.lessH)} less in all` : 'Fits in its other sessions'}</span>
-                          </div>
-                        );
-                      })}
-                    {mine.map((b, i) => {
-                      const spot = places[i];
-                      const y = top(b.from);
-                      const h = Math.min(height - y, Math.max(22, tall(b.start, b.end) - 3));
-                      // A moved block glides in from where it was (the column and the hour), one after another.
-                      const from = b.movedFrom ? placed(b.movedFrom.start, tz) : null;
-                      const glide = {};
-                      const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)`, ...glide } as CSSProperties;
-                      const when = range(b.start, b.end, tz);
-                      const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}${b.movedFrom ? `, moved here from ${at(b.movedFrom.start, tz, 'cccc')} ${range(b.movedFrom.start, b.movedFrom.end, tz)}` : ''}${b.task && onMoveStudy ? '. Drag to move it, or drag its bottom edge to change its length' : ''}`;
-                      const quiet = LOOKS[b.look].quiet;
-                      const dragging = drag?.key === b.key;
-                      const look = `absolute overflow-hidden rounded-[8px] border border-l-4 px-1.5 py-1 text-left ${quiet ? 'z-[8]' : 'z-10 shadow-card'} ${LOOKS[b.look].box} ${b.given ? 'outline-2 -outline-offset-4 outline-dashed outline-current/50' : ''} ${b.order !== undefined ? 'juggle-move' : ''} ${b.task && onMoveStudy ? 'group cursor-grab touch-none select-none active:cursor-grabbing' : ''} ${dragging && drag?.moved ? 'opacity-35' : ''}`;
-                      // What fits depends on the height: a short block says kind and name on one line.
-                      const showTime = h >= 86;
-                      const titleLines = h >= 86 ? 2 : h >= 70 ? 3 : h >= 52 ? 2 : 1;
-                      const text = quiet ? 'text-[11px] leading-[14px] font-semibold' : 'text-[12px] leading-[15px] font-bold';
-                      const body =
-                        h < 36 ? (
-                          <span className="flex items-center gap-1 text-[11px] leading-tight font-bold">
-                            <Icon name={LOOKS[b.look].icon} size={11} className="shrink-0 opacity-80" />
-                            <span className="truncate"><span className="uppercase opacity-80">{b.word}</span> · {b.title}</span>
-                          </span>
-                        ) : (
+                        const h = Math.min(height - y, Math.max(22, tall(b.start, b.end) - 3));
+                        // A moved block glides in from where it was (the column and the hour), one after another.
+                        const from = b.movedFrom ? placed(b.movedFrom.start, tz) : null;
+                        const glide = {};
+                        const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)`, ...glide } as CSSProperties;
+                        const when = range(b.start, b.end, tz);
+                        const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}${b.movedFrom ? `, moved here from ${at(b.movedFrom.start, tz, 'cccc')} ${range(b.movedFrom.start, b.movedFrom.end, tz)}` : ''}${b.task && onMoveStudy ? '. Drag to move it, or drag its bottom edge to change its length' : ''}`;
+                        const quiet = LOOKS[b.look].quiet;
+                        const dragging = drag?.key === b.key;
+                        const look = `@container absolute overflow-hidden rounded-[8px] border border-l-4 px-1.5 ${h < 28 ? 'py-0.5' : 'py-1'} text-left ${quiet ? 'z-[8]' : 'z-10 shadow-card'} ${LOOKS[b.look].box} ${b.given ? 'outline-2 -outline-offset-4 outline-dashed outline-current/50' : ''} ${b.order !== undefined ? 'juggle-move' : ''} ${b.task && onMoveStudy ? 'group cursor-grab touch-none select-none active:cursor-grabbing' : ''} ${dragging && drag?.moved ? 'opacity-35' : ''}`;
+                        // The name, then one quiet line when there is room. The kind is in the colour, the
+                        // icon, and the words read out or shown on hover.
+                        const body = (
                           <>
-                            <span className="flex items-center gap-1 text-[10px] leading-none font-bold tracking-wide uppercase opacity-80">
-                              <Icon name={LOOKS[b.look].icon} size={11} className="shrink-0" />
-                              <span className="truncate">{b.done ? '✓ ' : ''}{b.word}</span>
+                            <span className={`flex items-center gap-1 text-[12px] leading-[15px] ${quiet ? 'font-semibold' : 'font-extrabold'}`}>
+                              {/* A narrow box keeps its room for the name. */}
+                            <Icon name={b.done ? 'check' : LOOKS[b.look].icon} size={11} className="hidden shrink-0 opacity-70 @[88px]:block" />
+                              <span className="truncate">{b.name}</span>
                             </span>
-                            <span className={`mt-0.5 block break-words ${text} ${['line-clamp-1', 'line-clamp-2', 'line-clamp-3'][titleLines - 1]}`}>{b.title}</span>
-                            {showTime ? <span className="nums mt-0.5 block truncate text-[11px] font-semibold opacity-75">{when}</span> : null}
+                            {b.sub && h >= 40 ? <span className={`mt-0.5 block break-words text-[11px] leading-[14px] font-medium opacity-80 ${h >= 72 ? 'line-clamp-2' : 'line-clamp-1'}`}>{b.sub}</span> : null}
                           </>
                         );
-                      const key = b.key;
-                      // Read by the move player (below): where this block was before.
-                      const moveData = b.order !== undefined ? { 'data-move': b.order, 'data-from-date': from?.date ?? '', 'data-from-min': from?.from ?? '' } : {};
-                      if (b.task && onMoveStudy) {
-                        return (
-                          <div
-                            key={key}
-                            data-spot={b.spot}
-                            {...moveData}
-                            role="button"
-                            tabIndex={0}
-                            title={label}
-                            aria-label={label}
-                            className={look}
-                            style={style}
-                            onPointerDown={(e) => startDrag(b, 'move', e)}
-                            onPointerEnter={() => !drag && setFocus(b.task!)}
-                            onPointerLeave={() => !drag && setFocus(null)}
-                            onFocus={() => setFocus(b.task!)}
-                            onBlur={() => setFocus(null)}
-                          >
-                            {body}
-                            <span aria-hidden="true" onPointerDown={(e) => startDrag(b, 'resize', e)} className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-6 after:-translate-x-1/2 after:rounded-full after:bg-current after:opacity-0 group-hover:after:opacity-50 group-focus-visible:after:opacity-50" />
-                          </div>
-                        );
-                      }
-                      return b.open ? (
-                        <button key={key} {...moveData} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
-                      ) : (
-                        <div key={key} {...moveData} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
-                      );
-                    })}
-                    {/* Where a dragged block would land, and whether it can. */}
-                    {drag && landing && drag.date === date ? (
-                      <div
-                        aria-live="polite"
-                        className={`pointer-events-none absolute inset-x-1 z-40 rounded-[8px] border-2 border-dashed px-1.5 py-1 text-[11px] leading-tight font-bold ${landing.why ? 'border-ink bg-paper-raised/95 text-ink' : 'border-brand-700 bg-brand-50/95 text-brand-800'}`}
-                        style={{ top: top(drag.from) + 1, height: Math.max(22, (drag.minutes / 60) * HOUR_PX - 3) }}
-                      >
-                        <span className="nums block">{range(landing.start, landing.end, tz)}</span>
-                        <span className="block">{landing.why ?? `Move ${drag.task.code} here`}</span>
-                      </div>
-                    ) : null}
-                    {/* Deadlines that day: a line at the time, with the half hour before it marked too. */}
-                    {plan.outcomes
-                      .filter((o) => !o.task.exam && o.task.needH > 0 && placed(o.task.due, tz).date === date)
-                      .map((o) => {
-                        const due = placed(o.task.due, tz).from;
-                        return (
-                          <div key={o.task.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top: top(due - DUE_BUFFER_MIN), height: (DUE_BUFFER_MIN / 60) * HOUR_PX }}>
-                            <div className="absolute inset-x-0 top-0 border-t border-dashed border-ink/40" />
-                            <div className="absolute inset-x-0 bottom-0 border-t-2 border-ink" />
-                            <span className="absolute right-1 bottom-0.5 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-ink px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap text-white">Due {o.task.code} · {clock(o.task.due, tz)}</span>
-                          </div>
+                        const key = b.key;
+                        // Read by the move player (below): where this block was before.
+                        const moveData = b.order !== undefined ? { 'data-move': b.order, 'data-from-date': from?.date ?? '', 'data-from-min': from?.from ?? '' } : {};
+                        if (b.task && onMoveStudy) {
+                          return (
+                            <div
+                              key={key}
+                              data-spot={b.spot}
+                              {...moveData}
+                              role="button"
+                              tabIndex={0}
+                              title={label}
+                              aria-label={label}
+                              className={look}
+                              style={style}
+                              onPointerDown={(e) => startDrag(b, 'move', e)}
+                              onPointerEnter={() => !drag && setFocus(b.task!)}
+                              onPointerLeave={() => !drag && setFocus(null)}
+                              onFocus={() => setFocus(b.task!)}
+                              onBlur={() => setFocus(null)}
+                            >
+                              {body}
+                              <span aria-hidden="true" onPointerDown={(e) => startDrag(b, 'resize', e)} className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-6 after:-translate-x-1/2 after:rounded-full after:bg-current after:opacity-0 group-hover:after:opacity-50 group-focus-visible:after:opacity-50" />
+                            </div>
+                          );
+                        }
+                        return b.open ? (
+                          <button key={key} {...moveData} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
+                        ) : (
+                          <div key={key} {...moveData} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
                         );
                       })}
-                  </div>
-                );
-              })}
+                      {/* Where a dragged block would land, and whether it can. */}
+                      {drag && landing && drag.date === date ? (
+                        <div
+                          aria-live="polite"
+                          className={`pointer-events-none absolute inset-x-1 z-40 rounded-[8px] border-2 border-dashed px-1.5 py-1 text-[11px] leading-tight font-bold ${landing.why ? 'border-ink bg-paper-raised/95 text-ink' : 'border-brand-700 bg-brand-50/95 text-brand-800'}`}
+                          style={{ top: top(drag.from) + 1, height: Math.max(22, (drag.minutes / 60) * HOUR_PX - 3) }}
+                        >
+                          <span className="nums block">{range(landing.start, landing.end, tz)}</span>
+                          <span className="block">{landing.why ?? `Move ${drag.task.code} here`}</span>
+                        </div>
+                      ) : null}
+                      {/* Deadlines that day: a line at the time, with the half hour before it marked too.
+                          Work due at the same time shares one line and one label. */}
+                      {dueTimes(plan.outcomes.filter((o) => !o.task.exam && o.task.needH > 0 && placed(o.task.due, tz).date === date), tz).map(([due, tasks]) => (
+                        <div key={due} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top: top(due - DUE_BUFFER_MIN), height: (DUE_BUFFER_MIN / 60) * HOUR_PX }}>
+                          <div className="absolute inset-x-0 top-0 border-t border-dashed border-ink/40" />
+                          <div className="absolute inset-x-0 bottom-0 border-t-2 border-ink" />
+                          <span className="absolute right-1 bottom-0.5 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-ink px-1.5 text-[10px] leading-4 font-bold whitespace-nowrap text-white">{tasks.length > 1 ? `${tasks.length} due` : `Due ${tasks[0].code}`}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
+        <DueList outcomes={plan.outcomes} tz={tz} />
       </div>
-      <DueList outcomes={plan.outcomes} tz={tz} />
     </div>
   );
 }

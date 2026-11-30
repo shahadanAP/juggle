@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CourseCardGrid } from '../components/courses/CourseCardGrid';
 import { CourseDetail } from '../components/courses/CourseDetail';
 import { MarksInsight } from '../components/courses/MarksInsight';
@@ -12,8 +13,16 @@ import type { UserState } from '../types';
 function CoursesView({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const { updateInput } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const now = useNow();
   const [openId, setOpenId] = useState<string | null>(null);
+  const requestedCourse = searchParams.get('course');
+  useEffect(() => {
+    if (!requestedCourse) return;
+    const normalized = requestedCourse.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const course = input.courses.find((c) => c.id === requestedCourse || c.code.toLowerCase().replace(/[^a-z0-9]/g, '') === normalized);
+    if (course) setOpenId(course.id);
+  }, [input.courses, requestedCourse]);
   const open = input.courses.find((c) => c.id === openId);
 
   return (
@@ -24,7 +33,14 @@ function CoursesView({ state }: { state: UserState }) {
           input={input}
           schedule={schedule}
           course={open}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            setOpenId(null);
+            if (requestedCourse) {
+              const next = new URLSearchParams(searchParams);
+              next.delete('course');
+              setSearchParams(next, { replace: true });
+            }
+          }}
           onSetMark={(deliverableId, score) =>
             updateInput((i) => ({ ...i, grades: [...i.grades.filter((g) => g.deliverableId !== deliverableId), ...(score === null ? [] : [{ deliverableId, scorePct: score }])] }))
           }

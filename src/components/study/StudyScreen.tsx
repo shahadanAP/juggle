@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { nowIso } from '../../lib/format';
-import { getStudyMethod, setStudyMethod } from '../../lib/studyPrefs';
+import { getStudyMethod, loadStudyMethod, setStudyMethod } from '../../lib/studyPrefs';
 import { STUDY_RULES, type StudyMethodId } from '../../logic';
 import type { ScheduleResult, UserState } from '../../types';
 import { PlanChangeNotice } from '../pipeline/PlanGate';
@@ -21,6 +22,7 @@ export function StudyScreen({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const tz = tzOf(input);
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
+  const [searchParams] = useSearchParams();
   const [current, setCurrent] = useState<StudyMethodId>(getStudyMethod);
   const [chosen, setChosen] = useState<StudyMethodId>(current);
   const [undo, setUndo] = useState<{ method: StudyMethodId; schedule: ScheduleResult } | null>(null);
@@ -32,6 +34,20 @@ export function StudyScreen({ state }: { state: UserState }) {
   useEffect(() => {
     if (undoKey) doneRef.current?.focus();
   }, [undoKey]);
+
+  // The preference is loaded when the active account changes. Keep this screen in sync too,
+  // including when it stays mounted while the user switches between demo and account mode.
+  useEffect(() => {
+    loadStudyMethod(scope);
+    const method = getStudyMethod();
+    setCurrent(method);
+    setChosen(method);
+    setUndo(null);
+  }, [scope]);
+
+  useEffect(() => {
+    if (searchParams.get('view') === 'routine') setView('routine');
+  }, [searchParams]);
 
   // The plan as the chosen method would lay it out: everything not pinned, done or started is replanned.
   const preview = useMemo(
@@ -83,7 +99,7 @@ export function StudyScreen({ state }: { state: UserState }) {
         ))}
       </div>
       <PlanChangeNotice />
-      {view === 'routine' ? <RoutineCard state={state} /> : null}
+      {view === 'routine' ? <RoutineCard state={state} applicationsOnly={searchParams.get('view') === 'routine'} /> : null}
       {view === 'templates' ? (
         <TemplatesCard
           state={state}
