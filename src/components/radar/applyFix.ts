@@ -16,6 +16,7 @@
  * Pure: never mutates its inputs.
  */
 import { DateTime } from 'luxon';
+import { occursInWeek } from '../../logic/time';
 import type { FixSuggestion, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Weekday, WeeklySlot } from '../../types';
 
 const DAY_OFFSET: Record<Weekday, number> = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4, SAT: 5, SUN: 6 };
@@ -72,10 +73,6 @@ function wallInterval(date: DateTime, start: string, end: string, tz: string): [
   return [s, e];
 }
 
-function slotRuns(slot: WeeklySlot, weekNumber: number): boolean {
-  return slot.recurrence !== 'biweekly' || weekNumber % 2 === 1;
-}
-
 function slotInterval(slot: WeeklySlot, weekStart: DateTime, tz: string): Interval {
   const [s, e] = wallInterval(weekStart.plus({ days: DAY_OFFSET[slot.day] }), slot.start, slot.end, tz);
   return [s.toMillis(), e.toMillis()];
@@ -105,10 +102,10 @@ function busyIntervals(
   const weekStartIso = ws.toISODate() ?? '';
   if (!input.breakWeeks.includes(weekStartIso)) {
     for (const c of input.courses) {
-      for (const m of c.classMeetings) if (slotRuns(m, weekNumber)) busy.push(slotInterval(m, ws, tz));
+      for (const m of c.classMeetings) if (occursInWeek(m, weekNumber, weekStartIso)) busy.push(slotInterval(m, ws, tz));
     }
   }
-  for (const b of input.protectedBlocks) if (slotRuns(b, weekNumber)) busy.push(slotInterval(b, ws, tz));
+  for (const b of input.protectedBlocks) if (occursInWeek(b, weekNumber, weekStartIso)) busy.push(slotInterval(b, ws, tz));
   // Shifts: that week's confirmed roster if there is one, otherwise the usual pattern; listed shifts always count.
   const listed = input.shifts.filter((s) => {
     const t = ms(s.start);

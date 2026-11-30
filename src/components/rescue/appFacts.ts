@@ -16,7 +16,8 @@ import { at, range } from './rescueText';
 
 const h = (n: number) => `${Math.round(n * 10) / 10} h`;
 const pct = (n: number | null) => (n === null ? 'n/a' : `${Math.round(n)}%`);
-const slot = (s: { day: string; start: string; end: string; recurrence?: string }) => `${s.day} ${s.start}-${s.end}${s.recurrence === 'biweekly' ? ' (every 2nd week)' : ''}`;
+const slot = (s: { day: string; start: string; end: string; recurrence?: string; from?: string; until?: string }) =>
+  `${s.day} ${s.start}-${s.end}${s.recurrence === 'biweekly' ? ' (every 2nd week)' : ''}${s.from || s.until ? ` (only ${s.from ?? 'term start'} to ${s.until ?? 'term end'}, not the rest of term)` : ''}`;
 
 /** Tabs inside a screen, by the names on their buttons (highlighting one opens it). */
 const TABS: Record<string, string> = {

@@ -91,7 +91,8 @@ export function validateInput(input: PlannerInput): Issue[] {
   input.shiftPatterns.forEach((p, pi) => {
     const field = `shiftPatterns[${pi}]`;
     for (const c of input.courses) {
-      if (c.classMeetings.some((m) => slotsOverlap(p, m))) {
+      // A block-week class meets on a few dates only, so it doesn't clash with the usual week.
+      if (c.classMeetings.some((m) => !m.from && !m.until && slotsOverlap(p, m))) {
         issues.push({
           field,
           severity: 'warning',

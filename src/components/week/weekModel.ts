@@ -5,6 +5,7 @@
  */
 import { DateTime } from 'luxon';
 import { DEFAULT_TIMEZONE, formatTimeRange, toLocalDate, todayIso, weekStartOf } from '../../lib/format';
+import { occursInWeek } from '../../logic/time';
 import type { HHMM, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Weekday, WeeklySlot } from '../../types';
 import { classAnswer, classItemId, isStudyFree, noClassOn, skippedClasses } from '../../logic/classes';
 import { protectedIn } from '../../logic/limits';
@@ -52,9 +53,12 @@ export function daysOfWeek(weekStart: ISODate): ISODate[] {
   return WEEKDAYS.map((_, i) => ws.plus({ days: i }).toISODate() ?? '');
 }
 
-/** Whether a weekly slot runs in week `n` (biweekly = odd weeks). */
-export function slotRuns(slot: WeeklySlot, weekNumber: number): boolean {
-  return slot.recurrence !== 'biweekly' || weekNumber % 2 === 1;
+/**
+ * Whether a weekly slot runs in the week of `weekStart` (biweekly = odd weeks; a block-week class only
+ * on its own dates). The scheduler's own rule, so the calendar never shows a class it doesn't plan around.
+ */
+export function slotRuns(slot: WeeklySlot, weekNumber: number, weekStart: ISODate): boolean {
+  return occursInWeek(slot, weekNumber, weekStart);
 }
 
 /** A weekly slot made concrete for a week, as UTC ISO (end on the next day if it crosses midnight). */
@@ -157,7 +161,7 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
     const skipped = new Set(skippedClasses(input));
     for (const c of input.courses) {
       c.classMeetings.forEach((m, i) => {
-        if (!slotRuns(m, n)) return;
+        if (!slotRuns(m, n, weekStart)) return;
         const at = slotInstance(m, weekStart, tz);
         const date = toLocalDate(at.start, tz);
         // A class the student agreed to miss (for work, say) isn't drawn over what replaced it.
@@ -183,7 +187,7 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
   });
   // Where it sits this week: a block the student moved is drawn where the rules keep it free.
   for (const p of protectedIn(input, weekStart)) {
-    if (!slotRuns(p, n)) continue;
+    if (!slotRuns(p, n, weekStart)) continue;
     items.push({ kind: 'protected', id: `protected:${p.id}`, ...slotInstance(p, weekStart, tz), title: p.label });
   }
   for (const e of input.oneOffEvents) {

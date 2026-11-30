@@ -33,6 +33,15 @@ describe('weekModel', () => {
     expect(classes('2026-10-26')).toHaveLength(1); // week 8: lecture only
   });
 
+  it('shows a block-week class only on its own dates, never in the weeks after', () => {
+    const course = input.courses[0];
+    const slots = (['MON', 'TUE', 'WED', 'THU', 'FRI'] as const).map((day) => ({ day, start: '09:00', end: '17:00', from: '2026-09-07', until: '2026-09-11' }));
+    const withBlock = { ...input, courses: [{ ...course, id: 'course:block', code: 'GERM 357', classMeetings: slots }] };
+    const classes = (ws: string) => itemsForWeek(withBlock, null, ws).filter((i) => i.kind === 'class');
+    expect(classes('2026-09-07')).toHaveLength(5);
+    for (const ws of semesterWeeks(withBlock).slice(1)) expect(classes(ws)).toHaveLength(0);
+  });
+
   it('uses confirmed shifts when the week has any, else the usual week as estimates (DST-safe)', () => {
     expect(shiftsForWeek(input, '2026-10-26')).toEqual([
       { jobLabel: 'Cafe', offCampus: true, start: '2026-10-27T23:00:00Z', end: '2026-10-28T03:00:00Z', confirmed: true },
