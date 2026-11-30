@@ -95,7 +95,7 @@ function check<T>(result: { data: T; error: unknown }): T {
 /** True when the database answers. */
 export async function pingDb(): Promise<boolean> {
   try {
-    const { error } = await getDb().from('user_state').select('user_id', { head: true, count: 'exact' }).limit(1);
+    const { error } = await getDb().from('user_state').select('user_id', { head: true }).limit(1);
     return !error;
   } catch {
     return false;
@@ -117,9 +117,14 @@ export async function saveUserState(userId: string, state: UserState): Promise<v
   );
 }
 
-export async function listUserStates(): Promise<UserStateRow[]> {
-  const data = check(await getDb().from('user_state').select('user_id, state, updated_at'));
-  return (data ?? []) as UserStateRow[];
+/**
+ * Up to `limit` saved states with user ids after `afterUserId`, in id order (keyset paging). Paging
+ * keeps the nightly job's memory flat and gets past Supabase's 1000-row cap on a single select.
+ */
+export async function listUserStatePage(afterUserId: string | null, limit: number): Promise<UserStateRow[]> {
+  let query = getDb().from('user_state').select('user_id, state, updated_at').order('user_id', { ascending: true });
+  if (afterUserId !== null) query = query.gt('user_id', afterUserId);
+  return ((check(await query.limit(limit)) ?? []) as UserStateRow[]);
 }
 
 export async function getUserStateRow(userId: string): Promise<UserStateRow | null> {
@@ -151,9 +156,30 @@ export async function getUserEmail(userId: string): Promise<string | null> {
   return data?.user?.email ?? null;
 }
 
-export async function getSentKeys(userId: string): Promise<string[]> {
-  const data = check(await getDb().from('notification_log').select('key').eq('user_id', userId));
-  return ((data ?? []) as Pick<NotificationLogRow, 'key'>[]).map((r) => r.key);
+/** Rows per request when reading many sent keys (Supabase answers at most 1000 rows per select). */
+const SENT_KEYS_PAGE = 1000;
+
+/**
+ * Every logged notification key for these users in one query (paged past the row cap), instead of
+ * one query per user. Users with nothing logged map to an empty list.
+ */
+export async function getSentKeysFor(userIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>(userIds.map((id) => [id, []]));
+  if (userIds.length === 0) return out;
+  for (let from = 0; ; from += SENT_KEYS_PAGE) {
+    const data = check(
+      await getDb()
+        .from('notification_log')
+        .select('user_id, key')
+        .in('user_id', userIds)
+        .order('user_id', { ascending: true })
+        .order('key', { ascending: true })
+        .range(from, from + SENT_KEYS_PAGE - 1),
+    ) as Pick<NotificationLogRow, 'user_id' | 'key'>[] | null;
+    const rows = data ?? [];
+    for (const r of rows) out.get(r.user_id)?.push(r.key);
+    if (rows.length < SENT_KEYS_PAGE) return out;
+  }
 }
 
 export async function logNotification(userId: string, key: string): Promise<void> {

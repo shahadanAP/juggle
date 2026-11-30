@@ -2,8 +2,8 @@
 // Vercel Hobby allows 12 functions per deploy, so the endpoints live in `_routes/` (the leading
 // underscore keeps them from becoming functions) and this one function picks the right handler.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { handleError, sendError } from './_lib/http.js';
-import { readRawBody } from './_lib/stripe.js';
+// Only the tiny http helpers load up front (never the Stripe, Resend or MCP SDKs).
+import { handleError, readRawBody, sendError } from './_lib/http.js';
 
 type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 type Load = () => Promise<{ default: Handler }>;
@@ -117,8 +117,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     Object.assign(query, found.params);
     req.query = query;
 
-    if (!found.route.rawBody) await fillBody(req);
-    const mod = await found.route.load();
+    // Load the handler while the body streams in; neither waits for the other.
+    const [mod] = await Promise.all([found.route.load(), found.route.rawBody ? undefined : fillBody(req)]);
     return await mod.default(req, res);
   } catch (err) {
     handleError(res, err);
