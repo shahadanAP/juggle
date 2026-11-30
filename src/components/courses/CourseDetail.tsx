@@ -343,7 +343,7 @@ export function CourseDetail({
   return (
     <div className="overflow-hidden rounded-[28px] border border-line bg-paper-raised shadow-[0_1px_2px_rgb(15_16_19/0.04),0_24px_48px_-28px_rgb(15_16_19/0.25)]">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 sm:px-8 sm:pt-7">
+      <div data-spot={`course:${course.code.replace(/\s+/g, '-')}`} className="flex items-start justify-between gap-3 px-5 pt-5 sm:px-8 sm:pt-7">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold tracking-wide text-ink-muted">{course.code}</p>
           <h2 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-ink sm:text-[28px]">{course.name}</h2>

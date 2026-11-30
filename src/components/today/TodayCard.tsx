@@ -128,7 +128,7 @@ function TodayView({ state }: { state: UserState }) {
   return (
     <section aria-labelledby="today-title" className="mb-8 space-y-5">
       {/* A greeting, then the one line that matters right now; the due-today card is the focal point. */}
-      <header className="on-brand planner-rule-blue relative overflow-hidden rounded-[28px] bg-brand-700 px-6 py-6 text-white shadow-[0_24px_48px_-28px_var(--color-brand-700)] sm:px-8 sm:py-7">
+      <header data-spotlight-ignore="true" className="on-brand planner-rule-blue relative overflow-hidden rounded-[28px] bg-brand-700 px-6 py-6 text-white shadow-[0_24px_48px_-28px_var(--color-brand-700)] sm:px-8 sm:py-7">
         <span aria-hidden="true" className="pointer-events-none absolute -top-14 -right-10 size-40 rounded-full bg-highlight sm:size-48" />
         <div className="relative pr-24 sm:pr-36">
         <p className="text-[13px] font-semibold tracking-wide text-brand-100 uppercase">{formatDate(today, tz)}</p>

@@ -507,6 +507,21 @@ html.lenis body {
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: spot-turn 9s linear infinite;
 }
+.juggle-spot-deadline { --spot-color: var(--color-load-due); }
+.juggle-spot-exam { --spot-color: var(--color-load-exam); }
+.juggle-spot-deadline .juggle-spot-halo,
+.juggle-spot-exam .juggle-spot-halo {
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--spot-color) 34%, transparent), 0 0 42px 10px color-mix(in srgb, var(--spot-color) 20%, transparent);
+}
+.juggle-spot-deadline .juggle-spot-tint,
+.juggle-spot-exam .juggle-spot-tint {
+  background: color-mix(in srgb, var(--spot-color) 16%, transparent);
+}
+.juggle-spot-deadline .juggle-spot-ring,
+.juggle-spot-exam .juggle-spot-ring {
+  background: var(--spot-color);
+  animation: none;
+}
 .juggle-spot-out {
   animation: spot-out 380ms ease forwards;
 }
