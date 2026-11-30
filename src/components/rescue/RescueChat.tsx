@@ -100,6 +100,9 @@ function useModalOpen(): boolean {
   return open;
 }
 
+/** How far above the captions the frosted glass takes to fade out. */
+const FADE_PX = 64;
+
 /** The docked chat's width, in rem; the page leaves this much room for it (Layout, --chat-dock). */
 const DOCK_REM = 24;
 
@@ -245,6 +248,28 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     document.documentElement.style.setProperty('--chat-dock', docked ? `${DOCK_REM}rem` : '0px');
     return () => document.documentElement.style.setProperty('--chat-dock', '0px');
   }, [docked]);
+
+  // During a call the page leaves room under itself for the captions and dock.
+  const calling = open && captions && !hidden && !covered;
+  const callBox = useRef<HTMLDivElement>(null);
+  const [callHeight, setCallHeight] = useState(0);
+  useEffect(() => {
+    const el = callBox.current;
+    if (!calling || !el) {
+      setCallHeight(0);
+      return;
+    }
+    const measure = () => setCallHeight(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [calling]);
+  useEffect(() => {
+    document.documentElement.style.setProperty('--call-space', `${callHeight}px`);
+    return () => document.documentElement.style.setProperty('--call-space', '0px');
+  }, [callHeight]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -531,49 +556,52 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const chip = 'min-h-10 rounded-full border border-brand-700 bg-paper-raised px-3.5 text-sm font-bold text-brand-800 hover:bg-brand-50';
 
   if (hidden || covered) return null;
-  if (open && captions) {
-    // A narrow column in the middle of the foot of the screen: the last things said, yours on the
-    // right and Juggle's on the left, over one dock with the sound wave. Behind it, a soft blur runs
-    // the full width while something is being said.
+  if (calling) {
+    // Captions run across the width like a chat, Juggle on the left and you on the right, over one
+    // dock with the sound wave. Frosted glass behind them keeps the page's own words from showing
+    // through, and the page leaves room below so anything can be scrolled clear.
     const asked = prompt && prompt.kind !== 'idle' ? prompt : null;
     const lines = history.filter((l) => l.text && l.text !== asked?.text).slice(-2);
-    const bubble = 'juggle-caption max-w-[88%] rounded-[18px] border px-3.5 py-2 text-[15px] leading-snug font-semibold shadow-float';
-    const theirs = `${bubble} rounded-bl-[6px] border-line bg-paper-raised/95 text-ink backdrop-blur-xl`;
+    const spoken = (key: string, from: 'me' | 'juggle', said: string, detail?: string[]) => (
+      <div key={key} className={`flex ${from === 'me' ? 'justify-end' : 'justify-start'}`}>
+        <p className={`juggle-caption max-w-[min(38rem,84%)] text-[17px] leading-snug font-semibold [text-shadow:0_0_12px_var(--color-paper)] sm:text-lg ${from === 'me' ? 'text-right text-brand-800' : 'text-ink'}`}>
+          <span className={`mb-0.5 block text-[11px] font-extrabold tracking-[0.14em] uppercase ${from === 'me' ? 'text-ink-muted' : 'text-brand-700'}`}>{from === 'me' ? 'You' : 'Juggle'}</span>
+          {said}
+          {detail?.length ? <span className="mt-1 block text-sm font-medium text-ink-soft">{detail.slice(0, 3).join(' · ')}{detail.length > 3 ? ' …' : ''}</span> : null}
+        </p>
+      </div>
+    );
     return createPortal(
-      <div role="region" aria-label="Call with Juggle" className="pointer-events-none fixed inset-x-0 bottom-0 z-[460] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+76px)] lg:pb-5">
-        <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 -z-10 h-48 bg-gradient-to-t from-glow-1/60 via-glow-2/30 to-transparent backdrop-blur-[4px] transition-opacity duration-500 [mask-image:linear-gradient(to_top,black_55%,transparent)] motion-reduce:transition-none sm:h-56 ${captionsHidden ? 'opacity-0' : 'opacity-100'}`} />
-        <div className="flex w-full max-w-xl flex-col items-center gap-2">
-          {!captionsHidden ? (
-            <div role="log" aria-live="polite" className="flex w-full flex-col gap-1.5">
-              {lines.map((l, i) => (
-                <div key={`${history.length}:${i}`} className={`flex ${l.from === 'me' ? 'justify-end' : 'justify-start'}`}>
-                  <p className={l.from === 'me' ? `${bubble} rounded-br-[6px] border-brand-500 bg-brand-700 text-white` : theirs}>
-                    <span className="sr-only">{l.from === 'me' ? 'You: ' : 'Juggle: '}</span>
-                    {l.text}
-                    {l.lines?.length ? <span className="mt-0.5 block text-[13px] font-medium opacity-85">{l.lines.slice(0, 3).join(' · ')}{l.lines.length > 3 ? ' …' : ''}</span> : null}
-                  </p>
-                </div>
-              ))}
-              {asked ? <div className="flex justify-start"><p className={theirs}>{asked.text}</p></div> : null}
+      <>
+        {/* Under the voice glow (z 455), so the light plays over the glass. Solid up to the first
+            caption, fading out above it. */}
+        <div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 bottom-0 z-[454] backdrop-blur-xl transition-opacity duration-500 motion-reduce:transition-none ${captionsHidden ? 'opacity-0' : 'opacity-100'}`} style={{ height: callHeight + FADE_PX, background: `linear-gradient(to top, color-mix(in srgb, var(--color-paper) 94%, transparent), color-mix(in srgb, var(--color-paper) 88%, transparent) calc(100% - ${FADE_PX}px), transparent)`, maskImage: `linear-gradient(to top, black calc(100% - ${FADE_PX}px), transparent)` }} />
+        <div ref={callBox} role="region" aria-label="Call with Juggle" className="pointer-events-none fixed inset-x-0 bottom-0 z-[460] px-5 pb-[calc(env(safe-area-inset-bottom)+76px)] sm:px-8 lg:pr-12 lg:pb-5 lg:pl-[calc(72px+3rem)] xl:pl-[calc(16rem+3rem)]">
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3">
+            {!captionsHidden ? (
+              <div role="log" aria-live="polite" className="flex max-h-[38dvh] w-full flex-col justify-end gap-3 overflow-hidden">
+                {lines.map((l, i) => spoken(`${history.length}:${i}`, l.from, l.text, l.lines))}
+                {asked ? spoken('asked', 'juggle', asked.text) : null}
+              </div>
+            ) : null}
+            {!captionsHidden && asked?.replies.length ? (
+              <div className="pointer-events-auto flex w-full flex-wrap gap-2">
+                {asked.replies.map((r) => (
+                  <button key={r.id} type="button" onClick={() => press(r)} className={`${chip} shadow-float`}>{r.label}</button>
+                ))}
+              </div>
+            ) : null}
+            <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-full border border-white/15 bg-[#15172e]/95 py-2 pr-2 pl-5 text-white shadow-float backdrop-blur-xl">
+              <div className="min-w-0 flex-1">
+                <p role="status" className="text-center text-xs font-bold">{voice === 'connecting' ? 'Connecting…' : voice === 'speaking' ? 'Juggle is talking' : 'Listening'}</p>
+                <Waveform className="block h-7 w-full" />
+              </div>
+              <button type="button" aria-label="Show chat" title="Show chat" onClick={() => setFull(true)} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-white"><Icon name="message" size={17} /></button>
+              <button type="button" onClick={() => void toggleVoice()} className="min-h-11 shrink-0 rounded-full bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-white">End call</button>
             </div>
-          ) : null}
-          {!captionsHidden && asked?.replies.length ? (
-            <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
-              {asked.replies.map((r) => (
-                <button key={r.id} type="button" onClick={() => press(r)} className={`${chip} shadow-float`}>{r.label}</button>
-              ))}
-            </div>
-          ) : null}
-          <div className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-full border border-white/15 bg-[#15172e]/95 py-2 pr-2 pl-5 text-white shadow-float backdrop-blur-xl">
-            <div className="min-w-0 flex-1">
-              <p role="status" className="text-center text-xs font-bold">{voice === 'connecting' ? 'Connecting…' : voice === 'speaking' ? 'Juggle is talking' : 'Listening'}</p>
-              <Waveform className="block h-7 w-full" />
-            </div>
-            <button type="button" aria-label="Show chat" title="Show chat" onClick={() => setFull(true)} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-white"><Icon name="message" size={17} /></button>
-            <button type="button" onClick={() => void toggleVoice()} className="min-h-11 shrink-0 rounded-full bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-white">End call</button>
           </div>
         </div>
-      </div>,
+      </>,
       document.body,
     );
   }
