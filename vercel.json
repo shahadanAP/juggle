@@ -4,9 +4,25 @@
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ],
   "crons": [{ "path": "/api/integrations/nightly", "schedule": "0 9 * * *" }],
+  "fluid": true,
+  "functions": {
+    "api/ai/syllabus.ts": { "maxDuration": 60 },
+    "api/ai/roster.ts": { "maxDuration": 60 },
+    "api/ai/posting.ts": { "maxDuration": 30 },
+    "api/ai/email.ts": { "maxDuration": 30 },
+    "api/ai/chat.ts": { "maxDuration": 30 },
+    "api/ai/lessons.ts": { "maxDuration": 30 },
+    "api/ai/draft.ts": { "maxDuration": 15 },
+    "api/ai/explain.ts": { "maxDuration": 15 },
+    "api/ai/voice.ts": { "maxDuration": 15 }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/workbox-(.*).js",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]

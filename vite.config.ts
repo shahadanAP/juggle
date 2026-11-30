@@ -92,13 +92,30 @@ function screenPreloads(): Plugin {
           `l.rel='modulepreload';l.crossOrigin='';l.href=${JSON.stringify(base)}+f[i];document.head.appendChild(l);});})();`
         // Right after <meta charset> (which must stay in the first 1024 bytes) and before any
         // stylesheet, since a script after a stylesheet waits for it to load.
-        const charset = /<meta charset="UTF-8" \/>\r?\n/i
-        if (!charset.test(html)) throw new Error('screenPreloads: <meta charset="UTF-8" /> not found in index.html')
-        return html.replace(charset, (m) => `${m}    <script>${script}</script>\n`)
+        if (!CHARSET.test(html)) throw new Error('screenPreloads: <meta charset="UTF-8" /> not found in index.html')
+        return html.replace(CHARSET, (m) => `${m}    <script>${script}</script>\n`)
+      },
+    },
+    // With build.chunkImportMap, Vite puts the import map just before the first module <script>, which
+    // is below the script above. The map has to be read before any module starts loading (the
+    // modulepreloads that script adds included), so it moves up to sit right after <meta charset>.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        // The same map is inlined into index.html; nothing fetches this copy.
+        delete bundle['importmap.json']
+        const page = bundle['index.html']
+        if (page?.type !== 'asset') return
+        const html = typeof page.source === 'string' ? page.source : new TextDecoder().decode(page.source)
+        const importMap = /[ \t]*<script type="importmap">[\s\S]*?<\/script>\r?\n?/.exec(html)
+        if (!importMap) throw new Error('screenPreloads: no <script type="importmap"> in index.html (build.chunkImportMap)')
+        page.source = html.replace(importMap[0], '').replace(CHARSET, (m) => `${m}    ${importMap[0].trim()}\n`)
       },
     },
   }
 }
+
+const CHARSET = /<meta charset="UTF-8" \/>\r?\n/i
 
 /** Libraries get chunks of their own, so a deploy that only changes Juggle's code keeps them cached. */
 const vendor = (name: string, packages: string[], priority = 10) => ({
@@ -113,6 +130,11 @@ export default defineConfig(({ mode }) => {
   return {
     build: {
       sourcemap: false,
+      // Chunks find each other through an import map in index.html instead of by file name, so a file's
+      // name (its hash) changes only when its own code does. Without it, one changed line renamed the
+      // entry and ~25 screens that import from it, and every returning student re-downloaded them all
+      // (~290 KB) after each deploy. Import maps work in every browser Tailwind 4 and Vite 8 support.
+      chunkImportMap: true,
       rolldownOptions: {
         output: {
           codeSplitting: {
