@@ -54,6 +54,10 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 /** Float samples at any rate → 16 kHz 16-bit PCM, base64. */
+/** How loud (RMS, 0 to 1) and how long the student must speak to talk over Juggle. */
+const BARGE_IN_RMS = 0.045;
+const BARGE_IN_MS = 350;
+
 function pcm16(samples: Float32Array, fromRate: number): string {
   const ratio = fromRate / MIC_RATE;
   const out = new Int16Array(Math.floor(samples.length / ratio));
@@ -197,8 +201,27 @@ export async function startLive(planText: string, handlers: LiveHandlers): Promi
   await mic.audioWorklet.addModule(url);
   URL.revokeObjectURL(url);
   const capture = new AudioWorkletNode(mic, 'juggle-capture');
+  // While Juggle is talking, only someone clearly speaking to it gets through: sound has to be loud
+  // (close to the mic) and last a moment before it's passed on, so a chair, a door or people talking
+  // nearby don't interrupt it. The rest goes as silence, so the stream never stops.
+  let loudMs = 0;
+  let through = false;
   capture.port.onmessage = (e: MessageEvent<Float32Array>) => {
-    if (!closed) session.sendRealtimeInput({ audio: { data: pcm16(e.data, mic.sampleRate), mimeType: `audio/pcm;rate=${MIC_RATE}` } });
+    if (closed) return;
+    const frame = e.data;
+    let sum = 0;
+    for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
+    const rms = Math.sqrt(sum / Math.max(1, frame.length));
+    const frameMs = (frame.length / mic.sampleRate) * 1000;
+    if (!speaking) {
+      loudMs = 0;
+      through = false;
+    } else if (!through) {
+      loudMs = rms >= BARGE_IN_RMS ? loudMs + frameMs : Math.max(0, loudMs - frameMs * 2);
+      through = loudMs >= BARGE_IN_MS;
+    }
+    const send = !speaking || through ? frame : new Float32Array(frame.length);
+    session.sendRealtimeInput({ audio: { data: pcm16(send, mic.sampleRate), mimeType: `audio/pcm;rate=${MIC_RATE}` } });
   };
   const source = mic.createMediaStreamSource(stream);
   source.connect(capture);
