@@ -124,6 +124,11 @@ export interface Choices {
   timeOff?: Piece[];
   /** Hours taken off a task's time because the student agreed to work faster on it, by task id. */
   speedUp?: Record<string, number>;
+  /**
+   * How much may stay short when suggesting more time. A change is only made up for (the plan no worse
+   * than before it): the backlog from before is left to "Find me more time". Default 0: everything.
+   */
+  aimShortH?: number;
 }
 
 /** Planning a task a little shorter, to make the rest fit. */
@@ -620,7 +625,8 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     return hours;
   };
   const wantH = open.reduce((sum, t) => sum + t.needH, 0);
-  const suggested = shortH > 0 ? suggest(cells, overrides, confirmed, wantH, placed) : new Set<string>();
+  const aim = Math.max(0, choices.aimShortH ?? 0);
+  const suggested = shortH > aim + 0.01 ? suggest(cells, overrides, confirmed, wantH - aim, placed) : new Set<string>();
   const both = new Set([...confirmed, ...suggested]);
   const without = (set: ReadonlySet<string>, id: string) => new Set([...set].filter((x) => x !== id));
   // Last: what working a little faster on the short work would save, never more than SPEED_MAX of it.
@@ -636,14 +642,20 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   };
   let speedUp: SpeedUp[] = [];
   let shortIfSpedUpH = 0;
-  if (shortIfRoomH > 0) {
+  if (shortIfRoomH > aim + 0.01) {
     const shorts = shortsWith(both, open);
-    speedUp = open.flatMap((t): SpeedUp[] => {
-      const original = (given.find((g) => g.id === t.id)?.needH ?? t.needH);
+    // Only as much as is still missing, starting with the work worth the fewest marks per hour.
+    let need = shortIfRoomH - aim;
+    const value = (t: RescueTask) => (t.weightPct || APPLICATION_WEIGHT) / Math.max(0.25, t.needH);
+    for (const t of [...open].sort((a, b) => value(a) - value(b) || a.id.localeCompare(b.id))) {
+      if (need < 0.25) break;
+      const original = given.find((g) => g.id === t.id)?.needH ?? t.needH;
       const room = Math.floor((SPEED_MAX * original - cutSoFar(t.id)) * 4) / 4;
-      const cutH = Math.min(shorts.get(t.id) ?? 0, room);
-      return cutH >= 0.25 ? [{ taskId: t.id, cutH, fromH: tasks.find((x) => x.id === t.id)!.needH }] : [];
-    });
+      const cutH = Math.min(shorts.get(t.id) ?? 0, room, Math.ceil(need * 4) / 4);
+      if (cutH < 0.25) continue;
+      speedUp.push({ taskId: t.id, cutH, fromH: tasks.find((x) => x.id === t.id)!.needH });
+      need -= cutH;
+    }
     const faster = open.map((t) => ({ ...t, needH: quarter(t.needH - (speedUp.find((u) => u.taskId === t.id)?.cutH ?? 0)) }));
     shortIfSpedUpH = speedUp.length ? [...shortsWith(both, faster).values()].reduce((a, b) => a + b, 0) : shortIfRoomH;
   }
