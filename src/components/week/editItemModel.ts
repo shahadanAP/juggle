@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { moveBlock, rebalance, replan } from '../../logic';
+import { moveBlock, placementProblem, rebalance, replan } from '../../logic';
 import { weekStartOf } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, Shift, Weekday } from '../../types';
 import { shiftsForWeek, type WeekItem } from './weekModel';
@@ -50,8 +50,25 @@ export function validateEdit(item: WeekItem, v: EditValues): Partial<Record<keyo
   return e;
 }
 
-const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const at = (date: ISODate, hhmm: string, tz: string): ISODateTime => DateTime.fromISO(`${date}T${hhmm}`, { zone: tz }).toUTC().toISO()!;
+
+/**
+ * Why a time can't be used for this item, or null. Study follows every calendar rule; your own events
+ * and shifts only may not be moved into the past; classes and protected time are weekly patterns.
+ */
+export function timeProblem(input: PlannerInput, schedule: ScheduleResult, item: WeekItem, to: { start: ISODateTime; end: ISODateTime }, now: ISODateTime): string | null {
+  const same = Date.parse(to.start) === Date.parse(item.start);
+  if (same && Date.parse(to.end) === Date.parse(item.end)) return null;
+  if (item.kind === 'block') return placementProblem(input, schedule, { blockId: item.block.id, taskId: item.block.taskId, ...to, was: item }, now);
+  if (item.kind !== 'event' && item.kind !== 'shift') return null;
+  return Date.parse(same ? to.end : to.start) < Date.parse(now) ? 'That time has already passed.' : null;
+}
+
+export function editProblem(input: PlannerInput, schedule: ScheduleResult, item: WeekItem, v: EditValues, tz: string, now: ISODateTime): string | null {
+  return timeProblem(input, schedule, item, { start: at(v.date, v.start, tz), end: at(v.date, v.end, tz) }, now);
+}
+
+const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const weekdayOf = (date: ISODate, tz: string): Weekday => WEEKDAYS[DateTime.fromISO(date, { zone: tz }).weekday - 1];
 
 /** The plan with the edit applied and study time replanned around it. Pure: nothing is saved. */

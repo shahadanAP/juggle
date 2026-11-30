@@ -5,12 +5,12 @@ import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatHours, formatTimeRange, formatWeekRange, nowIso, toLocalDate, weekStartOf } from '../../lib/format';
-import { canPlaceAt, moveBlock, newAdhocBlock, rebalance } from '../../logic';
+import { canPlaceAt, dayWords, moveBlock, nearestFree, newAdhocBlock, rebalance } from '../../logic';
 import { AddTask } from './AddTask';
 import { useWide } from './useWide';
 import { useNow } from '../today/useNow';
 import { EditItem } from './EditItem';
-import { applyEdit, removeEvent, type EditValues } from './editItemModel';
+import { applyEdit, editProblem, removeEvent, type EditValues } from './editItemModel';
 import type { WeekItem } from './weekModel';
 import { withDeliverable, type NewTask } from './addTaskModel';
 import { track } from '../../lib/store';
@@ -55,7 +55,7 @@ const VIEWS: [View, string][] = [
   ['year', 'Year'],
 ];
 
-type Notice = { tone: 'success' | 'info'; text: string; undo?: () => void };
+type Notice = { tone: 'success' | 'info'; text: string; undo?: () => void; /** Another time to use, when a drop broke a rule. */ instead?: { label: string; run: () => void } };
 
 /** Where a new activity dragged in from the tray would land right now (see onDraftDrag). */
 type DraftDrop = {
@@ -412,6 +412,19 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     });
   }
 
+  /** A drop that broke a rule: says why, and offers the nearest time that doesn't. */
+  function onRefused(item: WeekItem, start: ISODateTime, end: ISODateTime, reason: string) {
+    const block = item.kind === 'block' ? item.block : null;
+    const place = block ? { blockId: block.id, taskId: block.taskId, start, end } : null;
+    // The same day first; another day only when that one has no room.
+    const free = place ? (nearestFree(input, schedule, place, nowIso(), toLocalDate(start, tz)) ?? nearestFree(input, schedule, place, nowIso())) : null;
+    setNotice({
+      tone: 'info',
+      text: `Not moved. ${reason}`,
+      instead: block && free ? { label: `Move to ${dayWords(Date.parse(free.start), tz)}`, run: () => onMoveBlock(block.id, free.start, free.end) } : undefined,
+    });
+  }
+
   function onDeleteBlock(blockId: string) {
     const before = schedule.blocks.find((b) => b.id === blockId);
     if (!before) return;
@@ -472,7 +485,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const range = hourRange(days, tz, nowIso());
     const target = draftTarget(draft, x, y, range);
     if (!target || !date) return dropStore.set({ id, ok: false, reason: 'Drag it onto a day', x, y });
-    const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
+    const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end, nowIso());
     const [first] = range;
     const startMinuteOfDay = DateTime.fromISO(target.start, { zone: tz }).diff(DateTime.fromISO(date, { zone: tz }).set({ hour: first }), 'minutes').minutes;
     dropStore.set({
@@ -494,11 +507,23 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     // Reuse the target already resolved (with the correct viewport-relative coordinates) on the
     // last onDraftDrag, rather than re-resolving from this event (onDragEnd's own info.point has
     // the same page-vs-viewport ambiguity, and the drop's own state is already known-good).
-    if (!draft || !drop || drop.id !== id || !drop.ok || !drop.start || !drop.end) return;
+    if (!draft || !drop || drop.id !== id || !drop.start || !drop.end) return;
     const target = { start: drop.start, end: drop.end };
+    if (!drop.ok) {
+      const free = nearestFree(input, schedule, target, nowIso());
+      setNotice({
+        tone: 'info',
+        text: `Not added. ${drop.reason ?? ''}`,
+        instead: free ? { label: `Add at ${dayWords(Date.parse(free.start), tz)}`, run: () => placeDraft(draft, free) } : undefined,
+      });
+      return;
+    }
+    placeDraft(draft, target);
+  }
+  function placeDraft(draft: ActivityDraft, target: { start: ISODateTime; end: ISODateTime }) {
     const block = newAdhocBlock(draft.title, target.start, target.end);
     setSchedule({ ...schedule, blocks: [...schedule.blocks, block] });
-    removeDraft(id);
+    removeDraft(draft.id);
     void track('block_moved', { kind: block.kind });
     setNotice({
       tone: 'success',
@@ -726,6 +751,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
                 <Button size="sm" variant="secondary" onClick={notice.undo}>
                   Undo
                 </Button>
+              ) : notice.instead ? (
+                <Button size="sm" onClick={notice.instead.run}>
+                  {notice.instead.label}
+                </Button>
               ) : undefined
             }
           >
@@ -830,6 +859,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             }
             onAddHere={() => sheet.current?.openKind('add_event')}
             unlocked={unlocked}
+            onRefused={onRefused}
             onDropItem={(it, start, end) => {
               const st = DateTime.fromISO(start, { zone: tz });
               const values = { title: it.title, date: st.toISODate() as ISODate, start: st.toFormat('HH:mm'), end: DateTime.fromISO(end, { zone: tz }).toFormat('HH:mm') };
@@ -875,6 +905,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       {editing_ ? (
         <EditItem
           item={editing_}
+          check={(v) => editProblem(input, schedule, editing_, v, tz, nowIso())}
           tz={tz}
           initial={dropped ?? undefined}
           onDragInstead={

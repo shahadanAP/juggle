@@ -19,6 +19,7 @@ import { ItemSheet } from './ItemSheet';
 import { useFitHeight } from './useFitHeight';
 import { useWide } from './useWide';
 import { weeksTouched, type WeekItem } from './weekModel';
+import { timeProblem } from './editItemModel';
 import { WeekSummary } from './WeekSummary';
 
 export interface WeekTimetableProps {
@@ -47,6 +48,8 @@ export interface WeekTimetableProps {
   unlocked?: ReadonlySet<string>;
   /** An unlocked item was dropped at a new time: confirm before saving. */
   onDropItem?: (item: WeekItem, start: ISODateTime, end: ISODateTime) => void;
+  /** A drop that breaks a calendar rule: what was dropped, where, and why not. */
+  onRefused?: (item: WeekItem, start: ISODateTime, end: ISODateTime, reason: string) => void;
   /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
   toolbar?: ReactNode;
   /** The day shown in Day view (and on phones), when the page controls it; else it is kept here. */
@@ -66,7 +69,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, onEditItem, unlocked, onDropItem, toolbar, day, onDay }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, onEditItem, unlocked, onDropItem, onRefused, toolbar, day, onDay }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
@@ -149,13 +152,21 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     ? (blockId: string, deltaMinutes: number, date: ISODate) => {
         const target = moveTarget(blockId, deltaMinutes, date);
         if (!target) return { ok: false, reason: "Can't move this." };
-        return canPlaceAt(input, schedule!, blockId, target.start, target.end);
+        return canPlaceAt(input, schedule!, blockId, target.start, target.end, nowIso());
       }
     : undefined;
+  const itemOf = (blockId: string) => items.find((i) => i.kind === 'block' && i.block.id === blockId);
+  /** Saves a new time for a study block, or says why it can't have it. */
+  function commitBlock(blockId: string, to: { start: ISODateTime; end: ISODateTime }) {
+    const check = canPlaceAt(input, schedule!, blockId, to.start, to.end, nowIso());
+    const item = itemOf(blockId);
+    if (check.ok) onMoveBlock!(blockId, to.start, to.end);
+    else if (item) onRefused?.(item, to.start, to.end, check.reason);
+  }
   const onDropMove = canDrag
     ? (blockId: string, deltaMinutes: number, date: ISODate) => {
         const target = moveTarget(blockId, deltaMinutes, date);
-        if (target) onMoveBlock!(blockId, target.start, target.end);
+        if (target) commitBlock(blockId, target);
       }
     : undefined;
   const onDeleteDrop = canDrag && onDeleteBlock ? (blockId: string) => onDeleteBlock(blockId) : undefined;
@@ -164,21 +175,24 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
     ? {
         check: (blockId: string, d: number) => {
           const b = schedule!.blocks.find((x) => x.id === blockId);
-          return b ? canPlaceAt(input, schedule!, blockId, b.start, plus(b.end, d)) : { ok: false };
+          return b ? canPlaceAt(input, schedule!, blockId, b.start, plus(b.end, d), nowIso()) : { ok: false };
         },
         commit: (blockId: string, d: number) => {
           const b = schedule!.blocks.find((x) => x.id === blockId);
-          if (b) onMoveBlock!(blockId, b.start, plus(b.end, d));
+          if (b) commitBlock(blockId, { start: b.start, end: plus(b.end, d) });
         },
       }
     : undefined;
-  const onResizeUnlocked = reallyWide && editing && onDropItem ? (item: WeekItem, d: number) => onDropItem(item, item.start, plus(item.end, d)) : undefined;
+  /** Saves a new time for a class, shift, event or protected time, or says why it can't have it. */
+  function commitItem(item: WeekItem, to: { start: ISODateTime; end: ISODateTime }) {
+    const why = schedule ? timeProblem(input, schedule, item, to, nowIso()) : null;
+    if (why) onRefused?.(item, to.start, to.end, why);
+    else onDropItem!(item, to.start, to.end);
+  }
+  const onResizeUnlocked = reallyWide && editing && onDropItem ? (item: WeekItem, d: number) => commitItem(item, { start: item.start, end: plus(item.end, d) }) : undefined;
   const onDropUnlocked =
     reallyWide && editing && onDropItem
-      ? (item: WeekItem, deltaMinutes: number, date: ISODate) => {
-          const t = shiftTo(item, deltaMinutes, date);
-          onDropItem(item, t.start, t.end);
-        }
+      ? (item: WeekItem, deltaMinutes: number, date: ISODate) => commitItem(item, shiftTo(item, deltaMinutes, date))
       : undefined;
 
   return (

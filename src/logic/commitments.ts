@@ -3,7 +3,7 @@
 // answer, and nothing is given up until the student confirms it.
 import type { ISODate, ISODateTime, PlannerInput } from '../types/index.js';
 import type { Interval } from './busy.js';
-import { classesInWeek } from './classes.js';
+import { classesInWeek, classItemId, skippedClasses, type PlannerInputWithSkips } from './classes.js';
 import { EXAM_SITTING_MIN } from './exams.js';
 import { addDays, dayInWeek, instantAt, instantMs, localDateOf, mondayOf, occursInWeek, toIso, weekNumberOf, zoneOf } from './time.js';
 
@@ -100,10 +100,7 @@ function without(from: Interval[], cut: Interval): Interval[] {
 }
 
 /** Classes, shifts, events and exams between two moments, plus what the student added. */
-/** Classes the student agreed to miss for something firmer, by item id (`class:<course>@<date>@<start>`). */
-export type PlannerInputWithSkips = PlannerInput & { skippedClasses?: string[] };
-export const skippedClasses = (input: PlannerInput): string[] => (input as PlannerInputWithSkips).skippedClasses ?? [];
-export const classItemId = (courseId: string, date: ISODate, start: string) => `class:${courseId}@${date}@${start}`;
+export { classItemId, skippedClasses, type PlannerInputWithSkips };
 
 export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: number, added: Activity[] = []): Item[] {
   const zone = zoneOf(input);

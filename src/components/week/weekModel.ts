@@ -6,7 +6,8 @@
 import { DateTime } from 'luxon';
 import { DEFAULT_TIMEZONE, toLocalDate, todayIso, weekStartOf } from '../../lib/format';
 import type { HHMM, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Weekday, WeeklySlot } from '../../types';
-import { classItemId, skippedClasses } from '../../logic/commitments';
+import { classItemId, skippedClasses } from '../../logic/classes';
+import { protectedIn } from '../../logic/limits';
 
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const DAY_OFFSET: Record<Weekday, number> = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4, SAT: 5, SUN: 6 };
@@ -176,7 +177,8 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
       offCampus: s.offCampus,
     });
   });
-  for (const p of input.protectedBlocks) {
+  // Where it sits this week: a block the student moved is drawn where the rules keep it free.
+  for (const p of protectedIn(input, weekStart)) {
     if (!slotRuns(p, n)) continue;
     items.push({ kind: 'protected', id: `protected:${p.id}`, ...slotInstance(p, weekStart, tz), title: p.label });
   }

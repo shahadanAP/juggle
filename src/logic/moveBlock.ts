@@ -1,31 +1,20 @@
-// Manually dragging a study block to a new time (Week's timetable). Reuses the same busy-time and
-// overlap primitives the scheduler itself uses (busy.ts), so a manual move can never do what the
-// scheduler itself would never do: overlap a class, a shift, protected time or another block.
-import { busyTimes, overlaps, type Interval } from './busy.js';
-import { instantMs, localDateOf, zoneOf } from './time.js';
+// Manually dragging a study block to a new time (Week's timetable). A manual move can never do what the
+// scheduler itself would never do: go in the past or past a deadline, or overlap a class, a shift,
+// protected time or another block.
+import { placementProblem } from './calendarRules.js';
 import type { ISODateTime, PlannerInput, PlanBlock, ScheduleResult } from '../types/index.js';
 
 export type MoveCheck = { ok: true } | { ok: false; reason: string };
 
-/** Whether `blockId` could move to `[newStart, newEnd)` without overlapping anything it must never
- * touch. Checked fresh each time (not cached), since the schedule changes under a drag. */
-export function canPlaceAt(input: PlannerInput, schedule: ScheduleResult, blockId: string, newStart: ISODateTime, newEnd: ISODateTime): MoveCheck {
-  const candidate: Interval = { startMs: instantMs(newStart), endMs: instantMs(newEnd) };
-  if (candidate.endMs <= candidate.startMs) return { ok: false, reason: "That doesn't leave any time for it." };
-  if (instantMs(newStart) < instantMs(input.semesterStart) || instantMs(newEnd) > instantMs(input.semesterEnd)) {
-    return { ok: false, reason: "That's outside your semester." };
-  }
-  const zone = zoneOf(input);
-  const fromDate = localDateOf(newStart, zone);
-  const toDate = localDateOf(newEnd, zone);
-  const busy = busyTimes(input, fromDate, toDate);
-  if (busy.some((b) => overlaps(b, candidate))) {
-    return { ok: false, reason: "That's over a class, a shift, or your protected time." };
-  }
-  const others = schedule.blocks.filter((b) => b.id !== blockId);
-  const hits = others.some((b) => overlaps({ startMs: instantMs(b.start), endMs: instantMs(b.end) }, candidate));
-  if (hits) return { ok: false, reason: 'Something else is already there.' };
-  return { ok: true };
+/**
+ * Whether `blockId` could move to `[newStart, newEnd)` under the calendar's rules (calendarRules.ts):
+ * not in the past, before its deadline, and over nothing else. Checked fresh each time (not cached),
+ * since the schedule changes under a drag.
+ */
+export function canPlaceAt(input: PlannerInput, schedule: ScheduleResult, blockId: string, newStart: ISODateTime, newEnd: ISODateTime, now: ISODateTime): MoveCheck {
+  const block = schedule.blocks.find((b) => b.id === blockId);
+  const reason = placementProblem(input, schedule, { blockId, taskId: block?.taskId, start: newStart, end: newEnd, was: block }, now);
+  return reason ? { ok: false, reason } : { ok: true };
 }
 
 /** The block, moved and pinned (a manual move always pins: the next rebalance won't undo it). Pure —
