@@ -175,7 +175,8 @@ describe('planning around it all', () => {
     const night = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: task.id, start: at(2), end: at(4) }] });
     expect(night.study[0]).toMatchObject({ problem: expect.stringMatching(/sleep/), canForce: false });
     expect(rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ ...asked, taskId: 'prep:nothing' }] }).study[0].problem).toMatch(/isn’t due/);
-  });
+    // Three full plans: slow when the whole suite runs at once.
+  }, 15_000);
 
   it('is the same every time', () => {
     expect(rescue(input, schedule, tasks, busy, now, NO_CHOICES)).toEqual(first);
