@@ -20,8 +20,7 @@ import { VoiceWave } from './VoiceWave';
 import { preloadable, whenIdle } from '../nav/preloadable';
 import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
 import { movesBetween, planImpact } from './impact';
-import { moveLines } from './chatModel';
-import { ACTIVITY, at, clashText, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
+import { ACTIVITY, at, clashText, moveLines, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
 import { TrialBar } from './TrialBar';
 
 // The chat (and its AI and voice code) loads on its own, so the landing page doesn't carry it. It is

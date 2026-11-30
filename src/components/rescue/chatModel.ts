@@ -6,7 +6,7 @@ import { DateTime } from 'luxon';
 import { formatHours, toLocalDate } from '../../lib/format';
 import { defaultLevel, endFrom, readCommitments, slotsIn, type Clash, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type Slots } from '../../logic';
 import type { ISODate, ISODateTime, Weekday } from '../../types';
-import { at, clashText, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
+import { at, clashText, moveLines, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
 
 export interface Memory {
   /** Complete, waiting for the student's yes. */
@@ -277,21 +277,6 @@ function impactLines(imp: Impact | null, tz: string): string[] {
     return [...moved, `${formatHours(extra)} more won’t fit, and there’s no other time to use${imp.lost.length ? `: ${list(imp.lost)}` : ''}`];
   }
   return [...moved, worse >= 0.25 ? 'To fit as much as I can, I’d also:' : 'To still get it all done in time, I’d also:', ...imp.steps, ...still];
-}
-
-/** "ENTI 333 Final project: Thu 5 – 6:30 pm → Mon 9 – 10:30 am", for each piece of work that moves. */
-export function moveLines(moves: Move[], tz: string, most = 5): string[] {
-  const when = (pieces: Move['from']) => {
-    const shown = pieces.slice(0, 2).map((p) => `${at(p.start, tz, 'ccc')} ${range(p.start, p.end, tz)}`).join(', ');
-    return pieces.length > 2 ? `${shown} and ${pieces.length - 2} more` : shown;
-  };
-  const less = (m: Move) => (m.lessH >= 0.25 ? `${formatHours(m.lessH)} less before it’s due` : '');
-  const lines = moves.flatMap((m) => {
-    if (m.from.length) return [`${m.title}: ${when(m.from)} → ${m.to.length ? `${when(m.to)}${less(m) ? `; ${less(m)}` : ''}` : less(m) || 'fits in its other sessions'}`];
-    if (m.to.length) return [`${m.title}: new time ${when(m.to)}`];
-    return less(m) ? [`${m.title}: ${less(m)}`] : [];
-  });
-  return lines.length > most ? [...lines.slice(0, most), `and ${lines.length - most} more`] : lines;
 }
 
 const helps = (imp: Impact | null) => !!imp && imp.steps.length > 0;

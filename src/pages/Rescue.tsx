@@ -7,8 +7,7 @@ import { PlanSummary } from '../components/rescue/PlanSummary';
 import { SaveBar } from '../components/rescue/SaveBar';
 import { RESCUE_KEY, RescueCalendar, keySwatch } from '../components/rescue/RescueCalendar';
 import { useRescue } from '../components/rescue/RescueProvider';
-import { moveLines } from '../components/rescue/chatModel';
-import { ACTIVITY, LEVELS, at, range, toActivity } from '../components/rescue/rescueText';
+import { ACTIVITY, LEVELS, at, range, toActivity, moveLines } from '../components/rescue/rescueText';
 import { Button, ButtonLink, EmptyState, Icon, LoadingState } from '../components/ui';
 
 const HORIZONS = [3, 7, 14];
