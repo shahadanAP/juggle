@@ -1,7 +1,7 @@
 // Names for the things on screen the chat can point at, set as `data-spot` on them (several, space
 // separated). The chat's AI names them ("deadline:<id>", "week:2026-12-07") and spotlight.ts lights
 // them up, so it shows exactly the week, deadline or course instead of guessing at words.
-export const spotKey = (kind: 'deadline' | 'app' | 'week' | 'day' | 'course' | 'added' | 'event', id: string) => `${kind}:${id.replace(/\s+/g, '-')}`;
+export const spotKey = (kind: 'deadline' | 'app' | 'week' | 'day' | 'course' | 'added' | 'event' | 'work', id: string) => `${kind}:${id.replace(/\s+/g, '-')}`;
 
 /** The data-spot value for an element: the keys that apply, space separated. */
 export const spots = (...keys: (string | false | null | undefined)[]) => keys.filter(Boolean).join(' ') || undefined;

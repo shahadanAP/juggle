@@ -22,6 +22,9 @@ import { ACTIVITY, clashText, offerText, toActivity, withDrafts, type ActivityFo
 /** What the chat changes: only ever on the Rescue plan screen. */
 const CHANGES: Effect['type'][] = ['add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
 
+/** Changes that alter the student's time, handed to Juggle to replan once agreed. */
+const HAND_OFF: Effect['type'][] = ['add', 'remove', 'freeDays', 'unfreeDays', 'study', 'choose', 'toggleTime', 'useSuggested'];
+
 /** Screens where the chat is useful. Elsewhere (settings, pricing, recruiting) it stays out of the way. */
 const CHAT_PAGES = ['/', '/today', '/rescue', '/week', '/radar', '/deadlines', '/exams', '/what-if', '/study', '/review', '/courses', '/progress'];
 const PAGE_NAMES: Record<string, string> = {
@@ -279,11 +282,41 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   }
 
   /** What the chat asks for. */
+  /**
+   * Hands what the student agreed to over to Juggle: it is saved, everything else is planned again
+   * around it, and the calendar opens on that week with the changes lit up. Undo is offered.
+   */
+  function handOff() {
+    const focus = [
+      // Every piece kept, as saved: work cut around a class is two pieces.
+      ...activities.flatMap((a) =>
+        (result?.items.find((i) => i.id === `added:${a.id}`)?.held ?? [a]).map((p, n) => (a.category === 'work' ? spotKey('work', p.start) : spotKey('event', `activity:${a.id}${n ? `:${n}` : ''}`))),
+      ),
+      ...(choices.daysOff ?? []).map((d) => spotKey('day', d)),
+    ];
+    const first = [...forms.map((f) => f.date), ...(choices.daysOff ?? [])].sort()[0];
+    const week = first ? mondayOf(first) : null;
+    apply();
+    navigate(week ? `/week?week=${week}` : '/week');
+    setTimeout(() => void spotlight(focus), 600);
+  }
+
+  // A change the student agreed to in the chat goes to Juggle as soon as nothing is left to settle.
+  const [handing, setHanding] = useState(false);
+  const pending = forms.length > 0 || (choices.daysOff?.length ?? 0) > 0 || (choices.study?.length ?? 0) > 0 || choices.overrides.length > 0;
+  useEffect(() => {
+    if (!handing || !result) return;
+    if (result.clashes.some((c) => !c.choice)) return; // still asking about a clash
+    setHanding(false);
+    if (pending) handOff();
+  }, [handing, result]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function onChat(effect: Effect) {
     // Talking about something new after saving moves on from "it's on your calendar".
     if (saved && effect.type !== 'undo' && effect.type !== 'openCalendar') setSaved(null);
     // Changes are only made where the plan is drawn, so the student sees what changed.
     if (CHANGES.includes(effect.type) && pathname !== '/rescue') navigate('/rescue');
+    if (HAND_OFF.includes(effect.type)) setHanding(true);
     if (effect.type === 'add') addSaid(effect.drafts, effect.choices);
     else if (effect.type === 'remove') remove(effect.ids);
     else if (effect.type === 'freeDays') {
@@ -299,14 +332,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     }
     else if (effect.type === 'choose') choose(effect.id, effect.choice);
     else if (effect.type === 'useSuggested') useSuggested(effect.only);
-    else if (effect.type === 'apply') {
-      // Saved from the chat: go to the calendar and show what was put on it.
-      const focus = forms.map((f) => (f.category === 'work' ? spotKey('day', f.date) : spotKey('event', `activity:${f.id}`)));
-      const week = weekOf(forms.length ? [spotKey('day', forms[0].date)] : []);
-      apply();
-      navigate(week ? `/week?week=${week}` : '/week');
-      setTimeout(() => void spotlight(focus), 500);
-    }
+    else if (effect.type === 'apply') handOff();
     else if (effect.type === 'undo') undo();
     else if (effect.type === 'openCalendar') navigate('/week');
     else if (effect.type === 'openRescue') navigate('/rescue');
