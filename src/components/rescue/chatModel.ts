@@ -388,7 +388,7 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: `Here’s the new plan on your calendar. Look it over: keep it, or go back to exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}${ctx.savedWhat?.length ? ' What changed:' : ''}`, lines: ctx.savedWhat ?? [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Go back to before' }] };
+  if (ctx.applied) return { kind: 'applied', text: `It’s on your calendar now. Undo puts back exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}${ctx.savedWhat?.length ? ' What changed:' : ''}`, lines: ctx.savedWhat ?? [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);
@@ -428,7 +428,7 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   if (ctx.forms.length === 0 && !result.study.length && !result.daysOff.length) return null;
   return {
     kind: 'idle',
-    text: shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit. Anything else going on?` : 'Everything fits now. Anything else going on?',
+    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar. Anything else going on?`,
     lines: [],
     replies: [
       ...(shortH && suggested.length ? [{ id: 'find' as const, label: 'Find me more time' }] : []),

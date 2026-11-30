@@ -75,6 +75,12 @@ export interface RescueApi {
   result: Rescue;
   /** Put on the calendar a moment ago; Undo is still offered. */
   applied: boolean;
+  /** Changes made but not on the calendar yet, and where they moved study from the plan before them. */
+  changed: { moves: Move[] } | null;
+  discard: () => void;
+  /** Puts the changes on the calendar, and opens it on them. */
+  confirmChanges: () => void;
+  moveStudy: (from: { taskId: string; start: ISODateTime }, to: { start: ISODateTime; end: ISODateTime }) => void;
   /** A change the chat is asking about: the plan as it would be, and where study moves. */
   draft: { plan: Rescue; moves: Move[] } | null;
   blank: (date?: ISODate, start?: string) => ActivityForm;
@@ -155,6 +161,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     }));
 
   function save(form: ActivityForm) {
+    setBefore((b) => b ?? result);
     setForms((list) => (list.some((f) => f.id === form.id) ? list.map((f) => (f.id === form.id ? form : f)) : [...list, form]));
     forget(form.id);
     setEditing(null);
@@ -302,6 +309,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     const lostH = Math.max(0, Math.round((result.plan.shortH - baseline.plan.shortH) * 4) / 4);
     setSaved({ state, shortH: next.shortH, lostH, what: [...changeLines(), ...moveLines(movesBetween(baseline, result), tz, 4).map((l) => `Moved ${l}`)], trial: true });
     setConfirming(false);
+    setBefore(null);
     setForms([]);
     setChoices(NO_CHOICES);
     setNow(nowIso());
@@ -366,22 +374,38 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     setTimeout(() => void spotlight(focus), 600);
   }
 
-  // A change the student agreed to in the chat goes to Juggle as soon as nothing is left to settle.
-  const [handing, setHanding] = useState(false);
-  const pending = forms.length > 0 || (choices.daysOff?.length ?? 0) > 0 || (choices.study?.length ?? 0) > 0 || choices.overrides.length > 0;
+  // Changes stay on the Rescue plan, drawn against the plan from before them, until the student
+  // presses Confirm: only then do they go on the calendar.
+  const [before, setBefore] = useState<Rescue | null>(null);
+  const pending = forms.length > 0 || (choices.daysOff?.length ?? 0) > 0 || (choices.timeOff?.length ?? 0) > 0 || (choices.study?.length ?? 0) > 0 || choices.overrides.length > 0 || Object.keys(choices.clashes).length > 0;
+  const mark = () => setBefore((b) => b ?? result);
   useEffect(() => {
-    if (!handing || !result) return;
-    if (result.clashes.some((c) => !c.choice)) return; // still asking about a clash
-    setHanding(false);
-    if (pending) handOff();
-  }, [handing, result]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!pending) setBefore(null);
+  }, [pending]);
+  const changed = pending && before && result ? { moves: movesBetween(before, result) } : null;
+  function discard() {
+    setForms([]);
+    setChoices(NO_CHOICES);
+    setBefore(null);
+  }
+
+  /** A study block dragged to a new time or length: from now on it is a session the student chose. */
+  function moveStudy(from: { taskId: string; start: ISODateTime }, to: { start: ISODateTime; end: ISODateTime }) {
+    mark();
+    setChoices((c) => {
+      const list = c.study ?? [];
+      const i = list.findIndex((x) => x.taskId === from.taskId && x.start === from.start);
+      const next = { taskId: from.taskId, start: to.start, end: to.end };
+      return { ...c, study: i >= 0 ? list.map((x, n) => (n === i ? { ...next, force: x.force } : x)) : [...list, next] };
+    });
+  }
 
   function onChat(effect: Effect) {
     // Talking about something new after saving moves on from "it's on your calendar".
     if (saved && effect.type !== 'undo' && effect.type !== 'openCalendar') setSaved(null);
     // Changes are only made where the plan is drawn, so the student sees what changed.
     if (CHANGES.includes(effect.type) && pathname !== '/rescue') navigate('/rescue');
-    if (HAND_OFF.includes(effect.type)) setHanding(true);
+    if (HAND_OFF.includes(effect.type)) mark();
     if (effect.type === 'add') addSaid(effect.drafts, effect.choices);
     else if (effect.type === 'remove') remove(effect.ids);
     else if (effect.type === 'freeDays') {
@@ -432,6 +456,10 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           result,
           applied: !!saved,
           draft,
+          changed,
+          discard,
+          confirmChanges: handOff,
+          moveStudy,
           blank,
           edit: setEditing,
           open: (id) => setEditing(forms.find((f) => f.id === id) ?? null),
@@ -476,10 +504,10 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           lostH={saved.lostH}
           onKeep={() => {
             setSaved((s) => (s ? { ...s, trial: false } : s));
-            tell('You kept the new plan. It’s on your calendar.');
+            tell('Your changes are on your calendar.');
           }}
           onRevert={() => {
-            tell(`You went back: the calendar is exactly as it was before${saved.what.length ? `, without “${saved.what[0]}”` : ''}. Nothing from that change is planned now.`);
+            tell(`Undone: the calendar is exactly as it was before${saved.what.length ? `, without “${saved.what[0]}”` : ''}. Nothing from that change is planned now.`);
             undo();
           }}
         />
