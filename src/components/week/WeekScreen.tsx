@@ -4,10 +4,11 @@ import { DateTime } from 'luxon';
 import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
-import { formatHours, formatTimeRange, formatWeekRange, nowIso, todayIso, weekStartOf } from '../../lib/format';
+import { formatHours, formatTimeRange, formatWeekRange, nowIso, toLocalDate, weekStartOf } from '../../lib/format';
 import { canPlaceAt, moveBlock, newAdhocBlock, rebalance } from '../../logic';
 import { AddTask } from './AddTask';
 import { useWide } from './useWide';
+import { useNow } from '../today/useNow';
 import { EditItem } from './EditItem';
 import { applyEdit, removeEvent, type EditValues } from './editItemModel';
 import type { WeekItem } from './weekModel';
@@ -35,14 +36,15 @@ import { WeekSidebar } from './WeekSidebar';
 import { WeekTimetable } from './WeekTimetable';
 import { YearView } from './YearView';
 import {
+  daysFrom,
   defaultWeek,
-  itemsByDay,
-  itemsForWeek,
+  homeStart,
   semesterWeeks,
   tzOf,
-  weekFromParam,
+  viewStart,
   weekHasConfirmedShifts,
   weekNumberOf,
+  weeksTouched,
 } from './weekModel';
 
 type View = 'day' | 'week' | 'month' | 'year';
@@ -180,7 +182,8 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // The plan as it was before the last suggestion was applied, for Undo.
   const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
-  const today = todayIso(tz);
+  // The clock ticks, so a page left open rolls on to the new day at midnight.
+  const today = toLocalDate(useNow(), tz);
   const weeks = useMemo(() => semesterWeeks(input), [input]);
   const current = useMemo(() => defaultWeek(input, today), [input, today]);
   // Before the term starts, the week that opens first is week 1, not this week.
@@ -199,17 +202,40 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   const titleRef = useRef<HTMLHeadingElement>(null);
   const unplaced = schedule.unplaced.reduce((sum, u) => sum + u.hours, 0);
   const [params, setParams] = useSearchParams();
-  // The week shown lives in the URL (/week?week=2026-10-26), so a link can open any week.
-  const weekStart = weekFromParam(params.get('week'), weeks, current);
-  const setWeekStart = (week: ISODate) =>
+  // The week view is seven days from `start`: today unless asked otherwise, so it moves on as the
+  // days pass. It lives in the URL (/week?week=2026-10-26), so a link can open any week.
+  const home = homeStart(input, today);
+  const start = viewStart(input, today, params.get('from'), params.get('week'));
+  const plusDays = (date: ISODate, n: number) => DateTime.fromISO(date, { zone: tz }).plus({ days: n }).toISODate() as ISODate;
+  function putStart(p: URLSearchParams, next: ISODate) {
+    p.delete('week');
+    p.delete('from');
+    if (next === home) return;
+    if (next !== current && next === weekStartOf(next, tz)) p.set('week', next);
+    else p.set('from', next);
+  }
+  const setStart = (next: ISODate) =>
     setParams(
       (p) => {
-        if (week === current) p.delete('week');
-        else p.set('week', week);
+        putStart(p, next);
         return p;
       },
       { replace: true },
     );
+  /** The arrows: seven days at a time, stopping at today on the way past it. */
+  function stepWeek(direction: 1 | -1) {
+    const next = plusDays(start, 7 * direction);
+    const passesHome = direction === 1 ? start < home && next >= home : start > home && next <= home;
+    setStart(passesHome ? home : next < weeks[0] ? weeks[0] : next);
+  }
+  /** The window that has `date` in it: this one, else today's, else that date's calendar week. */
+  function startFor(date: ISODate): ISODate {
+    const holds = (from: ISODate) => date >= from && date <= plusDays(from, 6);
+    if (holds(start)) return start;
+    if (holds(home)) return home;
+    const monday = weekStartOf(date, tz);
+    return monday < weeks[0] ? weeks[0] : monday > weeks[weeks.length - 1] ? weeks[weeks.length - 1] : monday;
+  }
   // Day/Week/Month/Year, in the URL too (/week?view=month), defaulting to Week (today's behaviour).
   const rawView = params.get('view');
   const view: View = rawView === 'day' || rawView === 'month' || rawView === 'year' ? rawView : 'week';
@@ -256,12 +282,10 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
    * view: two back-to-back updates would each start from the same old URL, and the second would
    * undo the first. */
   function openDay(date: ISODate) {
-    const week = weekStartOf(date, tz);
     setDayPick(date);
     setParams(
       (p) => {
-        if (week === current) p.delete('week');
-        else p.set('week', week);
+        putStart(p, startFor(date));
         p.set('view', 'day');
         return p;
       },
@@ -290,24 +314,28 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     sheet.current?.open();
   }, [params, setParams]);
 
-  const index = weeks.indexOf(weekStart);
-  const weekNumber = weekNumberOf(input, weekStart);
-  const days = useMemo(() => itemsByDay(itemsForWeek(input, schedule, weekStart), weekStart, tz), [input, schedule, weekStart, tz]);
-  // The one day Day view shows (phones too): the one picked if it's in this week, else today, else Monday.
-  const shownDay: ISODate = dayPick && days.some((d) => d.date === dayPick) ? dayPick : days.some((d) => d.date === today) ? today : weekStart;
-  /** Day view's arrows: one day at a time, crossing into the next or previous week at the ends. */
+  const index = weeks.indexOf(weekStartOf(start, tz));
+  const days = useMemo(() => daysFrom(input, schedule, start, tz), [input, schedule, start, tz]);
+  const end = plusDays(start, 6);
+  // The one day Day view shows (phones too): the one picked if it's shown, else today, else the first.
+  const shownDay: ISODate = dayPick && days.some((d) => d.date === dayPick) ? dayPick : days.some((d) => d.date === today) ? today : start;
+  /** Day view's arrows: one day at a time, moving the seven days along at the ends. */
   function stepDay(delta: number) {
-    const next = DateTime.fromISO(shownDay, { zone: tz }).plus({ days: delta }).toISODate() as ISODate;
-    const nextWeek = weekStartOf(next, tz);
-    if (!weeks.includes(nextWeek)) return;
-    if (nextWeek !== weekStart) setWeekStart(nextWeek);
+    const next = plusDays(shownDay, delta);
+    if (!weeks.includes(weekStartOf(next, tz))) return;
+    setStart(startFor(next));
     setDayPick(next);
   }
   const firstDay = weeks[0];
-  const lastDay = weeks.length ? (DateTime.fromISO(weeks[weeks.length - 1]).plus({ days: 6 }).toISODate() as ISODate) : weekStart;
-  const confirmed = weekHasConfirmedShifts(input, weekStart);
-  const estimated = !confirmed && input.shiftPatterns.length > 0;
-  const isBreak = input.breakWeeks.includes(weekStart);
+  const lastDay = weeks.length ? plusDays(weeks[weeks.length - 1], 6) : end;
+  const shownWeeks = weeksTouched(start);
+  const numbers = shownWeeks.filter((w) => weeks.includes(w)).map((w) => weekNumberOf(input, w));
+  const weekLabel = numbers.length > 1 ? `Weeks ${numbers[0]}–${numbers[1]}` : `Week ${numbers[0] ?? weekNumberOf(input, shownWeeks[0])}`;
+  // The roster to confirm is the one behind the first estimated shift on screen.
+  const guess = days.flatMap((d) => d.items).find((i) => i.kind === 'shift' && i.projected);
+  const rosterWeek = guess ? weekStartOf(guess.start, tz) : undefined;
+  const estimated = !!rosterWeek && !weekHasConfirmedShifts(input, rosterWeek) && input.shiftPatterns.length > 0;
+  const breaks = shownWeeks.filter((w) => input.breakWeeks.includes(w)).length;
 
   const pending = state.lastRebalance;
   const remembered = changeFor(pending?.result);
@@ -512,7 +540,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           ) : view === 'day' ? (
             <>
               <p className="meta text-brand-700">
-                {shownDay === today ? 'Today · ' : ''}Week {weekNumber}
+                {shownDay === today ? 'Today · ' : ''}Week {weekNumberOf(input, weekStartOf(shownDay, tz))}
               </p>
               <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">
                 {DateTime.fromISO(shownDay, { zone: tz }).toFormat('cccc, LLL d', { locale: 'en-US' })}
@@ -521,9 +549,9 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           ) : (
             <>
               <p className="meta text-brand-700">
-                {weekStart === thisWeek ? 'This week · ' : ''}Week {weekNumber}
+                {start === thisWeek ? 'This week · ' : start === today ? 'Next 7 days · ' : ''}{weekLabel}
               </p>
-              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(weekStart)}</h1>
+              <h1 ref={titleRef} tabIndex={-1} className="nums mt-1 focus:outline-none font-display text-2xl leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink lg:text-3xl">{formatWeekRange(start)}</h1>
             </>
           )}
         </div>
@@ -536,7 +564,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
               <span aria-hidden="true" className="w-px bg-line" />
             ) : (
               <button type="button" onClick={() => {
-                  setWeekStart(weekStartOf(today, tz));
+                  setStart(startFor(today));
                   setDayPick(today);
                   titleRef.current?.focus();
                 }}
@@ -550,14 +578,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           </nav>
         ) : view === 'week' ? (
           <nav aria-label="Weeks" className="flex h-11 shrink-0 items-stretch overflow-hidden rounded-control border border-line bg-paper-raised lg:h-9">
-            <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => setWeekStart(weeks[index - 1])} className={NAV_BUTTON}>
+            <button type="button" aria-label="Previous week" disabled={index <= 0} onClick={() => stepWeek(-1)} className={NAV_BUTTON}>
               <Icon name="chevron-right" size={18} className="rotate-180" />
             </button>
-            {weekStart === current ? (
+            {start === home ? (
               <span aria-hidden="true" className="w-px bg-line" />
             ) : (
               <button type="button" onClick={() => {
-                  setWeekStart(current);
+                  setStart(home);
                   // The button goes away on the current week: keep focus on the page, not <body>.
                   titleRef.current?.focus();
                 }}
@@ -565,7 +593,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
                 Today
               </button>
             )}
-            <button type="button" aria-label="Next week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => setWeekStart(weeks[index + 1])} className={NAV_BUTTON}>
+            <button type="button" aria-label="Next week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => stepWeek(1)} className={NAV_BUTTON}>
               <Icon name="chevron-right" size={18} />
             </button>
           </nav>
@@ -649,14 +677,15 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         <YearView input={input} schedule={schedule} year={year} today={today} tz={tz} onOpenMonth={openMonth} onOpenDay={openDay} />
       ) : (
         <>
-      {isBreak ? <p className="-mt-3 text-sm text-ink-soft">Break week: no classes.</p> : null}
+      {breaks ? <p className="-mt-3 text-sm text-ink-soft">{breaks === shownWeeks.length ? 'Break week: no classes.' : 'Some of these days are in a break week, with no classes.'}</p> : null}
       {/* Off on desktop so the calendar gets the room (the nav's "Something came up" covers it there). */}
       <div className="lg:hidden">
         <TellJuggle input={input} onChange={(change) => sheet.current?.open(change)} />
       </div>
       <SomethingCameUp
         ref={sheet}
-        weekStart={weekStart}
+        weekStart={weekStartOf(start, tz)}
+        rosterWeek={rosterWeek}
         onApplied={() => setNotice(null)}
         className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-30 h-12 rounded-full! px-4! shadow-float lg:hidden"
       />
@@ -751,14 +780,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
           input={input}
           schedule={schedule}
           days={days}
-          monthStart={sidebarMonth ?? (DateTime.fromISO(weekStart, { zone: tz }).startOf('month').toISODate() as ISODate)}
+          monthStart={sidebarMonth ?? (DateTime.fromISO(start, { zone: tz }).startOf('month').toISODate() as ISODate)}
           onMonthChange={setSidebarMonth}
           focusDay={view === 'day' ? shownDay : undefined}
           today={today}
           now={nowIso()}
           tz={tz}
           onOpenDay={(date) => {
-            setWeekStart(weekStartOf(date, tz));
+            setStart(startFor(date));
             setDayPick(date);
             setSidebarMonth(null);
             if (view !== 'week' && view !== 'day') setView('week');
@@ -886,7 +915,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       ) : null}
 
       <div className="empty:hidden">
-        <UnplacedCard input={input} schedule={schedule} weekStart={weekStart} />
+        <UnplacedCard input={input} schedule={schedule} weekStart={start} />
       </div>
     </div>
     </div>

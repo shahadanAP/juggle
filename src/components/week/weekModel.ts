@@ -200,6 +200,44 @@ export function itemsByDay(items: WeekItem[], weekStart: ISODate, tz: string): {
   return days;
 }
 
+/** The Mondays of the calendar weeks that the seven days from `start` fall in (one or two). */
+export function weeksTouched(start: ISODate): ISODate[] {
+  const first = DateTime.fromISO(start).startOf('week');
+  const last = DateTime.fromISO(start).plus({ days: 6 }).startOf('week');
+  return [...new Set([first, last].map((d) => d.toISODate() ?? start))];
+}
+
+/** The seven days from `start`, whatever weekday that is: a rolling week reaches into the next one. */
+export function daysFrom(input: PlannerInput, schedule: ScheduleResult | null, start: ISODate, tz: string): { date: ISODate; items: WeekItem[] }[] {
+  return itemsByDay(weeksTouched(start).flatMap((w) => itemsForWeek(input, schedule, w)), start, tz);
+}
+
+/**
+ * Where the week view opens when nothing else is asked for: today, so days already gone aren't shown.
+ * Before or after the term, the nearest week of term.
+ */
+export function homeStart(input: PlannerInput, today: ISODate): ISODate {
+  const nearest = defaultWeek(input, today);
+  return nearest === weekStartOf(today, tzOf(input)) ? today : nearest;
+}
+
+/**
+ * The first day the week view shows. `?from=` is that day exactly (the arrows, or a past day picked by
+ * hand). `?week=` is a link to a week: another week starts on its Monday, this week starts today.
+ */
+export function viewStart(input: PlannerInput, today: ISODate, from: string | null, week: string | null): ISODate {
+  const weeks = semesterWeeks(input);
+  const home = homeStart(input, today);
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from) && DateTime.fromISO(from).isValid && weeks.length > 0) {
+    const monday = weekFromParam(from, weeks, home);
+    // Outside the term, the nearest week of term; inside it, the day asked for.
+    return monday === DateTime.fromISO(from).startOf('week').toISODate() ? from : monday;
+  }
+  const nearest = defaultWeek(input, today);
+  const monday = weekFromParam(week, weeks, nearest);
+  return monday === nearest ? home : monday;
+}
+
 /** Distinct job labels from the usual week and the roster (usual week first). */
 export function jobLabels(input: PlannerInput): string[] {
   const out: string[] = [];

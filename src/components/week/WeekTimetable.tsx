@@ -18,7 +18,7 @@ import { hourOn, hourRange } from './gridModel';
 import { ItemSheet } from './ItemSheet';
 import { useFitHeight } from './useFitHeight';
 import { useWide } from './useWide';
-import type { WeekItem } from './weekModel';
+import { weeksTouched, type WeekItem } from './weekModel';
 import { WeekSummary } from './WeekSummary';
 
 export interface WeekTimetableProps {
@@ -89,7 +89,7 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   // Derived once per week/plan change, not on every render (drags, hovers and sheets re-render this).
   const dates = useMemo(() => days.map((d) => d.date), [days]);
   const firstDate = dates[0];
-  const life = useMemo(() => (showLife ? lifeBlocks(input, firstDate) : NO_LIFE), [showLife, input, firstDate]);
+  const life = useMemo(() => (showLife ? weeksTouched(firstDate).flatMap((w) => lifeBlocks(input, w)) : NO_LIFE), [showLife, input, firstDate]);
   // The day shown on phones: the one chosen, else today, else the first with something on it.
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;

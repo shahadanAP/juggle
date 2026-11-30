@@ -10,6 +10,7 @@ import { calmTimes } from './weekText';
 export interface UnplacedCardProps {
   input: PlannerInput;
   schedule: ScheduleResult;
+  /** The first of the seven days shown. */
   weekStart: ISODate;
 }
 
@@ -34,6 +35,7 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
   if (schedule.unplaced.length === 0) return null;
   const total = schedule.unplaced.reduce((s, u) => s + u.hours, 0);
   const weekEnd = DateTime.fromISO(weekStart).plus({ days: 6 }).toISODate() ?? weekStart;
+  const span = DateTime.fromISO(weekStart).weekday === 1 ? 'this week' : 'in these 7 days';
   const dueOf = (u: UnplacedItem) => due.get(u.taskId) ?? due.get(u.taskId.replace(/^(carry:)+/, '').replace(/#\d+$/, '')) ?? null;
   // Work with no known deadline stays listed here, so nothing is ever out of sight.
   const thisWeek = schedule.unplaced.filter((u) => {
@@ -76,7 +78,7 @@ export function UnplacedCard({ input, schedule, weekStart }: UnplacedCardProps) 
         <details className="group mt-4">
           <summary className="nums inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-brand-800">
             <Icon name="chevron-right" size={16} className="transition-transform group-open:rotate-90" />
-            Show the {thisWeek.length} {thisWeek.length === 1 ? 'item' : 'items'} due this week ({formatHours(weekHours)})
+            Show the {thisWeek.length} {thisWeek.length === 1 ? 'item' : 'items'} due {span} ({formatHours(weekHours)})
           </summary>
           <ul aria-label="Work that didn't fit">
             {thisWeek.map((u) => (

@@ -22,7 +22,7 @@ const VIEWS: { id: View; label: string }[] = [
 const chip = (on: boolean) =>
   `min-h-9 rounded-full border px-3.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${on ? 'border-ink bg-ink text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-line-strong hover:text-ink'}`;
 
-function Details({ item, onToggleDone, onClose }: { item: Deadline; onToggleDone: () => void; onClose: () => void }) {
+function Details({ item, today, onToggleDone, onClose }: { item: Deadline; today: string; onToggleDone: () => void; onClose: () => void }) {
   const facts = [
     ['Due', `${shortDate(item.date, 'cccc, LLL d')}${item.time ? `, ${item.time}` : ''}`],
     ['When', item.done ? 'Marked done' : inDays(item.daysLeft)],
@@ -37,7 +37,8 @@ function Details({ item, onToggleDone, onClose }: { item: Deadline; onToggleDone
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onToggleDone} icon={<Icon name="check" size={15} />}>{item.done ? 'Mark not done' : 'Mark done'}</Button>
-          <ButtonLink to={`/week?week=${weekStartOf(item.date)}`}>See that week</ButtonLink>
+          {/* A day already gone is only on its calendar week, not on the seven days from today. */}
+          <ButtonLink to={`/week?${item.date < today ? 'from' : 'week'}=${weekStartOf(item.date)}`}>See that week</ButtonLink>
         </div>
       }
     >
@@ -167,7 +168,7 @@ function DeadlineViews({ state }: { state: UserState }) {
           </ul>
         </section>
       ) : null}
-      {open ? <Details item={open} onToggleDone={() => toggleDone(open)} onClose={() => setOpenId(null)} /> : null}
+      {open ? <Details today={today} item={open} onToggleDone={() => toggleDone(open)} onClose={() => setOpenId(null)} /> : null}
     </div>
   );
 }
