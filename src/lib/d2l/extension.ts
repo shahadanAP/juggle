@@ -42,6 +42,14 @@ function runtime(): ChromeRuntime | null {
   return rt && typeof rt.sendMessage === 'function' ? (rt as ChromeRuntime) : null;
 }
 
+/**
+ * Can this page talk to an extension at all? Chrome only gives a page `chrome.runtime` if an extension
+ * that lists the site was installed when the page loaded, so after adding Juggle the page must reload.
+ */
+export function extensionReachable(): boolean {
+  return runtime() !== null;
+}
+
 /** Sends one message; null when there's no extension, it errors, or it doesn't answer in time. */
 export function sendToExtension(message: ExtensionMessage, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const rt = runtime();

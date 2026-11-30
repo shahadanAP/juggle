@@ -57,6 +57,7 @@ import { courseFromExtraction } from '../../../lib/fromExtraction';
 import { track } from '../../../lib/store';
 import { d2lConnected } from '../../../lib/connectD2l';
 import { Start } from '../../../pages/Start';
+import { resetExtensionStatusForTests } from '../../imports/useD2lExtension';
 import { DRAFT_KEY, createDraft, type Draft } from '../model';
 
 const TZ = 'America/Edmonton';
@@ -134,6 +135,7 @@ beforeEach(() => {
   app.mode = 'anonymous';
   app.user = null;
   ext.status = null;
+  resetExtensionStatusForTests();
   vi.mocked(track).mockClear();
   vi.mocked(extractSyllabus).mockReset();
   vi.mocked(importIcs).mockReset();
@@ -579,5 +581,18 @@ describe('Connect D2L in setup', () => {
     expect(track).toHaveBeenCalledWith('get_started_done', { connected: true });
     expect(screen.getByText(/from D2L/)).toBeInTheDocument();
     expect(savedDraft().term.start).toBe('2026-08-31');
+  });
+
+  it('notices a D2L read done in another tab by itself, without "Check again"', async () => {
+    app.mode = 'signedIn';
+    app.user = { id: 'user-5' };
+    renderStart();
+    expect(await screen.findByText('First, connect D2L')).toBeInTheDocument();
+    // The student reads D2L in its own tab; nothing is pressed here.
+    ext.status = { version: '0.3.0', snapshot: snapshot(), error: null, reading: false, triedAt: null };
+    await waitFor(() => expect(screen.queryByText('First, connect D2L')).not.toBeInTheDocument(), { timeout: 4000 });
+    // Setup opens with the courses already in, from its very first screen.
+    expect(savedDraft().courses.map((c) => c.code)).toEqual(['ABCD 511', 'WXYZ 399']);
+    expect(screen.getByText(/from D2L/)).toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ vi.mock('../../../lib/d2l/extension', async (importOriginal) => ({
 import { askExtensionToRead, getExtensionStatus } from '../../../lib/d2l/extension';
 import { D2lSource } from '../D2lSource';
 import { ago } from '../d2lSnapshot';
+import { resetExtensionStatusForTests } from '../useD2lExtension';
 
 const course: Course = { id: 'c1', code: 'ABCD 511', name: 'Example', credits: 3, difficulty: 'normal', targetBand: 'B', classMeetings: [], deliverables: [] };
 const SNAP: D2lSnapshot = {
@@ -51,6 +52,7 @@ function setUserAgent(ua: string) {
 }
 
 beforeEach(() => {
+  resetExtensionStatusForTests();
   vi.mocked(getExtensionStatus).mockReset();
   vi.mocked(askExtensionToRead).mockReset();
 });
