@@ -22,6 +22,20 @@ describe('the daily life model', () => {
     expect(tripMs).toBeGreaterThan(0);
   });
 
+  it('has one commute to campus and one home on a day with classes, however far apart they are', () => {
+    const twoClasses: PlannerInput = {
+      ...base,
+      shiftPatterns: [],
+      shifts: [],
+      oneOffEvents: [],
+      courses: [{ ...base.courses[0], classMeetings: [{ day: 'TUE', start: '09:30', end: '10:45' }, { day: 'TUE', start: '15:00', end: '16:15' }] }],
+    };
+    const { outings } = outingsIn(twoClasses, WEEK, DEFAULT_RULES);
+    const tuesday = outings.filter((o) => o.visits.length > 0 && new Date(o.startMs).getUTCDay() === 2);
+    expect(tuesday).toHaveLength(1);
+    expect(tuesday[0].visits).toHaveLength(2);
+  });
+
   it('has no travel when the student has none', () => {
     expect(hoursOf(withProfile({ commuteH: 0 }), 'travel')).toBe(0);
   });
