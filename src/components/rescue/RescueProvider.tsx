@@ -269,6 +269,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
       found = {
         problem: plain.problem,
         canForce: plain.canForce,
+        sleep: plain.sleep,
         usually: plain.usually,
         cuts: forced?.cuts.map((c) => clashText(c, tz).title) ?? [],
         cutIds: forced?.cuts.map((c) => c.id) ?? [],

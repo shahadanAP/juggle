@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { useState } from 'react';
 import { formatTimeRange } from '../../lib/format';
+import { SLEEP_PROBLEM } from '../../logic';
 import { Button, Icon, TextInput } from '../ui';
 import { CATEGORY, categoryOf } from './category';
 import { LOCKED, scopeOf, validateEdit, valuesOf, type EditValues } from './editItemModel';
@@ -70,8 +71,10 @@ export function EditItem({
     setErrors(e);
     if (Object.keys(e).length) return;
     const why = check?.(v) ?? null;
+    // Sleep can be overruled: told once, and the next press saves it.
+    const agreed = why === SLEEP_PROBLEM && refused === SLEEP_PROBLEM;
     setRefused(why);
-    if (why) return;
+    if (why && !agreed) return;
     if (locked) setStep('review');
     else onSave(v);
   }
@@ -95,7 +98,7 @@ export function EditItem({
         {onRemove ? <Button variant="secondary" onClick={onRemove} icon={<Icon name="trash" size={15} />}>Remove</Button> : <span />}
         <div className="flex gap-2">
           <Button variant="secondary" onClick={locked ? () => setStep('unlock') : onClose}>{locked ? 'Back' : 'Cancel'}</Button>
-          <Button onClick={next}>{locked ? 'Review change' : 'Save'}</Button>
+          <Button onClick={next}>{refused === SLEEP_PROBLEM ? 'Save anyway' : locked ? 'Review change' : 'Save'}</Button>
         </div>
       </div>
     ) : (

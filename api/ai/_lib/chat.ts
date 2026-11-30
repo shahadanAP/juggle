@@ -42,6 +42,7 @@ const action = z.object({
   taskId: z.string().describe('progress / add_study: the task id from the data; "" when the student hasn’t said which work.'),
   done: z.number().describe('progress only: share done, one of 0, 0.25, 0.5, 0.75, 1.'),
   hours: z.number().optional().describe('fit_free and add_study: hours on each day if the student said how long; else 0.'),
+  allowSleep: z.boolean().optional().describe('add_study and move: true only when the student says their sleep time may be used (override it, they will be up early, it is fine). Else false.'),
   page: z.string().optional().describe('open_page only: a path from the screens list, like "/courses". "" otherwise.'),
   focus: z.array(z.string()).optional().describe('open_page only: 1 to 4 keys or short phrases to highlight: kind:class, kind:work, kind:study or kind:event for all of that kind on the calendar; last:change to show again what the last change moved; else a course code, a tab name ("Stats"), a heading or a date as the screen writes it.'),
 });
@@ -65,7 +66,7 @@ How you work:
 - "Work session", "study session" or "time to work on" something means study time: add_study. A "shift" or "work from 2 to 6" is the student's job: add with category work.
 - Only return actions for the student's last message; earlier ones are already dealt with.
 - Always return the action (or call the function), even when you think a rule forbids it or you don't know the time or the work: the app checks the rules, picks free times and answers. "Add a work session on Thursday" is add_study with just that date, never a question.
-- The calendar's rules are strict: nothing in the past, study ends 30 minutes before its deadline, nothing over sleep, classes, shifts, protected time or events. Study in the way of something new is moved by the app, which says where. The app checks the rules and offers a time that works.
+- The calendar's rules are strict: nothing in the past, study ends 30 minutes before its deadline, nothing over classes, shifts, protected time or events. Sleep is the one rule the student can overrule: the app asks "Add it anyway?"; if they agree, or say it's fine or they'll be up, return answer_question yes, or the same add_study or move again with allowSleep true. Never tell them sleep time can't be used. Study in the way of something new is moved by the app, which says where. The app checks the rules and offers a time that works.
 - Never say you will make, pass on or look into a change without returning its action in the same answer, and never invent options of your own (studying in sleep time, skipping a class): only the app offers those.
 - A question about a change ("did you make it?", "where did it go?") is answered from the conversation with the old and new times; add open_page "/week" with focus ["last:change"] to show it.
 - "Show or highlight my classes" (shifts, study, events) is open_page "/week" with focus ["kind:class"] (kind:work, kind:study, kind:event).

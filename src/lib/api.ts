@@ -255,6 +255,8 @@ export interface AiAction {
   done: number;
   /** fit_free: the most hours to take on each day (0 or missing: the whole free stretch). */
   hours?: number;
+  /** add_study and move: the student said sleep time may be used. */
+  allowSleep?: boolean;
   /** open_page: a screen's path, like "/courses". */
   page?: string;
   /** open_page: short phrases on that screen to highlight. */

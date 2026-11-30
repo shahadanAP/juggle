@@ -21,6 +21,9 @@ const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'm
 const ON_CALENDAR: AiAction['type'][] = ['remove', 'move', 'add_study', 'undo'];
 /** The assistant saying it has done something: only ever true when the app did it. */
 const CLAIMS = /\b(i(’|'| ha)ve (added|removed|moved|changed|scheduled|suggested|updated|cancell?ed|deleted|put)|i (added|removed|moved|changed|scheduled|updated|deleted)|i(’|'| wi)ll (make|add|move|remove|change|update|put|do)\b|^(done|added|removed|moved|updated|deleted)\b)/i;
+/** Words that say sleep time may be used. */
+const SLEEP_OK = /\b(overr?ide|ignore (that|it|my sleep|the sleep)|even (if|though)|(wake|waking|be|get|getting) (up )?(early|then|by then|before)|wake up early|i(’|')?(ll| will| am|m) (be )?(up|awake)|stay(ing)? up|(that(’|')?s|it(’|')?s) (ok|okay|fine|alright|all right)|don(’|')?t (mind|care)|anyway)\b/i;
+const AGREES = /\b(yes|yeah|yep|sure|ok(ay)?|go ahead|do it|please do)\b/i;
 /** Words that ask for the last change to be taken back. */
 const UNDO = /\b(undo|revert|reverse|restore|go back|(take|put|change|switch|bring) (it|that|this|them|those) back|cancel (that|it|this|the change)|never ?mind|didn(’|')?t mean|not what i)\b/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -252,6 +255,9 @@ function addStraight(memory: Memory, ctx: Context): Turn | null {
   return { ...yes, say: [{ text: `Added ${drafts.map(describeDraft).join(', ')}.` }] };
 }
 
+/** "You can override that", said to the question about sleep time: a yes, with no new time in it. */
+export const overridesSleep = (said: string, memory: Memory) => !!memory.offer?.ops.some((o) => 'sleep' in o && o.sleep) && SLEEP_OK.test(said) && !/\d/.test(said);
+
 /**
  * Turns the model's answer into a chat turn: its reply, then only the actions that pass the checks.
  * `said` is everything the student has typed, which a new commitment must come from.
@@ -276,6 +282,10 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
   // A change asked for on a read-only screen: go to the plan first, and propose it there.
   if (!canWriteOn(ctx.path) && actions.some((a) => WRITES.includes(a.type) && !(ctx.direct && ON_CALENDAR.includes(a.type)))) effects.push({ type: 'show', to: WRITE_PAGE, focus: [] });
 
+  // Sleep is used only when they say so: in their words, or agreeing after being told.
+  const latestWords = lastSaid(said).slice(-160);
+  const toldSleep = !!memory.offer?.ops.some((o) => 'sleep' in o && o.sleep);
+  const sleepAgreed = SLEEP_OK.test(latestWords) || (toldSleep && (AGREES.test(latestWords) || actions.some((a) => a.allowSleep)));
   for (const a of actions) {
     switch (a.type) {
       case 'add': {
@@ -361,7 +371,7 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
           }
           const real = result.plan.outcomes.some((o) => o.task.id === a.taskId) || (ctx.deadlines ?? []).some((d) => d.key === `deadline:${a.taskId.replace(/^prep:/, '')}`);
           if (ctx.checkEdit && ctx.path !== WRITE_PAGE) {
-            edits.push({ op: 'study', taskId: real ? a.taskId : undefined, ...when });
+            edits.push({ op: 'study', taskId: real ? a.taskId : undefined, ...when, ...(sleepAgreed ? { sleep: true } : {}) });
             break;
           }
           // On the Rescue plan the session joins the plan; with no work named, the next one due.
@@ -410,7 +420,7 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
         const start = ctx.zoneTimes(date, clockOk(a.start) ? a.start : was.toFormat('HH:mm'), '23:59').start;
         const length = Date.parse(entry.end) - Date.parse(entry.start);
         const end = clockOk(a.end) && clockOk(a.start) && a.end > a.start ? ctx.zoneTimes(date, a.start, a.end).end : new Date(Date.parse(start) + length).toISOString();
-        edits.push({ op: 'move', ref: entry.ref, start, end });
+        edits.push({ op: 'move', ref: entry.ref, start, end, ...(sleepAgreed ? { sleep: true } : {}) });
         break;
       }
       case 'undo': {
@@ -512,7 +522,7 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
     const ask = next.studying;
     if (ask?.taskId && ask !== memory.studying) {
       const check = ctx.checkStudy({ taskId: ask.taskId, start: ask.start, end: ask.end });
-      if (!check.problem || (check.canForce && !check.cuts.length)) {
+      if (!check.problem || (check.canForce && !check.cuts.length && (!check.sleep || sleepAgreed))) {
         const yes = tap('yes', { ...next, drafts: [], partials: [], freeing: [] }, ctx);
         next = { ...next, studying: null };
         effects.push(...yes.effects);

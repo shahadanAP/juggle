@@ -35,7 +35,7 @@ export {
   type FollowUpKind,
 } from './followUp.js';
 export { canPlaceAt, moveBlock, newAdhocBlock, type MoveCheck } from './moveBlock.js';
-export { deadlineOf, nearestFree, placementProblem, dayWords, spanWords, type Deadline, type Placement, type Span } from './calendarRules.js';
+export { deadlineOf, nearestFree, placementProblem, dayWords, spanWords, type Deadline, type Placement, type Span, SLEEP_PROBLEM, nearestInSleep, onlySleep } from './calendarRules.js';
 export { busyNamed, type Busy } from './busy.js';
 export { classItemId, skippedClasses } from './classes.js';
 export { recruitingDone, withRecruitingDone, withRecruitingOpen, type RecruitingDone } from './recruiting.js';

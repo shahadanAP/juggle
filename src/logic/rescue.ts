@@ -165,6 +165,8 @@ export interface StudyResult {
   problem: string | null;
   /** The student may use the time anyway: nothing there that can't move. */
   canForce: boolean;
+  /** It would use the core of a night's sleep: always asked about first. */
+  sleep?: boolean;
   /** What is usually there, in plain words. */
   usually: string[];
   /** What using the time anyway cuts (forced sessions only). */
@@ -536,11 +538,15 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const daysOff = choices.daysOff ?? [];
   const { sleepEnd } = input.profile;
 
-  /** What can never give way to study: exams, must-dos (and classes with a deadline), the core of a night's sleep. */
+  /** What can never give way to study: exams and must-dos (and classes with a deadline). */
   const hardProblem = (s: ChosenStudy): string | null => {
     const span = { startMs: instantMs(s.start), endMs: instantMs(s.end) };
     const fixedThere = base.find((i) => (i.level === 'must' || i.kind === 'exam') && overlaps(span, { startMs: instantMs(i.start), endMs: instantMs(i.end) }));
-    if (fixedThere) return `It clashes with ${fixedThere.title}, which can’t move.`;
+    return fixedThere ? `It clashes with ${fixedThere.title}, which can’t move.` : null;
+  };
+  /** The core of a night's sleep is never planned over, unless the student says to use it anyway. */
+  const sleepProblem = (s: ChosenStudy): string | null => {
+    const span = { startMs: instantMs(s.start), endMs: instantMs(s.end) };
     const day = localDateOf(s.start, zone);
     const core = [addDays(day, -1), day].map((d) => {
       const wake = instantAt(addDays(d, 1), sleepEnd, zone);
@@ -605,6 +611,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   const study = (choices.study ?? []).map((session): StudyResult => {
     const [startMs, endMs] = [instantMs(session.start), instantMs(session.end)];
     const hard = basicProblem(session) ?? hardProblem(session);
+    const sleepy = sleepProblem(session);
     if (session.force) {
       const id = `added:${studyItemId(session)}`;
       const placed = forcedOk.includes(session);
@@ -619,6 +626,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     const busy = steps.length * STEP_MS !== endMs - startMs || daysOff.includes(localDateOf(session.start, zone));
     const problem =
       hard ??
+      sleepy ??
       (busy ? 'That time isn’t free.'
       : taken.some((t) => overlaps(t, { startMs, endMs })) ? 'Another session you chose is already then.'
       : null);
@@ -626,7 +634,8 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
       taken.push({ startMs, endMs });
       chosenSessions.push({ ...session, over: [...new Set(steps.flatMap((c) => c.needs))], chosen: true });
     }
-    return { session, problem, canForce: !hard && busy, usually: busy && !hard ? usuallyAt(session) : [], cuts: [] };
+    const usually = hard ? [] : sleepy ? ['Your sleep time'] : busy ? usuallyAt(session) : [];
+    return { session, problem, canForce: !hard && (busy || !!sleepy), usually, cuts: [], sleep: !hard && !!sleepy };
   });
   // Sessions kept where they were, while their time is still open and their work still needs it.
   const allowedNow = new Set(confirmed);

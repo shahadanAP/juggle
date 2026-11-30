@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
 import { aiChat } from '../../lib/api';
-import { chatState, fromAi } from './aiActions';
+import { chatState, fromAi, overridesSleep } from './aiActions';
 import { runnable, withCalendar } from './calendarOps';
 import { actionOf, canTalkLive, LiveCancelled, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
@@ -372,6 +372,10 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     }
     if (waiting && QUICK.test(said)) {
       take(said, reply(said, memory, context));
+      return;
+    }
+    if (overridesSleep(said, memory)) {
+      take(said, tap('yes', memory, context));
       return;
     }
     // A plain calendar command is done at once.

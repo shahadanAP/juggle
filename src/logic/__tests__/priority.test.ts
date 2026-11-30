@@ -182,7 +182,10 @@ describe('planning around it all', () => {
     const planned = free.plan.sessions.filter((s) => s.taskId === task.id).reduce((sum, s) => sum + elapsedHours(instantMs(s.start), instantMs(s.end)), 0);
     expect(planned).toBeLessThanOrEqual(task.needH + 0.01);
     const night = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: task.id, start: at(2), end: at(4) }] });
-    expect(night.study[0]).toMatchObject({ problem: expect.stringMatching(/sleep/), canForce: false });
+    // Sleep is only used when they say so.
+    expect(night.study[0]).toMatchObject({ problem: expect.stringMatching(/sleep/), canForce: true, sleep: true });
+    const forced = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: task.id, start: at(2), end: at(4), force: true }] });
+    expect(forced.study[0].problem).toBeNull();
     expect(rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ ...asked, taskId: 'prep:nothing' }] }).study[0].problem).toMatch(/isn’t due/);
     // Three full plans: slow when the whole suite runs at once.
   }, 15_000);

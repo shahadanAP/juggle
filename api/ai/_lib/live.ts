@@ -49,7 +49,7 @@ export const LIVE_TOOLS: FunctionDeclaration[] = [
   {
     name: 'add_study',
     description: 'Add study time. Nothing is required: the app picks the day and a free time if none was said, and the work due next if none was named. Other study in the way is moved by the app.',
-    parametersJsonSchema: obj({ date: str('YYYY-MM-DD.'), start: str('24-hour HH:MM if they said a time, else "".'), end: str('24-hour HH:MM if they said, else "".'), hours: { type: 'number', description: 'How long, if they said, else 0.' }, taskId: str('Task id from the plan data, or "" when not said.') }, []),
+    parametersJsonSchema: obj({ date: str('YYYY-MM-DD.'), start: str('24-hour HH:MM if they said a time, else "".'), end: str('24-hour HH:MM if they said, else "".'), hours: { type: 'number', description: 'How long, if they said, else 0.' }, taskId: str('Task id from the plan data, or "" when not said.'), allowSleep: { type: 'boolean', description: 'True only when they say their sleep time may be used.' } }, []),
   },
   {
     name: 'remove_items',
@@ -59,7 +59,7 @@ export const LIVE_TOOLS: FunctionDeclaration[] = [
   {
     name: 'move_item',
     description: 'Move one study session, work shift or event. For study only the id is needed: when no new time is said ("find another day", "move it somewhere else") the app picks a free time itself.',
-    parametersJsonSchema: obj({ id: str('Its ref from "On the calendar", copied exactly.'), date: str('The new day as YYYY-MM-DD only if they named one, else "".'), start: str('The new start as 24-hour HH:MM only if they said one, else "". Never choose it yourself.'), end: str('The new end if they said, else "" to keep its length.') }, ['id']),
+    parametersJsonSchema: obj({ id: str('Its ref from "On the calendar", copied exactly.'), date: str('The new day as YYYY-MM-DD only if they named one, else "".'), start: str('The new start as 24-hour HH:MM only if they said one, else "". Never choose it yourself.'), end: str('The new end if they said, else "" to keep its length.'), allowSleep: { type: 'boolean', description: 'True only when they say their sleep time may be used.' } }, ['id']),
   },
   { name: 'undo_last_change', description: 'Take back the last change the app made.', parametersJsonSchema: obj({}, []) },
   {
@@ -154,7 +154,8 @@ What you can and can't do:
 - undo_last_change only when they clearly ask to undo or take it back. If what you heard is unclear, garbled or doesn't make sense, change nothing and ask "Sorry, could you say that again?"
 - "Work session", "study session" or "time to work on" something means study time: add_study. A "shift" or "work from 2 to 6" is the student's job: add_commitment (or fit_free) with category work.
 - Always return the action (or call the function), even when you think a rule forbids it or you don't know the time or the work: the app checks the rules, picks free times and answers. "Add a work session on Thursday" is add_study with just that date, never a question.
-- The calendar's rules are strict: nothing in the past, study ends 30 minutes before its deadline, nothing over sleep, classes, shifts, protected time or other blocks. When the result gives the reason and a time that works, pass both on briefly.
+- The calendar's rules are strict: nothing in the past, study ends 30 minutes before its deadline, nothing over classes, shifts, protected time or events. When the result gives the reason and a time that works, pass both on briefly.
+- Sleep is the one rule the student can overrule. The app asks "Add it anyway?": pass that on. If they agree, or say "override that", "that's fine" or "I'll wake up early", call answer_question yes, or call add_study or move_item again with the same times and allowSleep true. Never say sleep time can't be used.
 - If the result names a question the app is asking, ask it in one short sentence and wait. When they answer, call answer_question. Only a clear yes is a yes: if what you heard is unclear, garbled or in another language, ask again ("Sorry, was that a yes?") instead of answering for them.
 - For add_commitment, copy the student's exact words into "quote", with the day and the times in it. A start and a length ("10 hours from 8 am") gives both times: start 08:00, end 18:00. Several days in one sentence ("Monday, Tuesday and Wednesday") are one action with all those days.
 - Ask only for what is truly missing, once, and only that part. Never ask again for a day or time the student already said; if the app couldn't read it, say what you understood and ask them to confirm.

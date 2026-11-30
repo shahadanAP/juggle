@@ -26,7 +26,12 @@ export interface Placement extends Span {
   taskId?: string;
   /** Where it was: changing only the end of something already started is allowed. */
   was?: Span;
+  /** The student agreed to use sleep time for it. Only they can: nothing is planned there otherwise. */
+  sleepOk?: boolean;
 }
+
+/** The one refusal the student can overrule. */
+export const SLEEP_PROBLEM = 'That’s in your sleep time.';
 
 export interface Deadline {
   due: ISODateTime;
@@ -78,13 +83,46 @@ export function placementProblem(input: PlannerInput, schedule: ScheduleResult, 
     if (deadline.byMs === instantMs(deadline.due)) return `${deadline.name} has to be done by ${zoned(deadline.byMs - 1, zone).toFormat('ccc LLL d', { locale: 'en-US' })}.`;
     return `${deadline.name} is due ${dayWords(instantMs(deadline.due), zone)}, so study for it has to end by ${dayWords(deadline.byMs, zone)}.`;
   }
-  const there = busyNamed(input, first, last).filter((b) => overlaps(b, span));
+  const there = busyNamed(input, first, last).filter((b) => overlaps(b, span) && !(place.sleepOk && b.sleep));
   // Something with a name says more than "sleep".
   const hit = there.find((b) => !b.sleep) ?? there[0];
-  if (hit) return hit.sleep ? 'That’s in your sleep time.' : `${hit.what[0].toUpperCase()}${hit.what.slice(1)} is then, ${spanWords(hit.startMs, hit.endMs, zone)}.`;
+  if (hit) return hit.sleep ? SLEEP_PROBLEM : `${hit.what[0].toUpperCase()}${hit.what.slice(1)} is then, ${spanWords(hit.startMs, hit.endMs, zone)}.`;
   const other = schedule.blocks.find((b) => b.id !== place.blockId && overlaps({ startMs: instantMs(b.start), endMs: instantMs(b.end) }, span));
   if (other) return `${other.title} is already there, ${spanWords(instantMs(other.start), instantMs(other.end), zone)}.`;
   return null;
+}
+
+/** Nothing but sleep is in the way, so the student can say to use it anyway. */
+export function onlySleep(input: PlannerInput, schedule: ScheduleResult, place: Placement, now: ISODateTime): boolean {
+  return placementProblem(input, schedule, place, now) === SLEEP_PROBLEM && !placementProblem(input, schedule, { ...place, sleepOk: true }, now);
+}
+
+/**
+ * For work with no waking time left before its deadline: a time that uses as little sleep as it can,
+ * the closest of those to the one asked for. Offered to the student, never used without a yes.
+ */
+export function nearestInSleep(input: PlannerInput, schedule: ScheduleResult, place: Placement, now: ISODateTime): Span | null {
+  const zone = zoneOf(input);
+  const wanted = instantMs(place.start);
+  const length = instantMs(place.end) - wanted;
+  if (!(length > 0)) return null;
+  const step = STEP_MIN * MIN_MS;
+  const from = Math.ceil(instantMs(now) / step) * step;
+  const deadline = place.taskId ? deadlineOf(input, place.taskId) : null;
+  const until = Math.min(deadline?.byMs ?? Infinity, Math.max(from, wanted) + SEARCH_DAYS * 86_400_000);
+  if (until - from < length) return null;
+  const busy = busyNamed(input, localDateOf(toIso(from), zone), localDateOf(toIso(until), zone));
+  const taken = [...busy.filter((b) => !b.sleep), ...schedule.blocks.filter((b) => b.id !== place.blockId).map((b) => ({ startMs: instantMs(b.start), endMs: instantMs(b.end) }))];
+  const nights = busy.filter((b) => b.sleep);
+  let best: { startMs: number; slept: number } | null = null;
+  for (let startMs = from; startMs + length <= until; startMs += step) {
+    const span = { startMs, endMs: startMs + length };
+    if (taken.some((t) => overlaps(t, span))) continue;
+    const slept = nights.reduce((sum, n) => sum + Math.max(0, Math.min(n.endMs, span.endMs) - Math.max(n.startMs, startMs)), 0);
+    if (best && (slept > best.slept || (slept === best.slept && Math.abs(startMs - wanted) >= Math.abs(best.startMs - wanted)))) continue;
+    if (!placementProblem(input, schedule, { ...place, start: toIso(startMs), end: toIso(span.endMs), sleepOk: true, was: undefined }, now)) best = { startMs, slept };
+  }
+  return best ? { start: toIso(best.startMs), end: toIso(best.startMs + length) } : null;
 }
 
 /**

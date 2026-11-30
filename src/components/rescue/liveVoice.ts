@@ -310,7 +310,7 @@ export function actionOf(name: string, args: Record<string, unknown>): AiAction 
     case 'add_commitment':
       return { ...base, quote: text('quote'), title: text('title'), category: (word('category') || 'custom') as AiAction['category'], days, dates: asList(args.dates), start: text('start'), end: text('end'), level: (['must', 'need', 'optional'].includes(word('level')) ? word('level') : '') as AiAction['level'], inPerson: args.inPerson !== false };
     case 'add_study':
-      return { ...base, type: 'add_study', dates: [...asList(args.date), ...asList(args.dates)], days, start: text('start'), end: text('end'), taskId: text('taskId'), hours: Number(args.hours) || 0 };
+      return { ...base, type: 'add_study', dates: [...asList(args.date), ...asList(args.dates)], days, start: text('start'), end: text('end'), taskId: text('taskId'), hours: Number(args.hours) || 0, allowSleep: args.allowSleep === true };
     case 'remove_items':
     case 'remove_commitments':
       return { ...base, type: 'remove', ids: asList(args.ids), dates: asList(args.dates), start: text('start'), title: text('title') };

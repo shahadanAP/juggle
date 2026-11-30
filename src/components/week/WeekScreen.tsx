@@ -5,7 +5,7 @@ import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatHours, formatTimeRange, formatWeekRange, nowIso, toLocalDate, weekStartOf } from '../../lib/format';
-import { canPlaceAt, dayWords, moveBlock, nearestFree, newAdhocBlock, rebalance } from '../../logic';
+import { canPlaceAt, dayWords, moveBlock, nearestFree, newAdhocBlock, onlySleep, rebalance } from '../../logic';
 import { AddTask } from './AddTask';
 import { useWide } from './useWide';
 import { useNow } from '../today/useNow';
@@ -419,10 +419,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const place = block ? { blockId: block.id, taskId: block.taskId, start, end } : null;
     // The same day first; another day only when that one has no room.
     const free = place ? (nearestFree(input, schedule, place, nowIso(), toLocalDate(start, tz)) ?? nearestFree(input, schedule, place, nowIso())) : null;
+    // Sleep is theirs to give up: the same time, if they say so.
+    const sleepOnly = !!place && onlySleep(input, schedule, place, nowIso());
     setNotice({
       tone: 'info',
       text: `Not moved. ${reason}`,
-      instead: block && free ? { label: `Move to ${dayWords(Date.parse(free.start), tz)}`, run: () => onMoveBlock(block.id, free.start, free.end) } : undefined,
+      instead: block && sleepOnly ? { label: 'Move there anyway', run: () => onMoveBlock(block.id, start, end) }
+        : block && free ? { label: `Move to ${dayWords(Date.parse(free.start), tz)}`, run: () => onMoveBlock(block.id, free.start, free.end) } : undefined,
     });
   }
 
@@ -512,10 +515,12 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const target = { start: drop.start, end: drop.end };
     if (!drop.ok) {
       const free = nearestFree(input, schedule, target, nowIso());
+      const sleepOnly = onlySleep(input, schedule, target, nowIso());
       setNotice({
         tone: 'info',
         text: `Not added. ${drop.reason ?? ''}`,
-        instead: free ? { label: `Add at ${dayWords(Date.parse(free.start), tz)}`, run: () => placeDraft(draft, free) } : undefined,
+        instead: sleepOnly ? { label: 'Add there anyway', run: () => placeDraft(draft, target) }
+          : free ? { label: `Add at ${dayWords(Date.parse(free.start), tz)}`, run: () => placeDraft(draft, free) } : undefined,
       });
       return;
     }

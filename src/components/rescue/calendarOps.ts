@@ -4,7 +4,7 @@
 // What it reports as done is exactly what changed, so the assistant can never claim anything else.
 import { DateTime } from 'luxon';
 import { nowIso, toLocalDate, weekStartOf } from '../../lib/format';
-import { activityProblem, busyNamed, classItemId, nearestFree, newAdhocBlock, placementProblem, skippedClasses, type Activity, type Placement } from '../../logic';
+import { SLEEP_PROBLEM, activityProblem, busyNamed, classItemId, nearestFree, nearestInSleep, newAdhocBlock, onlySleep, placementProblem, skippedClasses, type Activity, type Placement } from '../../logic';
 import { applyChange } from '../../logic/changes';
 import { applicationLabel } from '../../logic/demand';
 import { schedulerTasks } from '../../logic/tasks';
@@ -26,13 +26,16 @@ export interface CalendarEntry {
   item: WeekItem;
 }
 
-/** `anyway`: the student agreed to study going off the calendar when there is no other time for it. */
+/**
+ * `anyway`: the student agreed to study going off the calendar when there is no other time for it.
+ * `sleep`: they agreed to use sleep time.
+ */
 export type CalendarOp =
   | { op: 'remove'; ref: string }
-  | { op: 'move'; ref: string; start: ISODateTime; end: ISODateTime; anyway?: boolean }
+  | { op: 'move'; ref: string; start: ISODateTime; end: ISODateTime; anyway?: boolean; sleep?: boolean }
   /** A study session to another time Juggle picks, on `date` when the student named a day. */
   | { op: 'relocate'; ref: string; date?: ISODate; anyway?: boolean }
-  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime; anyway?: boolean }
+  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime; anyway?: boolean; sleep?: boolean }
   /** Study of this length at the next time Juggle can find. */
   | { op: 'fit'; taskId?: string; minutes: number }
   | { op: 'add'; title: string; category: Activity['category']; start: ISODateTime; end: ISODateTime; anyway?: boolean };
@@ -255,6 +258,17 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
   }
 
   const state = () => ({ input: out.input, schedule: out.schedule });
+  /** Time added for work comes off what was listed as not planned for it. */
+  function nowPlanned(taskId: string, minutes: number) {
+    const unplaced = out.schedule.unplaced.flatMap((u) => (u.taskId !== taskId ? [u] : u.hours - minutes / 60 > 0 ? [{ ...u, hours: u.hours - minutes / 60 }] : []));
+    out.schedule = { ...out.schedule, unplaced };
+  }
+  /** With no waking time left, a time in their sleep is offered: used only on a yes. */
+  function offerSleep(place: Placement, op: (span: Span) => CalendarOp): boolean {
+    const found = nearestInSleep(out.input, out.schedule, place, now);
+    if (found) out.instead ??= { ops: [op(found)], label: `The only time left before it’s due is in your sleep: ${whenWords(found.start, found.end, tz)}. Use it?` };
+    return !!found;
+  }
 
   for (const op of ops) {
     if (op.op === 'fit') {
@@ -262,23 +276,29 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
       const work = workFor(out.input, out.schedule, op.taskId, new Date(Date.parse(soonest) + op.minutes * MIN_MS).toISOString());
       const found = findTime(out.input, out.schedule, work?.taskId, soonest, op.minutes, now);
       if (!found) {
-        out.refused.push(`Not added. There’s no free ${lengthWords(op.minutes)}${work ? ` before ${work.title} is due` : ''}.`);
+        const wanted = { taskId: work?.taskId, start: soonest, end: new Date(Date.parse(soonest) + op.minutes * MIN_MS).toISOString() };
+        if (!offerSleep(wanted, (span) => ({ op: 'study', taskId: work?.taskId, ...span, sleep: true }))) out.refused.push(`Not added. There’s no free ${lengthWords(op.minutes)}${work ? ` before ${work.title} is due` : ''}.`);
         continue;
       }
       const own = newAdhocBlock('Study', found[0].start, found[0].end);
       const block: PlanBlock = work ? { ...own, taskId: work.taskId, title: work.title, kind: work.kind } : own;
       out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks, ...placedAt(block, found)] };
+      nowPlanned(block.taskId, op.minutes);
       done(op, `Added ${block.title}, ${found.map((p) => whenWords(p.start, p.end, tz)).join(' and ')}.`, found[0].start);
       continue;
     }
 
     if (op.op === 'study') {
       const work = workFor(out.input, out.schedule, op.taskId, op.end);
-      const place = { taskId: work?.taskId, start: op.start, end: op.end };
+      const place = { taskId: work?.taskId, start: op.start, end: op.end, sleepOk: op.sleep };
       const why = fixedProblem(place);
       if (why) {
+        if (onlySleep(out.input, { ...out.schedule, blocks: [] }, place, now)) {
+          out.instead ??= { ops: [{ ...op, sleep: true }], label: `${SLEEP_PROBLEM} Add it anyway?` };
+          continue;
+        }
         out.refused.push(`Not added. ${why}`);
-        offer({ ...op, taskId: work?.taskId }, near(place));
+        offer({ ...op, taskId: work?.taskId }, near({ ...place, sleepOk: false }));
         continue;
       }
       const before = state();
@@ -286,6 +306,7 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
       const block: PlanBlock = work ? { ...own, taskId: work.taskId, title: work.title, kind: work.kind } : own;
       out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks, block] };
       const room = makeRoomFor(place, block.id);
+      nowPlanned(block.taskId, minutesOf(place));
       settle(op, before, room, `Added ${block.title}, ${whenWords(op.start, op.end, tz)}.${work?.picked && !op.taskId ? ' It’s due next.' : ''}`, op.start, 'Add it anyway?');
       continue;
     }
@@ -294,8 +315,8 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
       const activity: Activity = { id: crypto.randomUUID(), title: op.title, category: op.category, start: op.start, end: op.end, level: 'need', travelMin: 0 };
       // Their own time may run into the night, but never into the past or over something fixed.
       // Study isn't fixed: what it covers is moved, nothing else.
-      const where = placementProblem(out.input, { ...out.schedule, blocks: [] }, { start: op.start, end: op.end }, now);
-      const why = activityProblem(out.input, activity, now) ?? (where === 'That’s in your sleep time.' ? null : where);
+      const where = placementProblem(out.input, { ...out.schedule, blocks: [] }, { start: op.start, end: op.end, sleepOk: true }, now);
+      const why = activityProblem(out.input, activity, now) ?? where;
       if (why) {
         out.refused.push(`${op.title} not added. ${why}`);
         offer(op, near({ start: op.start, end: op.end }));
@@ -337,6 +358,7 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
           const other = nearestFree(out.input, out.schedule, wanted, now);
           out.refused.push(`Not moved. There’s no free time for ${entry.title} on ${dayName(start, tz)}.`);
           if (other) out.instead ??= { ops: [{ op: 'move', ref: op.ref, ...other }], label: `${whenWords(other.start, other.end, tz)} is free. Use that?` };
+          else offerSleep(wanted, (span) => ({ op: 'move', ref: op.ref, ...span, sleep: true }));
           continue;
         }
       } else {
@@ -347,7 +369,7 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
         to = findTime(out.input, { ...out.schedule, blocks: [...out.schedule.blocks, thatDay] }, block.taskId, entry.start, minutes, now)
           ?? findTime(out.input, out.schedule, block.taskId, entry.start, minutes, now);
         if (!to) {
-          out.refused.push(`Not moved. There’s no other free time for ${entry.title} before it’s due.`);
+          if (!offerSleep(place, (span) => ({ op: 'move', ref: op.ref, ...span, sleep: true }))) out.refused.push(`Not moved. There’s no other free time for ${entry.title} before it’s due.`);
           continue;
         }
       }
@@ -368,8 +390,13 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
         out.refused.push(`${entry.title} is already at ${was}.`);
         continue;
       }
-      const why = item.kind === 'block' ? fixedProblem({ blockId: item.block.id, taskId: item.block.taskId, ...to, was: item }) : timeProblem(out.input, out.schedule, item, to, now);
+      const place = item.kind === 'block' ? { blockId: item.block.id, taskId: item.block.taskId, ...to, was: item, sleepOk: op.sleep } : null;
+      const why = place ? fixedProblem(place) : timeProblem(out.input, out.schedule, item, to, now);
       if (why) {
+        if (place && onlySleep(out.input, { ...out.schedule, blocks: [] }, place, now)) {
+          out.instead ??= { ops: [{ ...op, sleep: true }], label: `${SLEEP_PROBLEM} Move it there anyway?` };
+          continue;
+        }
         out.refused.push(`Not moved. ${why}`);
         // Its present time still counts as taken, so what's offered is somewhere else.
         if (item.kind === 'block') offer(op, near({ taskId: item.block.taskId, ...to }));

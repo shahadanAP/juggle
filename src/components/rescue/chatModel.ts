@@ -35,6 +35,8 @@ export type Partial_ = Slots & { quote: string };
 export interface StudyCheck {
   problem: string | null;
   canForce: boolean;
+  /** It would use the core of a night's sleep: always asked about first. */
+  sleep?: boolean;
   usually: string[];
   /** What using it anyway cuts, in words, and the clashes to settle with the student's yes. */
   cuts: string[];

@@ -4,7 +4,7 @@ import { deadlineOf, nearestFree, placementProblem, rescue, rescueTasks } from '
 import type { PlannerInput, ScheduleResult } from '../../../types';
 import type { AiAction } from '../../../lib/api';
 import { testInput, testSchedule, BLOCK_THU } from '../../week/__tests__/weekFixture';
-import { fromAi } from '../aiActions';
+import { fromAi, overridesSleep } from '../aiActions';
 import { toLocalDate } from '../../../lib/format';
 import { EMPTY_MEMORY, currentPrompt, instant, reply, tap, type Context } from '../chatModel';
 import { calendarEntries, editCalendar, freeOn } from '../calendarOps';
@@ -247,5 +247,61 @@ describe('study is moved, never quietly lost', { timeout: 30_000 }, () => {
     expect(scheduleMoves([{ ...BLOCK_THU, ...thursday }], after, NOW)).toEqual([{ title: BLOCK_THU.title, from: [thursday], to: [span('2026-10-21', '19:00', '20:00')] }]);
     // Study only added is not a move.
     expect(scheduleMoves([], after, NOW)).toEqual([]);
+  });
+});
+
+describe('sleep time is the student’s to give up', { timeout: 30_000 }, () => {
+  const night = span('2026-10-22', '05:00', '06:00'); // they wake at 7
+  const ref = `block:${BLOCK_THU.id}`;
+  const add = (said: string, args: Record<string, unknown>, memory = EMPTY_MEMORY, ctx = context()) => fromAi('OK.', [act('add_study', args)], said, memory, ctx);
+  const at5 = { date: '2026-10-22', start: '05:00', end: '06:00' };
+
+  it('asks once, then adds it on a yes', () => {
+    const ctx = context();
+    const asked = add('study thursday 5 to 6 am', at5, EMPTY_MEMORY, ctx);
+    expect(asked.effects).toEqual([]);
+    expect(currentPrompt(asked.memory, ctx)?.text).toBe('That’s in your sleep time. Add it anyway?');
+    const yes = tap('yes', asked.memory, ctx);
+    expect(yes.effects).toMatchObject([{ type: 'edit', ops: [{ op: 'study', sleep: true }] }]);
+    expect(words(yes)).toMatch(/^Added .*Thu Oct 22, 5 to 6 am/);
+  });
+
+  it('adds it straight away when they say to override, or that they will be up', () => {
+    for (const said of ['you can override that', 'put it thursday 5 to 6 am, I’m gonna wake up early', 'add it even if I’m asleep']) {
+      expect(add(said, at5).effects, said).toMatchObject([{ type: 'edit', ops: [{ op: 'study', sleep: true }] }]);
+    }
+    // The model can't decide it for them.
+    expect(add('study thursday 5 to 6 am', { ...at5, allowSleep: true }).effects).toEqual([]);
+    const ctx = context();
+    const told = add('study thursday 5 to 6 am', at5, EMPTY_MEMORY, ctx);
+    expect(add('do it', { ...at5, allowSleep: true }, told.memory, ctx).effects).toHaveLength(1);
+  });
+
+  it('takes “you can override that” as the yes', () => {
+    const asked = add('study thursday 5 to 6 am', at5);
+    expect(overridesSleep('you can override that', asked.memory)).toBe(true);
+    // A new time is a new request, and without the question there is nothing to agree to.
+    expect(overridesSleep('override that and make it 6', asked.memory)).toBe(false);
+    expect(overridesSleep('you can override that', EMPTY_MEMORY)).toBe(false);
+  });
+
+  it('moves into sleep the same way, and nothing else can be overruled', () => {
+    const out = editCalendar(input(), schedule(), [{ op: 'move', ref, ...night }], NOW);
+    expect(out.instead?.label).toBe('That’s in your sleep time. Move it there anyway?');
+    expect(editCalendar(input(), schedule(), out.instead!.ops, NOW).done.join(' ')).toMatch(/^Moved .* to Thu Oct 22, 5 to 6 am/);
+    // A class stays in the way, and the past stays past.
+    expect(editCalendar(input(), schedule(), [{ op: 'study', ...span('2026-10-21', '14:30', '15:00'), sleep: true }], NOW).applied).toEqual([]);
+    expect(editCalendar(input(), schedule(), [{ op: 'study', ...span('2026-10-20', '05:00', '06:00'), sleep: true }], NOW).applied).toEqual([]);
+  });
+
+  it('offers sleep time when no waking time is left before the deadline', () => {
+    const soon = input();
+    // Due at 9 am tomorrow, and it is nearly 11 pm: only the night is left.
+    soon.courses[0].deliverables[0].due = '2026-10-21T15:00:00Z';
+    const late = at('2026-10-20', '22:55');
+    const out = editCalendar(soon, schedule(), [{ op: 'fit', taskId: 'prep:fnce', minutes: 60 }], late);
+    expect(out.applied).toEqual([]);
+    expect(out.instead?.label).toMatch(/^The only time left before it’s due is in your sleep: .*Use it\?$/);
+    expect(editCalendar(soon, schedule(), out.instead!.ops, late).applied).toHaveLength(1);
   });
 });
