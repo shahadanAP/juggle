@@ -9,7 +9,7 @@ import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shi
 import { overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
-import { itemsBetween, resolveClashes, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
+import { itemsBetween, resolveClashes, skippedClasses, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
 import { lifeBlocks } from './day.js';
 import { applicationLabel, prepHours } from './demand.js';
 import { examSittings } from './exams.js';
@@ -648,8 +648,11 @@ function withCommitments(input: PlannerInput, items: HeldItem[], activities: Act
     const rewritten = weeks.includes(mondayOf(localDateOf(s.start, zone)));
     return cutShifts(s, `shift:${s.id}`).map((p) => ({ ...p, offCampus: s.offCampus, confirmed: rewritten || s.confirmed }));
   });
+  // A class given up for something firmer is left off the calendar (the student agreed to miss it).
+  const missed = items.filter((i) => i.kind === 'class' && i.held.length === 0).map((i) => i.id);
   const next: PlannerInput = {
     ...input,
+    ...(missed.length ? { skippedClasses: [...new Set([...skippedClasses(input), ...missed])] } : {}),
     shifts: [...listed, ...written],
     oneOffEvents: input.oneOffEvents.filter((e) => byId.get(`event:${e.id}`)?.held.length !== 0),
   };

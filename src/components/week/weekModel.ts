@@ -6,6 +6,7 @@
 import { DateTime } from 'luxon';
 import { DEFAULT_TIMEZONE, toLocalDate, todayIso, weekStartOf } from '../../lib/format';
 import type { HHMM, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Weekday, WeeklySlot } from '../../types';
+import { classItemId, skippedClasses } from '../../logic/commitments';
 
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const DAY_OFFSET: Record<Weekday, number> = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4, SAT: 5, SUN: 6 };
@@ -152,10 +153,13 @@ export function itemsForWeek(input: PlannerInput, schedule: ScheduleResult | nul
     if (inWeek(b.start, bounds)) items.push({ kind: 'block', id: `block:${b.id}`, start: b.start, end: b.end, title: b.title, block: b });
   }
   if (!isBreak) {
+    const skipped = new Set(skippedClasses(input));
     for (const c of input.courses) {
       c.classMeetings.forEach((m, i) => {
         if (!slotRuns(m, n)) return;
         const at = slotInstance(m, weekStart, tz);
+        // A class the student agreed to miss (for work, say) isn't drawn over what replaced it.
+        if (skipped.has(classItemId(c.id, toLocalDate(at.start, tz), m.start))) return;
         if (toLocalDate(at.start, tz) > input.semesterEnd || toLocalDate(at.start, tz) < input.semesterStart) return;
         items.push({ kind: 'class', id: `class:${c.id}:${i}`, ...at, title: c.code, detail: c.name });
       });

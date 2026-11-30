@@ -100,6 +100,11 @@ function without(from: Interval[], cut: Interval): Interval[] {
 }
 
 /** Classes, shifts, events and exams between two moments, plus what the student added. */
+/** Classes the student agreed to miss for something firmer, by item id (`class:<course>@<date>@<start>`). */
+export type PlannerInputWithSkips = PlannerInput & { skippedClasses?: string[] };
+export const skippedClasses = (input: PlannerInput): string[] => (input as PlannerInputWithSkips).skippedClasses ?? [];
+export const classItemId = (courseId: string, date: ISODate, start: string) => `class:${courseId}@${date}@${start}`;
+
 export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: number, added: Activity[] = []): Item[] {
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
@@ -112,15 +117,16 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
   });
   const scheduled = input.courses.flatMap((c) => c.deliverables.filter((d) => d.status === 'scheduled' && d.due).map((d) => ({ course: c, d })));
 
+  const skipped = new Set(skippedClasses(input));
   const classes = weeks.flatMap((week) =>
-    classesInWeek(input, week).map((o): Item => {
+    classesInWeek(input, week).filter((o) => !skipped.has(classItemId(o.course.id, o.date, o.slot.start))).map((o): Item => {
       const when = at(o.date, o.slot.start, o.slot.end);
       // A class where something is handed in or presented can't be given up.
       const due = scheduled.some(({ course, d }) => {
         const ms = instantMs(d.due as string);
         return course.id === o.course.id && ms >= instantMs(when.start) - HAND_IN_MIN * MIN_MS && ms < instantMs(when.end);
       });
-      return { id: `class:${o.course.id}@${o.date}@${o.slot.start}`, kind: 'class', title: `${o.course.code} class`, ...when, level: due ? 'must' : 'class', travelMin: CLASS_TRAVEL_MIN, trimmable: false };
+      return { id: classItemId(o.course.id, o.date, o.slot.start), kind: 'class', title: `${o.course.code} class`, ...when, level: due ? 'must' : 'class', travelMin: CLASS_TRAVEL_MIN, trimmable: false };
     }),
   );
   const shift = (id: string, title: string, when: Piece): Item => ({ id, kind: 'work', title, ...when, level: 'need', travelMin: 0, trimmable: true });
