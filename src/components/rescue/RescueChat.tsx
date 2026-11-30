@@ -70,6 +70,8 @@ interface ChatProps {
   nudge?: boolean;
   /** Sit higher on phones, above a screen's own floating button. */
   lift?: boolean;
+  /** Something the student did outside the chat (kept or went back on a change), so the conversation knows. */
+  notice?: { id: number; text: string } | null;
 }
 
 /** A pop-up sheet is open: the chat steps aside so it never sits on top of one. */
@@ -127,7 +129,7 @@ export function RescueChat(props: ChatProps) {
   );
 }
 
-function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, startOpen }: ChatProps & { context: Context; startOpen: boolean }) {
+function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, startOpen }: ChatProps & { context: Context; startOpen: boolean }) {
   const navigate = useNavigate();
   const covered = useModalOpen();
   const [open, setOpen] = useState(startOpen);
@@ -157,6 +159,11 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, startOpen
   const launcher = useRef<HTMLButtonElement>(null);
   const prompt = currentPrompt(memory, context);
   const waiting = !!prompt && prompt.kind !== 'idle';
+
+  // What the student did outside the chat joins the conversation, so Juggle (and the AI) know it.
+  useEffect(() => {
+    if (notice) setHistory((h) => [...h, { from: 'juggle', text: notice.text }]);
+  }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the newest message in view.
   useEffect(() => {

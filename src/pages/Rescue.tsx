@@ -42,7 +42,7 @@ function RescueView() {
           <div className="flex flex-wrap gap-2">
             <ButtonLink to="/week">Open calendar</ButtonLink>
             <Button variant="secondary" onClick={planAgain}>Plan again</Button>
-            <Button variant="ghost" onClick={undo}>Undo</Button>
+            <Button variant="ghost" onClick={undo}>Go back to before</Button>
           </div>
         </div>
       ) : tasks.length === 0 ? (

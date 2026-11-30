@@ -5,7 +5,9 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { DEFAULT_TIMEZONE, localToUtcIso, nowIso, toLocalDate } from '../../lib/format';
-import { NO_CHOICES, applyRescue, buildSchedule, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type RescueTask } from '../../logic';
+import { buildPlanSchedule } from '../../lib/engine';
+import { studyRules } from '../../lib/studyPrefs';
+import { NO_CHOICES, applyRescue, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type RescueTask } from '../../logic';
 import { applicationLabel } from '../../logic/demand';
 import { addDays, mondayOf } from '../../logic/time';
 import type { ISODate, ISODateTime, ScheduleResult, UserState } from '../../types';
@@ -18,7 +20,8 @@ import { spotKey } from './spotKeys';
 import { VoiceWave } from './VoiceWave';
 import type { Change, Context, Effect, Impact, StudyCheck, Upcoming } from './chatModel';
 import { planImpact } from './impact';
-import { ACTIVITY, clashText, offerText, toActivity, withDrafts, type ActivityForm } from './rescueText';
+import { ACTIVITY, at, clashText, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
+import { TrialBar } from './TrialBar';
 
 /** What the chat changes: only ever on the Rescue plan screen. */
 const CHANGES: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
@@ -45,10 +48,14 @@ const PAGE_NAMES: Record<string, string> = {
 
 interface Saved {
   state: UserState;
-  forms: ActivityForm[];
-  choices: Choices;
   /** What didn't fit in the plan that was saved. */
   shortH: number;
+  /** Work this change itself left without time (not counting what didn't fit before). */
+  lostH: number;
+  /** What changed, in short lines, for the student to look over before keeping it. */
+  what: string[];
+  /** Still waiting for the student to keep it or go back. */
+  trial: boolean;
 }
 
 export interface RescueApi {
@@ -103,8 +110,10 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  const tell = (text: string) => setNotice((n) => ({ id: (n?.id ?? 0) + 1, text }));
 
-  const schedule = useMemo(() => (live ? (state.schedule ?? buildSchedule(input, { from: now })) : null), [live, state.schedule, input, now]);
+  const schedule = useMemo(() => (live ? (state.schedule ?? buildPlanSchedule(input, { from: now })) : null), [live, state.schedule, input, now]);
   const tasks = useMemo(() => (live ? rescueTasks(input, now, days, progress) : []), [live, input, now, days, progress]);
   // Every deadline left this term, for the chat to answer about (the plan itself only looks a few days ahead).
   const deadlines = useMemo((): Upcoming[] => {
@@ -270,12 +279,15 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
 
   /**
    * Saves the plan to the calendar. What was added is now part of the plan itself, so the working
-   * list starts fresh; Undo brings back both the calendar and the list.
+   * list starts fresh. It is a draft until the student keeps it; going back restores the calendar.
    */
   function apply() {
     if (!result || !schedule) return;
-    const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp);
-    setSaved({ state, forms, choices, shortH: result.plan.shortH });
+    const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp, studyRules());
+    // What this change costs on its own, apart from work that didn't fit before it either.
+    const before = rescue(input, schedule, tasks, [], now).plan.shortH;
+    const lostH = Math.max(0, Math.round((result.plan.shortH - before) * 4) / 4);
+    setSaved({ state, shortH: next.shortH, lostH, what: changeLines(), trial: true });
     setConfirming(false);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -283,11 +295,29 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     updateState((s) => ({ ...s, input: next.input, schedule: next.schedule }));
   }
 
+  /** What saving now changes, a line each, in the words the plan uses. */
+  function changeLines(): string[] {
+    if (!result) return [];
+    const name = (id: string) => {
+      const t = tasks.find((x) => x.id === id);
+      return t ? (t.kind === 'study' ? `${t.code} ${t.title}` : t.title) : 'that work';
+    };
+    return [
+      ...activities.map((a) => `Added ${a.title}: ${at(a.start, tz, 'ccc')} ${range(a.start, a.end, tz)}`),
+      ...result.clashes.filter((c) => c.choice).map((c) => clashText(c, tz).title),
+      ...result.daysOff.map((d) => `${at(`${d}T12:00:00`, tz, 'cccc')} kept free of study`),
+      ...(result.timeOff ?? []).map((p) => `${at(p.start, tz, 'ccc')} ${range(p.start, p.end, tz)} kept free of study`),
+      ...result.offers.filter((o) => o.state === 'confirmed').map((o) => offerText(o, tz).title),
+      ...Object.keys(choices.speedUp ?? {}).map((id) => `${name(id)} planned a little shorter`),
+    ];
+  }
+
+  /** Going back puts the calendar exactly as it was, and drops the change itself too. */
   function undo() {
     if (!saved) return;
     updateState(() => saved.state);
-    setForms(saved.forms);
-    setChoices(saved.choices);
+    setForms([]);
+    setChoices(NO_CHOICES);
     setSaved(null);
   }
 
@@ -425,6 +455,21 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           onClose={() => setEditing(null)}
         />
       ) : null}
+      {saved?.trial ? (
+        <TrialBar
+          what={saved.what}
+          shortH={saved.shortH}
+          lostH={saved.lostH}
+          onKeep={() => {
+            setSaved((s) => (s ? { ...s, trial: false } : s));
+            tell('You kept the new plan. It’s on your calendar.');
+          }}
+          onRevert={() => {
+            tell(`You went back: the calendar is exactly as it was before${saved.what.length ? `, without “${saved.what[0]}”` : ''}. Nothing from that change is planned now.`);
+            undo();
+          }}
+        />
+      ) : null}
       {confirming && result ? <ApplySheet result={result} added={forms.length} tz={tz} onConfirm={apply} onClose={() => setConfirming(false)} /> : null}
       {/* The glow at the foot of the screen during a voice call. */}
       <VoiceWave />
@@ -437,6 +482,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
         onByHand={() => setEditing(blank())}
         nudge={pathname === '/rescue'}
         lift={pathname === '/week'}
+        notice={notice}
       />
     </RescueContext.Provider>
   );

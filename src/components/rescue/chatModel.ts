@@ -237,9 +237,13 @@ function consequences(clashes: Clash[], tz: string): string[] {
     const left = suggestedPieces(give, mine);
     const keeps = list([...new Set(mine.map((c) => c.keep.title))]);
     const day = at(give.start, tz, 'cccc');
+    // Work against work: say which times, since both are called "Work".
+    const name = (c: Clash['keep']) => (c.kind === 'work' && give.kind === 'work' ? `the ${range(c.start, c.end, tz)} work` : c.title);
+    const was = give.kind === 'work' && mine.some((c) => c.keep.kind === 'work') ? `${give.title} (${range(give.start, give.end, tz)})` : give.title;
+    const kept = list([...new Set(mine.map((c) => name(c.keep)))]);
     return left.length
-      ? `${day}: ${give.title} gets cut to ${list(left.map((p) => range(p.start, p.end, tz)))}, so you can make ${keeps}`
-      : `${day}: you’d miss ${give.title} (${range(give.start, give.end, tz)}) for ${keeps}`;
+      ? `${day}: ${was} gets cut to ${list(left.map((p) => range(p.start, p.end, tz)))}, ${mine.every((c) => c.keep.kind === 'work') ? `since it overlaps ${kept}` : `so you can make ${keeps}`}`
+      : `${day}: you’d miss ${give.title} (${range(give.start, give.end, tz)}) for ${kept}`;
   });
 }
 
@@ -349,7 +353,7 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: `Done. Juggle saved it and replanned around it.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
+  if (ctx.applied) return { kind: 'applied', text: `Here’s the new plan on your calendar. Look it over: keep it, or go back to exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}`, lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Go back to before' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);
