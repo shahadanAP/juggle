@@ -1,8 +1,10 @@
-import { useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { Icon } from '../ui';
 import { Jot } from './Jot';
 
 const MET = 'juggle:metJot';
+/** The hello is short: it leaves by itself, or as soon as the student gets on with something else. */
+const HELLO_MS = 15_000;
 
 function hasMet(): boolean {
   try {
@@ -26,14 +28,28 @@ export function JotLauncher({ label, busy = false, waiting = false, nudge, butto
       // Private window: Jot says hello again next time.
     }
   };
+  const hello = useRef<HTMLDivElement>(null);
+  const greeting = !met && !busy;
+  useEffect(() => {
+    if (!greeting) return;
+    const timer = setTimeout(meet, HELLO_MS);
+    const elsewhere = (e: Event) => {
+      if (!hello.current?.contains(e.target as Node)) meet();
+    };
+    document.addEventListener('pointerdown', elsewhere, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('pointerdown', elsewhere, true);
+    };
+  }, [greeting]);
   const open = () => {
     meet();
     onOpen();
   };
   return (
     <>
-      {!met && !busy ? (
-        <div role="note" aria-label="Meet Jot" className="jot-hello relative w-[min(17rem,calc(100vw-2rem))] rounded-[20px] rounded-br-[6px] border border-line bg-paper-raised py-3 pr-10 pl-4 shadow-float">
+      {greeting ? (
+        <div ref={hello} role="note" aria-label="Meet Jot" className="jot-hello relative w-[min(17rem,calc(100vw-2rem))] rounded-[20px] rounded-br-[6px] border border-line bg-paper-raised py-3 pr-10 pl-4 shadow-float">
           <p className="text-sm font-extrabold text-ink">Hi, I&apos;m Jot!</p>
           <p className="mt-0.5 text-sm text-ink-soft">I help you juggle classes, work and life. Tell me what came up and I&apos;ll make room for it.</p>
           <button type="button" onClick={open} className="mt-2 min-h-10 rounded-full bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">

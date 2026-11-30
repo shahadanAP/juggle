@@ -18,7 +18,7 @@ import { usePlanChange } from './usePlanChange';
 
 const MANUAL = 'You can open the calendar file instead, or type the items in.';
 const GRID =
-  'lg:gap-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_9rem_10.25rem_8.75rem_4.25rem_2.75rem]';
+  'lg:gap-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_10rem_10.25rem_8.75rem_4.25rem_2.75rem]';
 
 type Table = D2lRead & { source: 'feed' | 'file' | 'extension' | 'manual' };
 

@@ -9,7 +9,7 @@ export function SaveBar({ lines, waiting, onSave, onDiscard, onReplay }: { lines
   const [open, setOpen] = useState(false);
   const count = Math.max(1, lines.length);
   return (
-    <div role="region" aria-label="Unsaved changes" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-[445] mx-auto max-w-2xl lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[min(42rem,calc(100vw-24rem))] lg:-translate-x-1/2">
+    <div role="region" aria-label="Unsaved changes" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-[445] mx-auto max-w-2xl lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[min(42rem,calc(100vw-24rem))] lg:-translate-x-1/2 xl:right-[calc(1rem+var(--chat-dock,0px))] xl:left-[17rem] xl:w-auto xl:translate-x-0">
       {open && lines.length ? (
         <ul id="save-bar-list" className="mb-2 max-h-[40dvh] space-y-1 overflow-y-auto rounded-panel border border-line bg-paper-raised p-3 text-sm text-ink shadow-float" data-lenis-prevent>
           {lines.map((line) => (

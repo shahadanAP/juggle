@@ -18,6 +18,12 @@ describe('Jot in the corner', () => {
     expect(screen.getByText('Something taking your time?')).toBeInTheDocument();
   });
 
+  it('gets out of the way when the student does something else', () => {
+    render(<JotLauncher label="Open chat" onOpen={vi.fn()} />);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByText("Hi, I'm Jot!")).not.toBeInTheDocument();
+  });
+
   it('can be told hello is enough without opening the chat', () => {
     const onOpen = vi.fn();
     render(<JotLauncher label="Open chat" onOpen={onOpen} />);

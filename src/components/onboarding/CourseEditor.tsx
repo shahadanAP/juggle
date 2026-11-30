@@ -18,7 +18,7 @@ import {
 
 const ROW_FIELDS = ['title', 'type', 'dueDate', 'dueTime', 'weightPct', 'sharePct'];
 const ROW_GRID =
-  'lg:grid-cols-[minmax(0,1fr)_9rem_10.25rem_8.75rem_4.5rem_4.5rem_2.75rem]';
+  'lg:grid-cols-[minmax(0,1fr)_10rem_10.25rem_8.75rem_4.5rem_4.5rem_2.75rem]';
 const MEETING_GRID = 'lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_2.75rem]';
 
 const DIFFICULTY = [
