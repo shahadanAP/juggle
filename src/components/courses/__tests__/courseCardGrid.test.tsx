@@ -39,6 +39,18 @@ describe('CourseCardGrid', () => {
       options: [],
     };
     render(<CourseCardGrid input={input} schedule={schedule} onOpen={() => {}} />);
-    expect(screen.getByText(/%/)).toBeInTheDocument();
+    expect(screen.getByText(/% of study time done/)).toBeInTheDocument();
+    expect(screen.getByText('No marks yet')).toBeInTheDocument();
+  });
+
+  it('shows the weighted average of the marks so far', () => {
+    const input = testInput();
+    const course = input.courses[0];
+    const item = (id: string, weightPct: number) => ({ id, courseId: course.id, title: id, type: 'midterm' as const, due: '2026-10-22T18:00:00Z', weightPct, status: 'scheduled' as const });
+    input.courses = [{ ...course, deliverables: [item('a', 30), item('b', 10), item('c', 60)] }];
+    input.grades = [{ deliverableId: 'a', scorePct: 90 }, { deliverableId: 'b', scorePct: 70 }];
+    render(<CourseCardGrid input={input} schedule={null} onOpen={() => {}} />);
+    expect(screen.getByText('85%')).toBeInTheDocument();
+    expect(screen.getByText('Average so far, with 40% of the course marked')).toBeInTheDocument();
   });
 });

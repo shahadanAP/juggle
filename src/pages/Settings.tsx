@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Fragment, type ReactNode } from 'react';
 import { Banner, Button, ButtonLink, Card, Icon, LoadingState, OnThisPage, PageHeader } from '../components/ui';
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
 import { NeedsAccount, SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
+import { startTour } from '../components/tour/tourStore';
 import { useApp } from '../lib/appState';
 import { readTheme, setTheme, type Theme } from '../lib/theme';
 
@@ -56,6 +58,7 @@ export function Settings() {
   const [deleted, setDeleted] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [wipes, setWipes] = useState(0);
+  const navigate = useNavigate();
 
   if (!ready) return <LoadingState label="Loading settings…" rows={2} />;
 
@@ -162,6 +165,20 @@ export function Settings() {
           >
             <ThemePicker />
           </Card>
+
+          {state ? (
+            <Card id="tour" className="scroll-mt-24" title={<SectionTitle icon="sparkle" tone="brand">Tour</SectionTitle>} description="Jot shows you every section again.">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  startTour(mode === 'signedIn' ? (user?.id ?? null) : null);
+                  navigate('/');
+                }}
+              >
+                Take the tour
+              </Button>
+            </Card>
+          ) : null}
 
           <Card
             id="study-style"

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
+import { beginTour } from '../tour/tourStore';
 import { markD2lConnected } from '../../lib/connectD2l';
 import { lastExtensionStatus, useD2lExtension } from '../imports/useD2lExtension';
 import { plural } from '../imports/rows';
@@ -267,6 +268,8 @@ export function OnboardingWizard() {
         finished.current = true;
         if (mode === 'demo') exitDemo();
         createPlan(input, schedule);
+        // Jot shows the student around once they land on Home.
+        beginTour(user?.id ?? null);
         void track('plan_built', {
           goals: input.goals.length,
           courses: input.courses.length,

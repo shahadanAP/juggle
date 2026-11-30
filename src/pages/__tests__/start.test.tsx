@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tourStep } from '../../components/tour/tourStore';
 import type { Issue } from '../../lib/engine';
 import type { Course, ExtractedSyllabus, PlannerInput } from '../../types';
 
@@ -415,6 +416,8 @@ describe('Start (onboarding)', () => {
     expect(app.exitDemo).not.toHaveBeenCalled();
     expect(track).toHaveBeenCalledWith('plan_built', expect.objectContaining({ courses: 1, goals: 1 }));
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    // Jot's tour starts from its hello.
+    expect(tourStep(null)).toBe(-1);
   });
 
   it('leaves the demo first, and keeps answers when building fails', async () => {

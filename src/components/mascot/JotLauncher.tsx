@@ -64,6 +64,7 @@ export function JotLauncher({ label, busy = false, waiting = false, nudge, butto
       ) : null}
       <button
         ref={buttonRef}
+        data-tour="jot"
         type="button"
         aria-label={label}
         title="Chat with Jot"

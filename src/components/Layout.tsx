@@ -10,6 +10,7 @@ import { SmoothScroll, useReducedMotionSafe } from './motion';
 import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette';
 import { AccountButton, AccountSection } from './nav/AccountMenu';
 import { NavLinks } from './nav/NavLinks';
+import { JotTour } from './tour/JotTour';
 import { RescueProvider } from './rescue/RescueProvider';
 import { WellbeingHost } from './wellbeing/WellbeingHost';
 import { Banner, Button, ButtonLink, Icon } from './ui';
@@ -102,6 +103,7 @@ function TopBar({ withPlan }: { withPlan: boolean }) {
   const strong = 'inline-flex min-h-11 items-center rounded-control px-4 font-semibold text-ink bg-highlight transition-colors hover:bg-highlight-soft';
   return (
     <header
+      data-tour-top
       className={`sticky top-0 z-30 pt-[env(safe-area-inset-top)] ${
         withPlan ? 'border-b border-line bg-paper/85 backdrop-blur-md lg:hidden' : 'on-brand bg-brand-700 text-white shadow-[0_1px_0_rgb(255_255_255/0.08)]'
       }`}
@@ -175,6 +177,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
   return (
     <nav
       aria-label="Main"
+      data-tour-bar
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper-raised/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <ul className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${TAB_DESTINATIONS.length + 1}, minmax(0, 1fr))` }}>
@@ -182,6 +185,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
           <li key={d.to}>
             <NavLink
               to={d.to}
+              data-tour={d.to}
               end={d.to === '/'}
               className={({ isActive }) =>
                 `relative flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors max-[359px]:text-[9.5px] ${
@@ -209,6 +213,7 @@ function TabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean })
         <li>
           <button
             type="button"
+            data-tour="menu"
             onClick={onMenu}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
@@ -411,6 +416,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <>
           <TabBar onMenu={() => setMenuAt(here)} menuOpen={menuOpen} />
           <MenuSheet open={menuOpen} onClose={closeMenu} />
+          <JotTour />
         </>
       ) : null}
     </div>

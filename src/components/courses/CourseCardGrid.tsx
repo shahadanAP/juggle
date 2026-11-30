@@ -1,4 +1,5 @@
 import { groupOf } from '../../logic/methods';
+import { gradeOutlook } from '../../logic/gradePlan';
 import { projectByCourse } from '../../logic/semesterStats';
 import { formatPercent } from '../../lib/format';
 import type { Course, PlannerInput, ScheduleResult } from '../../types';
@@ -17,9 +18,9 @@ function doneHoursByCourse(input: PlannerInput, schedule: ScheduleResult | null)
   return done;
 }
 
-/** One course, as a plain card: its code, and how much of its term study time is already behind it.
+/** One course, as a plain card: its code, the average of its marks so far, and how much of its study time is done.
  * Nothing else competes for attention here — the detail view is where the rest lives. */
-function Card({ course, pct, onOpen }: { course: Course; pct: number | null; onOpen: () => void }) {
+function Card({ course, average, graded, pct, onOpen }: { course: Course; average: number | null; graded: number; pct: number | null; onOpen: () => void }) {
   return (
     <li data-spot={spotKey('course', course.code)}>
       <button
@@ -31,17 +32,20 @@ function Card({ course, pct, onOpen }: { course: Course; pct: number | null; onO
         <p className="truncate text-xs text-ink-muted">{course.name}</p>
         <div className="mt-3 flex items-center gap-3">
           <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-paper-sunk">
-            <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.max((pct ?? 0) * 100, pct && pct > 0 ? 3 : 0)}%` }} />
+            <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, Math.max(average ?? 0, average && average > 0 ? 3 : 0))}%` }} />
           </div>
-          <span className="nums shrink-0 text-sm font-bold text-ink">{pct === null ? '–' : formatPercent(pct)}</span>
+          <span className="nums shrink-0 text-sm font-bold text-ink">{average === null ? '–' : formatPercent(average / 100)}</span>
         </div>
-        <p className="mt-1 text-[11px] text-ink-muted">of this course&apos;s study time done</p>
+        <p className="mt-1 text-[11px] text-ink-muted">
+          {average === null ? 'No marks yet' : `Average so far, with ${formatPercent(graded)} of the course marked`}
+        </p>
+        {pct === null ? null : <p className="nums text-[11px] text-ink-muted">{formatPercent(pct)} of study time done</p>}
       </button>
     </li>
   );
 }
 
-/** Every course as a plain card: just its name and how much of its term study time is behind it.
+/** Every course as a plain card: its name, its average so far and how much of its study time is done.
  * Click a card for marks, outlook, and every deliverable this term. */
 export function CourseCardGrid({ input, schedule, onOpen }: { input: PlannerInput; schedule: ScheduleResult | null; onOpen: (courseId: string) => void }) {
   if (input.courses.length === 0) {
@@ -54,7 +58,9 @@ export function CourseCardGrid({ input, schedule, onOpen }: { input: PlannerInpu
       {input.courses.map((course) => {
         const total = planned.get(course.id) ?? 0;
         const pct = total > 0 ? Math.min(1, (done.get(course.id) ?? 0) / total) : null;
-        return <Card key={course.id} course={course} pct={pct} onOpen={() => onOpen(course.id)} />;
+        // The target only changes what's needed, never the average, so any number does here.
+        const { currentPct, gradedWeight, totalWeight } = gradeOutlook(course, input.grades, 0);
+        return <Card key={course.id} course={course} average={currentPct} graded={totalWeight > 0 ? gradedWeight / totalWeight : 0} pct={pct} onOpen={() => onOpen(course.id)} />;
       })}
     </ul>
   );

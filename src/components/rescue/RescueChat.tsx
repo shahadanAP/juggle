@@ -138,7 +138,7 @@ export function RescueChat(props: ChatProps) {
   if (props.context) return <ChatPanel {...props} context={props.context} startOpen={asked} startVoice={voiceRequested} onVoiceStarted={() => setVoiceRequested(false)} />;
   if (props.hidden) return null;
   return createPortal(
-    <div className={corner(props.lift)}>
+    <div data-jot-corner className={corner(props.lift)}>
       {canTalkLive() ? (
         <button
           type="button"
@@ -660,7 +660,7 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   }
   // On <body>, so an animated page around it can't move a fixed panel.
   return createPortal(
-    <div className={docked ? 'fixed inset-y-0 right-0 z-[460] flex' : corner(lift)}>
+    <div data-jot-corner className={docked ? 'fixed inset-y-0 right-0 z-[460] flex' : corner(lift)}>
       {open ? (
         <section
           role="dialog"

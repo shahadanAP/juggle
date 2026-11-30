@@ -1,0 +1,37 @@
+/* Jot's tour: a blur over everything but what Jot is pointing at. */
+.tour-veil {
+  background: rgb(28 26 77 / 0.38);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.tour-ring {
+  box-shadow:
+    0 0 0 3px #fde047,
+    0 0 0 7px rgb(253 224 71 / 0.35);
+}
+/* The tour has its own Jot: the one in the corner waits for the end. */
+[data-touring]:not([data-touring='finale']) [data-jot-corner] {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-bubble {
+    animation: tour-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tour-ring {
+    animation: tour-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes tour-pulse {
+  50% {
+    box-shadow:
+      0 0 0 3px #fde047,
+      0 0 0 12px rgb(253 224 71 / 0.18);
+  }
+}

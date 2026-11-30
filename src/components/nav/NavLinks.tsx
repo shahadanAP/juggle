@@ -74,6 +74,7 @@ function NavRow({
     return (
       <Link
         to={d.to}
+        data-tour={d.to}
         onClick={onNavigate}
         aria-current={active ? 'page' : undefined}
         className="group flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors duration-150 hover:bg-paper active:bg-paper-sunk"
@@ -94,6 +95,7 @@ function NavRow({
   return (
     <Link
       to={d.to}
+      data-tour={d.to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       title={d.label}
