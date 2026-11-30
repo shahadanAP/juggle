@@ -10,6 +10,7 @@ import { applicationLabel } from '../../logic/demand';
 import { schedulerTasks } from '../../logic/tasks';
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../../types';
 import { applyEdit, timeProblem } from '../week/editItemModel';
+import { moveSentence, scheduleMoves, type SessionMove, type Span } from '../week/moves';
 import { itemsForWeek, shiftsForWeek, type WeekItem } from '../week/weekModel';
 import type { Context, Effect } from './chatModel';
 
@@ -25,11 +26,16 @@ export interface CalendarEntry {
   item: WeekItem;
 }
 
+/** `anyway`: the student agreed to study going off the calendar when there is no other time for it. */
 export type CalendarOp =
   | { op: 'remove'; ref: string }
-  | { op: 'move'; ref: string; start: ISODateTime; end: ISODateTime }
-  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime }
-  | { op: 'add'; title: string; category: Activity['category']; start: ISODateTime; end: ISODateTime };
+  | { op: 'move'; ref: string; start: ISODateTime; end: ISODateTime; anyway?: boolean }
+  /** A study session to another time Juggle picks, on `date` when the student named a day. */
+  | { op: 'relocate'; ref: string; date?: ISODate; anyway?: boolean }
+  | { op: 'study'; taskId?: string; start: ISODateTime; end: ISODateTime; anyway?: boolean }
+  /** Study of this length at the next time Juggle can find. */
+  | { op: 'fit'; taskId?: string; minutes: number }
+  | { op: 'add'; title: string; category: Activity['category']; start: ISODateTime; end: ISODateTime; anyway?: boolean };
 
 export interface EditResult {
   input: PlannerInput;
@@ -44,9 +50,15 @@ export interface EditResult {
   instead: { ops: CalendarOp[]; label: string } | null;
   /** The first day that changed, to show it. */
   date: ISODate | null;
+  /** Study that changed time, to show and say where it went. */
+  moves: SessionMove[];
 }
 
 const zoneOfInput = (input: PlannerInput) => input.profile.timezone || 'America/Edmonton';
+const dateParts = (date: ISODate) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return { year, month, day };
+};
 
 /** "Thu, Dec 3" and "7 to 8 pm". */
 const dayName = (iso: ISODateTime, tz: string) => DateTime.fromISO(iso, { zone: tz }).toFormat('ccc LLL d', { locale: 'en-US' });
@@ -139,10 +151,47 @@ function workFor(input: PlannerInput, schedule: ScheduleResult, taskId: string |
   return next ? named(next.id, next.title, next.kind, true) : null;
 }
 
+const SHORTEST_PIECE_MIN = 30;
+const MOST_PIECES = 3;
+
+/**
+ * Time for `minutes` of this work before its deadline, as close to `near` as the rules allow: in one
+ * piece when possible, else up to three. Null when it can't all fit.
+ */
+function findTime(input: PlannerInput, schedule: ScheduleResult, taskId: string | undefined, near: ISODateTime, minutes: number, now: ISODateTime): Span[] | null {
+  const pieces: Span[] = [];
+  let blocks = schedule.blocks;
+  let left = minutes;
+  while (left > 0) {
+    if (pieces.length === MOST_PIECES) return null;
+    let found: Span | null = null;
+    for (let size = left; size >= Math.min(left, SHORTEST_PIECE_MIN); size -= 15) {
+      // What would be left over has to be long enough to be a session too.
+      if (left - size > 0 && left - size < SHORTEST_PIECE_MIN) continue;
+      const end = new Date(Date.parse(near) + size * MIN_MS).toISOString();
+      found = nearestFree(input, { ...schedule, blocks }, { taskId, start: near, end }, now);
+      if (found) {
+        left -= size;
+        break;
+      }
+    }
+    if (!found) return null;
+    pieces.push(found);
+    blocks = [...blocks, { ...newAdhocBlock('Taken', found.start, found.end) }];
+  }
+  return pieces.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** A session put at its new time or times; the first keeps its id. */
+const placedAt = (block: PlanBlock, to: Span[]): PlanBlock[] => to.map((p, i) => ({ ...block, ...p, id: i ? `${block.id}:${i + 1}` : block.id, pinned: true }));
+
+const minutesOf = (s: Span) => Math.round((Date.parse(s.end) - Date.parse(s.start)) / MIN_MS);
+const lengthWords = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} h` : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
+
 /** Applies the changes one after another, each checked against the calendar as it then stands. */
 export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops: CalendarOp[], now: ISODateTime): EditResult {
   const tz = zoneOfInput(input);
-  const out: EditResult = { input, schedule, done: [], refused: [], applied: [], instead: null, date: null };
+  const out: EditResult = { input, schedule, done: [], refused: [], applied: [], instead: null, date: null, moves: [] };
   const done = (op: CalendarOp, text: string, at: ISODateTime) => {
     out.done.push(text);
     out.applied.push(op);
@@ -150,35 +199,94 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
   };
   /** The closest free time on the day asked for; another day only when that one has none. */
   const near = (place: Placement) => nearestFree(out.input, out.schedule, place, now, toLocalDate(place.start, tz)) ?? nearestFree(out.input, out.schedule, place, now);
-  const offer = (op: CalendarOp & { start: ISODateTime; end: ISODateTime }, free: { start: ISODateTime; end: ISODateTime } | null) => {
+  const offer = (op: CalendarOp & { start: ISODateTime; end: ISODateTime }, free: Span | null) => {
     if (free && !out.instead) out.instead = { ops: [{ ...op, ...free }], label: `${whenWords(free.start, free.end, tz)} is free. Use that?` };
   };
+  /** Rules no study can give way to: other study can be moved, these can't. */
+  const fixedProblem = (place: Placement) => placementProblem(out.input, { ...out.schedule, blocks: [] }, place, now);
 
-  /** Moves the study something new now covers to the closest time that keeps every rule. */
-  function makeRoomFor(taken: { start: ISODateTime; end: ISODateTime }): string[] {
-    const covered = out.schedule.blocks.filter((b) => !b.done && Date.parse(b.start) >= Date.parse(now) && Date.parse(b.start) < Date.parse(taken.end) && Date.parse(taken.start) < Date.parse(b.end));
-    return covered.map((b) => {
-      const to = near({ blockId: b.id, taskId: b.taskId, start: b.start, end: b.end });
-      const others = out.schedule.blocks.filter((x) => x.id !== b.id);
-      out.schedule = { ...out.schedule, blocks: to ? [...others, { ...b, ...to, pinned: true }] : others };
-      return to ? `Moved ${b.title} to ${whenWords(to.start, to.end, tz)}.` : `${b.title} has no other free time, so I took it off.`;
-    });
+  /**
+   * Moves the study something now covers to other free time before its deadline. What has none comes
+   * off, and is reported as not planned.
+   */
+  function makeRoomFor(taken: Span, keep?: string): { moves: SessionMove[]; lost: SessionMove[] } {
+    const covered = out.schedule.blocks.filter((b) => b.id !== keep && !b.done && Date.parse(b.start) >= Date.parse(now) && Date.parse(b.start) < Date.parse(taken.end) && Date.parse(taken.start) < Date.parse(b.end));
+    // All lifted first, so one covered session's old time doesn't block another's new one.
+    out.schedule = { ...out.schedule, blocks: out.schedule.blocks.filter((b) => !covered.includes(b)) };
+    const result: { moves: SessionMove[]; lost: SessionMove[] } = { moves: [], lost: [] };
+    for (const b of covered) {
+      // The new thing's own time counts as taken, whatever it is.
+      const busy = { ...out.schedule, blocks: [...out.schedule.blocks, newAdhocBlock('Taken', taken.start, taken.end)] };
+      const to = findTime(out.input, busy, b.taskId, b.start, minutesOf(b), now) ?? [];
+      const move: SessionMove = { title: b.title, from: [{ start: b.start, end: b.end }], to };
+      result.moves.push(move);
+      if (to.length) out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks, ...placedAt(b, to)] };
+      else {
+        result.lost.push(move);
+        const hours = minutesOf(b) / 60;
+        const listed = out.schedule.unplaced.find((u) => u.taskId === b.taskId);
+        out.schedule = {
+          ...out.schedule,
+          unplaced: listed
+            ? out.schedule.unplaced.map((u) => (u === listed ? { ...u, hours: u.hours + hours } : u))
+            : [...out.schedule.unplaced, { taskId: b.taskId, title: b.title, hours, reason: 'No free study time before the deadline' }],
+        };
+      }
+    }
+    return result;
   }
 
+  /**
+   * Finishes a change that covers study: says it with where each session went. When some would have
+   * no time left, nothing changes until the student agrees.
+   */
+  function settle(op: Extract<CalendarOp, { anyway?: boolean }>, before: Pick<EditResult, 'input' | 'schedule'>, room: ReturnType<typeof makeRoomFor>, text: string, at: ISODateTime, ask: string, own: SessionMove[] = []) {
+    if (room.lost.length && !op.anyway) {
+      Object.assign(out, before);
+      const hours = room.lost.reduce((sum, m) => sum + minutesOf(m.from[0]), 0);
+      const names = [...new Set(room.lost.map((m) => m.title))].join(' and ');
+      out.instead ??= { ops: [{ ...op, anyway: true }], label: `That leaves ${lengthWords(hours)} of ${names} with no free time before it’s due. ${ask}` };
+      return;
+    }
+    out.moves.push(...own, ...room.moves);
+    done(op, text, at);
+    // Each session that moved has its own line.
+    out.done.push(...room.moves.map((m) => moveSentence(m, tz)));
+  }
+
+  const state = () => ({ input: out.input, schedule: out.schedule });
+
   for (const op of ops) {
+    if (op.op === 'fit') {
+      const soonest = new Date(Math.ceil(Date.parse(now) / (15 * MIN_MS)) * 15 * MIN_MS).toISOString();
+      const work = workFor(out.input, out.schedule, op.taskId, new Date(Date.parse(soonest) + op.minutes * MIN_MS).toISOString());
+      const found = findTime(out.input, out.schedule, work?.taskId, soonest, op.minutes, now);
+      if (!found) {
+        out.refused.push(`Not added. There’s no free ${lengthWords(op.minutes)}${work ? ` before ${work.title} is due` : ''}.`);
+        continue;
+      }
+      const own = newAdhocBlock('Study', found[0].start, found[0].end);
+      const block: PlanBlock = work ? { ...own, taskId: work.taskId, title: work.title, kind: work.kind } : own;
+      out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks, ...placedAt(block, found)] };
+      done(op, `Added ${block.title}, ${found.map((p) => whenWords(p.start, p.end, tz)).join(' and ')}.`, found[0].start);
+      continue;
+    }
+
     if (op.op === 'study') {
       const work = workFor(out.input, out.schedule, op.taskId, op.end);
       const place = { taskId: work?.taskId, start: op.start, end: op.end };
-      const why = placementProblem(out.input, out.schedule, place, now);
+      const why = fixedProblem(place);
       if (why) {
         out.refused.push(`Not added. ${why}`);
         offer({ ...op, taskId: work?.taskId }, near(place));
         continue;
       }
+      const before = state();
       const own = newAdhocBlock('Study', op.start, op.end);
       const block: PlanBlock = work ? { ...own, taskId: work.taskId, title: work.title, kind: work.kind } : own;
       out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks, block] };
-      done(op, `Added ${block.title}, ${whenWords(op.start, op.end, tz)}.${work?.picked && !op.taskId ? ' It’s due next.' : ''}`, op.start);
+      const room = makeRoomFor(place, block.id);
+      settle(op, before, room, `Added ${block.title}, ${whenWords(op.start, op.end, tz)}.${work?.picked && !op.taskId ? ' It’s due next.' : ''}`, op.start, 'Add it anyway?');
       continue;
     }
 
@@ -194,11 +302,12 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
         continue;
       }
       const when = { start: op.start, end: op.end };
+      const before = state();
       out.input =
         op.category === 'work'
           ? applyChange(out.input, { type: 'add_shift', shift: { id: activity.id, jobLabel: op.title, offCampus: true, confirmed: true, ...when } })
           : applyChange(out.input, { type: 'add_event', event: { id: `activity:${activity.id}`, title: op.title, ...when } });
-      done(op, [`Added ${op.title}, ${whenWords(op.start, op.end, tz)}.`, ...makeRoomFor(when)].join(' '), op.start);
+      settle(op, before, makeRoomFor(when), `Added ${op.title}, ${whenWords(op.start, op.end, tz)}.`, op.start, `Add ${op.title} anyway?`);
       continue;
     }
 
@@ -210,23 +319,73 @@ export function editCalendar(input: PlannerInput, schedule: ScheduleResult, ops:
     const { item } = entry;
     const was = whenWords(entry.start, entry.end, tz);
 
+    if (op.op === 'relocate') {
+      if (item.kind !== 'block') {
+        out.refused.push(`Which day and time should ${entry.title} go to?`);
+        continue;
+      }
+      const { block } = item;
+      const place = { taskId: block.taskId, start: entry.start, end: entry.end };
+      let to: Span[] | null = null;
+      if (op.date) {
+        // Around the same hour on the day named. Its present time still counts as taken.
+        const start = DateTime.fromISO(entry.start, { zone: tz }).set(dateParts(op.date)).toUTC().toISO()!;
+        const wanted = { ...place, start, end: new Date(Date.parse(start) + minutesOf(entry) * MIN_MS).toISOString() };
+        const found = nearestFree(out.input, out.schedule, wanted, now, op.date);
+        if (found) to = [found];
+        else {
+          const other = nearestFree(out.input, out.schedule, wanted, now);
+          out.refused.push(`Not moved. There’s no free time for ${entry.title} on ${dayName(start, tz)}.`);
+          if (other) out.instead ??= { ops: [{ op: 'move', ref: op.ref, ...other }], label: `${whenWords(other.start, other.end, tz)} is free. Use that?` };
+          continue;
+        }
+      } else {
+        // "Another day": any day but the one it's on first, then wherever there's room.
+        const today = DateTime.fromISO(entry.start, { zone: tz }).startOf('day');
+        const thatDay = newAdhocBlock('Taken', today.toUTC().toISO()!, today.plus({ days: 1 }).toUTC().toISO()!);
+        const minutes = minutesOf(entry);
+        to = findTime(out.input, { ...out.schedule, blocks: [...out.schedule.blocks, thatDay] }, block.taskId, entry.start, minutes, now)
+          ?? findTime(out.input, out.schedule, block.taskId, entry.start, minutes, now);
+        if (!to) {
+          out.refused.push(`Not moved. There’s no other free time for ${entry.title} before it’s due.`);
+          continue;
+        }
+      }
+      out.schedule = { ...out.schedule, blocks: [...out.schedule.blocks.filter((b) => b.id !== block.id), ...placedAt(block, to)] };
+      const move = { title: entry.title, from: [{ start: entry.start, end: entry.end }], to };
+      out.moves.push(move);
+      done(op, moveSentence(move, tz), to[0].start);
+      continue;
+    }
+
     if (op.op === 'move') {
       if (item.kind === 'class' || item.kind === 'protected') {
         out.refused.push(`${entry.title} is ${item.kind === 'class' ? 'a class' : 'protected time'}. Tap it on the calendar to change it.`);
         continue;
       }
       const to = { start: op.start, end: op.end };
-      const why = timeProblem(out.input, out.schedule, item, to, now);
-      if (why) {
-        out.refused.push(`Not moved. ${why}`);
-        if (item.kind === 'block') offer(op, near({ blockId: item.block.id, taskId: item.block.taskId, ...to }));
+      if (Date.parse(to.start) === Date.parse(entry.start) && Date.parse(to.end) === Date.parse(entry.end)) {
+        out.refused.push(`${entry.title} is already at ${was}.`);
         continue;
       }
+      const why = item.kind === 'block' ? fixedProblem({ blockId: item.block.id, taskId: item.block.taskId, ...to, was: item }) : timeProblem(out.input, out.schedule, item, to, now);
+      if (why) {
+        out.refused.push(`Not moved. ${why}`);
+        // Its present time still counts as taken, so what's offered is somewhere else.
+        if (item.kind === 'block') offer(op, near({ taskId: item.block.taskId, ...to }));
+        continue;
+      }
+      const before = state();
       const from = DateTime.fromISO(op.start, { zone: tz });
       const next = applyEdit(out.input, out.schedule, item, { title: entry.title, date: from.toISODate() as ISODate, start: from.toFormat('HH:mm'), end: DateTime.fromISO(op.end, { zone: tz }).toFormat('HH:mm') }, tz, now);
       out.input = next.input;
       out.schedule = next.schedule;
-      done(op, `Moved ${entry.title} to ${whenWords(op.start, op.end, tz)}.`, op.start);
+      // A shift or event moved: the planner may have shifted study around it. Anything still under it moves too.
+      const shifted = item.kind === 'block' ? [] : scheduleMoves(before.schedule.blocks, out.schedule.blocks, now);
+      const own = { title: entry.title, from: [{ start: entry.start, end: entry.end }], to: [to] };
+      const room = makeRoomFor(to, item.kind === 'block' ? item.block.id : undefined);
+      room.moves.unshift(...shifted);
+      settle(op, before, room, `Moved ${entry.title} from ${was} to ${whenWords(op.start, op.end, tz)}.`, op.start, 'Move it anyway?', [own]);
       continue;
     }
 

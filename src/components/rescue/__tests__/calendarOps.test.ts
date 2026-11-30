@@ -5,8 +5,10 @@ import type { PlannerInput, ScheduleResult } from '../../../types';
 import type { AiAction } from '../../../lib/api';
 import { testInput, testSchedule, BLOCK_THU } from '../../week/__tests__/weekFixture';
 import { fromAi } from '../aiActions';
+import { toLocalDate } from '../../../lib/format';
 import { EMPTY_MEMORY, currentPrompt, instant, reply, tap, type Context } from '../chatModel';
 import { calendarEntries, editCalendar, freeOn } from '../calendarOps';
+import { scheduleMoves } from '../../week/moves';
 import { actionOf } from '../liveVoice';
 
 const NOW = '2026-10-20T16:00:00Z'; // Tue Oct 20, 10 am in Denver
@@ -93,7 +95,7 @@ describe('the assistant on the calendar', { timeout: 30_000 }, () => {
 
   it('moves a session, and refuses past its deadline with a time that works, one yes away', () => {
     const ok = fromAi('OK.', [act('move_item', { id: `block:${BLOCK_THU.id}`, date: '2026-10-21', start: '19:00' })], 'move it to wednesday 7pm', EMPTY_MEMORY, context());
-    expect(words(ok)).toBe('Moved FNCE 341 midterm prep to Wed Oct 21, 7 to 8 pm.');
+    expect(words(ok)).toBe('Moved FNCE 341 midterm prep from Thu Oct 22, 2 to 3 pm to Wed Oct 21, 7 to 8 pm.');
     const ctx = context();
     const late = fromAi('OK.', [act('move_item', { id: `block:${BLOCK_THU.id}`, date: '2026-10-23', start: '15:00' })], 'move it to friday 3pm', EMPTY_MEMORY, ctx);
     expect(late.effects).toEqual([]);
@@ -128,7 +130,7 @@ describe('the assistant on the calendar', { timeout: 30_000 }, () => {
     const i = input();
     const s = schedule();
     const over = editCalendar(i, s, [{ op: 'add', title: 'Gym', category: 'exercise', ...span('2026-10-22', '14:00', '15:00') }], NOW);
-    expect(over.done[0]).toMatch(/^Added Gym, Thu Oct 22, 2 to 3 pm\. Moved FNCE 341 midterm prep to /);
+    expect(over.done.join(' ')).toMatch(/^Added Gym, Thu Oct 22, 2 to 3 pm\. Moved FNCE 341 midterm prep from Thu Oct 22, 2 to 3 pm to /);
     const moved = over.schedule.blocks.find((b) => b.id === BLOCK_THU.id)!;
     expect(placementProblem(over.input, over.schedule, { blockId: moved.id, taskId: moved.taskId, start: moved.start, end: moved.end }, NOW)).toBeNull();
     expect(over.schedule.blocks.filter((b) => b.id !== BLOCK_THU.id)).toEqual(s.blocks.filter((b) => b.id !== BLOCK_THU.id));
@@ -164,5 +166,86 @@ describe('the assistant on the calendar', { timeout: 30_000 }, () => {
     expect(left.some((e) => Date.parse(e.start) === Date.parse(at('2026-10-20', '17:00')))).toBe(true);
     const gone = editCalendar(i, s, [{ op: 'remove', ref: calendarEntries(i, s, NOW).find((e) => e.kind === 'event')!.ref }], NOW);
     expect(gone.input.oneOffEvents).toEqual([]);
+  });
+});
+
+describe('study is moved, never quietly lost', { timeout: 30_000 }, () => {
+  const ref = `block:${BLOCK_THU.id}`;
+  const thursday = span('2026-10-22', '14:00', '15:00');
+  const sameTime = (a: { start: string; end: string }, b: { start: string; end: string }) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+  /** Two hours of study on Wednesday evening, in the way of what gets added. */
+  const busy = () => {
+    const s = schedule();
+    s.blocks = [{ ...BLOCK_THU, ...span('2026-10-21', '17:00', '18:00') }];
+    return s;
+  };
+
+  it('adds study where other study is, moving that one and saying from where to where', () => {
+    const out = editCalendar(input(), busy(), [{ op: 'study', ...span('2026-10-21', '16:00', '19:00') }], NOW);
+    expect(out.refused).toEqual([]);
+    expect(out.done.join(' ')).toMatch(/^Added .* Moved FNCE 341 midterm prep from Wed Oct 21, 5 to 6 pm to /);
+    expect(out.moves).toHaveLength(1);
+    const moved = out.schedule.blocks.find((b) => b.id === BLOCK_THU.id)!;
+    expect(placementProblem(out.input, out.schedule, { blockId: moved.id, taskId: moved.taskId, start: moved.start, end: moved.end }, NOW)).toBeNull();
+  });
+
+  it('moves a session without being given a time, on another day, never "to" where it was', () => {
+    const turn = fromAi('OK.', [act('move_item', { id: ref })], 'just find a day', EMPTY_MEMORY, context());
+    expect(turn.effects).toMatchObject([{ type: 'edit', ops: [{ op: 'relocate', ref }] }]);
+    const out = editCalendar(input(), schedule(), [{ op: 'relocate', ref }], NOW);
+    expect(out.moves[0].to.length).toBeGreaterThan(0);
+    expect(out.moves[0].to.every((p) => !sameTime(p, thursday) && toLocalDate(p.start, TZ) !== '2026-10-22')).toBe(true);
+    expect(out.done[0]).toMatch(/^Moved FNCE 341 midterm prep from Thu Oct 22, 2 to 3 pm to /);
+  });
+
+  it('moves to a day named without an hour', () => {
+    const out = editCalendar(input(), schedule(), [{ op: 'relocate', ref, date: '2026-10-21' }], NOW);
+    expect(out.done[0]).toMatch(/ to Wed Oct 21, /);
+  });
+
+  it('never offers the time it already has in place of the one refused', () => {
+    const out = editCalendar(input(), schedule(), [{ op: 'move', ref, ...span('2026-10-21', '14:30', '15:30') }], NOW);
+    expect(out.refused[0]).toMatch(/class is then/);
+    const offered = out.instead!.ops[0] as { start: string; end: string };
+    expect(sameTime(offered, thursday)).toBe(false);
+  });
+
+  it('asks before study would be left with no time before it is due, then says it came off', () => {
+    // The midterm is an hour and a half away: no other time for the session being covered.
+    const soon = input();
+    soon.courses[0].deliverables[0].due = '2026-10-20T19:00:00Z';
+    const s = schedule();
+    s.blocks = [{ ...BLOCK_THU, ...span('2026-10-20', '11:00', '12:30') }];
+    const add = { op: 'add' as const, title: 'Shift', category: 'work' as const, ...span('2026-10-20', '10:00', '13:00') };
+    const asked = editCalendar(soon, s, [add], NOW);
+    expect(asked.applied).toEqual([]);
+    expect(asked.schedule.blocks).toEqual(s.blocks);
+    expect(asked.input).toBe(soon);
+    expect(asked.instead?.label).toMatch(/^That leaves 1 h 30 min of FNCE 341 midterm prep with no free time before it’s due\. Add Shift anyway\?$/);
+    const agreed = editCalendar(soon, s, asked.instead!.ops, NOW);
+    expect(agreed.done.join(' ')).toMatch(/is off the calendar now/);
+    expect(agreed.schedule.unplaced).toContainEqual(expect.objectContaining({ taskId: BLOCK_THU.taskId, hours: 1.5 }));
+  });
+
+  it('adds study with no day said at the next time that works', () => {
+    const turn = fromAi('OK.', [act('add_study', { taskId: 'prep:fnce' })], 'put that study somewhere else', EMPTY_MEMORY, context());
+    expect(turn.effects).toMatchObject([{ type: 'edit', ops: [{ op: 'fit', taskId: 'prep:fnce', minutes: 60 }] }]);
+    expect(words(turn)).toMatch(/^Added FNCE 341 midterm prep, /);
+  });
+
+  it('only undoes when asked to, and never passes on a promise with nothing behind it', () => {
+    const ctx = context({ canUndoEdit: true });
+    const garbled = fromAi('Done.', [act('undo_last_change', {})], 'many can do that', EMPTY_MEMORY, ctx);
+    expect(garbled.effects).toEqual([]);
+    expect(words(garbled)).toMatch(/I didn’t undo anything/);
+    expect(fromAi('OK.', [act('undo_last_change', {})], 'undo that', EMPTY_MEMORY, ctx).effects).toEqual([{ type: 'undoEdit' }]);
+    expect(words(fromAi('Okay, I’ll make the change.', [], 'yes please', EMPTY_MEMORY, ctx))).toMatch(/^I haven’t changed anything/);
+  });
+
+  it('lists what a replan moved, from the old time to the new', () => {
+    const after = [{ ...BLOCK_THU, id: 'x', ...span('2026-10-21', '19:00', '20:00') }];
+    expect(scheduleMoves([{ ...BLOCK_THU, ...thursday }], after, NOW)).toEqual([{ title: BLOCK_THU.title, from: [thursday], to: [span('2026-10-21', '19:00', '20:00')] }]);
+    // Study only added is not a move.
+    expect(scheduleMoves([], after, NOW)).toEqual([]);
   });
 });

@@ -20,7 +20,9 @@ const WRITES: AiAction['type'][] = ['add', 'fit_free', 'add_study', 'remove', 'm
 /** Changes made straight on the calendar, wherever the student is. */
 const ON_CALENDAR: AiAction['type'][] = ['remove', 'move', 'add_study', 'undo'];
 /** The assistant saying it has done something: only ever true when the app did it. */
-const CLAIMS = /\b(i(’|'| ha)ve (added|removed|moved|changed|scheduled|suggested|updated|cancell?ed|deleted|put)|i (added|removed|moved|changed|scheduled|updated|deleted)|^(done|added|removed|moved|updated|deleted)\b)/i;
+const CLAIMS = /\b(i(’|'| ha)ve (added|removed|moved|changed|scheduled|suggested|updated|cancell?ed|deleted|put)|i (added|removed|moved|changed|scheduled|updated|deleted)|i(’|'| wi)ll (make|add|move|remove|change|update|put|do)\b|^(done|added|removed|moved|updated|deleted)\b)/i;
+/** Words that ask for the last change to be taken back. */
+const UNDO = /\b(undo|revert|reverse|restore|go back|(take|put|change|switch|bring) (it|that|this|them|those) back|cancel (that|it|this|the change)|never ?mind|didn(’|')?t mean|not what i)\b/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -341,6 +343,12 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
       case 'add_study': {
         const date = (ctx.direct ? datesFor(a, ctx)[0] : undefined) ?? a.dates.find((d) => DATE.test(d) && d >= ctx.today);
         const ok = clockOk;
+        // No day said ("put that study somewhere else"): the next time that works.
+        if (ctx.direct && !date && ctx.checkEdit && ctx.path !== WRITE_PAGE) {
+          const task = a.taskId.startsWith('prep:') || a.taskId.startsWith('app:') ? a.taskId : a.taskId.startsWith('deadline:') ? `prep:${a.taskId.slice(9)}` : undefined;
+          edits.push({ op: 'fit', taskId: task, minutes: Math.round((a.hours && a.hours > 0 ? a.hours : 1) * 60) });
+          break;
+        }
         if (ctx.direct && date) {
           // "Add a study session Thursday": Juggle finds the time; a start without an end is an hour.
           const minutes = Math.round((a.hours && a.hours > 0 ? a.hours : 1) * 60);
@@ -392,19 +400,32 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
           break;
         }
         const was = DateTime.fromISO(entry.start, { zone: ctx.tz });
-        const date = a.dates.find((d) => DATE.test(d)) ?? datesFor(a, ctx)[0] ?? was.toISODate()!;
+        const named = a.dates.find((d) => DATE.test(d)) ?? datesFor(a, ctx)[0];
+        // Study with no new hour: Juggle finds the time, on the day named or any other one.
+        if (entry.kind === 'study' && (!clockOk(a.start) || (a.start === was.toFormat('HH:mm') && (!named || named === was.toISODate())))) {
+          edits.push({ op: 'relocate', ref: entry.ref, date: named && named !== was.toISODate() ? named : undefined });
+          break;
+        }
+        const date = named ?? was.toISODate()!;
         const start = ctx.zoneTimes(date, clockOk(a.start) ? a.start : was.toFormat('HH:mm'), '23:59').start;
         const length = Date.parse(entry.end) - Date.parse(entry.start);
         const end = clockOk(a.end) && clockOk(a.start) && a.end > a.start ? ctx.zoneTimes(date, a.start, a.end).end : new Date(Date.parse(start) + length).toISOString();
         edits.push({ op: 'move', ref: entry.ref, start, end });
         break;
       }
-      case 'undo':
+      case 'undo': {
+        // Only when asked: a misheard sentence must never take a change back.
+        const asked = lastSaid(said).slice(-160).trim();
+        if (asked && !UNDO.test(asked)) {
+          missing.push('I didn’t undo anything. Say “undo” to take back the last change.');
+          break;
+        }
         if (ctx.canUndoEdit || ctx.applied) {
           effects.push({ type: ctx.canUndoEdit ? 'undoEdit' : 'undo' });
           undone = true;
         } else missing.push('There’s nothing to undo.');
         break;
+      }
       case 'free_day': {
         // Only some hours ("Tuesday 2 to 6") when both times are given; otherwise the whole day.
         const ok = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -461,6 +482,8 @@ export function fromAi(reply: string, actions: AiAction[], said: string, memory:
       }
     }
   }
+  // "Highlight the change": played again on the calendar, whatever else the model did.
+  if (/\b(highlight|show)\b[^.?!]*\b(change|changes|moved?|moves)\b/i.test(lastSaid(said).slice(-160)) && !actions.some((x) => WRITES.includes(x.type)) && !effects.some((e) => e.type === 'show')) effects.push({ type: 'show', to: '/week', focus: ['last:change'] });
   let acted = false;
   const changed: Message[] = [];
   if (undone) changed.push({ text: 'Undone.' });

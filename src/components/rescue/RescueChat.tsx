@@ -74,7 +74,8 @@ interface ChatProps {
   /** Sit higher on phones, above a screen's own floating button. */
   lift?: boolean;
   /** Something the student did outside the chat (kept or went back on a change), so the conversation knows. */
-  notice?: { id: number; text: string } | null;
+  /** `speak`: said aloud in a call rather than added to the chat. */
+  notice?: { id: number; text: string; lines?: string[]; speak?: boolean } | null;
   /** The change the chat is asking about, so the calendar can show it first (null when none). */
   onPreview?: (change: Change | null) => void;
 }
@@ -175,7 +176,11 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   const navigate = useNavigate();
   const covered = useModalOpen();
   const context = useMemo(() => withCalendar(planContext), [planContext]);
-  const onEffect = (effect: Effect) => applyEffect(runnable(effect));
+  // A call keeps the functions it started with, so changes go through the newest one: the one that
+  // sees the calendar as it is now, not as it was when the call began.
+  const applyRef = useRef(applyEffect);
+  applyRef.current = applyEffect;
+  const onEffect = (effect: Effect) => applyRef.current(runnable(effect));
   const [open, setOpen] = useState(startOpen);
   const [seen, setSeen] = useState(startOpen);
   const [memory, setMemory] = useState(EMPTY_MEMORY);
@@ -241,7 +246,10 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
 
   // What the student did outside the chat joins the conversation, so Juggle (and the AI) know it.
   useEffect(() => {
-    if (notice) setHistory((h) => [...h, { from: 'juggle', text: notice.text }]);
+    if (!notice) return;
+    // Where study went is already listed with the saved change: in a call it is also said aloud.
+    if (!notice.speak) setHistory((h) => [...h, { from: 'juggle', text: notice.text }]);
+    else live.current?.type(`From the app, not said by the student. Study moved: ${notice.lines?.join(' ')} Tell the student briefly where they went, old day and time then new: at most three, then that the rest are marked on the calendar. Always name anything that came off.`);
   }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On a wide screen the open chat is a column at the right edge, and the page makes room for it.
@@ -389,7 +397,8 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
       const turn = fromAi(answer.reply, answer.actions, typed, now, ctx);
       // When the app is about to ask "Shall I add it?", the AI asking the same is one question too many.
       const asks = currentPrompt(turn.memory, ctx);
-      if (turn.memory !== now && asks && asks.kind !== 'idle') turn.say = turn.say.filter((m, i) => i > 0 || !/\?\s*$/.test(m.text));
+      // Only for a change it is about to ask about: "Could you say that again?" has to get through.
+      if (answer.actions.length && asks && !['idle', 'edited', 'applied'].includes(asks.kind)) turn.say = turn.say.filter((m, i) => i > 0 || !/\?\s*$/.test(m.text));
       take(null, turn);
       return;
     }
@@ -450,7 +459,7 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     let turn: Turn;
     if (action.type === 'answer') {
       const asked = currentPrompt(before, ctx);
-      if (!asked || asked.kind === 'idle') return 'There is no question waiting.';
+      if (!asked || asked.kind === 'idle') return 'Nothing was changed: the app has no question waiting. Say nothing changed and ask what they would like changed.';
       // "Other" is the alternative on screen: keeping the other thing, or adding without Juggle's extra steps.
       const other = asked.replies.some((r) => r.id === 'swap') ? 'swap' : asked.replies.some((r) => r.id === 'plain') ? 'plain' : null;
       const id = action.answer === 'no' ? (asked.replies.find((r) => r.id === 'no') ? 'no' : 'yes') : action.answer === 'other' ? (other ?? 'swap') : 'yes';
@@ -466,13 +475,20 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     const asking = next && next.kind !== 'idle' && next.kind !== 'applied' && next.kind !== 'edited' ? `The app now asks the student: "${next.text} ${next.lines.join('. ')}". Ask that in one short sentence and wait for the answer.` : '';
     if (action.type === 'open_page') {
       const shown = turn.effects.find((e) => e.type === 'show');
-      return shown ? `The requested screen opened. Reply only “Opened.”, then wait for the student. Do not explain the page or ask another question.` : 'That screen doesn’t exist; stay where you are.';
+      if (!shown) return 'That screen doesn’t exist; stay where you are.';
+      return shown.focus.length
+        ? 'The screen is open with what you named highlighted. In one short sentence, answer what the student asked, from the plan data and the last result; if they only asked to see it, say it is highlighted. Then wait.'
+        : 'The requested screen opened. Reply only “Opened.”, then wait for the student. Do not explain the page or ask another question.';
     }
     if (left) return [`Not done: ${left.lines?.join('; ')}. Ask the student to say it again with the day and times.`, asking].filter(Boolean).join(' ');
     // Only ever what really happened: the app's own words, or that nothing changed.
     const said = turn.say.map((m) => [m.text, ...(m.lines ?? [])].join(' ')).join(' ').trim();
     if (asking) return [said, asking].filter(Boolean).join(' ');
-    if (turn.effects.length) return `Done by the app: ${said || 'done.'} Tell the student in under ten words, only what this says.`;
+    if (action.type === 'undo' && turn.effects.length) return 'Done by the app: undone. Say only “Undone.”';
+    if (turn.effects.length) {
+      const moved = /\bMoved\b|off the calendar/.test(said) ? ' Say each moved item’s old day and time and its new one, and name anything that came off.' : '';
+      return `Done by the app: ${said || 'done.'} Tell the student briefly, only what this says.${moved}`;
+    }
     return `Nothing was changed. ${said || 'The app could not match that.'} Tell the student that in one short sentence.`;
   }
 

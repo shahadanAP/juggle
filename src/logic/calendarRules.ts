@@ -81,7 +81,7 @@ export function placementProblem(input: PlannerInput, schedule: ScheduleResult, 
   const there = busyNamed(input, first, last).filter((b) => overlaps(b, span));
   // Something with a name says more than "sleep".
   const hit = there.find((b) => !b.sleep) ?? there[0];
-  if (hit) return hit.sleep ? 'That’s in your sleep time.' : `${hit.what} is then, ${spanWords(hit.startMs, hit.endMs, zone)}.`;
+  if (hit) return hit.sleep ? 'That’s in your sleep time.' : `${hit.what[0].toUpperCase()}${hit.what.slice(1)} is then, ${spanWords(hit.startMs, hit.endMs, zone)}.`;
   const other = schedule.blocks.find((b) => b.id !== place.blockId && overlaps({ startMs: instantMs(b.start), endMs: instantMs(b.end) }, span));
   if (other) return `${other.title} is already there, ${spanWords(instantMs(other.start), instantMs(other.end), zone)}.`;
   return null;

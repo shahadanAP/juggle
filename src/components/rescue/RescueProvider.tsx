@@ -10,6 +10,7 @@ import { studyRules } from '../../lib/studyPrefs';
 import { NO_CHOICES, applyRescue, itemsBetween, rescue, rescueTasks, resolveClashes, type Choices, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type RescueTask } from '../../logic';
 import { applicationLabel } from '../../logic/demand';
 import { addDays, mondayOf } from '../../logic/time';
+import { forgetMoves, moveSentences, replayMoves, scheduleMoves, showMoves, lastMoves } from '../week/moves';
 import type { ISODate, ISODateTime, ScheduleResult, UserState } from '../../types';
 import { ActivitySheet } from './ActivitySheet';
 import { ApplySheet } from './ApplySheet';
@@ -102,6 +103,14 @@ export interface RescueApi {
   planAgain: () => void;
 }
 
+/** Something that happened outside the chat: shown in it, or with `speak` said aloud in a call. */
+interface Notice {
+  id: number;
+  text: string;
+  lines?: string[];
+  speak?: boolean;
+}
+
 /**
  * Where the Planner publishes its API. The Planner sits next to the screens, not around them, so a
  * plan appearing (setup's "Build my plan") never moves the open screen in the tree and remounts it.
@@ -154,8 +163,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
-  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
-  const tell = (text: string) => setNotice((n) => ({ id: (n?.id ?? 0) + 1, text }));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const tell = (text: string, more?: Pick<Notice, 'lines' | 'speak'>) => setNotice((n) => ({ id: (n?.id ?? 0) + 1, text, ...more }));
 
   const schedule = useMemo(() => (live ? (state.schedule ?? buildPlanSchedule(input, { from: now })) : null), [live, state.schedule, input, now]);
   const tasks = useMemo(() => (live ? rescueTasks(input, now, days, progress) : []), [live, input, now, days, progress]);
@@ -343,10 +352,17 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   function apply() {
     if (!result || !schedule) return;
     const next = applyRescue(input, schedule, result, activities, nowIso(), choices.speedUp, studyRules());
+    // Study that changed time on the calendar: listed, drawn there, and said in the chat.
+    const moved = scheduleMoves(schedule.blocks, next.schedule.blocks, nowIso());
+    const movedLines = moveSentences(moved, tz);
+    showMoves(moved);
+    if (movedLines.length) tell('Here’s what moved:', { lines: movedLines, speak: true });
     // What this change costs on its own, apart from work that didn't fit before it either.
     const baseline = rescue(input, schedule, tasks, [], now);
-    const lostH = Math.max(0, Math.round((result.plan.shortH - baseline.plan.shortH) * 4) / 4);
-    setSaved({ state, shortH: next.shortH, lostH, what: [...changeLines(), ...moveLines(movesBetween(baseline, result), tz, 4).map((l) => `Moved ${l}`)], trial: true });
+    // Counting too whatever the whole calendar now lists as not planned, so "nothing lost" is true.
+    const unplaced = (s: ScheduleResult) => s.unplaced.reduce((sum, u) => sum + u.hours, 0);
+    const lostH = Math.max(0, Math.round(Math.max(result.plan.shortH - baseline.plan.shortH, unplaced(next.schedule) - unplaced(schedule)) * 4) / 4);
+    setSaved({ state, shortH: Math.max(next.shortH, lostH), lostH, what: [...changeLines(), ...movedLines], trial: true });
     setConfirming(false);
     setBefore(null);
     setUndoEdit(null);
@@ -376,6 +392,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   /** Going back puts the calendar exactly as it was, and drops the change itself too. */
   function undo() {
     if (!saved) return;
+    forgetMoves();
     updateState(() => saved.state);
     setForms([]);
     setChoices(NO_CHOICES);
@@ -516,8 +533,9 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         const next = make(s.input, s.schedule ?? assistantSchedule, nowIso());
         return next.applied.length ? { ...s, input: next.input, schedule: next.schedule } : s;
       });
-      // Shown where it happened.
-      const { date } = make(state.input, assistantSchedule, nowIso());
+      // Shown where it happened, with where study went.
+      const { date, moves } = make(state.input, assistantSchedule, nowIso());
+      showMoves(moves);
       const soon = date && date >= toLocalDate(nowIso(), tz) && date < addDays(toLocalDate(nowIso(), tz), 7);
       if (date && !onPlan && (pathname !== '/week' || !soon)) navigate(`/week?week=${mondayOf(date)}`);
     }
@@ -526,6 +544,7 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
   function takeBack() {
     if (!undoEdit) return;
     const { saved: was } = undoEdit;
+    forgetMoves();
     if (was) updateState((s) => ({ ...s, input: was.input, schedule: was.schedule }));
     setChoices(undoEdit.choices);
     setForms(undoEdit.forms);
@@ -571,6 +590,15 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     else if (effect.type === 'undo') undo();
     else if (effect.type === 'openCalendar') navigate('/week');
     else if (effect.type === 'openRescue') navigate('/rescue');
+    else if (effect.type === 'show' && effect.focus.includes('last:change')) {
+      // Plays the last change again, on the week it happened in.
+      const move = lastMoves()[0];
+      if (move) {
+        const date = toLocalDate((move.to[0] ?? move.from[0]).start, tz);
+        navigate(date >= toLocalDate(nowIso(), tz) && date < addDays(toLocalDate(nowIso(), tz), 7) ? '/week' : `/week?week=${mondayOf(date)}`);
+        replayMoves();
+      } else if (pathname !== '/week') navigate('/week');
+    }
     else if (effect.type === 'show') {
       let to = effect.to;
       if (to === '/courses') {
@@ -580,6 +608,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         if (course) to = `/courses?course=${encodeURIComponent(course.id)}`;
       }
       // The calendar opens on the week of what is being shown.
+      // "All my classes" stays on the week already open.
+      if (to === '/week' && pathname === '/week' && effect.focus.some((f) => f.startsWith('kind:'))) to = pathname + search;
       const week = to === '/week' ? weekOf(effect.focus) : null;
       if (week) to = `/week?week=${week}`;
       if (to !== pathname + search) navigate(to);
