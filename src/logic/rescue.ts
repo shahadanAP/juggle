@@ -10,7 +10,7 @@
 //   4. Only then: planning the short work a little faster, by at most SPEED_MAX of it.
 //   The student confirms all of it at once, and nothing is done without that.
 import type { DeliverableType, ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../types/index.js';
-import { overlaps, type Interval } from './busy.js';
+import { busyTimes, overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
 import { itemsBetween, resolveClashes, skippedClasses, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
@@ -853,7 +853,13 @@ export function applyRescue(
   // A pinned block that something agreed to now covers is planned again, not left underneath it.
   const bumped = new Set(result.bumped ?? []);
   const kept = schedule.blocks.filter((b) => !tasks.has(b.taskId) || b.done || instantMs(b.start) < nowMs).map((b) => (bumped.has(b.id) ? { ...b, pinned: false } : b));
-  const planned = replan(freed, { ...schedule, blocks: [...kept, ...fresh] }, now, method);
+  // Study the change doesn't touch stays where it is: only what something now covers is planned again.
+  // It is held in place for this one replan, and is as movable afterwards as it was.
+  const busy = busyTimes(freed, localDateOf(now, zone), freed.semesterEnd);
+  const clear = (b: PlanBlock) => !busy.some((x) => overlaps(x, { startMs: instantMs(b.start), endMs: instantMs(b.end) }));
+  const held = new Set(kept.filter((b) => !b.pinned && !b.done && instantMs(b.start) >= nowMs && !tasks.has(b.taskId) && !bumped.has(b.id) && clear(b)).map((b) => b.id));
+  const again = replan(freed, { ...schedule, blocks: [...kept.map((b) => (held.has(b.id) ? { ...b, pinned: true } : b)), ...fresh] }, now, method);
+  const planned = { ...again, blocks: again.blocks.map((b) => (held.has(b.id) ? { ...b, pinned: false } : b)) };
   const ids = new Set([...kept, ...fresh].map((b) => b.id));
   // The planner doesn't know how far along the student is, so of the rescued work it may only add what
   // the rescue plan couldn't fit: work is never dropped from the calendar while the calendar has room.
