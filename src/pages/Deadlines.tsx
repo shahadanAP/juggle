@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { DateTime } from 'luxon';
 import { MindMap } from '../components/deadlines/MindMap';
 import { WeekBoard } from '../components/deadlines/WeekBoard';
-import { boardRows, deadlinesOf, examCount, inDays, isAhead, shortDate, undated, type Deadline } from '../components/deadlines/deadlinesModel';
+import { boardRows, deadlinesOf, inDays, isAhead, shortDate, undated, type Deadline } from '../components/deadlines/deadlinesModel';
 import { PlanGate } from '../components/pipeline/PlanGate';
 import { Button, ButtonLink, EmptyState, Icon, PageHeader } from '../components/ui';
 import { withDeliverable } from '../components/week/addTaskModel';
@@ -19,17 +20,7 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 const chip = (on: boolean) =>
-  `min-h-9 rounded-full border px-3.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${on ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-brand-300 hover:text-ink'}`;
-
-function Stat({ label, value, detail, strong }: { label: string; value: string; detail: string; strong?: boolean }) {
-  return (
-    <div className={`rounded-card p-4 ${strong ? 'on-brand bg-brand-700 text-white' : 'bg-brand-50'}`}>
-      <p className={`meta ${strong ? 'text-brand-100' : 'text-brand-800'}`}>{label}</p>
-      <p className={`nums mt-1 font-display text-2xl leading-tight font-extrabold ${strong ? '' : 'text-ink'}`}>{value}</p>
-      <p className={`mt-1 truncate text-sm ${strong ? 'text-brand-100' : 'text-ink-muted'}`}>{detail}</p>
-    </div>
-  );
-}
+  `min-h-9 rounded-full border px-3.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${on ? 'border-ink bg-ink text-white' : 'border-line bg-paper-raised text-ink-soft hover:border-line-strong hover:text-ink'}`;
 
 function Details({ item, onToggleDone, onClose }: { item: Deadline; onToggleDone: () => void; onClose: () => void }) {
   const facts = [
@@ -76,10 +67,7 @@ function DeadlineViews({ state }: { state: UserState }) {
   const ahead = mine.filter(isAhead);
   const past = mine.length - ahead.length;
   const shown = showPast ? mine : ahead;
-  const next = ahead[0];
-  const week = ahead.filter((d) => d.daysLeft < 7);
-  const exams = ahead.filter((d) => d.exam);
-  const tba = undated(input).filter((d) => courseId === 'all' || input.courses.find((c) => c.id === courseId)?.code === d.code);
+  const tba = undated(input).filter((d) => !d.exam && (courseId === 'all' || input.courses.find((c) => c.id === courseId)?.code === d.code));
   const open = all.find((d) => d.id === openId);
   const { updateState } = useApp();
 
@@ -95,6 +83,19 @@ function DeadlineViews({ state }: { state: UserState }) {
     setOpenId(null);
   }
 
+  function saveUndatedDate(id: string, date: string) {
+    if (!date) return;
+    const course = input.courses.find((c) => c.deliverables.some((d) => d.id === id));
+    const found = course?.deliverables.find((d) => d.id === id);
+    const localDue = DateTime.fromISO(`${date}T23:59`, { zone: tz });
+    if (!course || !found || !localDue.isValid) return;
+    const deliverable = { ...found, due: localDue.toUTC().toISO(), status: 'scheduled' as const };
+    const now = nowIso();
+    const schedule = state.schedule ?? buildPlanSchedule(input, { from: now });
+    const { input: next, result } = rebalance(withDeliverable(input, course.id, deliverable), schedule, { type: 'edit_deliverable', deliverable }, now);
+    updateState((s) => ({ ...s, input: next, schedule: result.schedule }));
+  }
+
   return (
     <div>
       <PageHeader kicker="Deadlines" title="Every deadline, at a glance" className="mb-4" />
@@ -102,16 +103,10 @@ function DeadlineViews({ state }: { state: UserState }) {
         <EmptyState title="No dated deadlines yet" description="Add a course outline, or a task with a date, to see it here." />
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat strong label="Next up" value={next ? inDays(next.daysLeft) : 'All clear'} detail={next ? `${next.code} · ${next.title}` : 'Nothing left to hand in'} />
-            <Stat label="Next 7 days" value={`${week.length} due`} detail={week.length ? week.map((d) => d.code).filter((code, i, codes) => codes.indexOf(code) === i).join(', ') : 'A clear week'} />
-            <Stat label="Still ahead" value={`${ahead.length} left`} detail={exams.length ? `Including ${examCount(exams.length)}` : tba.some((d) => d.exam) ? 'Plus an exam with no date yet' : 'No exams left'} />
-          </div>
-
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="group" aria-label="View" className="flex rounded-full bg-paper-sunk p-1">
               {VIEWS.map((v) => (
-                <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={`min-h-9 rounded-full px-4 text-sm font-bold transition-colors ${view === v.id ? 'bg-brand-700 text-white shadow-card' : 'text-ink-soft hover:text-ink'}`}>
+                <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)} className={`min-h-9 rounded-full px-4 text-sm font-bold transition-colors ${view === v.id ? 'bg-ink text-white shadow-card' : 'text-ink-soft hover:text-ink'}`}>
                   {v.label}
                 </button>
               ))}
@@ -130,10 +125,7 @@ function DeadlineViews({ state }: { state: UserState }) {
             ))}
           </div>
 
-          <ul aria-label="Colour key" className="flex flex-wrap gap-4 text-xs font-bold text-ink-soft">
-            <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3 rounded-[3px] bg-load-exam" />Exams</li>
-            <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3 rounded-[3px] bg-load-due" />Assignments, cases, projects and quizzes</li>
-          </ul>
+          <p className="text-xs font-semibold text-ink-muted">Each weekday has its own color. The dots and matching cards show what is due that day.</p>
 
           {shown.length === 0 ? (
             <EmptyState icon="check-circle" title="Nothing left to hand in" description="Show past and done to look back at the term." />
@@ -145,18 +137,36 @@ function DeadlineViews({ state }: { state: UserState }) {
             </section>
           )}
 
-          {tba.length > 0 ? (
-            <section aria-label="Date to be announced" className="rounded-card border border-dashed border-line-strong p-4">
-              <h2 className="meta text-ink-muted">Date to be announced</h2>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {tba.map((d) => (
-                  <li key={d.id} className="rounded-full bg-paper-sunk px-3 py-1 text-sm font-semibold text-ink-soft">{d.code} · {d.title}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
         </div>
       )}
+      {tba.length > 0 ? (
+        <section aria-label="Date to be announced" className="mt-5 rounded-card border border-dashed border-line-strong p-4">
+          <h2 className="font-display text-lg font-extrabold text-ink">Date to be announced</h2>
+          <p className="mt-1 text-sm text-ink-muted">Add dates here when your course posts them. The study plan will update too.</p>
+          <ul className="mt-3 grid gap-2 md:grid-cols-2">
+            {tba.map((d) => (
+              <li key={d.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-paper-raised p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-ink-muted">{d.code}{d.exam ? ' · Final exam' : ''}</p>
+                  <p className="truncate text-sm font-semibold text-ink">{d.title}</p>
+                </div>
+                <form
+                  className="flex min-w-0 items-center gap-2"
+                  onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                    event.preventDefault();
+                    const date = String(new FormData(event.currentTarget).get('dueDate') ?? '');
+                    saveUndatedDate(d.id, date);
+                  }}
+                >
+                  <label className="sr-only" htmlFor={`due-date-${d.id}`}>Due date for {d.code} {d.title}</label>
+                  <input id={`due-date-${d.id}`} name="dueDate" type="date" required className="min-h-10 min-w-0 rounded-control border border-line bg-paper px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand-700" />
+                  <Button type="submit" size="sm" variant="secondary">Save</Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {open ? <Details item={open} onToggleDone={() => toggleDone(open)} onClose={() => setOpenId(null)} /> : null}
     </div>
   );

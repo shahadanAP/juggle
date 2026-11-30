@@ -2,13 +2,14 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import type { ISODate, PlannerInput } from '../../types';
 import { Icon } from '../ui';
+import { spotKey } from '../rescue/spotKeys';
 import { describe, toneOf } from './DeadlineCard';
 import { examCount, groupsByCourse, groupsByWhen, inDays, isAhead, shortDate, type Deadline, type MapGroup } from './deadlinesModel';
 
 type Grouping = 'when' | 'course';
 
 /** One thread colour per branch, all from the theme. Every branch is also named. */
-const THREADS = ['var(--color-brand-700)', 'var(--color-brand-500)', '#d9a400', 'var(--color-brand-900)', 'var(--color-brand-300)', 'var(--color-ink-soft)'];
+const THREADS = ['var(--color-line-strong)'];
 
 /**
  * The elbow joining a node to its parent line: a stretch of the vertical line (stopping half way at
@@ -35,7 +36,9 @@ function Leaf({ item, showCourse, onOpen }: { item: Deadline; showCourse: boolea
       type="button"
       onClick={() => onOpen(item.id)}
       aria-label={`${describe(item)}, ${shortDate(item.date, 'ccc LLL d')}`}
-      className={`flex w-full items-center gap-2.5 rounded-card sm:gap-3 border border-line bg-paper-raised p-2.5 text-left shadow-card transition-transform duration-150 hover:translate-x-1 hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${faded ? 'opacity-60' : ''}`}
+      data-spot={spotKey('deadline', item.id)}
+      data-spot-tone={item.exam ? 'exam' : 'due'}
+      className={`flex w-full items-center gap-2.5 rounded-card sm:gap-3 border border-line bg-paper-raised p-2.5 text-left shadow-card transition-transform duration-150 hover:translate-x-1 hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${faded ? 'opacity-60' : ''}`}
     >
       <span className={`nums flex h-14 w-11 shrink-0 sm:w-14 flex-col items-center justify-center rounded-[10px] border-l-[3px] leading-none ${toneOf(item)}`}>
         <span className="text-[11px] font-extrabold uppercase">{shortDate(item.date, 'ccc')}</span>
@@ -47,7 +50,7 @@ function Leaf({ item, showCourse, onOpen }: { item: Deadline; showCourse: boolea
         <span className="mt-0.5 block text-[13px] text-ink-muted">{line}</span>
         <span className="nums mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold">
           <span className={`rounded-full px-2 py-0.5 ${soon ? 'bg-today text-ink' : 'bg-paper-sunk text-ink-soft'}`}>{item.done ? 'Done' : inDays(item.daysLeft)}</span>
-          {item.weightPct ? <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Worth {item.weightPct}%</span> : null}
+          {item.weightPct ? <span className="rounded-full bg-paper-sunk px-2 py-0.5 text-ink-soft">Worth {item.weightPct}%</span> : null}
           {item.exam ? <span className="rounded-full bg-load-exam-soft px-2 py-0.5 text-load-exam-ink">Exam</span> : null}
         </span>
       </span>
@@ -56,9 +59,9 @@ function Leaf({ item, showCourse, onOpen }: { item: Deadline; showCourse: boolea
   );
 }
 
-function Node({ group, colour }: { group: MapGroup; colour: string }) {
+function Node({ group }: { group: MapGroup }) {
   return (
-    <div className="rounded-panel border-[3px] bg-paper-raised px-3 py-2.5 shadow-card" style={{ borderColor: colour }}>
+    <div className="rounded-panel border border-line bg-paper-raised px-3 py-2.5 shadow-card">
       <h3 className="font-display text-lg leading-tight font-extrabold text-ink">{group.title}</h3>
       <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">{group.subtitle}</p>
       {group.headsUp ? (
@@ -95,11 +98,11 @@ export function MindMap({ input, items, courseId, today, tz, onOpen }: { input: 
       </div>
 
       {/* The trunk everything grows from. */}
-      <div className="on-brand inline-block max-w-full rounded-panel bg-brand-700 px-5 py-3.5 text-white shadow-[0_0_0_5px_var(--color-brand-100)]">
+      <div className="inline-block max-w-full rounded-panel border border-line bg-paper-sunk px-5 py-3.5 text-ink">
         <p className="nums font-display text-2xl leading-tight font-extrabold">
           {open.length} thing{open.length === 1 ? '' : 's'} left{exams ? `, ${examCount(exams)}` : ''}
         </p>
-        <p className="mt-0.5 text-sm text-brand-100">{next ? `Next: ${next.code} ${next.title}, ${inDays(next.daysLeft).toLowerCase()}` : 'Nothing left to hand in'}</p>
+        <p className="mt-0.5 text-sm text-ink-muted">{next ? `Next: ${next.code} ${next.title}, ${inDays(next.daysLeft).toLowerCase()}` : 'Nothing left to hand in'}</p>
       </div>
 
       <ul key={by} aria-label="Deadline map" className="ml-2 sm:ml-8">
@@ -109,11 +112,11 @@ export function MindMap({ input, items, courseId, today, tz, onOpen }: { input: 
           return (
             <motion.li key={group.id} className="relative py-3 pl-3 sm:pl-7" initial={still ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: Math.min(i, 6) * 0.07 }}>
               {/* The trunk runs from the top of the list down to the last branch. */}
-              <span aria-hidden="true" className={`absolute top-0 left-0 w-[3px] bg-brand-200 ${lastGroup ? 'h-[42px] md:h-1/2' : 'h-full'}`} />
+              <span aria-hidden="true" className={`absolute top-0 left-0 w-[2px] bg-line-strong ${lastGroup ? 'h-[42px] md:h-1/2' : 'h-full'}`} />
               <span aria-hidden="true" className="absolute top-[42px] left-0 h-[3px] w-3 -translate-y-1/2 sm:w-7 md:top-1/2" style={{ background: colour }} />
               <div className="md:flex md:items-center">
                 <div className="md:w-52 md:shrink-0">
-                  <Node group={group} colour={colour} />
+                  <Node group={group} />
                 </div>
                 {group.items.length > 0 ? (
                   <>
