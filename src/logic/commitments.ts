@@ -150,10 +150,17 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
 
 const pairId = (a: Item, b: Item) => [a.id, b.id].sort().join('|');
 
-/** Two things clash when their times overlap, or when there's no time to travel to one the student added. */
+/** The same work listed twice (a shift and the student saying it again): it is one thing, not a clash. */
+const sameWork = (a: Item, b: Item) => a.kind === 'work' && b.kind === 'work' && a.start === b.start && a.end === b.end;
+
+/**
+ * Two things clash when their times overlap, or when there's no time to travel to one the student
+ * added. Nobody can be in two places at once, so two pieces of work clash too: the firmer keeps its
+ * time and the other is cut around it. Back-to-back work doesn't clash.
+ */
 function clashes(a: Item, b: Item): boolean {
-  // Two entries for work are the same job listed twice, or back-to-back shifts: nothing to give up.
-  if (a.kind === 'work' && b.kind === 'work') return false;
+  if (sameWork(a, b)) return false;
+  if (a.kind === 'work' && b.kind === 'work') return touches(span(a), span(b));
   if (touches(span(a), span(b))) return true;
   return [[a, b], [b, a]].some(([x, y]) => x.id.startsWith('added:') && x.travelMin > 0 && touches(widen(span(x), x.travelMin), span(y)));
 }
@@ -186,6 +193,12 @@ export function resolveClashes(items: Item[], choices: Record<string, ClashChoic
   const held = new Map<string, Interval[]>(); // what each keeps given only the confirmed ones
   const found: Clash[] = [];
   for (const item of order) {
+    // Work already listed at exactly this time is kept once.
+    if (order.slice(0, order.indexOf(item)).some((other) => sameWork(other, item))) {
+      planned.set(item.id, []);
+      held.set(item.id, []);
+      continue;
+    }
     let suggestion = [span(item)];
     let confirmed = [span(item)];
     for (const other of order.slice(0, order.indexOf(item))) {
