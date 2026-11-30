@@ -16,6 +16,7 @@ import { ApplySheet } from './ApplySheet';
 import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
+import { VoiceWave } from './VoiceWave';
 import { preloadable, whenIdle } from '../nav/preloadable';
 import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
 import { movesBetween, planImpact } from './impact';
@@ -581,6 +582,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
         />
       ) : null}
       {confirming && result ? <ApplySheet result={result} added={forms.length} tz={tz} onConfirm={apply} onClose={() => setConfirming(false)} /> : null}
+      {/* The glow along the foot of the screen during a voice call. */}
+      <VoiceWave />
       {/* Kept mounted on every screen so the conversation carries over; hidden where it isn't useful. */}
       <Suspense fallback={null}>
         <RescueChat

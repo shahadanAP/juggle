@@ -533,13 +533,15 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   if (hidden || covered) return null;
   if (open && captions) {
     // A narrow column in the middle of the foot of the screen: the last things said, yours on the
-    // right and Juggle's on the left, over one dock with the sound wave. The page stays clear around it.
+    // right and Juggle's on the left, over one dock with the sound wave. Behind it, a soft blur runs
+    // the full width while something is being said.
     const asked = prompt && prompt.kind !== 'idle' ? prompt : null;
     const lines = history.filter((l) => l.text && l.text !== asked?.text).slice(-2);
     const bubble = 'juggle-caption max-w-[88%] rounded-[18px] border px-3.5 py-2 text-[15px] leading-snug font-semibold shadow-float';
     const theirs = `${bubble} rounded-bl-[6px] border-line bg-paper-raised/95 text-ink backdrop-blur-xl`;
     return createPortal(
       <div role="region" aria-label="Call with Juggle" className="pointer-events-none fixed inset-x-0 bottom-0 z-[460] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+76px)] lg:pb-5">
+        <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 -z-10 h-48 bg-gradient-to-t from-glow-1/60 via-glow-2/30 to-transparent backdrop-blur-[4px] transition-opacity duration-500 [mask-image:linear-gradient(to_top,black_55%,transparent)] motion-reduce:transition-none sm:h-56 ${captionsHidden ? 'opacity-0' : 'opacity-100'}`} />
         <div className="flex w-full max-w-xl flex-col items-center gap-2">
           {!captionsHidden ? (
             <div role="log" aria-live="polite" className="flex w-full flex-col gap-1.5">
