@@ -4,18 +4,20 @@ import { ClashList } from '../components/rescue/ClashList';
 import { DeadlineList } from '../components/rescue/DeadlineList';
 import { MakeRoom } from '../components/rescue/MakeRoom';
 import { PlanSummary } from '../components/rescue/PlanSummary';
-import { RescueCalendar } from '../components/rescue/RescueCalendar';
+import { SaveBar } from '../components/rescue/SaveBar';
+import { RESCUE_KEY, RescueCalendar, keySwatch } from '../components/rescue/RescueCalendar';
 import { useRescue } from '../components/rescue/RescueProvider';
-import { ACTIVITY, LEVELS, at, range, toActivity } from '../components/rescue/rescueText';
+import { ACTIVITY, LEVELS, at, range, toActivity, moveLines } from '../components/rescue/rescueText';
 import { Button, ButtonLink, EmptyState, Icon, LoadingState } from '../components/ui';
 
 const HORIZONS = [3, 7, 14];
-const KEY = [
-  ['bg-brand-100', 'Study'],
-  ['border-2 border-dashed border-brand-700 bg-brand-100', 'Study in time you gave up'],
-  ['bg-ink', 'Deadline'],
-  ['bg-today', 'Clash or doesn’t fit'],
-  ['bg-paper-sunk border border-line-strong', 'Class, work, events'],
+const KEY: [string, string][] = [
+  ...RESCUE_KEY.map(({ look, word }): [string, string] => [`border border-l-4 ${keySwatch(look)}`, word]),
+  ['border border-dashed border-ink bg-paper-raised', 'Study in time you gave up'],
+  ['border-[1.5px] border-dashed border-ok bg-paper-raised', 'Free time'],
+  ['border border-line bg-paper-sunk', 'Not free (meals, travel, rest…)'],
+  ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected or kept free'],
+  ['border border-line bg-ink/20', 'Past, or too late for that work'],
 ];
 type View = 'calendar' | 'deadlines';
 
@@ -24,6 +26,7 @@ const segment = (on: boolean) => `min-h-10 rounded-full px-4 text-sm font-bold t
 function RescueView() {
   const r = useRescue();
   const [view, setView] = useState<View>('calendar');
+  const [replay, setReplay] = useState(0);
   if (!r) return <LoadingState label="Working out your plan…" rows={4} />;
   const { result, tasks, forms, tz, now, days, setDays, progress, choices } = r;
   const activities = forms.map((f) => toActivity(f, tz));
@@ -44,7 +47,7 @@ function RescueView() {
           <div className="flex flex-wrap gap-2">
             <ButtonLink to="/week">Open calendar</ButtonLink>
             <Button variant="secondary" onClick={planAgain}>Plan again</Button>
-            <Button variant="ghost" onClick={undo}>Undo</Button>
+            <Button variant="ghost" onClick={undo}>Go back to before</Button>
           </div>
         </div>
       ) : tasks.length === 0 ? (
@@ -56,7 +59,7 @@ function RescueView() {
         />
       ) : (
         <>
-          <PlanSummary plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirm} />
+          <PlanSummary plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirmChanges} />
 
           {forms.length > 0 ? (
             <ul aria-label="Added" className="flex flex-wrap gap-2">
@@ -121,9 +124,40 @@ function RescueView() {
             </select>
           </div>
 
-          {view === 'calendar' ? (
+          {r.draft ? (
+            <div role="status" className="rounded-panel border-2 border-brand-500 bg-brand-50 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-extrabold text-ink">Preview: your plan if you say yes</p>
+                  <p className="text-sm text-ink-soft">Nothing has changed yet. Ringed blocks are study that moves; a dashed outline shows where it was and where it went.</p>
+                </div>
+                <Button variant="secondary" onClick={() => setReplay((n) => n + 1)}>Show the moves again</Button>
+              </div>
+              {moveLines(r.draft.moves, tz, 6).length ? (
+                <ul className="mt-2 space-y-0.5 text-sm text-ink">
+                  {moveLines(r.draft.moves, tz, 6).map((line) => (
+                    <li key={line} className="flex gap-1.5"><Icon name="arrow-right" size={14} className="mt-0.5 shrink-0 text-brand-700" />{line}</li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-sm text-ink">No planned study has to move.</p>}
+            </div>
+          ) : null}
+
+          {view === 'calendar' || r.draft ? (
             <section aria-label="Calendar" className="space-y-2">
-              <RescueCalendar result={result} now={now} tz={tz} onAddAt={(date, time) => r.edit(r.blank(date, time))} onOpenActivity={open} onUseClass={useClass} />
+              <RescueCalendar
+                result={r.draft?.plan ?? result}
+                moves={r.draft?.moves ?? r.changed?.moves}
+                replay={replay}
+                horizon={days}
+                dayHours={{ from: Math.min(8, Number(r.input.profile.sleepEnd.slice(0, 2)) || 8), to: Math.max(22, Math.min(28, (Number(r.input.profile.sleepStart.slice(0, 2)) || 23) + (r.input.profile.sleepStart < r.input.profile.sleepEnd ? 24 : 0))) }}
+                onMoveStudy={r.draft ? undefined : r.moveStudy}
+                now={now}
+                tz={tz}
+                onAddAt={(date, time) => r.edit(r.blank(date, time))}
+                onOpenActivity={open}
+                onUseClass={useClass}
+              />
               <ul aria-label="Colour key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-muted">
                 {KEY.map(([swatch, word]) => (
                   <li key={word} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-3 rounded-[3px] ${swatch}`} />{word}</li>
@@ -133,6 +167,8 @@ function RescueView() {
           ) : (
             <DeadlineList tasks={tasks} outcomes={result.plan.outcomes} progress={progress} onSet={r.setProgress} tz={tz} />
           )}
+          {!r.draft && r.changed ? <div aria-hidden="true" className="h-20" /> : null}
+          {!r.draft && r.changed ? <SaveBar lines={r.changed.lines} waiting={waiting > 0} onSave={r.confirmChanges} onDiscard={r.discard} onReplay={() => setReplay((n) => n + 1)} /> : null}
         </>
       )}
 

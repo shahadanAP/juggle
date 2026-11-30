@@ -6,7 +6,7 @@ import { DateTime } from 'luxon';
 import { formatHours, toLocalDate } from '../../lib/format';
 import { defaultLevel, endFrom, readCommitments, slotsIn, type Clash, type ClashChoice, type CommitmentDraft, type OverrideKind, type Rescue, type Slots } from '../../logic';
 import type { ISODate, ISODateTime, Weekday } from '../../types';
-import { at, clashText, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
+import { at, clashText, moveLines, range, suggestedPieces, taskName, type ActivityForm } from './rescueText';
 
 export interface Memory {
   /** Complete, waiting for the student's yes. */
@@ -15,10 +15,14 @@ export interface Memory {
   partials: Partial_[];
   /** Dates the student asked to have free, waiting for their yes. */
   freeing: ISODate[];
+  /** Only these hours of those dates ("Tuesday 2 to 6"); the whole day when absent. */
+  freeTimes?: { start: string; end: string };
   /** A study session being set up: the time, and the work once the student says which. */
   studying: StudyAsk | null;
   wantRoom: boolean;
   wantApply: boolean;
+  /** The student wants to settle waiting clashes one at a time. */
+  oneByOne?: boolean;
 }
 
 /** A commitment being put together over several messages. */
@@ -68,6 +72,10 @@ export interface Context {
   result: Rescue;
   forms: ActivityForm[];
   applied: boolean;
+  /** What didn't fit in the plan just saved (said after saving). */
+  savedShortH?: number;
+  /** What the saved change did, a line each (moves included). */
+  savedWhat?: string[];
   /** The screen the student is looking at, in words ("the calendar (This week)"). */
   page?: string;
   /** Its path, like "/week". */
@@ -86,12 +94,53 @@ export interface Context {
   /** Why a chosen session can't go in, or null when it can. */
   checkStudy: (session: { taskId: string; start: ISODateTime; end: ISODateTime }) => StudyCheck;
   zoneTimes: (date: ISODate, start: string, end: string) => { start: ISODateTime; end: ISODateTime };
+  /** What a change would do to the plan, and Juggle's way to still finish everything (planner, not AI). */
+  impact?: (change: Change) => Impact;
+}
+
+/** A change the student asked for, before they agree to it. */
+export interface Change {
+  drafts?: CommitmentDraft[];
+  dates?: ISODate[];
+  times?: { start: string; end: string };
+  removeIds?: string[];
+}
+
+/** How a change lands, worked out by the planner. */
+export interface Impact {
+  /** Planned study hours that sit in the time the change takes. */
+  movedH: number;
+  shortBefore: number;
+  shortAfter: number;
+  /** The ways to still finish, in the fixed order, in plain words. */
+  steps: string[];
+  overrides: string[];
+  speedUp: Record<string, number>;
+  /** What still won't fit with every step taken, and whose work it is. */
+  shortLeft: number;
+  lost: string[];
+  /** Where each piece of work's study goes: the sessions it loses and the ones it gets instead. */
+  moves: Move[];
+  /** The plan as it would be, drawn on the Rescue calendar while the student decides. */
+  plan?: Rescue;
+}
+
+/** One piece of work's study, moved by a change. */
+export interface Move {
+  taskId: string;
+  title: string;
+  from: { start: ISODateTime; end: ISODateTime }[];
+  to: { start: ISODateTime; end: ISODateTime }[];
+  /** Hours it has less before its deadline. */
+  lessH: number;
 }
 
 export type Effect =
   | { type: 'add'; drafts: CommitmentDraft[]; choices: Record<string, ClashChoice> }
   | { type: 'remove'; ids: string[] }
-  | { type: 'freeDays'; dates: ISODate[]; removeIds: string[] }
+  | { type: 'freeDays'; dates: ISODate[]; removeIds: string[]; times?: { start: string; end: string } }
+  /** Use the time and the speed-up Juggle worked out, so the work still gets done. */
+  | { type: 'relieve'; overrides: string[]; speedUp: Record<string, number> }
   | { type: 'unfreeDays'; dates: ISODate[] }
   | { type: 'progress'; taskId: string; done: number }
   | { type: 'toggleTime'; id: string }
@@ -117,7 +166,7 @@ export interface Message {
 }
 
 export interface Reply {
-  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | `task:${string}`;
+  id: 'yes' | 'no' | 'swap' | 'free' | 'pick' | 'find' | 'calendar' | 'open' | 'undo' | 'rescue' | 'plain' | `task:${string}`;
   label: string;
 }
 
@@ -126,6 +175,8 @@ export interface Prompt extends Message {
   kind: 'question' | 'drafts' | 'free' | 'study' | 'clash' | 'room' | 'apply' | 'applied' | 'idle';
   lines: string[];
   replies: Reply[];
+  /** The change being asked about, so the calendar can show it before the student says yes. */
+  change?: Change;
 }
 
 export interface Turn {
@@ -204,22 +255,49 @@ function consequences(clashes: Clash[], tz: string): string[] {
     const left = suggestedPieces(give, mine);
     const keeps = list([...new Set(mine.map((c) => c.keep.title))]);
     const day = at(give.start, tz, 'cccc');
+    // Work against work: say which times, since both are called "Work".
+    const name = (c: Clash['keep']) => (c.kind === 'work' && give.kind === 'work' ? `the ${range(c.start, c.end, tz)} work` : c.title);
+    const was = give.kind === 'work' && mine.some((c) => c.keep.kind === 'work') ? `${give.title} (${range(give.start, give.end, tz)})` : give.title;
+    const kept = list([...new Set(mine.map((c) => name(c.keep)))]);
     return left.length
-      ? `${day}: ${give.title} gets cut to ${list(left.map((p) => range(p.start, p.end, tz)))}, so you can make ${keeps}`
-      : `${day}: you’d miss ${give.title} (${range(give.start, give.end, tz)}) for ${keeps}`;
+      ? `${day}: ${was} gets cut to ${list(left.map((p) => range(p.start, p.end, tz)))}, ${mine.every((c) => c.keep.kind === 'work') ? `since it overlaps ${kept}` : `so you can make ${keeps}`}`
+      : `${day}: you’d miss ${give.title} (${range(give.start, give.end, tz)}) for ${kept}`;
   });
 }
+
+/** The plan side of a change, in a few plain lines: what moves, how it still fits, what doesn't. */
+function impactLines(imp: Impact | null, tz: string): string[] {
+  if (!imp) return [];
+  const moved = imp.movedH > 0 ? [`${formatHours(imp.movedH)} of planned study has to move:`, ...moveLines(imp.moves, tz)] : [];
+  const worse = Math.max(0, imp.shortLeft - imp.shortBefore);
+  const still = worse >= 0.25 ? [`Even then ${formatHours(worse)} more won’t fit${imp.lost.length ? `: ${list(imp.lost)}` : ''}`] : [];
+  if (!imp.steps.length) {
+    const extra = Math.max(0, imp.shortAfter - imp.shortBefore);
+    if (extra < 0.25) return moved.length ? [...moved, 'It all goes into free time'] : [];
+    return [...moved, `${formatHours(extra)} more won’t fit, and there’s no other time to use${imp.lost.length ? `: ${list(imp.lost)}` : ''}`];
+  }
+  return [...moved, worse >= 0.25 ? 'To fit as much as I can, I’d also:' : 'To still get it all done in time, I’d also:', ...imp.steps, ...still];
+}
+
+const helps = (imp: Impact | null) => !!imp && imp.steps.length > 0;
 
 function confirmDrafts(memory: Memory, ctx: Context): Prompt {
   const { added, replaced, clashes } = ctx.preview(memory.drafts);
   const said = `${list(memory.drafts.map(describeDraft))}.`;
-  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz)];
+  const imp = added.length ? (ctx.impact?.({ drafts: memory.drafts }) ?? null) : null;
+  const lines = [...replaced.map((f) => `This replaces ${f.title}, ${dateName(f.date)} ${time(f.start)} to ${time(f.end)}`), ...consequences(clashes, ctx.tz), ...impactLines(imp, ctx.tz)];
   const one = clashes.length === 1 && clashes[0].canSwap ? clashes[0] : null;
   return {
     kind: 'drafts',
-    text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That clashes, so here is what I’d do. OK?` : `${said} Shall I add it?`,
+    text: added.length === 0 ? `${said} That is outside the days I’m planning. Add it anyway?` : clashes.length ? `${said} That overlaps other things. Here’s what I’d do. OK?` : helps(imp) ? `${said} Here’s how the rest still fits. OK?` : `${said} Shall I add it?`,
     lines,
-    replies: [{ id: 'yes', label: clashes.length ? 'Yes, do that' : 'Yes' }, ...(one ? [{ id: 'swap' as const, label: `Keep ${one.give.title} instead` }] : []), { id: 'no', label: 'No' }],
+    change: added.length ? { drafts: memory.drafts } : undefined,
+    replies: [
+      { id: 'yes', label: helps(imp) ? 'Yes, do all that' : clashes.length ? 'Yes, do that' : 'Yes' },
+      ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just add it' }] : []),
+      ...(one ? [{ id: 'swap' as const, label: `Keep ${one.give.title} instead` }] : []),
+      { id: 'no', label: 'No' },
+    ],
   };
 }
 
@@ -231,6 +309,7 @@ function offerWords(result: Rescue, tz: string): string {
   return list([
     ...(of('optional').length ? [`skip ${list([...new Set(of('optional').map((o) => o.label))])}`] : []),
     ...(of('free').length ? [`study on ${list([...new Set(of('free').map((o) => at(o.start, tz, 'cccc')))])}`] : []),
+    ...(of('life').length ? [`use time set aside for ${list([...new Set(of('life').map((o) => o.label.toLowerCase()))])}`] : []),
     ...(of('class').length ? [`skip ${many(of('class').length, 'class', 'classes')}`] : []),
     ...(of('sleep').length ? [`have ${many(of('sleep').length, 'short night', 'short nights')} (6 h sleep)`] : []),
   ]);
@@ -238,21 +317,29 @@ function offerWords(result: Rescue, tz: string): string {
 
 function confirmFree(memory: Memory, ctx: Context): Prompt {
   const dates = memory.freeing;
-  const mine = ctx.forms.filter((f) => dates.includes(f.date));
+  const times = memory.freeTimes;
+  const within = (f: ActivityForm) => dates.includes(f.date) && (!times || (f.start < times.end && times.start < f.end));
+  const mine = ctx.forms.filter(within);
   const days = list(dates.map(dateName));
+  const when = times ? `${days}, ${time(times.start)} to ${time(times.end)},` : days;
   const classes = [...new Set(ctx.result.items.filter((i) => i.kind === 'class' && i.held.length && dates.includes(toLocalDate(i.start, ctx.tz))).map((i) => i.title))];
-  const now = ctx.result.plan.shortH;
-  const short = ctx.shortIfFree(dates, mine.map((f) => f.id));
+  const imp = ctx.impact?.({ dates, times, removeIds: mine.map((f) => f.id) }) ?? null;
+  const fallback = ctx.shortIfFree(dates, mine.map((f) => f.id));
   return {
     kind: 'free',
-    text: `Make ${days} free?`,
+    text: `Keep ${when} free of study?${helps(imp) ? ' Your work still has to get done, so here’s how.' : ''}`,
     lines: [
-      'No study that day',
       ...mine.map((f) => `Take off ${f.title}, ${time(f.start)} to ${time(f.end)}`),
-      ...(classes.length ? [`${list(classes)} stays on your calendar`] : []),
-      short > now ? `${formatHours(short)} of work then won’t fit (${formatHours(short - now)} more)` : short ? `${formatHours(short)} of work still won’t fit` : 'Everything still fits',
+      ...(classes.length && !times ? [`${list(classes)} stays on your calendar`] : []),
+      ...(imp ? (impactLines(imp, ctx.tz).length ? impactLines(imp, ctx.tz) : ['Nothing is planned then, so nothing has to move']) : [fallback ? `${formatHours(fallback)} of work won’t fit` : 'Everything still fits']),
     ],
-    replies: [{ id: 'yes', label: 'Yes, make it free' }, ...(mine.length ? [{ id: 'swap' as const, label: 'Only stop study' }] : []), { id: 'no', label: 'No' }],
+    change: { dates, times, removeIds: mine.map((f) => f.id) },
+    replies: [
+      { id: 'yes', label: helps(imp) ? 'Yes, do all that' : 'Yes, keep it free' },
+      ...(helps(imp) ? [{ id: 'plain' as const, label: 'Just keep it free' }] : []),
+      ...(mine.length ? [{ id: 'swap' as const, label: 'Only stop study' }] : []),
+      { id: 'no', label: 'No' },
+    ],
   };
 }
 
@@ -287,13 +374,23 @@ function confirmStudy(ask: StudyAsk, ctx: Context): Prompt {
 
 export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   const { result, tz } = ctx;
-  if (ctx.applied) return { kind: 'applied', text: 'Done, it’s on your calendar.', lines: [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
+  if (ctx.applied) return { kind: 'applied', text: `It’s on your calendar now. Undo puts back exactly what you had.${(ctx.savedShortH ?? 0) > 0 ? ` ${formatHours(ctx.savedShortH!)} of work still doesn’t fit; say “find me more time” to look at that.` : ' Everything fits.'}${ctx.savedWhat?.length ? ' What changed:' : ''}`, lines: ctx.savedWhat ?? [], replies: [{ id: 'open', label: 'Open calendar' }, { id: 'undo', label: 'Undo' }] };
   const partial = memory.partials[0];
   if (partial) return { kind: 'question', text: missing(partial), lines: [], replies: [{ id: 'no', label: 'Never mind' }] };
   if (memory.drafts.length) return confirmDrafts(memory, ctx);
   if (memory.freeing.length) return confirmFree(memory, ctx);
   if (memory.studying) return confirmStudy(memory.studying, ctx);
-  const clash = result.clashes.find((c) => !c.choice);
+  const waiting = result.clashes.filter((c) => !c.choice);
+  // Several at once: one question listing every trade, rather than one question each.
+  if (waiting.length > 1 && !memory.oneByOne) {
+    return {
+      kind: 'clash',
+      text: `${waiting.length} things overlap. Here is what I’d do. OK?`,
+      lines: waiting.map((c) => clashText(c, tz).title),
+      replies: [{ id: 'yes', label: 'Yes, do all of that' }, ...(waiting.some((c) => c.canSwap) ? [{ id: 'pick' as const, label: 'Let me choose' }] : [])],
+    };
+  }
+  const clash = waiting[0];
   if (clash) {
     const words = clashText(clash, tz);
     return { kind: 'clash', text: `${words.title}. Is that OK?`, lines: [words.detail], replies: [{ id: 'yes', label: 'Yes' }, ...(clash.canSwap ? [{ id: 'swap' as const, label: words.swap }] : [])] };
@@ -317,7 +414,7 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
   if (ctx.forms.length === 0 && !result.study.length && !result.daysOff.length) return null;
   return {
     kind: 'idle',
-    text: shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit. Anything else going on?` : 'Everything fits now. Anything else going on?',
+    text: `${shortH ? `As it stands, ${formatHours(shortH)} of work doesn’t fit.` : 'Everything fits now.'} It’s on your Rescue plan, not your calendar yet: look it over, then add it to your calendar. Anything else going on?`,
     lines: [],
     replies: [
       ...(shortH && suggested.length ? [{ id: 'find' as const, label: 'Find me more time' }] : []),
@@ -327,6 +424,9 @@ export function currentPrompt(memory: Memory, ctx: Context): Prompt | null {
     ],
   };
 }
+
+/** Juggle's way of still fitting the work, as one change. */
+const relief = (imp: Impact | null): Effect[] => (helps(imp) ? [{ type: 'relieve', overrides: imp!.overrides, speedUp: imp!.speedUp }] : []);
 
 const turn = (memory: Memory, say: string | Message[] = [], effects: Effect[] = []): Turn => ({ memory, say: typeof say === 'string' ? [{ text: say }] : say, effects });
 const settled: Memory = EMPTY_MEMORY;
@@ -348,7 +448,8 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
       const { clashes } = ctx.preview(memory.drafts);
       const swapped = id === 'swap' ? clashes[0] : null;
       const choices = Object.fromEntries(clashes.map((c): [string, ClashChoice] => [c.id, c === swapped ? 'swap' : 'accept']));
-      return turn(settled, 'Added.', [{ type: 'add', drafts: memory.drafts, choices }]);
+      const imp = id === 'yes' ? (ctx.impact?.({ drafts: memory.drafts }) ?? null) : null;
+      return turn(settled, helps(imp) ? 'Added, and the rest is fitted around it.' : 'Added.', [{ type: 'add', drafts: memory.drafts, choices }, ...relief(imp)]);
     }
     case 'study': {
       const ask = memory.studying!;
@@ -363,12 +464,20 @@ export function tap(id: Reply['id'], memory: Memory, ctx: Context): Turn {
       ]);
     }
     case 'free': {
-      if (id === 'no') return turn({ ...memory, freeing: [] }, 'OK, I left it as it was.');
-      const removeIds = id === 'swap' ? [] : ctx.forms.filter((f) => memory.freeing.includes(f.date)).map((f) => f.id);
-      return turn({ ...memory, freeing: [] }, `${list(memory.freeing.map(dateName))} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds }]);
+      if (id === 'no') return turn({ ...memory, freeing: [], freeTimes: undefined }, 'OK, I left it as it was.');
+      const times = memory.freeTimes;
+      const within = (f: ActivityForm) => memory.freeing.includes(f.date) && (!times || (f.start < times.end && times.start < f.end));
+      const removeIds = id === 'swap' ? [] : ctx.forms.filter(within).map((f) => f.id);
+      const imp = id === 'yes' ? (ctx.impact?.({ dates: memory.freeing, times, removeIds }) ?? null) : null;
+      return turn({ ...memory, freeing: [], freeTimes: undefined }, `${list(memory.freeing.map(dateName))}${times ? `, ${time(times.start)} to ${time(times.end)},` : ''} is free of study now.`, [{ type: 'freeDays', dates: memory.freeing, removeIds, times }, ...relief(imp)]);
     }
     case 'clash': {
-      const clash = ctx.result.clashes.find((c) => !c.choice)!;
+      const waiting = ctx.result.clashes.filter((c) => !c.choice);
+      if (waiting.length > 1 && !memory.oneByOne) {
+        if (id === 'pick') return turn({ ...memory, oneByOne: true });
+        return turn(memory, 'Done.', waiting.map((c): Effect => ({ type: 'choose', id: c.id, choice: 'accept' })));
+      }
+      const clash = waiting[0];
       const swap = id === 'swap' && clash.canSwap;
       return turn(memory, swap ? `OK, keeping ${clash.give.title}.` : 'Done.', [{ type: 'choose', id: clash.id, choice: swap ? 'swap' : 'accept' }]);
     }
@@ -511,8 +620,9 @@ function freeDay(s: Slots, text: string, memory: Memory, ctx: Context): Turn | n
     return turn(memory, `OK, study can go on ${list(taken.map(dateName))} again.`, [{ type: 'unfreeDays', dates: taken }]);
   }
   if (!FREE.test(text)) return null;
-  if (dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
-  return turn({ ...memory, freeing: dates, partials: [], wantApply: false, wantRoom: false });
+  const times = s.start && s.end ? { start: s.start, end: s.end } : undefined;
+  if (!times && dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
+  return turn({ ...memory, freeing: dates, freeTimes: times, partials: [], wantApply: false, wantRoom: false });
 }
 
 /** The deliverables a message names, best match first ("CPSC 399", "the portfolio"). Ties are all kept. */
@@ -610,8 +720,10 @@ export function reply(typed: string, memory: Memory, ctx: Context): Turn {
     const done = skipClass(said, text, memory, ctx) ?? (QUESTION.test(text) && !/^(can|could|will) (you|u)\b/.test(text) ? null : (freeDay(said, text, memory, ctx) ?? progressSaid(text, ctx)));
     if (done) return done;
   } else if (/\bfree\b/.test(text) && hasDay && said.start && said.end) {
-    // "Keep Friday 6 to 9 free" is time nothing may use.
-    return turn({ ...memory, drafts: withNew(memory.drafts, [{ quote: text, title: 'Kept free', category: 'custom', days: said.days, dates: said.dates, start: said.start, end: said.end, level: 'must', inPerson: false }]) });
+    // "Keep Friday 6 to 9 free" keeps study off those hours; classes and work there stay as they are,
+    // and the study that was there is moved (asked about first).
+    const done = freeDay(said, text, memory, ctx);
+    if (done) return done;
   }
 
   if (IS_IT_IN.test(text) && !hasTime) {

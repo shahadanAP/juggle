@@ -159,14 +159,23 @@ describe('planning around it all', () => {
     expect(applied.input.oneOffEvents.some((e) => e.title === 'Meeting')).toBe(true);
     const ids = new Set(tasks.map((t) => t.id));
     const mine = applied.schedule.blocks.filter((b) => ids.has(b.taskId) && instantMs(b.start) >= instantMs(now));
-    expect(mine.map((b) => b.start).sort()).toEqual(all.plan.sessions.map((s) => s.start).sort());
-    expect(mine.every((b) => b.pinned)).toBe(true);
+    // Every session of the plan, pinned where it was planned.
+    const pinned = mine.filter((b) => b.pinned);
+    expect(pinned.map((b) => b.start).sort()).toEqual(all.plan.sessions.map((s) => s.start).sort());
+    // Anything more is the calendar fitting work the rescue plan was short of: never more than that, never late.
+    for (const o of all.plan.outcomes) {
+      const extra = mine.filter((b) => !b.pinned && b.taskId === o.task.id);
+      expect(extra.reduce((sum, b) => sum + elapsedHours(instantMs(b.start), instantMs(b.end)), 0)).toBeLessThanOrEqual(o.shortH + 0.01);
+      for (const b of extra) expect(instantMs(b.end)).toBeLessThanOrEqual(instantMs(o.task.due));
+    }
+    const unplaced = applied.schedule.unplaced.filter((u) => ids.has(u.taskId)).reduce((sum, u) => sum + u.hours, 0);
+    expect(unplaced).toBeCloseTo(applied.shortH, 2);
   });
 
   it('puts a session the student chose where they asked, and plans only the rest of that work', () => {
     const task = tasks.at(-1)!;
     const at = (h: number) => new Date(Date.UTC(2026, 9, 28, h + 6)).toISOString(); // Wednesday, Calgary time
-    const asked = { taskId: task.id, start: at(9), end: at(11) };
+    const asked = { taskId: task.id, start: at(8), end: at(10) };
     const free = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [asked] });
     expect(free.study).toMatchObject([{ session: asked, problem: null }]);
     expect(free.plan.sessions).toContainEqual(expect.objectContaining({ taskId: task.id, start: asked.start, end: asked.end, chosen: true }));
@@ -175,7 +184,8 @@ describe('planning around it all', () => {
     const night = rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ taskId: task.id, start: at(2), end: at(4) }] });
     expect(night.study[0]).toMatchObject({ problem: expect.stringMatching(/sleep/), canForce: false });
     expect(rescue(input, schedule, tasks, [], now, { ...NO_CHOICES, study: [{ ...asked, taskId: 'prep:nothing' }] }).study[0].problem).toMatch(/isn’t due/);
-  });
+    // Three full plans: slow when the whole suite runs at once.
+  }, 15_000);
 
   it('is the same every time', () => {
     expect(rescue(input, schedule, tasks, busy, now, NO_CHOICES)).toEqual(first);

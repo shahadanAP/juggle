@@ -4,6 +4,7 @@ import { draftsToActivities, type Activity, type ActivityCategory, type Clash, t
 import type { Piece } from '../../logic/commitments';
 import type { ISODate, ISODateTime } from '../../types';
 import type { IconName } from '../ui';
+import type { Move } from './chatModel';
 
 /** Each kind of activity has its word and icon; on this page colour is kept for study and deadlines. */
 export const ACTIVITY: Record<ActivityCategory, { label: string; icon: IconName; title: string }> = {
@@ -116,6 +117,7 @@ export function offerText(o: Offer, tz: string): { title: string; detail: string
   const day = at(o.start, tz, 'cccc');
   if (o.kind === 'sleep') return { title: `${day} night: study until ${clock(o.end, tz)}`, detail: 'A short night, still 6 h of sleep' };
   if (o.kind === 'class') return { title: `${day}: skip ${o.label}`, detail: range(o.start, o.end, tz) };
+  if (o.kind === 'life') return { title: `${day}: study in ${o.label.toLowerCase()} time`, detail: `${range(o.start, o.end, tz)}; it can be done another day` };
   if (o.kind === 'optional') return { title: `${day}: skip ${o.label}`, detail: range(o.start, o.end, tz) };
   return { title: `${day}: study ${range(o.start, o.end, tz)}`, detail: `Usually: ${o.label}` };
 }
@@ -146,6 +148,21 @@ export function suggestedPieces(item: Piece, clashes: Clash[]): Piece[] {
       ),
     [{ start: item.start, end: item.end }],
   );
+}
+
+/** "ENTI 333 Final project: Thu 5 – 6:30 pm → Mon 9 – 10:30 am", for each piece of work that moves. */
+export function moveLines(moves: Move[], tz: string, most = 5): string[] {
+  const when = (pieces: Move['from']) => {
+    const shown = pieces.slice(0, 2).map((p) => `${at(p.start, tz, 'ccc')} ${range(p.start, p.end, tz)}`).join(', ');
+    return pieces.length > 2 ? `${shown} and ${pieces.length - 2} more` : shown;
+  };
+  const less = (m: Move) => (m.lessH >= 0.25 ? `${formatHours(m.lessH)} less before it’s due` : '');
+  const lines = moves.flatMap((m) => {
+    if (m.from.length) return [`${m.title}: ${when(m.from)} → ${m.to.length ? `${when(m.to)}${less(m) ? `; ${less(m)}` : ''}` : less(m) || 'fits in its other sessions'}`];
+    if (m.to.length) return [`${m.title}: new time ${when(m.to)}`];
+    return less(m) ? [`${m.title}: ${less(m)}`] : [];
+  });
+  return lines.length > most ? [...lines.slice(0, most), `and ${lines.length - most} more`] : lines;
 }
 
 /**

@@ -1,7 +1,7 @@
 // POST /api/ai/voice: a one-use pass for talking to Gemini by voice from the browser. The real
 // key never leaves the server. The pass fixes the model, the instructions and the allowed actions,
 // starts within a minute and ends after half an hour.
-import { Modality } from '@google/genai';
+import { EndSensitivity, Modality, StartSensitivity } from '@google/genai';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getCaller } from './_lib/auth.js';
 import { getGemini } from './_lib/gemini.js';
@@ -35,9 +35,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           model,
           config: {
             responseModalities: [Modality.AUDIO],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice() } } },
+            // English, so a short spoken "yes" isn't heard as another language.
+            speechConfig: { languageCode: 'en-US', voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice() } } },
             systemInstruction: LIVE_INSTRUCTIONS,
             tools: [{ functionDeclarations: LIVE_TOOLS }],
+            // Only clear, sustained speech counts as the student talking: a cough, a chair or a
+            // word in the background doesn't cut Juggle off or end the student's turn early.
+            realtimeInputConfig: {
+              automaticActivityDetection: {
+                startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+                endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+                prefixPaddingMs: 320,
+                silenceDurationMs: 900,
+              },
+            },
             inputAudioTranscription: {},
             outputAudioTranscription: {},
           },

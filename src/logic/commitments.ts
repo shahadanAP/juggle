@@ -100,6 +100,11 @@ function without(from: Interval[], cut: Interval): Interval[] {
 }
 
 /** Classes, shifts, events and exams between two moments, plus what the student added. */
+/** Classes the student agreed to miss for something firmer, by item id (`class:<course>@<date>@<start>`). */
+export type PlannerInputWithSkips = PlannerInput & { skippedClasses?: string[] };
+export const skippedClasses = (input: PlannerInput): string[] => (input as PlannerInputWithSkips).skippedClasses ?? [];
+export const classItemId = (courseId: string, date: ISODate, start: string) => `class:${courseId}@${date}@${start}`;
+
 export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: number, added: Activity[] = []): Item[] {
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
@@ -112,15 +117,16 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
   });
   const scheduled = input.courses.flatMap((c) => c.deliverables.filter((d) => d.status === 'scheduled' && d.due).map((d) => ({ course: c, d })));
 
+  const skipped = new Set(skippedClasses(input));
   const classes = weeks.flatMap((week) =>
-    classesInWeek(input, week).map((o): Item => {
+    classesInWeek(input, week).filter((o) => !skipped.has(classItemId(o.course.id, o.date, o.slot.start))).map((o): Item => {
       const when = at(o.date, o.slot.start, o.slot.end);
       // A class where something is handed in or presented can't be given up.
       const due = scheduled.some(({ course, d }) => {
         const ms = instantMs(d.due as string);
         return course.id === o.course.id && ms >= instantMs(when.start) - HAND_IN_MIN * MIN_MS && ms < instantMs(when.end);
       });
-      return { id: `class:${o.course.id}@${o.date}@${o.slot.start}`, kind: 'class', title: `${o.course.code} class`, ...when, level: due ? 'must' : 'class', travelMin: CLASS_TRAVEL_MIN, trimmable: false };
+      return { id: classItemId(o.course.id, o.date, o.slot.start), kind: 'class', title: `${o.course.code} class`, ...when, level: due ? 'must' : 'class', travelMin: CLASS_TRAVEL_MIN, trimmable: false };
     }),
   );
   const shift = (id: string, title: string, when: Piece): Item => ({ id, kind: 'work', title, ...when, level: 'need', travelMin: 0, trimmable: true });
@@ -144,10 +150,17 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
 
 const pairId = (a: Item, b: Item) => [a.id, b.id].sort().join('|');
 
-/** Two things clash when their times overlap, or when there's no time to travel to one the student added. */
+/** The same work listed twice (a shift and the student saying it again): it is one thing, not a clash. */
+const sameWork = (a: Item, b: Item) => a.kind === 'work' && b.kind === 'work' && a.start === b.start && a.end === b.end;
+
+/**
+ * Two things clash when their times overlap, or when there's no time to travel to one the student
+ * added. Nobody can be in two places at once, so two pieces of work clash too: the firmer keeps its
+ * time and the other is cut around it. Back-to-back work doesn't clash.
+ */
 function clashes(a: Item, b: Item): boolean {
-  // Two entries for work are the same job listed twice, or back-to-back shifts: nothing to give up.
-  if (a.kind === 'work' && b.kind === 'work') return false;
+  if (sameWork(a, b)) return false;
+  if (a.kind === 'work' && b.kind === 'work') return touches(span(a), span(b));
   if (touches(span(a), span(b))) return true;
   return [[a, b], [b, a]].some(([x, y]) => x.id.startsWith('added:') && x.travelMin > 0 && touches(widen(span(x), x.travelMin), span(y)));
 }
@@ -180,6 +193,12 @@ export function resolveClashes(items: Item[], choices: Record<string, ClashChoic
   const held = new Map<string, Interval[]>(); // what each keeps given only the confirmed ones
   const found: Clash[] = [];
   for (const item of order) {
+    // Work already listed at exactly this time is kept once.
+    if (order.slice(0, order.indexOf(item)).some((other) => sameWork(other, item))) {
+      planned.set(item.id, []);
+      held.set(item.id, []);
+      continue;
+    }
     let suggestion = [span(item)];
     let confirmed = [span(item)];
     for (const other of order.slice(0, order.indexOf(item))) {

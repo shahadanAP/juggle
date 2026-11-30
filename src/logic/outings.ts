@@ -48,13 +48,18 @@ export function visitsIn(input: PlannerInput, week: ISODate): Visit[] {
   ].sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
 }
 
-/** Visits grouped into outings: on the same day, with a gap too short to go home and come back. */
+/**
+ * Visits grouped into outings: on the same day, with a gap too short to go home and come back. Classes
+ * on the same day are always one outing: a student stays on campus between them (the library, a
+ * study room), so there is one commute there and one home, not a trip around every class.
+ */
 function group(visits: Visit[], gapMs: number, zone: string): Outing[] {
   const outings: Outing[] = [];
   for (const v of visits) {
     const last = outings.at(-1);
     const sameDay = last && localDateOf(toIso(last.startMs), zone) === localDateOf(toIso(v.startMs), zone);
-    if (last && (v.startMs <= last.endMs || (sameDay && v.startMs - last.endMs <= gapMs))) {
+    const onCampus = !!last && v.place === 'campus' && last.visits.at(-1)!.place === 'campus';
+    if (last && (v.startMs <= last.endMs || (sameDay && (onCampus || v.startMs - last.endMs <= gapMs)))) {
       last.committedMs += Math.max(0, v.endMs - Math.max(v.startMs, last.endMs));
       last.endMs = Math.max(last.endMs, v.endMs);
       last.visits.push(v);

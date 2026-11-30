@@ -81,7 +81,7 @@ export function clearSpotlight() {
   }
 }
 
-const KEY = /^(deadline|app|week|day|course|added|event):\S+$/;
+const KEY = /^(deadline|app|week|day|course|added|event|work):\S+$/;
 
 /** Everything on screen named by a key (spotKeys.ts), like "week:2026-12-07" or "deadline:abc". */
 function byKey(key: string): HTMLElement[] {
@@ -123,7 +123,7 @@ const isTab = (el: HTMLElement) => el.hasAttribute('aria-pressed') || el.getAttr
  */
 export async function spotlight(phrases: string[], { keepMs = 14_000 } = {}): Promise<string[]> {
   clearSpotlight();
-  const wanted = phrases.map((p) => p.trim()).filter(Boolean).slice(0, 4);
+  const wanted = phrases.map((p) => p.trim()).filter(Boolean).slice(0, 12);
   if (!wanted.length) return [];
   const found = new Map<string, HTMLElement>();
   const keyed: HTMLElement[] = [];
