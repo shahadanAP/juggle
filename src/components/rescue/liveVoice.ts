@@ -235,6 +235,8 @@ export function actionOf(name: string, args: Record<string, unknown>): AiAction 
       return { ...base, type: 'add_study', dates: [...asList(args.date), ...asList(args.dates)], days, start: text('start'), end: text('end'), taskId: text('taskId') };
     case 'remove_commitments':
       return { ...base, type: 'remove', ids: asList(args.ids) };
+    case 'fit_free':
+      return { ...base, type: 'fit_free', quote: text('quote'), title: text('title') || 'Work', category: (word('category') || 'work') as AiAction['category'], days, dates: asList(args.dates), start: text('start'), end: text('end'), hours: Number(args.hours) || 0 };
     case 'free_day':
       return { ...base, type: 'free_day', dates: asList(args.dates), start: text('start'), end: text('end') };
     case 'allow_study':

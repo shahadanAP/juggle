@@ -251,6 +251,27 @@ describe('what the AI may do', { timeout: 30_000 }, () => {
     expect(fromAi('OK.', [act({ type: 'progress', taskId: task.id, done: 0.5 }), act({ type: 'progress', taskId: task.id, done: 0.3 })], 'x', EMPTY_MEMORY, ctx).effects).toEqual([{ type: 'progress', taskId: task.id, done: 0.5 }]);
   });
 
+  it('fits work into free time on the days the student named, with times Juggle picks', () => {
+    const chat = page();
+    const ctx = chat.context();
+    const words = 'i can work monday tuesday and wednesday, find me a time after 6';
+    const out = fromAi('Here’s what I found.', [act({ type: 'fit_free', quote: words, title: 'Work', category: 'work', days: ['MON', 'TUE', 'WED', 'FRI'], start: '18:00', hours: 2 })], words, EMPTY_MEMORY, ctx);
+    const free = [...(ctx.result.free ?? []), ...ctx.result.offers.filter((o) => o.kind === 'free' && o.label === 'Free time')].map((p) => [Date.parse(p.start), Date.parse(p.end)]);
+    expect(out.memory.drafts.length).toBeGreaterThan(0);
+    for (const d of out.memory.drafts) {
+      const { start, end } = ctx.zoneTimes(d.dates[0], d.start, d.end);
+      // Inside one free stretch (open, or the calendar's own free time), after 6 pm, at most 2 hours, on a day the student named.
+      expect(free.some(([a, b]) => a <= Date.parse(start) && Date.parse(end) <= b)).toBe(true);
+      expect(d.start >= '18:00').toBe(true);
+      expect(Date.parse(end) - Date.parse(start)).toBeLessThanOrEqual(2 * 3_600_000);
+      expect(['1', '2', '3']).toContain(String(new Date(`${d.dates[0]}T12:00:00Z`).getUTCDay()));
+    }
+    // Friday wasn't in their words, so it isn't used.
+    expect(out.say.flatMap((m) => m.lines ?? []).join(' ')).toMatch(/Friday: you didn’t mention that day/);
+    // Then the usual question, before anything is added.
+    expect(currentPrompt(out.memory, ctx)?.kind).toBe('drafts');
+  });
+
   it('turns a free day into the same yes-or-no question', () => {
     const chat = page();
     const out = fromAi('Sure.', [act({ type: 'free_day', dates: ['2026-10-28', '2020-01-01'] })], 'make wednesday free', EMPTY_MEMORY, chat.context());
