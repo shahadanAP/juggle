@@ -116,6 +116,7 @@ export function offerText(o: Offer, tz: string): { title: string; detail: string
   const day = at(o.start, tz, 'cccc');
   if (o.kind === 'sleep') return { title: `${day} night: study until ${clock(o.end, tz)}`, detail: 'A short night, still 6 h of sleep' };
   if (o.kind === 'class') return { title: `${day}: skip ${o.label}`, detail: range(o.start, o.end, tz) };
+  if (o.kind === 'life') return { title: `${day}: study in ${o.label.toLowerCase()} time`, detail: `${range(o.start, o.end, tz)}; it can be done another day` };
   if (o.kind === 'optional') return { title: `${day}: skip ${o.label}`, detail: range(o.start, o.end, tz) };
   return { title: `${day}: study ${range(o.start, o.end, tz)}`, detail: `Usually: ${o.label}` };
 }

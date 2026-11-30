@@ -97,7 +97,7 @@ export interface RescuePlan {
 }
 
 /** Kinds of time that can be given to study, cheapest first. */
-export const OVERRIDE_KINDS = ['free', 'sleep', 'optional', 'class'] as const;
+export const OVERRIDE_KINDS = ['free', 'life', 'sleep', 'optional', 'class'] as const;
 /** The most of a task's time that "working a bit faster" may take off: more would be wishful. */
 export const SPEED_MAX = 0.2;
 export type OverrideKind = (typeof OVERRIDE_KINDS)[number];
@@ -326,7 +326,25 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
     }
   }
 
-  const open: StudySlot[] = studySlots(view, fromMs, untilMs, STEP_MIN, true);
+  // Daily life the planner sets aside (day.ts): meals, travel, getting ready and winding down stay;
+  // chores and rest can be given to study when time is short, with the student's OK.
+  const realistic = new Set(studySlots(view, fromMs, untilMs, STEP_MIN, true).map((c) => c.startMs));
+  const life: { date: ISODate; label: string; startMs: number; endMs: number; flexible: boolean }[] = [];
+  for (let week = mondayOf(first); week <= last; week = addDays(week, 7)) {
+    for (const b of lifeBlocks(view, week)) {
+      if (b.kind === 'free') continue; // free time is offered below, with protected time
+      life.push({ date: localDateOf(toIso(b.startMs), zone), label: b.kind === 'chores' ? 'Chores' : b.kind === 'rest' ? 'Rest' : b.label, startMs: b.startMs, endMs: b.endMs, flexible: b.kind === 'chores' || b.kind === 'rest' });
+    }
+  }
+  const open: StudySlot[] = studySlots(view, fromMs, untilMs, STEP_MIN, false).filter((c) => {
+    if (realistic.has(c.startMs)) return true;
+    const under = life.filter((l) => overlaps(l, c));
+    return under.length > 0 && under.every((l) => l.flexible);
+  });
+  for (const l of life.filter((x) => x.flexible)) {
+    const same = life.filter((x) => x.flexible && x.date === l.date && x.label === l.label);
+    tag(`life:${l.date}:${l.label}`, 'life', l.label, l, { start: toIso(Math.min(...same.map((x) => x.startMs))), end: toIso(Math.max(...same.map((x) => x.endMs))) });
+  }
   // Later nights: from the end of study hours until it leaves SLEEP_FLOOR_H before waking.
   const hard = [
     ...shifts.map((s) => widened(s, 0)),

@@ -58,6 +58,7 @@ export function planImpact({ input, schedule, tasks, forms, choices, now, days, 
   const byKind = (kind: OverrideKind) => suggested.filter((o) => o.kind === kind);
   const steps = [
     ...(byKind('free').length ? [`Study in time you keep free: ${byKind('free').map((o) => `${o.label} on ${day(o.start)} (up to ${formatHours(o.addsH)})`).join(', ')}`] : []),
+    ...(byKind('life').length ? [`Study in time set aside for chores or rest: ${byKind('life').map((o) => `${o.label} on ${day(o.start)} (up to ${formatHours(o.addsH)})`).join(', ')}`] : []),
     ...(byKind('sleep').length ? [`Stay up later: ${byKind('sleep').map((o) => `${day(o.start)} until ${clock(o.end, tz)} (up to ${formatHours(o.addsH)})`).join(', ')}. Still 6 h of sleep`] : []),
     ...byKind('optional').map((o) => `Skip ${o.label} on ${day(o.start)} (${formatHours(o.addsH)}); it would need a new time`),
     ...byKind('class').map((o) => `Skip ${o.label} on ${day(o.start)} (${formatHours(o.addsH)}); catch up on it later`),

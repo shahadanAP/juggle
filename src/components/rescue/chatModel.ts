@@ -324,6 +324,7 @@ function offerWords(result: Rescue, tz: string): string {
   return list([
     ...(of('optional').length ? [`skip ${list([...new Set(of('optional').map((o) => o.label))])}`] : []),
     ...(of('free').length ? [`study on ${list([...new Set(of('free').map((o) => at(o.start, tz, 'cccc')))])}`] : []),
+    ...(of('life').length ? [`use time set aside for ${list([...new Set(of('life').map((o) => o.label.toLowerCase()))])}`] : []),
     ...(of('class').length ? [`skip ${many(of('class').length, 'class', 'classes')}`] : []),
     ...(of('sleep').length ? [`have ${many(of('sleep').length, 'short night', 'short nights')} (6 h sleep)`] : []),
   ]);

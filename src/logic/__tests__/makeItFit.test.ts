@@ -19,7 +19,7 @@ describe('making it fit, step by step', () => {
   const base = rescue(input, schedule, tasks, busy, now, settled);
 
   it('asks for protected time first, then late nights, and only then other plans or classes', () => {
-    expect(OVERRIDE_KINDS).toEqual(['free', 'sleep', 'optional', 'class']);
+    expect(OVERRIDE_KINDS).toEqual(['free', 'life', 'sleep', 'optional', 'class']);
     const suggested = base.offers.filter((o) => o.state === 'suggested');
     const latest = Math.max(...suggested.map((o) => OVERRIDE_KINDS.indexOf(o.kind)));
     // With the suggestion taken, no unused time of an earlier kind would still add anything.
