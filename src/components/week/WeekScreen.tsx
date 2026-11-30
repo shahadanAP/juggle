@@ -746,7 +746,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       ) : null}
 
       {/* A cool grey frame behind the panel and the grid, so the white cards stand off the white page. */}
-      <div className="flex items-start gap-3 lg:rounded-[20px] lg:bg-[#eef1f5] lg:p-3">
+      <div className="flex items-start gap-3 lg:rounded-[20px] lg:bg-tray lg:p-3">
         <WeekSidebar
           input={input}
           schedule={schedule}

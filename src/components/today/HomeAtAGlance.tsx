@@ -100,7 +100,7 @@ export function HomeAtAGlance({ input, schedule, weeks }: { input: PlannerInput;
   return (
     <section
       aria-labelledby="glance-title"
-      className="mt-8 space-y-3 rounded-[30px] bg-[linear-gradient(150deg,#e9edff_0%,#f3efff_45%,#e8f5f8_100%)] p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] sm:p-4"
+      className="mt-8 space-y-3 rounded-[30px] bg-[linear-gradient(150deg,var(--color-wash-1)_0%,var(--color-wash-2)_45%,var(--color-wash-3)_100%)] p-3 shadow-[inset_0_1px_0_var(--color-wash-edge)] sm:p-4"
     >
       <div className="flex items-end justify-between gap-2 px-2 pt-1">
         <h2 id="glance-title" className="font-display text-xl font-extrabold tracking-tight text-ink">
