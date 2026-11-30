@@ -57,4 +57,25 @@ describe('format', () => {
     expect(formatTime('nope')).toBe('–');
     expect(formatHours(Number.NaN)).toBe('–');
   });
+
+  it('remembered results match fresh ones and never mix up zones or options', () => {
+    const v = '2026-11-01T20:30:00Z';
+    for (let i = 0; i < 3; i++) {
+      expect(formatTime(v)).toBe('1:30 pm');
+      expect(formatTime(v, 'America/Toronto')).toBe('3:30 pm');
+      expect(formatDate(v)).toBe('Sun, Nov 1');
+      expect(formatDate(v, undefined, { year: true })).toBe('Sun, Nov 1, 2026');
+      expect(formatDate(v, undefined, { weekday: false })).toBe('Nov 1');
+      expect(formatDate(v, undefined, { year: true, weekday: false })).toBe('Nov 1, 2026');
+      expect(formatDayTime(v)).toBe('Sun 1:30 pm');
+      expect(toLocalDate('2026-10-22T00:00:00Z')).toBe('2026-10-21');
+      expect(toLocalDate('2026-10-22T00:00:00Z', 'UTC')).toBe('2026-10-22');
+      expect(weekStartOf('2026-11-02T03:00:00Z')).toBe('2026-10-26');
+      expect(weekStartOf('2026-11-02T03:00:00Z', 'UTC')).toBe('2026-11-02');
+      expect(localToUtcIso('2026-10-21', '18:00')).toBe('2026-10-22T00:00:00Z');
+      expect(localToUtcIso('2026-10-21', '18:00', 'UTC')).toBe('2026-10-21T18:00:00Z');
+      expect(formatWeekRange('2026-10-26')).toBe('Oct 26 – Nov 1');
+      expect(formatTime(v, 'Not/AZone')).toBe('–');
+    }
+  });
 });

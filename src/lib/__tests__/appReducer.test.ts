@@ -199,3 +199,14 @@ describe('appReducer: auth', () => {
     expect(shouldSave(s)).toBe(false);
   });
 });
+
+describe('appReducer: no-op updates', () => {
+  it('an updater that returns the same object changes nothing (no revision bump, nothing to save)', () => {
+    const base = { ...initialAppState, mode: 'signedIn' as const, ready: true, state: newUserState(priyaPreviewInput()) };
+    expect(appReducer(base, { type: 'INPUT_TRANSFORMED', fn: (i) => i })).toBe(base);
+    expect(appReducer(base, { type: 'STATE_TRANSFORMED', fn: (s) => s })).toBe(base);
+    const next = appReducer(base, { type: 'INPUT_TRANSFORMED', fn: (i) => ({ ...i }) });
+    expect(next.revision).toBe(1);
+    expect(shouldSave(next)).toBe(true);
+  });
+});
