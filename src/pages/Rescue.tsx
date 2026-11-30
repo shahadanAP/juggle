@@ -13,11 +13,8 @@ import { Button, ButtonLink, EmptyState, Icon, LoadingState } from '../component
 const HORIZONS = [3, 7, 14];
 const KEY: [string, string][] = [
   ...RESCUE_KEY.map(({ look, word }): [string, string] => [`border border-l-4 ${keySwatch(look)}`, word]),
-  ['border border-dashed border-ink bg-paper-raised', 'Study in time you gave up'],
   ['border-[1.5px] border-dashed border-ok bg-paper-raised', 'Free time'],
-  ['border border-line bg-paper-sunk', 'Not free (meals, travel, rest…)'],
-  ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected or kept free'],
-  ['border border-line bg-ink/20', 'Past, or too late for that work'],
+  ['border border-line bg-paper-sunk', 'Not free'],
 ];
 type View = 'calendar' | 'deadlines';
 

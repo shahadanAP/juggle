@@ -87,7 +87,7 @@ export function BlockText({
   // A short box in a wide column has room beside the name instead.
   const inline = detail && !showSecond ? more : null;
   return (
-    <div className={`@container pointer-events-none flex h-full flex-col overflow-hidden ${short ? 'justify-center px-1.5 leading-none' : 'gap-0.5 px-2 pt-1.5 leading-tight'}`}>
+    <div className={`@container pointer-events-none flex h-full flex-col overflow-hidden ${short ? 'justify-center px-1.5 leading-none' : 'gap-0.5 px-2 pt-1.5 leading-tight'} ${item.kind === 'protected' ? 'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100' : ''}`}>
       {pill ? (
         <p className="mb-0.5 flex">
           <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide">
