@@ -139,10 +139,13 @@ export type CourseFile = { ok: true; bytes: Uint8Array } | { ok: false; error: F
 /** One course PDF, downloaded by the extension in a D2L tab as the student. Up to 90 s (it may open D2L first). */
 export async function getCourseFile(orgUnitId: number, topicId: number): Promise<CourseFile> {
   if (!runtime()) return { ok: false, error: 'no-extension' };
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const r = await Promise.race([
     sendToExtension({ type: 'juggle:file', orgUnitId, topicId }, FILE_TIMEOUT_MS + 1000),
-    new Promise<typeof TIMED_OUT>((done) => setTimeout(() => done(TIMED_OUT), FILE_TIMEOUT_MS)),
-  ]);
+    new Promise<typeof TIMED_OUT>((done) => {
+      timer = setTimeout(() => done(TIMED_OUT), FILE_TIMEOUT_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
   if (r === TIMED_OUT) return { ok: false, error: 'slow' };
   if (!isObj(r)) return { ok: false, error: 'no-extension' };
   if (r.ok === true && isStr(r.base64)) {
