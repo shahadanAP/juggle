@@ -76,7 +76,7 @@ export interface RescueApi {
   /** Put on the calendar a moment ago; Undo is still offered. */
   applied: boolean;
   /** Changes made but not on the calendar yet, and where they moved study from the plan before them. */
-  changed: { moves: Move[] } | null;
+  changed: { moves: Move[]; lines: string[] } | null;
   discard: () => void;
   /** Puts the changes on the calendar, and opens it on them. */
   confirmChanges: () => void;
@@ -382,8 +382,25 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   useEffect(() => {
     if (!pending) setBefore(null);
   }, [pending]);
-  const changed = pending && before && result ? { moves: movesBetween(before, result) } : null;
+  /** Sessions the student dragged, from where to where: always shown as moves, whatever else changed. */
+  const [dragged, setDragged] = useState<{ taskId: string; from: { start: ISODateTime; end: ISODateTime }; to: { start: ISODateTime; end: ISODateTime } }[]>([]);
+  useEffect(() => {
+    if (!pending) setDragged([]);
+  }, [pending]);
+  const changedMoves = pending && before && result ? withDragged(movesBetween(before, result), dragged) : null;
+  function withDragged(moves: Move[], drags: typeof dragged): Move[] {
+    const out = moves.map((m) => ({ ...m, from: [...m.from], to: [...m.to] }));
+    for (const d of drags) {
+      const task = tasks.find((t) => t.id === d.taskId);
+      let m = out.find((x) => x.taskId === d.taskId);
+      if (!m) out.push((m = { taskId: d.taskId, title: task ? (task.kind === 'study' ? `${task.code} ${task.title}` : task.title) : 'Study', from: [], to: [], lessH: 0 }));
+      if (!m.from.some((p) => p.start === d.from.start)) m.from.unshift(d.from);
+      if (!m.to.some((p) => p.start === d.to.start)) m.to.unshift(d.to);
+    }
+    return out;
+  }
   function discard() {
+    setDragged([]);
     setForms([]);
     setChoices(NO_CHOICES);
     setBefore(null);
@@ -392,6 +409,9 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
   /** A study block dragged to a new time or length: from now on it is a session the student chose. */
   function moveStudy(from: { taskId: string; start: ISODateTime }, to: { start: ISODateTime; end: ISODateTime }) {
     mark();
+    const was = result?.plan.sessions.find((x) => x.taskId === from.taskId && x.start === from.start);
+    // A move, not a resize in place: shown gliding from where it was.
+    if (was && was.start !== to.start) setDragged((list) => [...list.filter((d) => !(d.taskId === from.taskId && d.to.start === from.start)), { taskId: from.taskId, from: list.find((d) => d.taskId === from.taskId && d.to.start === from.start)?.from ?? { start: was.start, end: was.end }, to }]);
     setChoices((c) => {
       const list = c.study ?? [];
       const i = list.findIndex((x) => x.taskId === from.taskId && x.start === from.start);
@@ -458,7 +478,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           result,
           applied: !!saved,
           draft,
-          changed,
+          changed: changedMoves ? { moves: changedMoves, lines: [...changeLines(), ...moveLines(changedMoves, tz, 8)] } : null,
           discard,
           confirmChanges: handOff,
           moveStudy,

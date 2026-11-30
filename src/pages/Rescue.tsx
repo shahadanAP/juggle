@@ -4,6 +4,7 @@ import { ClashList } from '../components/rescue/ClashList';
 import { DeadlineList } from '../components/rescue/DeadlineList';
 import { MakeRoom } from '../components/rescue/MakeRoom';
 import { PlanSummary } from '../components/rescue/PlanSummary';
+import { SaveBar } from '../components/rescue/SaveBar';
 import { RESCUE_KEY, RescueCalendar, keySwatch } from '../components/rescue/RescueCalendar';
 import { useRescue } from '../components/rescue/RescueProvider';
 import { moveLines } from '../components/rescue/chatModel';
@@ -59,7 +60,7 @@ function RescueView() {
         />
       ) : (
         <>
-          <PlanSummary plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirm} />
+          <PlanSummary plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirmChanges} />
 
           {forms.length > 0 ? (
             <ul aria-label="Added" className="flex flex-wrap gap-2">
@@ -143,29 +144,6 @@ function RescueView() {
             </div>
           ) : null}
 
-          {!r.draft && r.changed ? (
-            <div role="status" className="sticky top-2 z-[45] rounded-panel border-2 border-brand-500 bg-paper-raised p-4 shadow-float">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-extrabold text-ink">Your changes, not on your calendar yet</p>
-                  <p className="text-sm text-ink-soft">Look them over here. Ringed blocks are study that moved{r.changed.moves.some((m) => m.from.length) ? '; a dashed outline shows where it was' : ''}.</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="ghost" onClick={r.discard}>Discard</Button>
-                  <Button variant="secondary" onClick={() => setReplay((n) => n + 1)}>Show the moves again</Button>
-                  <Button onClick={r.confirmChanges} disabled={waiting > 0}>{waiting ? 'Answer the question above first' : 'Confirm and add to calendar'}</Button>
-                </div>
-              </div>
-              {moveLines(r.changed.moves, tz, 6).length ? (
-                <ul className="mt-2 space-y-0.5 text-sm text-ink">
-                  {moveLines(r.changed.moves, tz, 6).map((line) => (
-                    <li key={line} className="flex gap-1.5"><Icon name="arrow-right" size={14} className="mt-0.5 shrink-0 text-brand-700" />{line}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-
           {view === 'calendar' || r.draft ? (
             <section aria-label="Calendar" className="space-y-2">
               <RescueCalendar
@@ -190,6 +168,8 @@ function RescueView() {
           ) : (
             <DeadlineList tasks={tasks} outcomes={result.plan.outcomes} progress={progress} onSet={r.setProgress} tz={tz} />
           )}
+          {!r.draft && r.changed ? <div aria-hidden="true" className="h-20" /> : null}
+          {!r.draft && r.changed ? <SaveBar lines={r.changed.lines} waiting={waiting > 0} onSave={r.confirmChanges} onDiscard={r.discard} onReplay={() => setReplay((n) => n + 1)} /> : null}
         </>
       )}
 
