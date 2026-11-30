@@ -28,6 +28,10 @@ export interface Placement extends Span {
   was?: Span;
   /** The student agreed to use sleep time for it. Only they can: nothing is planned there otherwise. */
   sleepOk?: boolean;
+  /** Likewise their protected time. */
+  protectedOk?: boolean;
+  /** Time kept free of study: always fine for a shift or a plan, and for study when they say so. */
+  freeOk?: boolean;
 }
 
 /** The one refusal the student can overrule. */
@@ -83,14 +87,19 @@ export function placementProblem(input: PlannerInput, schedule: ScheduleResult, 
     if (deadline.byMs === instantMs(deadline.due)) return `${deadline.name} has to be done by ${zoned(deadline.byMs - 1, zone).toFormat('ccc LLL d', { locale: 'en-US' })}.`;
     return `${deadline.name} is due ${dayWords(instantMs(deadline.due), zone)}, so study for it has to end by ${dayWords(deadline.byMs, zone)}.`;
   }
-  const there = busyNamed(input, first, last).filter((b) => overlaps(b, span) && !(place.sleepOk && b.sleep));
+  const there = busyNamed(input, first, last).filter((b) => overlaps(b, span) && !(place.sleepOk && b.sleep) && !(place.protectedOk && b.soft === 'protected') && !(place.freeOk && b.soft === 'free'));
   // Something with a name says more than "sleep".
   const hit = there.find((b) => !b.sleep) ?? there[0];
+  if (hit?.soft === 'free') return 'You kept that time free of study.';
   if (hit) return hit.sleep ? SLEEP_PROBLEM : `${hit.what[0].toUpperCase()}${hit.what.slice(1)} is then, ${spanWords(hit.startMs, hit.endMs, zone)}.`;
   const other = schedule.blocks.find((b) => b.id !== place.blockId && overlaps({ startMs: instantMs(b.start), endMs: instantMs(b.end) }, span));
   if (other) return `${other.title} is already there, ${spanWords(instantMs(other.start), instantMs(other.end), zone)}.`;
   return null;
 }
+
+/** Only time the student set aside (sleep, protected, kept free) is in the way. */
+export const onlyTheirs = (input: PlannerInput, schedule: ScheduleResult, place: Placement, now: ISODateTime) =>
+  !!placementProblem(input, schedule, place, now) && !placementProblem(input, schedule, { ...place, sleepOk: true, protectedOk: true, freeOk: true }, now);
 
 /** Nothing but sleep is in the way, so the student can say to use it anyway. */
 export function onlySleep(input: PlannerInput, schedule: ScheduleResult, place: Placement, now: ISODateTime): boolean {

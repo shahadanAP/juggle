@@ -19,7 +19,7 @@ import { ItemSheet } from './ItemSheet';
 import { useMoveGlide } from './MoveMarks';
 import { useFitHeight } from './useFitHeight';
 import { useWide } from './useWide';
-import { weeksTouched, type WeekItem } from './weekModel';
+import { noStudyOn, weeksTouched, type WeekItem } from './weekModel';
 import { timeProblem } from './editItemModel';
 import { WeekSummary } from './WeekSummary';
 
@@ -51,6 +51,8 @@ export interface WeekTimetableProps {
   onDropItem?: (item: WeekItem, start: ISODateTime, end: ISODateTime) => void;
   /** A drop that breaks a calendar rule: what was dropped, where, and why not. */
   onRefused?: (item: WeekItem, start: ISODateTime, end: ISODateTime, reason: string) => void;
+  /** A day's "No study" mark was pressed. */
+  onAllowStudy?: (date: ISODate) => void;
   /** Calendar controls (e.g. Rearrange), shown at the right of the legend row above the grid. */
   toolbar?: ReactNode;
   /** The day shown in Day view (and on phones), when the page controls it; else it is kept here. */
@@ -70,7 +72,7 @@ const GAP_PHONE = 80;
  * phone), with the hours scaled to the height available. Boxes say only what they are; pointing at
  * one shows more, clicking opens it, and tapping a date widens that day to read it in full.
  */
-export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, onEditItem, unlocked, onDropItem, onRefused, toolbar, day, onDay }: WeekTimetableProps) {
+export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, addedIds, pinDisabled, onTogglePin, editing, onMoveBlock, onDeleteBlock, forceDay, onAddHere, onEditItem, unlocked, onDropItem, onRefused, onAllowStudy, toolbar, day, onDay }: WeekTimetableProps) {
   const now = useNow();
   const reallyWide = useWide();
   // Day view reuses the same narrow, single-column layout phones already get; drag still works
@@ -257,6 +259,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             life={lifeByDay.get(day.date) ?? NO_LIFE}
             courses={input.courses}
             due={due.get(day.date) ?? []}
+            noStudy={noStudyOn(input, day.date)}
+            onAllowStudy={onAllowStudy ? () => onAllowStudy(day.date) : undefined}
             dueRow={dueRow}
             range={[first, last]}
             now={now}

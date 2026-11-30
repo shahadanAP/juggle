@@ -5,7 +5,7 @@ import type { PanInfo } from 'motion/react';
 import { useApp } from '../../lib/appState';
 import { buildPlanSchedule, isNotImplemented } from '../../lib/engine';
 import { formatHours, formatTimeRange, formatWeekRange, nowIso, toLocalDate, weekStartOf } from '../../lib/format';
-import { canPlaceAt, dayWords, moveBlock, nearestFree, newAdhocBlock, onlySleep, rebalance } from '../../logic';
+import { canPlaceAt, dayWords, isStudyFree, moveBlock, nearestFree, newAdhocBlock, onlySleep, rebalance } from '../../logic';
 import { AddTask } from './AddTask';
 import { useWide } from './useWide';
 import { useNow } from '../today/useNow';
@@ -427,6 +427,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       instead: block && sleepOnly ? { label: 'Move there anyway', run: () => onMoveBlock(block.id, start, end) }
         : block && free ? { label: `Move to ${dayWords(Date.parse(free.start), tz)}`, run: () => onMoveBlock(block.id, free.start, free.end) } : undefined,
     });
+  }
+
+  /** The "No study" mark on a day: study may be planned there again. */
+  function allowStudy(date: ISODate) {
+    const gone = input.oneOffEvents.filter((e) => isStudyFree(e) && toLocalDate(e.start, tz) === date);
+    updateInput((i) => ({ ...i, oneOffEvents: i.oneOffEvents.filter((e) => !gone.some((g) => g.id === e.id)) }));
+    setNotice({ tone: 'success', text: 'Study can go on that day again.', undo: () => updateInput((i) => ({ ...i, oneOffEvents: [...i.oneOffEvents, ...gone] })) });
   }
 
   function onDeleteBlock(blockId: string) {
@@ -874,6 +881,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
             onAddHere={() => sheet.current?.openKind('add_event')}
             unlocked={unlocked}
             onRefused={onRefused}
+            onAllowStudy={pending ? undefined : allowStudy}
             onDropItem={(it, start, end) => {
               const st = DateTime.fromISO(start, { zone: tz });
               const values = { title: it.title, date: st.toISODate() as ISODate, start: st.toFormat('HH:mm'), end: DateTime.fromISO(end, { zone: tz }).toFormat('HH:mm') };

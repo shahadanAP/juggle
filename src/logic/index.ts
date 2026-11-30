@@ -35,9 +35,9 @@ export {
   type FollowUpKind,
 } from './followUp.js';
 export { canPlaceAt, moveBlock, newAdhocBlock, type MoveCheck } from './moveBlock.js';
-export { deadlineOf, nearestFree, placementProblem, dayWords, spanWords, type Deadline, type Placement, type Span, SLEEP_PROBLEM, nearestInSleep, onlySleep } from './calendarRules.js';
+export { deadlineOf, nearestFree, placementProblem, dayWords, spanWords, type Deadline, type Placement, type Span, SLEEP_PROBLEM, nearestInSleep, onlySleep, onlyTheirs } from './calendarRules.js';
 export { busyNamed, type Busy } from './busy.js';
-export { classItemId, skippedClasses } from './classes.js';
+export { classItemId, classesInWeek, isStudyFree, skippedClasses } from './classes.js';
 export { recruitingDone, withRecruitingDone, withRecruitingOpen, type RecruitingDone } from './recruiting.js';
 export { ACTIVITY_CATEGORIES, itemsBetween, resolveClashes, type Activity, type ActivityCategory, type Clash, type ClashAction, type ClashChoice, type Firmness, type HeldItem, type Item } from './commitments.js';
 export { activityProblem, applyRescue, CUSHION_H, DUE_BUFFER_MIN, studyBy, studyItemId, type ChosenStudy, type StudyResult, MAX_SHORT_NIGHTS, NO_CHOICES, OVERRIDE_KINDS, rescue, rescueTasks, SLEEP_FLOOR_H, SPEED_MAX, type SpeedUp, type Choices, type Offer, type Override, type OverrideKind, type Background, type Rescue, type RescuePlan, type RescueTask, type Session, type TaskOutcome, type Verdict } from './rescue.js';

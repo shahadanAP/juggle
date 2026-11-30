@@ -3,7 +3,7 @@
 // answer, and nothing is given up until the student confirms it.
 import type { ISODate, ISODateTime, PlannerInput } from '../types/index.js';
 import type { Interval } from './busy.js';
-import { classesInWeek, classItemId, skippedClasses, type PlannerInputWithSkips } from './classes.js';
+import { classesInWeek, classItemId, skippedClasses, type PlannerInputWithSkips, isStudyFree } from './classes.js';
 import { EXAM_SITTING_MIN } from './exams.js';
 import { addDays, dayInWeek, instantAt, instantMs, localDateOf, mondayOf, occursInWeek, toIso, weekNumberOf, zoneOf } from './time.js';
 
@@ -133,7 +133,8 @@ export function itemsBetween(input: PlannerInput, fromMs: number, untilMs: numbe
     const n = weekNumberOf(input, week);
     return input.shiftPatterns.flatMap((p, i) => (occursInWeek(p, n, week) ? [shift(`usual:${i}@${dayInWeek(week, p.day)}`, p.jobLabel, at(dayInWeek(week, p.day), p.start, p.end))] : []));
   });
-  const events = input.oneOffEvents.map((e): Item => ({ id: `event:${e.id}`, kind: 'event', title: e.title, start: e.start, end: e.end, level: 'need', travelMin: 0, trimmable: false }));
+  // Time kept free of study isn't something to be busy with: it never clashes.
+  const events = input.oneOffEvents.filter((e) => !isStudyFree(e)).map((e): Item => ({ id: `event:${e.id}`, kind: 'event', title: e.title, start: e.start, end: e.end, level: 'need', travelMin: 0, trimmable: false }));
   const exams = scheduled
     .filter(({ d }) => d.type === 'midterm' || d.type === 'final')
     .map(({ course, d }): Item => ({ id: `exam:${d.id}`, kind: 'exam', title: `${course.code} ${d.title}`, start: d.due as string, end: toIso(instantMs(d.due as string) + EXAM_SITTING_MIN * MIN_MS), level: 'must', travelMin: CLASS_TRAVEL_MIN, trimmable: false }));

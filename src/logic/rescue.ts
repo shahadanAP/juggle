@@ -14,6 +14,7 @@ import { busyTimes, overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
 import { itemsBetween, resolveClashes, skippedClasses, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
+import { isStudyFree } from './classes.js';
 import { lifeBlocks } from './day.js';
 import { applicationLabel, prepHours, type PlannerInputWithEstimates } from './demand.js';
 import { examSittings } from './exams.js';
@@ -578,7 +579,8 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
   });
   const { items, clashes } = resolveClashes(studyItems.length ? itemsBetween(input, fromMs, untilMs, [...activities, ...studyItems]) : base, choices.clashes);
   const timeOff = choices.timeOff ?? [];
-  const { cells, overrides, life } = timeFor(input, items, fromMs, untilMs, daysOff, timeOff);
+  // Time already saved as free of study stays that way.
+  const { cells, overrides, life } = timeFor(input, items, fromMs, untilMs, daysOff, [...timeOff, ...input.oneOffEvents.filter(isStudyFree)]);
   const ids = new Set(tasks.map((t) => t.id));
   // Blocks the student pinned for other work stay where they are, unless something they agreed to
   // now takes that time: then the block is planned again elsewhere, never left underneath it.
