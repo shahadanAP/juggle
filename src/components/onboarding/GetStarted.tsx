@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { D2lSnapshot } from '../../types';
 import { useApp } from '../../lib/appState';
 import { d2lConnected, markD2lConnected } from '../../lib/connectD2l';
+import { extensionReachable } from '../../lib/d2l/extension';
 import { plural } from '../imports/rows';
 import { useD2lExtension } from '../imports/useD2lExtension';
 import { TutorialVideo } from '../tutorials/TutorialVideo';
@@ -16,9 +17,45 @@ function canInstall(): boolean {
   return /\b(Chrome|Edg)\//.test(ua) && !/Mobile|Android|CriOS|EdgiOS/.test(ua);
 }
 
-/** Live "is D2L connected?" status. Remounted by "Check again". */
+const DOWNLOADED = 'juggle:extensionDownloaded';
+
+/**
+ * After "Download", the student goes off to add the extension. When they come back, reload once if
+ * this page can't see an extension yet: Chrome only connects a page to an extension added before the
+ * page loaded. Nothing is lost; this screen holds no answers.
+ */
+function useReloadAfterInstall() {
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      let downloaded = false;
+      try {
+        downloaded = window.sessionStorage.getItem(DOWNLOADED) === '1';
+      } catch {
+        downloaded = false;
+      }
+      if (downloaded && hiddenAt && Date.now() - hiddenAt > 2000 && !extensionReachable() && canInstall()) window.location.reload();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+}
+
+function rememberDownload() {
+  try {
+    window.sessionStorage.setItem(DOWNLOADED, '1');
+  } catch {
+    // Private mode: "Check again" or a reload still finds it.
+  }
+}
+
+/** Live "is D2L connected?" status: keeps checking until D2L has been read. Remounted by "Check again". */
 function ConnectStatus({ onSnapshot }: { onSnapshot?: (snapshot: D2lSnapshot) => void }) {
-  const { ext, waiting, readNow } = useD2lExtension();
+  const { ext, waiting, readNow } = useD2lExtension({ watch: true });
   const { mode, user } = useApp();
   const scope = mode === 'signedIn' ? (user?.id ?? null) : null;
   const read = ext.kind === 'there' ? ext.status.snapshot : null;
@@ -94,13 +131,14 @@ function Numbered({ n, title, children }: { n: number; title: string; children?:
  */
 export function ConnectD2lPanel({ onSnapshot, children }: { onSnapshot?: (snapshot: D2lSnapshot) => void; children?: ReactNode }) {
   const [check, setCheck] = useState(0);
+  useReloadAfterInstall();
   return (
     <div className="space-y-5">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
         <TutorialVideo tutorial={CONNECT_D2L} foldSteps />
         <ol className="space-y-5 rounded-card bg-paper-sunk/60 p-4 sm:p-5" aria-label="Connect D2L in three steps">
           <Numbered n={1} title="Download it">
-            <a href={EXTENSION_ZIP} download className={buttonClasses('primary', 'md', true)}>
+            <a href={EXTENSION_ZIP} download onClick={rememberDownload} className={buttonClasses('primary', 'md', true)}>
               <Icon name="download" size={18} />
               Download Juggle for D2L
             </a>

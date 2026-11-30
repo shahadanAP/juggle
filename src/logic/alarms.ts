@@ -35,7 +35,7 @@ export function remindables(input: PlannerInput, schedule: ScheduleResult | null
     if (week < mondayOf(input.semesterStart) || week > mondayOf(input.semesterEnd) || isBreakWeek(input, week)) continue;
     const n = weekNumberOf(input, week);
     for (const c of input.courses) {
-      c.classMeetings.filter((s) => occursInWeek(s, n)).forEach((s, i) => {
+      c.classMeetings.filter((s) => occursInWeek(s, n, week)).forEach((s, i) => {
         const date = dayInWeek(week, s.day);
         const startMs = instantAt(date, s.start, zone);
         if (startMs >= fromMs && startMs < untilMs) out.push({ key: `class:${c.id}:${date}:${s.start}:${i}`, kind: 'class', title: `${c.code} class`, startMs, endMs: instantAt(date, s.end, zone) });

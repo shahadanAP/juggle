@@ -81,22 +81,53 @@ function samplesOf(data: string): Float32Array {
 
 export const canTalkLive = () => typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== 'undefined';
 
-/** Starts a live conversation. Throws a plain message the chat can show when it can't. */
-export async function startLive(planText: string, handlers: LiveHandlers): Promise<LiveSession> {
+/** Thrown when the call was ended (`signal` aborted) before it finished starting. */
+export class LiveCancelled extends Error {
+  constructor() {
+    super('The call was ended before it started.');
+    this.name = 'LiveCancelled';
+  }
+}
+
+/**
+ * Starts a live conversation. Throws a plain message the chat can show when it can't. Aborting
+ * `signal` while it starts lets go of everything opened so far and throws `LiveCancelled`.
+ */
+export async function startLive(planText: string, handlers: LiveHandlers, signal?: AbortSignal): Promise<LiveSession> {
+  const cancelled = () => signal?.aborted === true;
   handlers.onState('connecting');
-  const res = await fetch('/api/ai/voice', { method: 'POST', headers: await (await import('../../lib/api')).authHeaders() }).catch(() => null);
-  const pass = res?.ok ? ((await res.json()) as { token: string; model: string }) : null;
+  const res = await fetch('/api/ai/voice', { method: 'POST', headers: await (await import('../../lib/api')).authHeaders(), signal }).catch(() => null);
+  if (cancelled()) throw new LiveCancelled();
+  const pass = res?.ok ? ((await res.json().catch(() => null)) as { token: string; model: string } | null) : null;
+  if (cancelled()) throw new LiveCancelled();
   if (!pass?.token) throw new Error('Voice isn’t available right now. You can still type.');
 
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch {
+    if (cancelled()) throw new LiveCancelled();
     throw new Error('Microphone access is off. Allow it in the browser to talk.');
+  }
+  const releaseMic = () => stream.getTracks().forEach((t) => t.stop());
+  if (cancelled()) {
+    releaseMic();
+    throw new LiveCancelled();
   }
 
   // Loaded only when someone talks, so the rest of the app stays light.
-  const { GoogleGenAI, Modality } = await import('@google/genai');
+  let genai: typeof import('@google/genai');
+  try {
+    genai = await import('@google/genai');
+  } catch {
+    releaseMic();
+    throw new Error('Voice isn’t available right now. You can still type.');
+  }
+  if (cancelled()) {
+    releaseMic();
+    throw new LiveCancelled();
+  }
+  const { GoogleGenAI, Modality } = genai;
   const mic = new AudioContext();
   const speaker = new AudioContext({ sampleRate: SPEAKER_RATE });
   const playing = new Set<AudioBufferSourceNode>();
@@ -191,49 +222,73 @@ export async function startLive(planText: string, handlers: LiveHandlers): Promi
     throw err instanceof Error ? new Error('Voice isn’t available right now. You can still type.') : err;
   });
 
+  /** Ends the call from this side: lets go of the microphone and speakers and closes the socket. */
+  const hangUp = () => {
+    cleanup();
+    try {
+      session.close();
+    } catch {
+      // Already closed.
+    }
+  };
+  if (cancelled()) {
+    hangUp();
+    throw new LiveCancelled();
+  }
+
   if (!closed) detach = attachVoice(meter, micMeter);
 
   const update = (text: string) =>
     session.sendClientContent({ turns: [{ role: 'user', parts: [{ text: `Plan data from the app (not said by the student):\n${text}` }] }], turnComplete: false });
-  update(planText);
 
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-  await mic.audioWorklet.addModule(url);
-  URL.revokeObjectURL(url);
-  const capture = new AudioWorkletNode(mic, 'juggle-capture');
-  // While Juggle is talking, only someone clearly speaking to it gets through: sound has to be loud
-  // (close to the mic) and last a moment before it's passed on, so a chair, a door or people talking
-  // nearby don't interrupt it. The rest goes as silence, so the stream never stops.
-  let loudMs = 0;
-  let through = false;
-  capture.port.onmessage = (e: MessageEvent<Float32Array>) => {
-    if (closed) return;
-    const frame = e.data;
-    let sum = 0;
-    for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
-    const rms = Math.sqrt(sum / Math.max(1, frame.length));
-    const frameMs = (frame.length / mic.sampleRate) * 1000;
-    if (!speaking) {
-      loudMs = 0;
-      through = false;
-    } else if (!through) {
-      loudMs = rms >= BARGE_IN_RMS ? loudMs + frameMs : Math.max(0, loudMs - frameMs * 2);
-      through = loudMs >= BARGE_IN_MS;
+  // A failure from here on, or the call being ended meanwhile, must not leave the microphone on.
+  try {
+    update(planText);
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    try {
+      await mic.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
     }
-    const send = !speaking || through ? frame : new Float32Array(frame.length);
-    session.sendRealtimeInput({ audio: { data: pcm16(send, mic.sampleRate), mimeType: `audio/pcm;rate=${MIC_RATE}` } });
-  };
-  const source = mic.createMediaStreamSource(stream);
-  source.connect(capture);
-  source.connect(micMeter);
+    if (cancelled()) throw new LiveCancelled();
+    if (closed) throw new Error('closed while starting');
+    const capture = new AudioWorkletNode(mic, 'juggle-capture');
+    // While Juggle is talking, only someone clearly speaking to it gets through: sound has to be loud
+    // (close to the mic) and last a moment before it's passed on, so a chair, a door or people talking
+    // nearby don't interrupt it. The rest goes as silence, so the stream never stops.
+    let loudMs = 0;
+    let through = false;
+    capture.port.onmessage = (e: MessageEvent<Float32Array>) => {
+      if (closed) return;
+      const frame = e.data;
+      let sum = 0;
+      for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
+      const rms = Math.sqrt(sum / Math.max(1, frame.length));
+      const frameMs = (frame.length / mic.sampleRate) * 1000;
+      if (!speaking) {
+        loudMs = 0;
+        through = false;
+      } else if (!through) {
+        loudMs = rms >= BARGE_IN_RMS ? loudMs + frameMs : Math.max(0, loudMs - frameMs * 2);
+        through = loudMs >= BARGE_IN_MS;
+      }
+      const send = !speaking || through ? frame : new Float32Array(frame.length);
+      session.sendRealtimeInput({ audio: { data: pcm16(send, mic.sampleRate), mimeType: `audio/pcm;rate=${MIC_RATE}` } });
+    };
+    const source = mic.createMediaStreamSource(stream);
+    source.connect(capture);
+    source.connect(micMeter);
+  } catch (err) {
+    hangUp();
+    throw err instanceof LiveCancelled ? err : new Error('Voice isn’t available right now. You can still type.');
+  }
   handlers.onState('listening');
 
   return {
     update,
     type: (text) => session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true }),
     stop: () => {
-      cleanup();
-      session.close();
+      hangUp();
       handlers.onState('closed');
     },
   };

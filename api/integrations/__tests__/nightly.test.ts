@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlannerInput, UserState, WeekLoad } from '../../../src/types/index.js';
 import { __setDbForTests } from '../_lib/db.js';
-import nightly from '../_routes/nightly.js';
+import nightly, { NIGHTLY_PAGE } from '../_routes/nightly.js';
 import { fakeReq, fakeRes, fakeSupabase } from './_fakes.js';
 
 const { send, loads } = vi.hoisted(() => ({
@@ -105,8 +105,8 @@ describe('GET /api/integrations/nightly', () => {
 
   it('sends a newly red week once, logs its key and stores prevWeeks', async () => {
     db.queue(
-      { data: [userRow(A, stateFor(true))], error: null }, // listUserStates
-      { data: [], error: null }, // getSentKeys
+      { data: [userRow(A, stateFor(true))], error: null }, // listUserStatePage
+      { data: [], error: null }, // getSentKeysFor (one query for the page)
       { data: null, error: null }, // logNotification
       { data: [{ user_id: A }], error: null }, // updateUserStateIfUnchanged
     );
@@ -143,7 +143,7 @@ describe('GET /api/integrations/nightly', () => {
   it('is idempotent: a second run with the key logged sends nothing', async () => {
     db.queue(
       { data: [userRow(A, stateFor(true))], error: null },
-      { data: [{ key: 'crunch:2026-12-14' }], error: null },
+      { data: [{ user_id: A, key: 'crunch:2026-12-14' }], error: null },
       { data: [{ user_id: A }], error: null },
     );
     const out = fakeRes();
@@ -169,8 +169,7 @@ describe('GET /api/integrations/nightly', () => {
     send.mockResolvedValueOnce({ data: null, error: { name: 'validation_error', message: 'nope' } });
     db.queue(
       { data: [userRow(A, stateFor(true)), userRow(B, stateFor(true))], error: null },
-      { data: [], error: null }, // A: sent keys → send fails, nothing else for A
-      { data: [], error: null }, // B: sent keys
+      { data: [], error: null }, // sent keys for A and B in one query → A's send fails, nothing else for A
       { data: null, error: null }, // B: log
       { data: [{ user_id: B }], error: null }, // B: save
     );
@@ -195,6 +194,44 @@ describe('GET /api/integrations/nightly', () => {
     const out = fakeRes();
     await nightly(cronReq(), out.res);
     expect(out.body).toEqual({ users: 2, emailed: 1, skipped: 0, failed: 1 });
+  });
+
+  it('reads sent keys once per page, not once per user', async () => {
+    db.queue(
+      { data: [userRow(A, stateFor(true)), userRow(B, stateFor(true))], error: null },
+      { data: [{ user_id: A, key: 'crunch:2026-12-14' }, { user_id: B, key: 'crunch:2026-12-14' }], error: null },
+      { data: [{ user_id: A }], error: null },
+      { data: [{ user_id: B }], error: null },
+    );
+    const out = fakeRes();
+    await nightly(cronReq(), out.res);
+    expect(out.body).toEqual({ users: 2, emailed: 0, skipped: 0, failed: 0 });
+    const keyReads = db.calls.filter((c) => c.table === 'notification_log');
+    expect(keyReads).toHaveLength(1);
+    expect(keyReads[0].ops.find((o) => o.op === 'in')?.args).toEqual(['user_id', [A, B]]);
+  });
+
+  it('pages through users in id order past the first page', async () => {
+    const page = Array.from({ length: NIGHTLY_PAGE }, (_, i) => userRow(`u${String(i).padStart(4, '0')}`, stateFor(false)));
+    db.queue({ data: page, error: null }, { data: [userRow(A, stateFor(false))], error: null });
+    const out = fakeRes();
+    await nightly(cronReq(), out.res);
+    expect(out.body).toEqual({ users: NIGHTLY_PAGE + 1, emailed: 0, skipped: NIGHTLY_PAGE + 1, failed: 0 });
+    const lists = db.calls.filter((c) => c.table === 'user_state');
+    expect(lists).toHaveLength(2);
+    expect(lists[0].ops.some((o) => o.op === 'gt')).toBe(false);
+    expect(lists[1].ops.find((o) => o.op === 'gt')?.args).toEqual(['user_id', page[page.length - 1].user_id]);
+  });
+
+  it('counts a page as failed (not emailed) when its sent keys cannot be read', async () => {
+    db.queue(
+      { data: [userRow(A, stateFor(true)), userRow(B, stateFor(false))], error: null },
+      { data: null, error: { message: 'down' } },
+    );
+    const out = fakeRes();
+    await nightly(cronReq(), out.res);
+    expect(out.body).toEqual({ users: 2, emailed: 0, skipped: 1, failed: 1 });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('never logs emails, tokens or plan text', async () => {

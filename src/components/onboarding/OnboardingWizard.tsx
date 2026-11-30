@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { markD2lConnected } from '../../lib/connectD2l';
-import { useD2lExtension } from '../imports/useD2lExtension';
+import { lastExtensionStatus, useD2lExtension } from '../imports/useD2lExtension';
 import { plural } from '../imports/rows';
 import { applyPlaybooks, buildPlanSchedule, isNotImplemented, validateInput } from '../../lib/engine';
+import { withBlockWeeks } from '../../lib/blockWeek';
 import { nowIso, todayIso } from '../../lib/format';
 import { track } from '../../lib/store';
 import { Celebrate, prefersReducedMotion } from '../motion';
@@ -58,7 +59,8 @@ function mergeIssues(local: Issue[], engine: Issue[]): Issue[] {
 
 /** Runs applyPlaybooks + validateInput on the draft. Throws if the playbooks aren't available. */
 function checkDraft(draft: Draft) {
-  const input = applyPlaybooks(draftToInput(draft), todayIso(draft.profile.timezone));
+  // Intensive courses (all day, every weekday) are held to Block Week, not repeated all term.
+  const input = applyPlaybooks(withBlockWeeks(draftToInput(draft)), todayIso(draft.profile.timezone));
   return { input, issues: mergeIssues(localIssues(draft), validateInput(input)) };
 }
 
@@ -91,7 +93,12 @@ export function OnboardingWizard() {
   const navigate = useNavigate();
   const [initial] = useState(() => {
     const saved = loadDraft();
-    return { draft: saved ?? createDraft(), fresh: !saved };
+    const base = saved ?? createDraft();
+    // D2L was just read ("First, connect D2L"): start with its term and courses on the first screen,
+    // not a moment later, so nobody builds a plan with no courses while the extension answers.
+    const known = mode === 'signedIn' && user ? (lastExtensionStatus()?.snapshot ?? null) : null;
+    const draft = known && !base.fromD2l ? (withD2lSemester(base, known, todayIso(base.profile.timezone)) ?? base) : base;
+    return { draft, fresh: !saved };
   });
   const [draft, setDraft] = useState<Draft>(initial.draft);
   const [revealed, setRevealed] = useState<boolean[]>(() => Array(STEP_COUNT).fill(false));

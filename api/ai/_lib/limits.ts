@@ -31,8 +31,9 @@ function pilotUnlocked(): boolean {
 export async function underLimit(caller: Caller | null, kind: LimitKind, now?: DateTime): Promise<boolean> {
   if (!caller || pilotUnlocked()) return true;
   try {
-    if ((await getTier(caller.userId)) !== 'free') return true;
-    const used = await getUsageCount(caller.userId, periodKey(kind, now), kind);
+    // Both reads at once: one database round trip instead of two before every free-plan AI call.
+    const [tier, used] = await Promise.all([getTier(caller.userId), getUsageCount(caller.userId, periodKey(kind, now), kind)]);
+    if (tier !== 'free') return true;
     return used < FREE_LIMITS[kind];
   } catch (err) {
     logError('limits', err);

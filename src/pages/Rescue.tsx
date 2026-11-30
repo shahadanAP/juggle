@@ -33,7 +33,7 @@ function RescueView() {
   const activities = forms.map((f) => toActivity(f, tz));
   const waiting = result.clashes.filter((c) => !c.choice).length;
   const roomToOffer = result.offers.length > 0 && (result.plan.shortH > 0 || choices.overrides.length > 0);
-  const { open, choose, confirmAll, toggle, useSuggested, freeDays, unstudy, useClass, undo, planAgain } = r;
+  const { open, choose, confirmAll, toggle, applySuggested, freeDays, unstudy, useClass, undo, planAgain } = r;
 
   return (
     <div className="space-y-5">
@@ -111,7 +111,7 @@ function RescueView() {
 
           {result.clashes.length ? <ClashList clashes={result.clashes} tz={tz} onChoose={choose} onConfirmAll={confirmAll} /> : null}
 
-          {roomToOffer && !waiting ? <MakeRoom offers={result.offers} shortH={result.plan.shortH} shortIfSuggestedH={result.shortIfSuggestedH} tz={tz} onToggle={toggle} onUseSuggested={() => useSuggested()} /> : null}
+          {roomToOffer && !waiting ? <MakeRoom offers={result.offers} shortH={result.plan.shortH} shortIfSuggestedH={result.shortIfSuggestedH} tz={tz} onToggle={toggle} onUseSuggested={() => applySuggested()} /> : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="group" aria-label="View" className="flex rounded-full bg-paper-sunk p-1">

@@ -1,18 +1,27 @@
 // Service-role Supabase access for api/ai (server only; bypasses row-level security).
 // Only the few reads and writes the AI endpoints need: who is calling, their tier, usage counts.
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PlanTier } from '../../../src/types/index.js';
 import { HttpError } from './http.js';
 import { MESSAGES } from './messages.js';
 
-let client: SupabaseClient | null = null;
+let client: Promise<SupabaseClient> | null = null;
 
-function getDb(): SupabaseClient {
+/**
+ * The client, created on first use. The SDK is imported lazily so demo calls (no token, so no
+ * database) never pay for loading it on a cold start.
+ */
+function getDb(): Promise<SupabaseClient> {
   if (!client) {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new HttpError(500, MESSAGES.missingConfig);
-    client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    client = import('@supabase/supabase-js').then(({ createClient }) =>
+      createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }),
+    );
+    client.catch(() => {
+      client = null; // a failed load is retried on the next call
+    });
   }
   return client;
 }
@@ -42,7 +51,7 @@ function isUnreachable(error: unknown): boolean {
  * bad token; any other auth error counts as a bad token (401).
  */
 export async function verifyAccessToken(jwt: string): Promise<string | null> {
-  const db = getDb();
+  const db = await getDb();
   let result: Awaited<ReturnType<SupabaseClient['auth']['getUser']>>;
   try {
     result = await db.auth.getUser(jwt);
@@ -58,15 +67,17 @@ export async function verifyAccessToken(jwt: string): Promise<string | null> {
 
 /** The user's plan from `subscriptions` (written only by the server). No row = free. */
 export async function getTier(userId: string): Promise<PlanTier> {
+  const db = await getDb();
   const row = check(
-    await getDb().from('subscriptions').select('tier').eq('user_id', userId).maybeSingle(),
+    await db.from('subscriptions').select('tier').eq('user_id', userId).maybeSingle(),
   ) as { tier: PlanTier } | null;
   return row?.tier ?? 'free';
 }
 
 export async function getUsageCount(userId: string, period: string, kind: string): Promise<number> {
+  const db = await getDb();
   const row = check(
-    await getDb()
+    await db
       .from('usage_counters')
       .select('count')
       .eq('user_id', userId)
@@ -78,5 +89,6 @@ export async function getUsageCount(userId: string, period: string, kind: string
 }
 
 export async function setUsageCount(userId: string, period: string, kind: string, count: number): Promise<void> {
-  check(await getDb().from('usage_counters').upsert({ user_id: userId, period, kind, count }));
+  const db = await getDb();
+  check(await db.from('usage_counters').upsert({ user_id: userId, period, kind, count }));
 }

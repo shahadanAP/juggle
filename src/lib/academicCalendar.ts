@@ -19,6 +19,8 @@ export interface OfficialTerm {
   /** University closures on class days (outside break weeks). */
   closures: NoClassDay[];
   exams: { start: ISODate; end: ISODate };
+  /** Block Week: five days of intensive courses just before the term's classes start. */
+  blockWeek?: { start: ISODate; end: ISODate };
 }
 
 export const SOURCE_URL = 'https://www.ucalgary.ca/registrar/dates';
@@ -37,6 +39,7 @@ export const UCALGARY_TERMS: OfficialTerm[] = [
       { date: '2026-10-12', label: 'Thanksgiving Day' },
     ],
     exams: { start: '2026-12-08', end: '2026-12-18' },
+    blockWeek: { start: '2026-08-24', end: '2026-08-28' },
   },
   {
     label: 'Winter 2027',
@@ -50,6 +53,7 @@ export const UCALGARY_TERMS: OfficialTerm[] = [
       { date: '2027-03-29', label: 'Easter Monday' },
     ],
     exams: { start: '2027-04-16', end: '2027-04-27' },
+    blockWeek: { start: '2027-01-04', end: '2027-01-08' },
   },
 ];
 

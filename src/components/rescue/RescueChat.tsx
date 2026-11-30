@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { aiChat } from '../../lib/api';
 import { chatState, fromAi } from './aiActions';
-import { actionOf, canTalkLive, startLive, type LiveSession } from './liveVoice';
+import { actionOf, canTalkLive, LiveCancelled, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
 import { clearSpotlight, screenText } from './spotlight';
 import { EMPTY_MEMORY, GREETING, currentPrompt, reply, tap, tasksMentioned, type Change, type Context, type Effect, type Message, type Reply, type Turn } from './chatModel';
@@ -22,7 +22,8 @@ const stateText = (memory: Parameters<typeof chatState>[0], ctx: Context) => {
   return `${chatState(memory, ctx).slice(0, 34_000)}${screen ? `\n\nWhat the open screen (${ctx.page ?? ''}) shows right now, as text:\n${screen}` : ''}`;
 };
 
-function Bubble({ line, onLink }: { line: Line; onLink?: (to: string) => void }) {
+// Memoised: while a voice call streams captions, only the line being spoken changes.
+const Bubble = memo(function Bubble({ line, onLink }: { line: Line; onLink?: (to: string) => void }) {
   const mine = line.from === 'me';
   if (!line.text && line.link) {
     return (
@@ -55,7 +56,7 @@ function Bubble({ line, onLink }: { line: Line; onLink?: (to: string) => void })
       </div>
     </div>
   );
-}
+});
 
 interface ChatProps {
   /** Null until the plan has been worked out (it is, once the chat is first opened). */
@@ -167,6 +168,8 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const captions = voice !== 'off' && !full;
   const wide = useWide();
   const live = useRef<LiveSession | null>(null);
+  /** A call that is still starting; aborting it lets go of the microphone once it is reached. */
+  const starting = useRef<AbortController | null>(null);
   const heard = useRef('');
   /** What the student is saying right now, until Juggle starts answering. */
   const utterance = useRef('');
@@ -180,7 +183,9 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
-  const prompt = currentPrompt(memory, context);
+  const prompt = useMemo(() => currentPrompt(memory, context), [memory, context]);
+  const promptLine = useMemo<Line | null>(() => (prompt ? { ...prompt, from: 'juggle' } : null), [prompt]);
+  const openLink = useCallback((to: string) => { void navigate(to); }, [navigate]);
   const waiting = !!prompt && prompt.kind !== 'idle';
 
   // A change waiting for a yes is shown on the calendar first.
@@ -209,9 +214,20 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     if (open) field.current?.focus({ preventScroll: true });
   }, [open]);
 
+  /** Ends a voice call, or one that is still starting. */
+  function endCall() {
+    starting.current?.abort();
+    starting.current = null;
+    const session = live.current;
+    live.current = null;
+    session?.stop();
+    setVoice('off');
+    setHistory((h) => (h.some((l) => l.live) ? h.map((l) => (l.live ? { ...l, live: false } : l)) : h));
+  }
+
   function close() {
     quiet();
-    live.current?.stop();
+    endCall();
     setOpen(false);
     setTimeout(() => launcher.current?.focus({ preventScroll: true }), 0);
   }
@@ -379,10 +395,8 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
   }
 
   async function toggleVoice() {
-    if (live.current || voice === 'connecting') {
-      live.current?.stop();
-      live.current = null;
-      setVoice('off');
+    if (live.current || starting.current || voice === 'connecting') {
+      endCall();
       return;
     }
     setFull(false);
@@ -390,12 +404,17 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     setMicProblem(null);
     const { memory: now, context: ctx } = latest.current;
     sentState.current = stateText(now, ctx);
+    const attempt = new AbortController();
+    starting.current = attempt;
+    // Once a call is ended here, anything it still reports is ignored.
+    const gone = () => attempt.signal.aborted;
     try {
-      live.current = await startLive(sentState.current, {
-        onWords: words,
-        onTurnEnd: (from) => setHistory((h) => h.map((l) => (l.live && l.from === from ? { ...l, live: false } : l))),
-        onCall: call,
+      const session = await startLive(sentState.current, {
+        onWords: (from, chunk) => { if (!gone()) words(from, chunk); },
+        onTurnEnd: (from) => { if (!gone()) setHistory((h) => h.map((l) => (l.live && l.from === from ? { ...l, live: false } : l))); },
+        onCall: (name, args) => (gone() ? 'The call has ended.' : call(name, args)),
         onState: (state, problem) => {
+          if (gone()) return;
           if (state === 'closed') {
             live.current = null;
             setVoice('off');
@@ -403,8 +422,13 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
             if (problem) setMicProblem(problem);
           } else setVoice(state);
         },
-      });
+      }, attempt.signal);
+      if (starting.current === attempt) starting.current = null;
+      if (gone()) session.stop();
+      else live.current = session;
     } catch (err) {
+      if (starting.current === attempt) starting.current = null;
+      if (gone() || err instanceof LiveCancelled) return;
       live.current = null;
       setVoice('off');
       setMicProblem(err instanceof Error ? err.message : 'Voice isn’t available right now.');
@@ -432,12 +456,12 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
     sentState.current = state;
     live.current.update(state);
   }, [memory, context]);
-  useEffect(() => () => { quiet(); live.current?.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { quiet(); endCall(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving for a screen without the chat ends a call and folds the chat away.
   useEffect(() => {
     if (!hidden) return;
     quiet();
-    live.current?.stop();
+    endCall();
     setOpen(false);
   }, [hidden]);
 
@@ -513,7 +537,7 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
 
           <div ref={box} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3" data-lenis-prevent>
             {history.map((line, i) => (
-              <Bubble key={i} line={line} onLink={(to) => navigate(to)} />
+              <Bubble key={i} line={line} onLink={openLink} />
             ))}
             {thinking ? (
               <div className="flex" aria-label="Juggle is typing">
@@ -523,8 +547,8 @@ function ChatPanel({ context, hidden, onEffect, onByHand, nudge, lift, notice, o
                   ))}
                 </div>
               </div>
-            ) : prompt ? (
-              <Bubble line={{ ...prompt, from: 'juggle' }} />
+            ) : promptLine ? (
+              <Bubble line={promptLine} />
             ) : null}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               {thinking ? null : prompt?.replies.map((r) => (

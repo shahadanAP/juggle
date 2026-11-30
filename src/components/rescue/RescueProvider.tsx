@@ -1,7 +1,7 @@
 // The rescue plan's working state, shared by the Rescue page and the chat, so the chat can run on any
 // planning screen (the calendar, Today, Deadlines…) and talk about the same plan. Planning takes about
 // half a second, so nothing is worked out until the chat is opened or the Rescue page is shown.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { DEFAULT_TIMEZONE, localToUtcIso, nowIso, toLocalDate } from '../../lib/format';
@@ -13,16 +13,20 @@ import { addDays, mondayOf } from '../../logic/time';
 import type { ISODate, ISODateTime, ScheduleResult, UserState } from '../../types';
 import { ActivitySheet } from './ActivitySheet';
 import { ApplySheet } from './ApplySheet';
-import { RescueChat } from './RescueChat';
 import { appFacts } from './appFacts';
 import { spotlight } from './spotlight';
 import { spotKey } from './spotKeys';
 import { VoiceWave } from './VoiceWave';
+import { preloadable, whenIdle } from '../nav/preloadable';
 import type { Change, Context, Effect, Impact, Move, StudyCheck, Upcoming } from './chatModel';
 import { movesBetween, planImpact } from './impact';
 import { moveLines } from './chatModel';
 import { ACTIVITY, at, clashText, offerText, range, toActivity, withDrafts, type ActivityForm } from './rescueText';
 import { TrialBar } from './TrialBar';
+
+// The chat (and its AI and voice code) loads on its own, so the landing page doesn't carry it. It is
+// fetched as soon as a plan may exist, well before the plan has loaded, so it shows up with the screen.
+const RescueChat = preloadable(() => import('./RescueChat').then((m) => m.RescueChat));
 
 /** What the chat changes: only ever on the Rescue plan screen. */
 const CHANGES: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'progress', 'toggleTime', 'study', 'choose', 'useSuggested'];
@@ -90,7 +94,7 @@ export interface RescueApi {
   choose: (id: string, choice: ClashChoice | null) => void;
   confirmAll: () => void;
   toggle: (id: string) => void;
-  useSuggested: (only?: OverrideKind[]) => void;
+  applySuggested: (only?: OverrideKind[]) => void;
   freeDays: (dates: ISODate[], free: boolean) => void;
   unstudy: (i: number) => void;
   useClass: (id: string) => void;
@@ -98,14 +102,45 @@ export interface RescueApi {
   planAgain: () => void;
 }
 
-const RescueContext = createContext<RescueApi | null>(null);
+/**
+ * Where the Planner publishes its API. The Planner sits next to the screens, not around them, so a
+ * plan appearing (setup's "Build my plan") never moves the open screen in the tree and remounts it.
+ */
+interface RescueStore {
+  get(): RescueApi | null;
+  set(api: RescueApi | null): void;
+  subscribe(listener: () => void): () => void;
+}
+
+function createRescueStore(): RescueStore {
+  let api: RescueApi | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => api,
+    set(next) {
+      if (next === api) return;
+      api = next;
+      for (const l of [...listeners]) l();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+const RescueContext = createContext<RescueStore | null>(null);
+const noStore = { get: () => null, subscribe: () => () => {} };
 
 /** The shared rescue plan. Only inside the Rescue page, or once the chat has been opened. */
 export function useRescue(): RescueApi | null {
-  return useContext(RescueContext);
+  const store = useContext(RescueContext) ?? noStore;
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
-function Planner({ state, live, wake, children }: { state: UserState; live: boolean; wake: () => void; children: ReactNode }) {
+function Planner({ state, live, wake, publish }: { state: UserState; live: boolean; wake: () => void; publish: (api: RescueApi | null) => void }) {
   const { updateState } = useApp();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -273,7 +308,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
     });
   const confirmAll = () => result && setChoices((c) => ({ ...c, clashes: { ...c.clashes, ...Object.fromEntries(result.clashes.filter((x) => !x.choice).map((x) => [x.id, 'accept' as const])) } }));
   const toggle = (id: string) => setChoices((c) => ({ ...c, overrides: c.overrides.includes(id) ? c.overrides.filter((o) => o !== id) : [...c.overrides, id] }));
-  const useSuggested = (only?: OverrideKind[]) =>
+  const applySuggested = (only?: OverrideKind[]) =>
     result && setChoices((c) => ({ ...c, overrides: [...c.overrides, ...result.offers.filter((o) => o.state === 'suggested' && (!only || only.includes(o.kind))).map((o) => o.id)] }));
   const freeDays = (dates: ISODate[], free: boolean, times?: { start: string; end: string }) =>
     setChoices((c) => {
@@ -442,7 +477,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
       if (task) later([spotKey(task.kind === 'application' ? 'app' : 'deadline', task.refId)]);
     }
     else if (effect.type === 'choose') choose(effect.id, effect.choice);
-    else if (effect.type === 'useSuggested') useSuggested(effect.only);
+    else if (effect.type === 'useSuggested') applySuggested(effect.only);
     else if (effect.type === 'relieve') setChoices((c) => ({ ...c, overrides: [...new Set([...c.overrides, ...effect.overrides])], speedUp: { ...(c.speedUp ?? {}), ...effect.speedUp } }));
     else if (effect.type === 'apply') handOff();
     else if (effect.type === 'undo') undo();
@@ -489,7 +524,7 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
           choose,
           confirmAll,
           toggle,
-          useSuggested,
+          applySuggested,
           freeDays,
           unstudy,
           useClass,
@@ -500,9 +535,12 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
 
   const chat: Omit<Context, "result"> = { today: toLocalDate(now, tz), tz, forms, applied: !!saved, savedShortH: saved?.shortH, savedWhat: saved?.what, page: PAGE_NAMES[pathname] ?? pathname, path: pathname, planDays: days, deadlines, facts, onRescuePage: pathname === '/rescue', preview, shortIfFree, checkStudy, zoneTimes, impact };
 
+  // Hand the API to the screens (before paint, so the Rescue page never shows a stale one).
+  useLayoutEffect(() => publish(api));
+  useLayoutEffect(() => () => publish(null), [publish]);
+
   return (
-    <RescueContext.Provider value={api}>
-      {children}
+    <>
       {editing ? (
         <ActivitySheet
           key={editing.id}
@@ -538,18 +576,20 @@ function Planner({ state, live, wake, children }: { state: UserState; live: bool
       {/* The glow at the foot of the screen during a voice call. */}
       <VoiceWave />
       {/* Kept mounted on every screen so the conversation carries over; hidden where it isn't useful. */}
-      <RescueChat
-        context={result ? { ...chat, result } : null}
-        hidden={!CHAT_PAGES.includes(pathname)}
-        onWake={wake}
-        onEffect={onChat}
-        onByHand={() => setEditing(blank())}
-        nudge={pathname === '/rescue'}
-        lift={pathname === '/week'}
-        notice={notice}
-        onPreview={previewChange}
-      />
-    </RescueContext.Provider>
+      <Suspense fallback={null}>
+        <RescueChat
+          context={result ? { ...chat, result } : null}
+          hidden={!CHAT_PAGES.includes(pathname)}
+          onWake={wake}
+          onEffect={onChat}
+          onByHand={() => setEditing(blank())}
+          nudge={pathname === '/rescue'}
+          lift={pathname === '/week'}
+          notice={notice}
+          onPreview={previewChange}
+        />
+      </Suspense>
+    </>
   );
 }
 
@@ -567,11 +607,20 @@ export function RescueProvider({ children }: { children: ReactNode }) {
   }, [pathname]);
   const planKey = mode === 'signedIn' ? (user?.id ?? 'signedIn') : mode;
   useEffect(() => setWoken(false), [planKey]);
+  // Signed in or in the demo: fetch the chat now. Otherwise when the browser is idle.
+  const soon = hasPlan || mode !== 'anonymous';
+  useEffect(() => {
+    if (soon) void RescueChat.preload().catch(() => {});
+    else return whenIdle(() => void RescueChat.preload().catch(() => {}), 4000);
+  }, [soon]);
 
-  if (!state || !hasPlan) return <>{children}</>;
+  const [store] = useState(createRescueStore);
+  // The screens always sit at the same place in the tree: creating a plan must not remount them
+  // (it used to throw setup away mid-finish, cancel the trip Home and open a blank setup again).
   return (
-    <Planner key={planKey} state={state} live={live} wake={() => setWoken(true)}>
+    <RescueContext.Provider value={store}>
       {children}
-    </Planner>
+      {state && hasPlan ? <Planner key={planKey} state={state} live={live} wake={() => setWoken(true)} publish={store.set} /> : null}
+    </RescueContext.Provider>
   );
 }

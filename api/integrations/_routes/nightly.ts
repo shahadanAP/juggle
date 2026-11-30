@@ -9,9 +9,9 @@ import { planNotifications } from '../../../src/playbooks/index.js';
 import type { UserState, WeekLoad } from '../../../src/types/index.js';
 import { requireCron } from '../_lib/auth.js';
 import {
-  getSentKeys,
+  getSentKeysFor,
   getUserEmail,
-  listUserStates,
+  listUserStatePage,
   logNotification,
   updateUserStateIfUnchanged,
   type UserStateRow,
@@ -21,6 +21,9 @@ import { allowMethods, handleError, requireEnv, sendJson } from '../_lib/http.js
 import { unsubscribeUrl } from '../_lib/unsubscribe.js';
 
 const DEFAULT_TZ = 'America/Edmonton';
+
+/** Users read per page: memory stays flat however many students there are. */
+export const NIGHTLY_PAGE = 100;
 
 /** `UserState` plus the week loads the nightly job saved last time (not in the shared type yet). */
 export type NightlyState = UserState & { prevWeeks?: WeekLoad[] };
@@ -34,7 +37,9 @@ export interface NightlySummary {
 
 type Outcome = 'emailed' | 'nothing' | 'skipped';
 
-async function runForUser(row: UserStateRow, appUrl: string): Promise<{ outcome: Outcome; sent: number }> {
+const emailOn = (row: UserStateRow): boolean => Boolean((row.state as NightlyState | null)?.input?.profile?.notifications?.email);
+
+async function runForUser(row: UserStateRow, appUrl: string, sentKeys: string[]): Promise<{ outcome: Outcome; sent: number }> {
   const state = row.state as NightlyState;
   const input = state?.input;
   if (!input?.profile?.notifications?.email) return { outcome: 'skipped', sent: 0 };
@@ -47,7 +52,7 @@ async function runForUser(row: UserStateRow, appUrl: string): Promise<{ outcome:
     prevWeeks: state.prevWeeks ?? [],
     weeks,
     today,
-    sentKeys: await getSentKeys(row.user_id),
+    sentKeys,
     lastCheckins: (input.checkins ?? []).map((c) => c.date),
   });
 
@@ -82,17 +87,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     requireCron(req);
     const appUrl = requireEnv('APP_URL');
-    const rows = await listUserStates();
-    const summary: NightlySummary = { users: rows.length, emailed: 0, skipped: 0, failed: 0 };
+    const summary: NightlySummary = { users: 0, emailed: 0, skipped: 0, failed: 0 };
 
-    for (const row of rows) {
+    // Page through users in id order. Each page reads every sent key it needs in one query
+    // (not one per user); users still run one at a time, so emails go out at the same pace.
+    for (let after: string | null = null; ; ) {
+      const rows = await listUserStatePage(after, NIGHTLY_PAGE);
+      summary.users += rows.length;
+      let sentKeys: Map<string, string[]> | null = null;
       try {
-        const { outcome, sent } = await runForUser(row, appUrl);
-        summary.emailed += sent;
-        if (outcome === 'skipped') summary.skipped++;
+        sentKeys = await getSentKeysFor(rows.filter(emailOn).map((r) => r.user_id));
       } catch {
-        summary.failed++; // details deliberately not logged (could contain student data)
+        sentKeys = null; // their keys are unknown, so nobody on this page is emailed today
       }
+      for (const row of rows) {
+        try {
+          const keys = sentKeys?.get(row.user_id);
+          if (emailOn(row) && !keys) throw new Error('sent keys unavailable');
+          const { outcome, sent } = await runForUser(row, appUrl, keys ?? []);
+          summary.emailed += sent;
+          if (outcome === 'skipped') summary.skipped++;
+        } catch {
+          summary.failed++; // details deliberately not logged (could contain student data)
+        }
+      }
+      if (rows.length < NIGHTLY_PAGE) break;
+      after = rows[rows.length - 1].user_id;
     }
 
     console.log(

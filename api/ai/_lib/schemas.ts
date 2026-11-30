@@ -57,6 +57,12 @@ export const modelSyllabusSchema = z.object({
         recurrence: z.enum(['weekly', 'biweekly']).describe('biweekly only if it meets every other week'),
         kind: z.enum(['lecture', 'tutorial', 'lab', 'other']).describe('What this meeting is.'),
         section: z.string().describe('Section code as written, e.g. "L01", "T03", "B02". Empty string when the outline gives none.'),
+        first_date: z
+          .string()
+          .nullable()
+          .optional()
+          .describe('Only when the outline limits this meeting to certain dates (e.g. Block Week, Aug 24–28): the first date, "YYYY-MM-DD". Otherwise null.'),
+        last_date: z.string().nullable().optional().describe('The last date it meets, "YYYY-MM-DD", when first_date is set. Otherwise null.'),
       }),
     )
     .describe("Regular lectures, labs and tutorials that repeat every week. Every section's times when several are listed."),

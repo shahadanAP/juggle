@@ -12,6 +12,10 @@ export interface WeeklySlot {
   start: HHMM;
   end: HHMM;
   recurrence?: 'weekly' | 'biweekly'; // default weekly; biweekly = weeks 1, 3, 5... (e.g. labs)
+  /** Only meets on dates from here (inclusive). Set for block-week and other short courses. */
+  from?: ISODate;
+  /** Only meets on dates up to here (inclusive). */
+  until?: ISODate;
 }
 
 // ---------- Profile and goals ----------
@@ -373,6 +377,9 @@ export interface ExtractedSyllabus {
     kind?: 'lecture' | 'tutorial' | 'lab' | 'other';
     /** The section it belongs to, e.g. 'L01' or 'T03', when the outline lists sections. */
     section?: string;
+    /** First and last day it meets, when the outline limits it (e.g. Block Week, Aug 24–28). */
+    from?: ISODate;
+    until?: ISODate;
   }[];
   deliverables: {
     title: string;

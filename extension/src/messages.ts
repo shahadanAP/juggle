@@ -35,9 +35,9 @@ export function fromJuggle(sender: MessageSender): boolean {
  */
 export async function requestRead(deps: Deps): Promise<{ opened: boolean }> {
   const now = deps.now?.() ?? Date.now();
-  const stored = await deps.storage.local.get(STORED_KEYS);
+  // The saved state and the open D2L tabs don't depend on each other: look both up at once.
+  const [stored, tabs] = await Promise.all([deps.storage.local.get(STORED_KEYS), deps.tabs.query({ url: `https://${D2L_HOST}/d2l/*` })]);
   await deps.storage.local.set({ askedAt: now });
-  const tabs = await deps.tabs.query({ url: `https://${D2L_HOST}/d2l/*` });
   const tab = tabs.find(usableTab);
   if (tab?.id !== undefined) {
     try {

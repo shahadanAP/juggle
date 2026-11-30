@@ -19,20 +19,49 @@ export function useInView<T extends Element>(options: { rootMargin?: string } = 
 
   useEffect(() => {
     if (inView || !el) return;
+    return watchOnce(el, rootMargin, () => setInView(true));
+  }, [el, inView, rootMargin]);
+
+  return [ref, inView] as const;
+}
+
+/**
+ * One IntersectionObserver per rootMargin, shared by every element waiting for its first sighting
+ * (a long page has dozens of reveals). Each element is dropped as soon as it has been seen.
+ */
+const observers = new Map<string, { io: IntersectionObserver; waiting: Map<Element, () => void> }>();
+
+function watchOnce(el: Element, rootMargin: string, onSeen: () => void): () => void {
+  let shared = observers.get(rootMargin);
+  if (!shared) {
+    const waiting = new Map<Element, () => void>();
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setInView(true);
-          io.disconnect();
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const seen = waiting.get(entry.target);
+          if (!seen) continue;
+          stop(entry.target);
+          seen();
         }
       },
       { rootMargin, threshold: 0 },
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [el, inView, rootMargin]);
-
-  return [ref, inView] as const;
+    shared = { io, waiting };
+    observers.set(rootMargin, shared);
+  }
+  const { io, waiting } = shared;
+  function stop(target: Element) {
+    if (!waiting.delete(target)) return;
+    io.unobserve(target);
+    if (waiting.size === 0) {
+      io.disconnect();
+      if (observers.get(rootMargin)?.io === io) observers.delete(rootMargin);
+    }
+  }
+  waiting.set(el, onSeen);
+  io.observe(el);
+  return () => stop(el);
 }
 
 /**

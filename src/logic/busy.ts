@@ -39,7 +39,7 @@ function repeatingInWeek(input: PlannerInput, week: ISODate): Interval[] {
   if (!shiftsInWeek(input, week).confirmed) slots.push(...input.shiftPatterns);
   const zone = zoneOf(input);
   const classes = classesInWeek(input, week).map((o) => rangeOn(o.date, o.slot, zone));
-  return [...slots.filter((s) => occursInWeek(s, n)).map((s) => rangeOn(dayInWeek(week, s.day), s, zone)), ...classes];
+  return [...slots.filter((s) => occursInWeek(s, n, week)).map((s) => rangeOn(dayInWeek(week, s.day), s, zone)), ...classes];
 }
 
 /** Every busy interval that can touch a day from `fromDate` to `toDate`. */

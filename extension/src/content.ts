@@ -73,6 +73,12 @@ async function getFile(orgUnitId: number, topicId: number) {
       return { ok: false, error: 'signed-out' };
     }
     if (!r.ok) return { ok: false, error: 'failed', status: r.status };
+    // When D2L says the size up front, a file that is too big isn't downloaded at all.
+    const declared = Number(r.headers.get('Content-Length'));
+    if (Number.isFinite(declared) && declared > MAX_FILE_BYTES) {
+      r.body?.cancel().catch(() => {});
+      return { ok: false, error: 'too-big', bytes: declared };
+    }
     const blob = await r.blob();
     if (blob.size > MAX_FILE_BYTES) return { ok: false, error: 'too-big', bytes: blob.size };
     const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());

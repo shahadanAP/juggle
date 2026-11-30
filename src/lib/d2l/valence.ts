@@ -57,7 +57,8 @@ const OLD_ITEM_DAYS = 120;
 const RECENT_COURSE_DAYS = 120;
 const MAX_ENROLLMENT_PAGES = 10;
 const MAX_QUIZ_PAGES = 2;
-const PARALLEL_COURSES = 3;
+/** Course requests in flight at once, across all courses (D2L rate-limits busy clients). */
+const PARALLEL_REQUESTS = 3;
 const MAX_WAIT_S = 30;
 const MAX_FILES_PER_COURSE = 80;
 /** Hand-ins are checked for assignments due in this window, a few per course. */
@@ -217,16 +218,33 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const skipped: D2lSnapshot['skipped'] = [];
 
-  /** One GET; on a 429 waits once as D2L asks, then gives up on the route. */
-  async function call(path: string, route: string): Promise<D2lResponse> {
-    let r = await get(path);
-    if (r.status === 429) {
-      const wait = Math.min(Math.max(r.retryAfter ?? 5, 1), MAX_WAIT_S);
-      await sleep(wait * 1000);
-      r = await get(path);
+  // At most PARALLEL_REQUESTS course requests run at once; a finished one hands its slot straight on.
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  async function limited<T>(run: () => Promise<T>): Promise<T> {
+    if (active < PARALLEL_REQUESTS) active++;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await run();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
     }
-    if (r.status < 200 || r.status >= 300) skipped.push({ route, status: r.status });
-    return r;
+  }
+
+  /** One GET; on a 429 waits once as D2L asks (keeping its slot), then gives up on the route. */
+  function call(path: string, route: string): Promise<D2lResponse> {
+    return limited(async () => {
+      let r = await get(path);
+      if (r.status === 429) {
+        const wait = Math.min(Math.max(r.retryAfter ?? 5, 1), MAX_WAIT_S);
+        await sleep(wait * 1000);
+        r = await get(path);
+      }
+      if (r.status < 200 || r.status >= 300) skipped.push({ route, status: r.status });
+      return r;
+    });
   }
   const ok = (r: D2lResponse) => r.status >= 200 && r.status < 300;
 
@@ -274,11 +292,67 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   const from = new Date(now.getTime() - CAL_BACK_DAYS * DAY).toISOString(); // D2L wants the milliseconds
   const to = new Date(now.getTime() + CAL_AHEAD_DAYS * DAY).toISOString();
 
-  async function readCourse(c: Course) {
-    const ou = c.orgUnitId;
-    const mine: Item[] = [];
+  /** Quiz pages follow D2L's Next links, so they are read one after another. */
+  async function readQuizzes(ou: number): Promise<Item[]> {
+    const out: Item[] = [];
+    let quizPath: string | null = `/d2l/api/le/${le}/${ou}/quizzes/`;
+    for (let page = 0; quizPath && page < MAX_QUIZ_PAGES; page++) {
+      const quizzes = await call(quizPath, `quizzes/${ou}`);
+      if (!ok(quizzes)) break;
+      for (const q of listOf(quizzes.body).map(obj)) {
+        const id = num(q?.QuizId) ?? num(q?.Id);
+        const title = str(q?.Name);
+        if (!q || id === null || !title || q.IsActive === false) continue;
+        out.push({ orgUnitId: ou, source: 'quiz', id: `quiz:${id}`, title: title.trim(), due: iso(q.DueDate) ?? iso(q.EndDate) });
+      }
+      quizPath = nextPath(quizzes.body);
+    }
+    return out;
+  }
 
-    const dropbox = await call(`/d2l/api/le/${le}/${ou}/dropbox/folders/`, `dropbox/${ou}`);
+  /** Marks with their weights (weights are asked for only once the marks could be read). */
+  async function readGrades(ou: number): Promise<Grade[]> {
+    const out: Grade[] = [];
+    const values = await call(`/d2l/api/le/${le}/${ou}/grades/values/myGradeValues/`, `grades/${ou}`);
+    if (!ok(values)) return out;
+    const weights = new Map<number, number>();
+    const objects = await call(`/d2l/api/le/${le}/${ou}/grades/`, `gradeItems/${ou}`);
+    if (ok(objects)) {
+      for (const g of listOf(objects.body).map(obj)) {
+        const id = num(g?.Id);
+        const w = num(g?.Weight);
+        if (id !== null && w !== null) weights.set(id, w);
+      }
+    }
+    for (const v of listOf(values.body).map(obj)) {
+      const id = Number(v?.GradeObjectIdentifier);
+      const name = str(v?.GradeObjectName);
+      if (!v || !Number.isFinite(id) || !name) continue;
+      out.push({
+        orgUnitId: ou,
+        gradeObjectId: id,
+        name: name.trim(),
+        pointsNumerator: num(v.PointsNumerator),
+        pointsDenominator: num(v.PointsDenominator),
+        weight: weights.get(id) ?? null,
+      });
+    }
+    return out;
+  }
+
+  /** Assignments (with recent hand-ins), then quizzes, then calendar events that don't repeat them. */
+  async function readDue(ou: number): Promise<Item[]> {
+    const mine: Item[] = [];
+    // These routes don't depend on each other, so they are asked together (the request limit holds).
+    const [dropbox, quizItems, cal] = await Promise.all([
+      call(`/d2l/api/le/${le}/${ou}/dropbox/folders/`, `dropbox/${ou}`),
+      readQuizzes(ou),
+      call(
+        `/d2l/api/le/${le}/${ou}/calendar/events/myEvents/?startDateTime=${encodeURIComponent(from)}&endDateTime=${encodeURIComponent(to)}`,
+        `calendar/${ou}`,
+      ),
+    ]);
+
     const handIns: { item: Item; folderId: number }[] = [];
     if (ok(dropbox)) {
       for (const f of listOf(dropbox.body).map(obj)) {
@@ -294,28 +368,15 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
     }
     // Did the student hand these in? The soonest-due first, a few per course.
     handIns.sort((a, b) => (a.item.due ?? '').localeCompare(b.item.due ?? ''));
-    for (const { item, folderId } of handIns.slice(0, MAX_HANDIN_CHECKS)) {
-      const subs = await call(`/d2l/api/le/${le}/${ou}/dropbox/folders/${folderId}/submissions/mysubmissions/`, `submissions/${ou}`);
-      if (ok(subs)) item.submittedAt = latestSubmission(subs.body);
-    }
-
-    let quizPath: string | null = `/d2l/api/le/${le}/${ou}/quizzes/`;
-    for (let page = 0; quizPath && page < MAX_QUIZ_PAGES; page++) {
-      const quizzes = await call(quizPath, `quizzes/${ou}`);
-      if (!ok(quizzes)) break;
-      for (const q of listOf(quizzes.body).map(obj)) {
-        const id = num(q?.QuizId) ?? num(q?.Id);
-        const title = str(q?.Name);
-        if (!q || id === null || !title || q.IsActive === false) continue;
-        mine.push({ orgUnitId: ou, source: 'quiz', id: `quiz:${id}`, title: title.trim(), due: iso(q.DueDate) ?? iso(q.EndDate) });
-      }
-      quizPath = nextPath(quizzes.body);
-    }
-
-    const cal = await call(
-      `/d2l/api/le/${le}/${ou}/calendar/events/myEvents/?startDateTime=${encodeURIComponent(from)}&endDateTime=${encodeURIComponent(to)}`,
-      `calendar/${ou}`,
+    const checks = Promise.all(
+      handIns.slice(0, MAX_HANDIN_CHECKS).map(async ({ item, folderId }) => {
+        const subs = await call(`/d2l/api/le/${le}/${ou}/dropbox/folders/${folderId}/submissions/mysubmissions/`, `submissions/${ou}`);
+        if (ok(subs)) item.submittedAt = latestSubmission(subs.body);
+      }),
     );
+
+    mine.push(...quizItems);
+
     if (ok(cal)) {
       for (const e of listOf(cal.body).map(obj)) {
         const id = num(e?.CalendarEventId);
@@ -332,45 +393,26 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
         if (!twin) mine.push({ orgUnitId: ou, source: 'calendar', id: `calendar:${id}`, title: title.trim(), due });
       }
     }
+    await checks;
+    return mine;
+  }
 
-    const toc = await call(`/d2l/api/le/${le}/${ou}/content/toc`, `content/${ou}`);
+  async function readCourse(c: Course) {
+    const ou = c.orgUnitId;
+    const [mine, toc, myGrades] = await Promise.all([
+      readDue(ou),
+      call(`/d2l/api/le/${le}/${ou}/content/toc`, `content/${ou}`),
+      opts.marks ? readGrades(ou) : Promise.resolve<Grade[]>([]),
+    ]);
     if (ok(toc)) files.push(...pdfTopics(toc.body, ou));
-
-    if (opts.marks) {
-      const values = await call(`/d2l/api/le/${le}/${ou}/grades/values/myGradeValues/`, `grades/${ou}`);
-      if (ok(values)) {
-        const weights = new Map<number, number>();
-        const objects = await call(`/d2l/api/le/${le}/${ou}/grades/`, `gradeItems/${ou}`);
-        if (ok(objects)) {
-          for (const g of listOf(objects.body).map(obj)) {
-            const id = num(g?.Id);
-            const w = num(g?.Weight);
-            if (id !== null && w !== null) weights.set(id, w);
-          }
-        }
-        for (const v of listOf(values.body).map(obj)) {
-          const id = Number(v?.GradeObjectIdentifier);
-          const name = str(v?.GradeObjectName);
-          if (!v || !Number.isFinite(id) || !name) continue;
-          grades.push({
-            orgUnitId: ou,
-            gradeObjectId: id,
-            name: name.trim(),
-            pointsNumerator: num(v.PointsNumerator),
-            pointsDenominator: num(v.PointsDenominator),
-            weight: weights.get(id) ?? null,
-          });
-        }
-      }
-    }
-
+    grades.push(...myGrades);
     const oldest = now.getTime() - OLD_ITEM_DAYS * DAY;
     items.push(...mine.filter((m) => !m.due || Date.parse(m.due) >= oldest));
   }
 
-  for (let i = 0; i < courses.length; i += PARALLEL_COURSES) {
-    await Promise.all(courses.slice(i, i + PARALLEL_COURSES).map(readCourse));
-  }
+  // Every course at once: the request limit keeps D2L seeing only a few requests at a time, and a
+  // slow course no longer holds up a whole batch of others.
+  await Promise.all(courses.map(readCourse));
 
   // Same order every time, whatever order the requests finished in.
   const order = new Map(courses.map((c, i) => [c.orgUnitId, i]));

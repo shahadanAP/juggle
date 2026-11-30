@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DateTime } from 'luxon';
 import type { PanInfo } from 'motion/react';
@@ -54,6 +54,62 @@ const VIEWS: [View, string][] = [
 ];
 
 type Notice = { tone: 'success' | 'info'; text: string; undo?: () => void };
+
+/** Where a new activity dragged in from the tray would land right now (see onDraftDrag). */
+type DraftDrop = {
+  id: string;
+  ok: boolean;
+  reason?: string;
+  x: number;
+  y: number;
+  start?: ISODateTime;
+  end?: ISODateTime;
+  shadow?: { left: number; width: number; top: number; height: number };
+};
+
+/**
+ * The live drop target of a tray drag. It changes on every pointer move, so it lives outside React
+ * state: only the floating ghost below re-renders per move, not the whole week screen.
+ */
+function createDropStore() {
+  let value: DraftDrop | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(next: DraftDrop | null) {
+      if (next === value) return;
+      value = next;
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+type DropStore = ReturnType<typeof createDropStore>;
+
+/** The tooltip and landing shadow for a tray drag, fed straight from the drop store. */
+function DraftGhost({ store, drafts, tz }: { store: DropStore; drafts: ActivityDraft[]; tz: string }) {
+  const draftDrop = useSyncExternalStore(store.subscribe, store.get, store.get);
+  if (!draftDrop) return null;
+  return (
+    <DropGhost
+      x={draftDrop.x}
+      y={draftDrop.y}
+      tz={tz}
+      ok={draftDrop.ok}
+      reason={draftDrop.reason}
+      category="study"
+      label={drafts.find((d) => d.id === draftDrop.id)?.title}
+      start={draftDrop.start ?? nowIso()}
+      end={draftDrop.end ?? nowIso()}
+      shadow={draftDrop.shadow}
+    />
+  );
+}
 
 const NOTE = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-paper-sunk';
 
@@ -120,22 +176,13 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   // Quick ad-hoc activities created in the tray but not yet placed on the grid (title + duration
   // only; not saved anywhere until dragged onto a day, same as the plan said up front).
   const [drafts, setDrafts] = useState<ActivityDraft[]>([]);
-  const [draftDrop, setDraftDrop] = useState<{
-    id: string;
-    ok: boolean;
-    reason?: string;
-    x: number;
-    y: number;
-    start?: ISODateTime;
-    end?: ISODateTime;
-    shadow?: { left: number; width: number; top: number; height: number };
-  } | null>(null);
+  const [dropStore] = useState(createDropStore);
   // The plan as it was before the last suggestion was applied, for Undo.
   const [beforeRoom, setBeforeRoom] = useState<{ input: PlannerInput; schedule: ScheduleResult; after: ScheduleResult } | null>(null);
   const tz = tzOf(input);
   const today = todayIso(tz);
-  const weeks = semesterWeeks(input);
-  const current = defaultWeek(input, today);
+  const weeks = useMemo(() => semesterWeeks(input), [input]);
+  const current = useMemo(() => defaultWeek(input, today), [input, today]);
   // Before the term starts, the week that opens first is week 1, not this week.
   const thisWeek = weekStartOf(today, tz);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -357,15 +404,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
   }
   function removeDraft(id: string) {
     setDrafts((ds) => ds.filter((d) => d.id !== id));
-    setDraftDrop((s) => (s?.id === id ? null : s));
+    if (dropStore.get()?.id === id) dropStore.set(null);
   }
 
   /** Where a dragged-in draft would land right now: its day, snapped start/end, and whether that's a
    * valid drop — reusing the same canPlaceAt every reschedule already goes through. */
-  function draftTarget(draft: ActivityDraft, clientX: number, clientY: number): { start: ISODateTime; end: ISODateTime } | null {
+  function draftTarget(draft: ActivityDraft, clientX: number, clientY: number, [first, last]: [number, number]): { start: ISODateTime; end: ISODateTime } | null {
     const date = dayAtX(clientX);
     if (!date) return null;
-    const [first, last] = hourRange(days, tz, nowIso());
     const hours = hoursAtY(clientY, date, last - first);
     if (hours === null) return null;
     const snapped = Math.round((hours * 60) / 15) * 15; // minutes after the grid's first shown hour, snapped to 15 min
@@ -376,12 +422,11 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
 
   /** The target day column's own rect and where the draft's box would sit within it, for the
    * drop-target shadow — mirrors GridBlock's own shadowRect, for a drag coming from outside the grid. */
-  function draftShadowRect(date: ISODate, startMinuteOfDay: number, minutes: number): { left: number; width: number; top: number; height: number } | undefined {
+  function draftShadowRect(date: ISODate, startMinuteOfDay: number, minutes: number, [first, last]: [number, number]): { left: number; width: number; top: number; height: number } | undefined {
     const col = document.querySelector<HTMLElement>(`[data-date="${date}"]`);
     const body = col?.querySelector<HTMLElement>('[data-grid-body]');
     if (!body) return undefined;
     const rect = body.getBoundingClientRect();
-    const [first, last] = hourRange(days, tz, nowIso());
     const hourPx = rect.height / (last - first);
     return { left: rect.left, width: rect.width, top: rect.top + (startMinuteOfDay / 60) * hourPx, height: Math.max((minutes / 60) * hourPx, 14) };
   }
@@ -395,12 +440,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
     const x = typeof native.clientX === 'number' ? native.clientX : info.point.x;
     const y = typeof native.clientY === 'number' ? native.clientY : info.point.y;
     const date = dayAtX(x);
-    const target = draftTarget(draft, x, y);
-    if (!target || !date) return setDraftDrop({ id, ok: false, reason: 'Drag it onto a day', x, y });
+    // The grid's hour span, worked out once per pointer move (it was three times).
+    const range = hourRange(days, tz, nowIso());
+    const target = draftTarget(draft, x, y, range);
+    if (!target || !date) return dropStore.set({ id, ok: false, reason: 'Drag it onto a day', x, y });
     const check = canPlaceAt(input, schedule, `draft:${id}`, target.start, target.end);
-    const [first] = hourRange(days, tz, nowIso());
+    const [first] = range;
     const startMinuteOfDay = DateTime.fromISO(target.start, { zone: tz }).diff(DateTime.fromISO(date, { zone: tz }).set({ hour: first }), 'minutes').minutes;
-    setDraftDrop({
+    dropStore.set({
       id,
       ok: check.ok,
       reason: check.ok ? undefined : check.reason,
@@ -408,14 +455,14 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
       y,
       start: target.start,
       end: target.end,
-      shadow: draftShadowRect(date, startMinuteOfDay, draft.minutes),
+      shadow: draftShadowRect(date, startMinuteOfDay, draft.minutes, range),
     });
   }
 
   function onDraftDragEnd(id: string) {
     const draft = drafts.find((d) => d.id === id);
-    const drop = draftDrop;
-    setDraftDrop(null);
+    const drop = dropStore.get();
+    dropStore.set(null);
     // Reuse the target already resolved (with the correct viewport-relative coordinates) on the
     // last onDraftDrag, rather than re-resolving from this event (onDragEnd's own info.point has
     // the same page-vs-viewport ambiguity, and the drop's own state is already known-good).
@@ -779,20 +826,7 @@ function WeekView({ state, input, schedule }: { state: UserState; input: Planner
         ) : null}
       </div>
 
-      {draftDrop ? (
-        <DropGhost
-          x={draftDrop.x}
-          y={draftDrop.y}
-          tz={tz}
-          ok={draftDrop.ok}
-          reason={draftDrop.reason}
-          category="study"
-          label={drafts.find((d) => d.id === draftDrop.id)?.title}
-          start={draftDrop.start ?? nowIso()}
-          end={draftDrop.end ?? nowIso()}
-          shadow={draftDrop.shadow}
-        />
-      ) : null}
+      <DraftGhost store={dropStore} drafts={drafts} tz={tz} />
         </>
       )}
 

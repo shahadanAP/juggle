@@ -66,3 +66,28 @@ export function requireEnv(name: string): string {
   if (!value) throw new HttpError(500, 'Server is missing configuration.');
   return value;
 }
+
+const MAX_BODY = 1024 * 1024;
+
+/**
+ * The exact bytes Stripe sent (signature checks need the raw body, not parsed JSON). Falls back to
+ * `req.body` only when it is still a string or Buffer.
+ */
+export async function readRawBody(req: VercelRequest): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  const stream = req as unknown as Partial<AsyncIterable<unknown>>;
+  if (typeof stream[Symbol.asyncIterator] === 'function') {
+    for await (const chunk of stream as AsyncIterable<unknown>) {
+      const buf = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk as Uint8Array);
+      size += buf.length;
+      if (size > MAX_BODY) throw new HttpError(413, 'Request too large.');
+      chunks.push(buf);
+    }
+  }
+  if (chunks.length) return Buffer.concat(chunks);
+  const body = (req as { body?: unknown }).body;
+  if (typeof body === 'string') return Buffer.from(body);
+  if (Buffer.isBuffer(body)) return body;
+  return Buffer.alloc(0);
+}

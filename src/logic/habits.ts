@@ -46,7 +46,8 @@ function freeHour(busy: WeeklySlot[], day: Weekday, [from, to]: [number, number]
 /** Weekly gym blocks. Fewer than asked when there truly is no free hour in that part of the day. */
 export function gymBlocks(input: PlannerInput, perWeek: 2 | 3 | 4, time: TimeOfDay): ProtectedBlock[] {
   const busy: WeeklySlot[] = [
-    ...input.courses.flatMap((c) => c.classMeetings),
+    // A term-long routine works around the term's classes, not a short block-week course.
+    ...input.courses.flatMap((c) => c.classMeetings.filter((s) => !s.from && !s.until)),
     ...input.shiftPatterns,
     ...input.protectedBlocks.filter((p) => !p.id.startsWith(GYM_ID)),
   ];

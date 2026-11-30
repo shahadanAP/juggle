@@ -217,7 +217,7 @@ function protectedBetween(input: PlannerInput, fromMs: number, untilMs: number):
   for (let week = mondayOf(localDateOf(toIso(fromMs), zone)); week <= last; week = addDays(week, 7)) {
     const n = weekNumberOf(input, week);
     for (const b of protectedIn(input, week)) {
-      if (!occursInWeek(b, n)) continue;
+      if (!occursInWeek(b, n, week)) continue;
       const date = dayInWeek(week, b.day);
       const startMs = instantAt(date, b.start, zone);
       const endMs = instantAt(b.end <= b.start ? addDays(date, 1) : date, b.end, zone);
@@ -317,7 +317,7 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
     const n = weekNumberOf(input, week);
     const free = [
       ...protectedIn(input, week)
-        .filter((b) => occursInWeek(b, n))
+        .filter((b) => occursInWeek(b, n, week))
         .map((b) => {
           const date = dayInWeek(week, b.day);
           return { date, label: b.label, startMs: instantAt(date, b.start, zone), endMs: instantAt(b.end < b.start ? addDays(date, 1) : date, b.end, zone) };
@@ -587,7 +587,7 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, giv
     const week = mondayOf(date);
     const named = base.filter((i) => overlaps(span, { startMs: instantMs(i.start), endMs: instantMs(i.end) })).map((i) => `${i.title} ${i.kind === 'class' ? '' : `(${i.level === 'optional' ? 'would like' : 'need to'})`}`.trim());
     const kept = protectedIn(input, week)
-      .filter((b) => occursInWeek(b, weekNumberOf(input, week)) && b.day === WEEKDAY_OF[new Date(`${date}T12:00:00Z`).getUTCDay()])
+      .filter((b) => occursInWeek(b, weekNumberOf(input, week), week) && b.day === WEEKDAY_OF[new Date(`${date}T12:00:00Z`).getUTCDay()])
       .filter((b) => overlaps(span, { startMs: instantMs(toIso(instantAt(date, b.start, zone))), endMs: instantAt(b.end < b.start ? addDays(date, 1) : date, b.end, zone) }))
       .map((b) => b.label);
     const off = daysOff.includes(date) ? ['A day you kept free of study'] : [];
@@ -778,7 +778,7 @@ function withCommitments(input: PlannerInput, items: HeldItem[], activities: Act
   const written = weeks.flatMap((week) => {
     const n = weekNumberOf(input, week);
     return input.shiftPatterns.flatMap((p, index) => {
-      if (!occursInWeek(p, n)) return [];
+      if (!occursInWeek(p, n, week)) return [];
       const date = dayInWeek(week, p.day);
       const id = `usual:${index}@${date}`;
       const when = { start: toIso(instantAt(date, p.start, zone)), end: toIso(instantAt(p.end < p.start ? addDays(date, 1) : date, p.end, zone)) };

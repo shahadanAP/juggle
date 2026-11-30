@@ -167,12 +167,19 @@ export function appReducer(s: AppStoreState, a: AppAction): AppStoreState {
     case 'INPUT_UPDATED':
       if (!s.state) return s;
       return edited(s, { ...s.state, input: a.input });
-    case 'INPUT_TRANSFORMED':
+    case 'INPUT_TRANSFORMED': {
       if (!s.state) return s;
-      return edited(s, { ...s.state, input: a.fn(s.state.input) });
-    case 'STATE_TRANSFORMED':
+      const input = a.fn(s.state.input);
+      // An updater that changes nothing (returns the same object) isn't an edit: nothing to save.
+      if (input === s.state.input) return s;
+      return edited(s, { ...s.state, input });
+    }
+    case 'STATE_TRANSFORMED': {
       if (!s.state) return s;
-      return edited(s, a.fn(s.state));
+      const state = a.fn(s.state);
+      if (state === s.state) return s;
+      return edited(s, state);
+    }
     case 'SCHEDULE_SET':
       if (!s.state) return s;
       return edited(s, { ...s.state, schedule: a.schedule });

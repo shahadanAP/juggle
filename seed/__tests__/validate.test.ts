@@ -29,6 +29,8 @@ const slotFields = {
   start: hhmm,
   end: hhmm,
   recurrence: z.enum(['weekly', 'biweekly']).optional(),
+  from: isoDate.optional(),
+  until: isoDate.optional(),
 };
 
 const profile = z.strictObject({

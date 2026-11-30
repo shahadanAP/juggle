@@ -36,7 +36,7 @@ export function classesInWeek(input: PlannerInput, week: ISODate, opts: { termOn
   const n = weekNumberOf(input, monday);
   return input.courses.flatMap((course) =>
     course.classMeetings
-      .filter((slot) => occursInWeek(slot, n))
+      .filter((slot) => occursInWeek(slot, n, monday))
       .map((slot) => ({ course, slot, date: dayInWeek(monday, slot.day), key: classKey(course.id, slot.start) }))
       .filter((o) => !noClassOn(input, o.date) && classAnswer(input, o.course.id, o.date, o.slot.start) !== 'cancelled'),
   );
@@ -51,7 +51,7 @@ export function classesOn(input: PlannerInput, date: ISODate, opts: { withCancel
   return input.courses
     .flatMap((course) =>
       course.classMeetings
-        .filter((slot) => occursInWeek(slot, n) && dayInWeek(monday, slot.day) === date)
+        .filter((slot) => occursInWeek(slot, n, monday) && dayInWeek(monday, slot.day) === date)
         .map((slot) => ({ course, slot, date, key: classKey(course.id, slot.start) })),
     )
     .filter((o) => opts.withCancelled || classAnswer(input, o.course.id, date, o.slot.start) !== 'cancelled')

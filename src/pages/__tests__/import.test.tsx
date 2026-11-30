@@ -39,6 +39,7 @@ import { pdfText } from '../../lib/lessons/pdfText';
 import { AppProvider, useApp, type AppContextValue } from '../../lib/appState';
 import { movedResult, testInput, testSchedule } from '../../components/week/__tests__/weekFixture';
 import { ImportHub } from '../ImportHub';
+import { resetExtensionStatusForTests } from '../../components/imports/useD2lExtension';
 
 window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 
@@ -94,6 +95,7 @@ const click = async (name: string | RegExp) => {
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
+  resetExtensionStatusForTests();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-20T16:00:00Z'));
   engine.buildPlanSchedule.mockReset().mockImplementation(fakeBuild);

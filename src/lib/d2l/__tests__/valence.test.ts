@@ -210,6 +210,26 @@ describe('readD2l', () => {
     await expect(readD2l(fakeD2l({ '/d2l/api/versions/': ok([]) }).get)).rejects.toMatchObject({ reason: 'no-api' });
   });
 
+  it('never has more than 3 course requests in flight, however many courses', async () => {
+    const routes: Routes = {
+      '/d2l/api/versions/': ok(versions),
+      [`/d2l/api/lp/${LP}/enrollments/myenrollments/?orgUnitTypeId=3`]: page([101, 102, 103, 104, 105].map((id) => enrol(id, `C${id} (Fall 2026)`))),
+    };
+    const { get } = fakeD2l(routes);
+    let inFlight = 0;
+    let peak = 0;
+    const slow = async (path: string) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 2));
+      inFlight--;
+      return get(path);
+    };
+    const s = await readD2l(slow, { now: NOW });
+    expect(s.courses).toHaveLength(5);
+    expect(peak).toBe(3);
+  });
+
   it('only ever sends GETs to D2L API paths', async () => {
     const { get, calls } = fakeD2l(oneCourse());
     await readD2l(get, { now: NOW, marks: true });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DateTime } from 'luxon';
 import { formatTimeRange } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
@@ -52,6 +52,9 @@ export function WeekSidebar({
   focusDay?: ISODate;
 }) {
   const [open, setOpen] = useState(readOpen);
+  // The mini month lays out five or six whole weeks of plan: build it only when its inputs change
+  // (this panel re-renders with every change on the week screen), and not at all while folded away.
+  const monthDaysShown = useMemo(() => (open ? monthDays(input, schedule, monthStart, tz) : []), [open, input, schedule, monthStart, tz]);
   function toggle(next: boolean) {
     setOpen(next);
     try {
@@ -80,7 +83,6 @@ export function WeekSidebar({
 
 
   const month = DateTime.fromISO(monthStart, { zone: tz });
-  const monthDaysShown = monthDays(input, schedule, monthStart, tz);
   const items = focusDay ? (days.find((d) => d.date === focusDay)?.items ?? []) : days.flatMap((d) => d.items);
   const totals = categoryHours(items);
   const kinds = CATEGORIES.filter((c) => totals[c] > 0);
