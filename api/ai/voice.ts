@@ -1,21 +1,30 @@
 // POST /api/ai/voice: a one-use pass for talking to Gemini by voice from the browser. The real
-// key never leaves the server. The pass fixes the model, the instructions and the allowed actions,
-// starts within a minute and ends after half an hour.
+// key never leaves the server. The pass fixes the model, the instructions (with the student's plan
+// data as it is when the call starts) and the allowed actions, starts within a minute and ends after
+// half an hour.
 import { EndSensitivity, Modality, StartSensitivity } from '@google/genai';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { z } from 'zod';
 import { getCaller } from './_lib/auth.js';
+import { MAX_CHAT_STATE, withinDailyCap } from './_lib/chat.js';
 import { getGemini } from './_lib/gemini.js';
-import { allowPost, handleError, logError, sendError, sendJson } from './_lib/http.js';
-import { LIVE_INSTRUCTIONS, LIVE_SESSION_MS, LIVE_START_MS, LIVE_TOOLS, liveModel, liveVoice } from './_lib/live.js';
+import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
+import { LIVE_SESSION_MS, LIVE_START_MS, LIVE_TOOLS, liveInstructions, liveModel, liveVoice, liveWindow } from './_lib/live.js';
 import { demoCallAllowed } from './_lib/rateLimit.js';
 
 export const LIVE_UNAVAILABLE = 'Voice isn’t available right now. You can still type.';
 
+/** The plan data as the chat sends it. An older browser sends nothing, and then sends it itself. */
+const voiceRequestSchema = z.object({ plan: z.string().max(MAX_CHAT_STATE).optional() }).strict();
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
+  let plan = '';
   try {
     const caller = await getCaller(req, { failOpen: true });
-    if (!caller && !demoCallAllowed(req)) {
+    const empty = req.body === undefined || req.body === null || req.body === '';
+    plan = (empty ? {} : parseBody(voiceRequestSchema, req.body, LIVE_UNAVAILABLE)).plan?.trim() ?? '';
+    if (!(caller ? await withinDailyCap(caller, 'voice') : demoCallAllowed(req))) {
       sendError(res, 429, LIVE_UNAVAILABLE);
       return;
     }
@@ -24,6 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
   const model = liveModel();
+  const instructions = liveInstructions(plan);
   try {
     const now = Date.now();
     const token = await getGemini().authTokens.create({
@@ -37,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             responseModalities: [Modality.AUDIO],
             // English, so a short spoken "yes" isn't heard as another language.
             speechConfig: { languageCode: 'en-US', voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoice() } } },
-            systemInstruction: LIVE_INSTRUCTIONS,
+            systemInstruction: instructions,
             tools: [{ functionDeclarations: LIVE_TOOLS }],
             // Only clear, sustained speech counts as the student talking: a cough, a chair or a
             // word in the background doesn't cut Juggle off or end the student's turn early.
@@ -52,6 +62,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             },
             inputAudioTranscription: {},
             outputAudioTranscription: {},
+            // The oldest talk is dropped once the call's memory is long (see liveWindow).
+            contextWindowCompression: liveWindow(instructions),
           },
         },
         // The browser may not change any of the settings above.
@@ -60,7 +72,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     });
     if (!token.name) throw new Error('no token');
-    sendJson(res, 200, { token: token.name, model });
+    sendJson(res, 200, { token: token.name, model, planInInstructions: !!plan });
   } catch (err) {
     logError('live', err);
     sendError(res, 503, LIVE_UNAVAILABLE);

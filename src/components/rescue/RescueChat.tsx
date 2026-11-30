@@ -6,7 +6,7 @@ import { JotLauncher } from '../mascot/JotLauncher';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
 import { aiChat } from '../../lib/api';
-import { chatState, fromAi, overridesSleep, keepAsking } from './aiActions';
+import { fromAi, overridesSleep, keepAsking, planParts, planText } from './aiActions';
 import { runnable, withCalendar } from './calendarOps';
 import { actionOf, canTalkLive, LiveCancelled, startLive, type LiveSession } from './liveVoice';
 import { canListen, listen } from './voice';
@@ -21,10 +21,30 @@ type Line = Message & { from: 'juggle' | 'me'; /** Still being spoken. */ live?:
 const IDEAS = ['What should I do first?', 'What doesn’t fit?'];
 
 /** The plan, everything else Juggle knows, and what the open screen shows, for the AI. */
-const stateText = (memory: Parameters<typeof chatState>[0], ctx: Context) => {
-  const screen = screenText();
-  return `${chatState(memory, ctx).slice(0, 34_000)}${screen ? `\n\nWhat the open screen (${ctx.page ?? ''}) shows right now, as text:\n${screen}` : ''}`;
-};
+const planNow = (memory: Parameters<typeof planParts>[0], ctx: Context) => planParts(memory, ctx, screenText());
+
+/** Lines of conversation the AI reads with each message, and roughly how much text of them at most. */
+const TALK_LINES = 16;
+const TALK_CHARS = 6_000;
+
+/**
+ * The newest lines of the conversation, at most TALK_LINES of them and about TALK_CHARS characters, so
+ * a few pasted long messages aren't sent again with every turn after them. The plan data already
+ * carries what was agreed, and the newest line always goes.
+ */
+function recentTalk(lines: { from: 'me' | 'juggle'; text: string; lines?: string[] }[]) {
+  const out: { from: 'me' | 'juggle'; text: string }[] = [];
+  let size = 0;
+  for (let i = lines.length - 1; i >= 0 && out.length < TALK_LINES; i--) {
+    const l = lines[i];
+    if (!l.text) continue;
+    const text = [l.text, ...(l.lines ?? [])].join(' ').slice(0, 1000);
+    if (out.length && size + text.length > TALK_CHARS) break;
+    size += text.length;
+    out.unshift({ from: l.from, text });
+  }
+  return out;
+}
 
 // Memoised: while a voice call streams captions, only the line being spoken changes.
 const Bubble = memo(function Bubble({ line, onLink }: { line: Line; onLink?: (to: string) => void }) {
@@ -215,7 +235,8 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   const raised = useRef<string | null>(null);
   /** What the student is saying right now, until Juggle starts answering. */
   const utterance = useRef('');
-  const sentState = useRef('');
+  /** A plan update for the voice call, waiting so that changes close together go as one. */
+  const tellTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Dictation: speak one message into the text box. */
   const [hearing, setHearing] = useState(false);
   const [micProblem, setMicProblem] = useState<string | null>(null);
@@ -302,6 +323,8 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
   /** Ends a voice call, or one that is still starting. */
   function endCall() {
     clearCaptionTimer();
+    clearTimeout(tellTimer.current);
+    tellTimer.current = undefined;
     starting.current?.abort();
     starting.current = null;
     const session = live.current;
@@ -397,11 +420,11 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     }
     setHistory((h) => [...h, { from: 'me', text: said }]);
     setThinking(true);
-    const talk = [...history, { from: 'me' as const, text: said }].filter((l) => l.text).slice(-16).map((l) => ({ from: l.from, text: [l.text, ...(l.lines ?? [])].join(' ').slice(0, 1000) }));
+    const talk = recentTalk([...history, { from: 'me' as const, text: said }]);
     const typed = [...history.filter((l) => l.from === 'me').map((l) => l.text), said].join('\n');
     let answer: Awaited<ReturnType<typeof aiChat>> | null = null;
     try {
-      answer = await aiChat({ today: context.today, state: stateText(memory, context), messages: talk });
+      answer = await aiChat({ today: context.today, state: planText(planNow(memory, context)), messages: talk });
     } catch {
       answer = null;
     }
@@ -525,13 +548,13 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     quiet();
     setMicProblem(null);
     const { memory: now, context: ctx } = latest.current;
-    sentState.current = stateText(now, ctx);
+    const plan = planNow(now, ctx);
     const attempt = new AbortController();
     starting.current = attempt;
     // Once a call is ended here, anything it still reports is ignored.
     const gone = () => attempt.signal.aborted;
     try {
-      const session = await startLive(sentState.current, {
+      const session = await startLive(plan, {
         onWords: (from, chunk) => { if (!gone()) { showCaptionActivity(); words(from, chunk); } },
         onTurnEnd: (from) => { if (!gone()) setHistory((h) => h.map((l) => (l.live && l.from === from ? { ...l, live: false } : l))); },
         onCall: (name, args) => (gone() ? 'The call has ended.' : call(name, args)),
@@ -574,27 +597,23 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
     return () => clearTimeout(id);
   }, [startVoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /**
+   * Tells Gemini how the plan stands, `ms` from now; whatever else changes meanwhile goes in the same
+   * update. `redraw` waits for a new screen to draw, even if an update was already waiting, so a page
+   * change sends one update with the new screen's text instead of one before it draws and one after.
+   */
+  function tellLater(ms: number, redraw: boolean) {
+    if (!live.current || (tellTimer.current !== undefined && !redraw)) return;
+    clearTimeout(tellTimer.current);
+    tellTimer.current = setTimeout(() => {
+      tellTimer.current = undefined;
+      live.current?.update(planNow(latest.current.memory, latest.current.context));
+    }, ms);
+  }
   // A new screen has drawn: tell Gemini what is on it now.
-  useEffect(() => {
-    if (!live.current) return;
-    const id = setTimeout(() => {
-      const state = stateText(latest.current.memory, latest.current.context);
-      if (live.current && state !== sentState.current) {
-        sentState.current = state;
-        live.current.update(state);
-      }
-    }, 1200);
-    return () => clearTimeout(id);
-  }, [context.path]);
-
-  // Keep Gemini up to date as the plan changes.
-  useEffect(() => {
-    if (!live.current) return;
-    const state = stateText(memory, context);
-    if (state === sentState.current) return;
-    sentState.current = state;
-    live.current.update(state);
-  }, [memory, context]);
+  useEffect(() => tellLater(1200, true), [context.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keep Gemini up to date as the plan changes (only what changed is sent, see liveVoice.ts).
+  useEffect(() => tellLater(250, false), [memory, context]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { quiet(); endCall(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving for a screen without the chat ends a call and folds the chat away.
   useEffect(() => {

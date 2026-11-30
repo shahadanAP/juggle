@@ -41,7 +41,7 @@ const SECTIONS: { id: string; title: string; items: ReactNode[] }[] = [
     title: 'What the AI sees',
     items: [
       'Reading a syllabus, roster photo or job posting, explaining a change, drafting a message and scoring a practice answer send that content to Google Gemini through Juggle’s server.',
-      'Nothing the AI reads is added to your plan until you confirm it. Juggle keeps the rows you confirm, not the file.',
+      'Nothing the AI reads is added to your plan until you confirm it. Juggle keeps the rows you confirm, not the file. What the AI read from a course outline or lecture file is kept for 120 days with nothing that links it to you, so a classmate with the same file gets it at once.',
       'Scheduling and workload maths run in plain code, without AI.',
       'During the class project, please use demo data with the AI features: the project uses a free Gemini key.',
     ],

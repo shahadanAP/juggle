@@ -2,6 +2,7 @@
 // (api/ai/voice.ts) that fixes the model, the instructions and the allowed actions; the browser streams
 // the microphone to Gemini and plays its spoken answers as they arrive. The student can talk over it.
 import type { AiAction } from '../../lib/api';
+import { planChanges, planText, type PlanPart } from './aiActions';
 import { attachVoice } from './voiceLevel';
 
 export interface LiveHandlers {
@@ -15,12 +16,28 @@ export interface LiveHandlers {
 }
 
 export interface LiveSession {
-  /** Tells Gemini how the plan stands now (not something the student said). */
-  update: (planText: string) => void;
+  /**
+   * Tells Gemini how the plan stands now (not something the student said). Only the parts that changed
+   * since the last update are sent, and nothing when none did.
+   */
+  update: (plan: PlanPart[]) => void;
   /** Sends typed words into the same conversation. */
   type: (text: string) => void;
   stop: () => void;
 }
+
+/**
+ * A call in which nobody has said anything for this long ends by itself, so a call left open in a
+ * background tab or an empty room doesn't keep the microphone streaming. Talk starts a new one, as
+ * after a dropped call. Juggle speaking, a tool call or typed words count as talking.
+ */
+export const QUIET_END_MS = 3 * 60_000;
+export const QUIET_ENDED = 'The call ended after 3 quiet minutes. Tap Talk to start again.';
+const TIME_UP = 'The call reached its time limit. Tap Talk to start a new one.';
+
+/** How the voice model is told about the plan: the parts that changed, which replace the same parts. */
+const UPDATE = 'Plan data update from the app (not said by the student). These parts replace the same parts of the plan data you have; the rest still holds:';
+const CATCH_UP = 'Plan data from the app again (not said by the student). These parts differ from the plan data in your instructions; the rest of it still holds:';
 
 const MIC_RATE = 16_000;
 const SPEAKER_RATE = 24_000;
@@ -93,12 +110,15 @@ export class LiveCancelled extends Error {
  * Starts a live conversation. Throws a plain message the chat can show when it can't. Aborting
  * `signal` while it starts lets go of everything opened so far and throws `LiveCancelled`.
  */
-export async function startLive(planText: string, handlers: LiveHandlers, signal?: AbortSignal): Promise<LiveSession> {
+export async function startLive(plan: PlanPart[], handlers: LiveHandlers, signal?: AbortSignal): Promise<LiveSession> {
   const cancelled = () => signal?.aborted === true;
   handlers.onState('connecting');
-  const res = await fetch('/api/ai/voice', { method: 'POST', headers: await (await import('../../lib/api')).authHeaders(), signal }).catch(() => null);
+  // The plan data goes into the pass's fixed instructions, which the model keeps for the whole call
+  // even when older talk is dropped to save room (see api/ai/_lib/live.ts).
+  const headers = { ...(await (await import('../../lib/api')).authHeaders()), 'Content-Type': 'application/json' };
+  const res = await fetch('/api/ai/voice', { method: 'POST', headers, body: JSON.stringify({ plan: planText(plan) }), signal }).catch(() => null);
   if (cancelled()) throw new LiveCancelled();
-  const pass = res?.ok ? ((await res.json().catch(() => null)) as { token: string; model: string } | null) : null;
+  const pass = res?.ok ? ((await res.json().catch(() => null)) as { token: string; model: string; planInInstructions?: boolean } | null) : null;
   if (cancelled()) throw new LiveCancelled();
   if (!pass?.token) throw new Error('Voice isn’t available right now. You can still type.');
 
@@ -143,6 +163,15 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
   let playAt = 0;
   let closed = false;
   let speaking = false;
+  /** When anyone last said or did anything, for ending a quiet call. */
+  let heardAt = Date.now();
+  let quietTimer: ReturnType<typeof setInterval> | undefined;
+  /** The server said the connection is about to end (it lasts about 10 minutes). */
+  let endingSoon = false;
+  /** The biggest prompt seen since the model's memory was last trimmed, in tokens. */
+  let biggest = 0;
+  /** The plan data as the model last heard it. */
+  let last = plan;
 
   const stopPlayback = () => {
     for (const s of playing) s.stop();
@@ -165,9 +194,11 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
       playing.delete(source);
       if (playing.size === 0 && speaking) {
         speaking = false;
+        heardAt = Date.now(); // the quiet minutes count from the end of a long answer
         if (!closed) handlers.onState('listening');
       }
     };
+    heardAt = Date.now();
     if (!speaking) {
       speaking = true;
       handlers.onState('speaking');
@@ -178,6 +209,7 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
   const cleanup = () => {
     if (closed) return;
     closed = true;
+    clearInterval(quietTimer);
     stopPlayback();
     detach();
     stream.getTracks().forEach((t) => t.stop());
@@ -191,6 +223,18 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
     callbacks: {
       onmessage: (m) => {
         const content = m.serverContent;
+        if (content?.inputTranscription?.text || m.toolCall || content?.interrupted) heardAt = Date.now();
+        if (m.goAway) endingSoon = true;
+        // Once the model's memory grows past its limit, the oldest talk is dropped (api/ai/_lib/live.ts),
+        // and plan updates may go with it: a prompt that suddenly shrinks says so, and everything that
+        // differs from the starting plan data (kept in its instructions, never dropped) is sent once.
+        const used = m.usageMetadata?.promptTokenCount;
+        if (used) {
+          const trimmed = biggest >= 15_000 && used < biggest * 0.8;
+          const since = trimmed ? planChanges(plan, last) : '';
+          if (since) send(`${CATCH_UP}\n${since}`);
+          biggest = trimmed ? used : Math.max(biggest, used);
+        }
         if (content?.interrupted) {
           // The student talked over it: stop at once.
           stopPlayback();
@@ -228,7 +272,7 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
       onclose: () => {
         const was = closed;
         cleanup();
-        if (!was) handlers.onState('closed');
+        if (!was) handlers.onState('closed', endingSoon ? TIME_UP : undefined);
       },
     },
   }).catch((err: unknown) => {
@@ -252,12 +296,24 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
 
   if (!closed) detach = attachVoice(meter, micMeter);
 
-  const update = (text: string) =>
-    session.sendClientContent({ turns: [{ role: 'user', parts: [{ text: `Plan data from the app (not said by the student):\n${text}` }] }], turnComplete: false });
+  const send = (text: string) => session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: false });
+  /**
+   * The plan data used to be sent whole on every change and page, and each copy stayed in the call's
+   * memory, billed again on every turn after it (about 12,000 tokens each with the demo's plan). Now
+   * only the parts that changed since the last update go, and nothing when none did.
+   */
+  const update = (now: PlanPart[]) => {
+    if (closed) return;
+    const changes = planChanges(last, now);
+    if (!changes) return;
+    send(`${UPDATE}\n${changes}`);
+    last = now;
+  };
 
   // A failure from here on, or the call being ended meanwhile, must not leave the microphone on.
   try {
-    update(planText);
+    // A server from before the plan went into the instructions: send it once, as it used to.
+    if (!pass.planInInstructions) send(`Plan data from the app (not said by the student):\n${planText(plan)}`);
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
     try {
       await mic.audioWorklet.addModule(url);
@@ -297,10 +353,20 @@ export async function startLive(planText: string, handlers: LiveHandlers, signal
     throw err instanceof LiveCancelled ? err : new Error('Voice isn’t available right now. You can still type.');
   }
   handlers.onState('listening');
+  heardAt = Date.now();
+  // Never while Juggle is still speaking, so nobody is cut off.
+  quietTimer = setInterval(() => {
+    if (closed || speaking || Date.now() - heardAt < QUIET_END_MS) return;
+    hangUp();
+    handlers.onState('closed', QUIET_ENDED);
+  }, 15_000);
 
   return {
     update,
-    type: (text) => session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true }),
+    type: (text) => {
+      heardAt = Date.now();
+      session.sendClientContent({ turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true });
+    },
     stop: () => {
       hangUp();
       handlers.onState('closed');

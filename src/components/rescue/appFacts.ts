@@ -28,15 +28,19 @@ const TABS: Record<string, string> = {
   '/rescue': 'Calendar, Deadlines and progress',
 };
 
-/** What each screen is for, so the AI can explain the one open and point to others. */
-export function screensText(here: string): string[] {
+/**
+ * What each screen is for, so the AI can explain the one open and point to others. Which one is open
+ * is said in the plan data's "Right now" part (aiActions.ts), so this list reads the same on every
+ * screen and is billed at the cached price on the next chat turn.
+ */
+export function screensText(): string[] {
   return [
     'Screens in Juggle (path | name | what it shows). The student can be offered a button to open one:',
-    ...DESTINATIONS.map((d) => `- ${d.to} | ${d.label} | ${d.hint}${TABS[d.to] ? ` | tabs: ${TABS[d.to]}` : ''}${d.to === here ? ' ← open now' : ''}`),
+    ...DESTINATIONS.map((d) => `- ${d.to} | ${d.label} | ${d.hint}${TABS[d.to] ? ` | tabs: ${TABS[d.to]}` : ''}`),
   ];
 }
 
-export function appFacts(state: UserState, now: ISODateTime, tz: string, here: string): string {
+export function appFacts(state: UserState, now: ISODateTime, tz: string): string {
   const { input, schedule } = state;
   const nowMs = Date.parse(now);
   const out: string[] = [];
@@ -51,7 +55,7 @@ export function appFacts(state: UserState, now: ISODateTime, tz: string, here: s
 
   const progress = termProgress({ start: input.semesterStart, end: input.semesterEnd }, toLocalDate(now, tz));
   out.push(`Term: ${input.semesterStart} to ${input.semesterEnd} (now in week ${progress.week} of ${progress.weeks}). Break weeks: ${input.breakWeeks.join(', ') || 'none'}.`);
-  out.push(...screensText(here));
+  out.push(...screensText());
 
   const p = input.profile;
   section('Profile:', [
@@ -94,7 +98,9 @@ export function appFacts(state: UserState, now: ISODateTime, tz: string, here: s
       const need = o.neededPct === null ? 'nothing left to grade' : `needs ${pct(o.neededPct)} on the rest; with 0 on the rest ${pct(check.securedPct)}, with 100 ${pct(check.bestPct)}`;
       const verdict = { secured: 'target secured', 'on-track': 'on track', reachable: 'reachable but above current pace', 'out-of-reach': 'target out of reach' }[check.verdict];
       const suggest = check.suggest ? `; a better target would be ${check.suggest.band} (${pct(check.suggest.pct)})` : '';
-      const next3 = cw ? `${h(cw.plannedH)} planned, ${h(cw.doneH)} done this term, ${h(cw.unplacedH)} not placed; ${cw.open} deadlines left${cw.tba ? ` (${cw.tba} undated)` : ''}${cw.next ? `, next: ${cw.next.title} in ${cw.next.daysLeft} days` : ''}${cw.reasons.length ? `; ${cw.reasons.join(' ')}` : ''}` : 'n/a';
+      // courseWork's reasons only repeat these numbers in other words ("6 h can't be placed yet"), so they're left out.
+      const due = cw?.next ? (cw.next.daysLeft === 0 ? 'due today' : `in ${cw.next.daysLeft} day${cw.next.daysLeft === 1 ? '' : 's'}`) : '';
+      const next3 = cw ? `${h(cw.plannedH)} planned, ${h(cw.doneH)} done this term, ${h(cw.unplacedH)} not placed; ${cw.open} deadlines left${cw.tba ? ` (${cw.tba} undated)` : ''}${cw.next ? `, next: ${cw.next.title} ${due}` : ''}` : 'n/a';
       return `course:${c.code.replace(/\s+/g, '-')} | ${c.code} | ${c.name} | ${c.difficulty} | ${c.targetBand} (${target}%) | ${c.classMeetings.map(slot).join(', ') || 'no class times'} | ${w ? `${h(w.total)} (${Math.round(w.share * 100)}% of all course work)` : 'n/a'} | ${next3} | ${marks} | ${verdict}, ${need}${suggest}`;
     }),
   );

@@ -8,7 +8,7 @@ import { EMPTY_MEMORY, currentPrompt, reply, tap, type Change, type Context, typ
 import { planImpact } from '../impact';
 import { readCommitments } from '../../../logic';
 import { clashText, toActivity, withDrafts, type ActivityForm } from '../rescueText';
-import { chatState, fromAi } from '../aiActions';
+import { PLAN_LIMIT, chatState, fromAi, planChanges, planParts, planText } from '../aiActions';
 import { actionOf } from '../liveVoice';
 import type { AiAction } from '../../../lib/api';
 
@@ -308,6 +308,46 @@ describe('what the AI may do', { timeout: 30_000 }, () => {
     const state = chatState(EMPTY_MEMORY, chat.context());
     expect(state).toContain('prep:');
     expect(state).toMatch(/Work that doesn’t fit: /);
+  });
+});
+
+describe('plan data for the AI', { timeout: 30_000 }, () => {
+  const facts = ['Term: 2026-08-31 to 2026-12-18.', 'Screens in Juggle (path | name | what it shows):', '- /week | Calendar | Your week', '', 'Weeks ahead (key | load):', '- week:2026-10-26 | 127%'].join('\n');
+  const plan = page();
+  const on = (path: string, name: string, extra: Partial<Context> = {}): Context => ({ ...plan.context(), facts, path, page: name, ...extra });
+
+  it('puts what changes least first and where the student is last, so most of a turn is billed as cached', () => {
+    const text = chatState(EMPTY_MEMORY, on('/week', 'Calendar'), 'Monday 9 am Study');
+    const at = (s: string) => text.indexOf(s);
+    expect(at('Term: 2026-08-31')).toBeLessThan(at('Every deadline left this term'));
+    expect(at('Every deadline left this term')).toBeLessThan(at('Work that doesn’t fit'));
+    expect(at('Work that doesn’t fit')).toBeLessThan(at('The student is on this screen of Juggle: Calendar, path /week.'));
+    expect(at('Question Juggle is waiting on')).toBeLessThan(at('What the open screen (Calendar) shows right now'));
+    expect(text.endsWith('Monday 9 am Study')).toBe(true);
+    // Everything before the student's place reads the same on another screen.
+    const other = chatState(EMPTY_MEMORY, on('/rescue', 'Rescue plan'), 'Other screen');
+    const head = text.slice(0, at('== Right now =='));
+    expect(other.startsWith(head)).toBe(true);
+  });
+
+  it('sends a voice call only the parts that changed, in full, and nothing when nothing did', () => {
+    const base = planParts(EMPTY_MEMORY, on('/rescue', 'Rescue plan'), 'Rescue screen');
+    expect(planChanges(base, planParts(EMPTY_MEMORY, on('/rescue', 'Rescue plan'), 'Rescue screen'))).toBe('');
+    const moved = planChanges(base, planParts(EMPTY_MEMORY, on('/week', 'Calendar'), 'Week screen'));
+    expect(moved).toContain('The student is on this screen of Juggle: Calendar, path /week.');
+    expect(moved).toContain('Week screen');
+    expect(moved).not.toContain('Every deadline left this term');
+    expect(moved.length).toBeLessThan(planText(base).length / 4);
+    // A part that is gone is said to be gone.
+    expect(planChanges(base, planParts(EMPTY_MEMORY, on('/rescue', 'Rescue plan')))).toMatch(/shows right now, as text:\n- none now$/);
+  });
+
+  it('keeps under the limit by cutting only the facts', () => {
+    const big = `${facts}\n\nMarks entered:\n${'- a mark line\n'.repeat(5000)}- last`;
+    const text = chatState(EMPTY_MEMORY, on('/week', 'Calendar', { facts: big }), 'screen');
+    expect(text.length).toBeLessThanOrEqual(PLAN_LIMIT);
+    expect(text).toContain('Question Juggle is waiting on');
+    expect(text.endsWith('screen')).toBe(true);
   });
 });
 

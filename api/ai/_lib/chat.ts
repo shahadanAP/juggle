@@ -1,10 +1,16 @@
 // POST /api/ai/chat: the rescue chat's conversation. The model talks with the student and proposes
 // actions from a fixed list. It never plans: the browser checks every action against the student's
 // own words and the plan (src/components/rescue/aiActions.ts), and the student confirms each one.
+import { DateTime } from 'luxon';
 import { z } from 'zod';
+import type { Caller } from './auth.js';
+import { getUsageCount, setUsageCount } from './db.js';
+import { logError } from './http.js';
 import { geminiJsonSchema } from './schemas.js';
+import { CALGARY_ZONE } from './time.js';
 
-export const MAX_CHAT_MESSAGES = 20;
+/** The browser sends the last 16 lines of the conversation; the plan data carries what was agreed. */
+export const MAX_CHAT_MESSAGES = 16;
 export const MAX_CHAT_TEXT = 1_000;
 export const MAX_CHAT_STATE = 40_000;
 export const CHAT_BAD_REQUEST = 'That message couldn’t be sent. Try a shorter one.';
@@ -116,6 +122,40 @@ Where you may change things:
 
 export function chatLines(req: ChatRequest): string {
   return [`Today is ${req.today}.`, '', 'Conversation so far:', ...req.messages.map((m) => `${m.from === 'me' ? 'Student' : 'Juggle'}: ${m.text}`)].join('\n');
+}
+
+/**
+ * Most tokens one chat answer may use, thinking included. A real turn uses about 700 (measured Nov 30,
+ * 2026 on gemini-3.6-flash: 195 answer + 499 thinking); ten actions with long thinking stay well
+ * under this. It only stops a runaway answer from billing up to the model's 65,536-token limit.
+ */
+export const CHAT_MAX_OUTPUT_TOKENS = 8_192;
+
+/**
+ * A day's AI chat turns and voice calls per signed-in student. Far above real use (a student who uses
+ * them makes about 30 chat turns and 5 calls a month, and a long planning evening maybe 50 turns), so
+ * nobody meets them by studying. They stop a script or a stuck page from running up the Gemini bill;
+ * over a cap the chat answers with its built-in replies and voice says it isn't available, as when
+ * the demo's limit is reached. Counted in usage_counters (kind 'chat' or 'voice', period = the
+ * Calgary date), which needs no new table.
+ */
+export const DAILY_CAP = { chat: 150, voice: 20 } as const;
+
+/**
+ * True when the student is under today's cap, and counts this use. The count is saved without
+ * waiting, while the model works, so a turn is never slower for it. If the database can't be
+ * reached, the call is allowed (fail open).
+ */
+export async function withinDailyCap(caller: Caller, kind: keyof typeof DAILY_CAP, now: DateTime = DateTime.now()): Promise<boolean> {
+  const period = now.setZone(CALGARY_ZONE).toISODate() ?? '';
+  try {
+    const used = await getUsageCount(caller.userId, period, kind);
+    if (used >= DAILY_CAP[kind]) return false;
+    void setUsageCount(caller.userId, period, kind, used + 1).catch((err: unknown) => logError('limits', err));
+  } catch (err) {
+    logError('limits', err);
+  }
+  return true;
 }
 
 /** Only well-formed actions, at most 10, and a reply of sensible length. */

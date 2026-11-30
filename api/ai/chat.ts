@@ -2,7 +2,7 @@
 // { reply: null }, and the browser answers with its own rules instead. Never an error page.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getCaller } from './_lib/auth.js';
-import { CHAT_BAD_REQUEST, CHAT_INSTRUCTIONS, chatLines, chatRequestSchema, modelChatJsonSchema, modelChatSchema, toChat, type ChatRequest } from './_lib/chat.js';
+import { CHAT_BAD_REQUEST, CHAT_INSTRUCTIONS, CHAT_MAX_OUTPUT_TOKENS, chatLines, chatRequestSchema, modelChatJsonSchema, modelChatSchema, toChat, withinDailyCap, type ChatRequest } from './_lib/chat.js';
 import { generateStructured, withTimeout } from './_lib/gemini.js';
 import { asData, GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
@@ -17,7 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const caller = await getCaller(req, { failOpen: true });
     body = parseBody(chatRequestSchema, req.body, CHAT_BAD_REQUEST);
-    allowed = caller ? true : demoCallAllowed(req);
+    allowed = caller ? await withinDailyCap(caller, 'chat') : demoCallAllowed(req);
   } catch (err) {
     handleError(res, 'chat', err);
     return;
@@ -37,6 +37,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           parts: [{ text: `${asData('data', body.state)}\n\n${asData('document', chatLines(body))}` }],
           schema: modelChatSchema,
           jsonSchema: modelChatJsonSchema,
+          maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
           signal,
         }),
       CHAT_BUDGET_MS,

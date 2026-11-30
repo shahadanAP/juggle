@@ -180,7 +180,8 @@ function Planner({ state, live, wake, publish }: { state: UserState; live: boole
     return [...work, ...apps].sort((a, b) => (a.due ? Date.parse(a.due) : Infinity) - (b.due ? Date.parse(b.due) : Infinity));
   }, [input, now]);
   // The rest of what Juggle knows, for the chat's questions about any screen.
-  const facts = useMemo(() => (live ? appFacts(state, now, tz, pathname) : ''), [live, state, now, tz, pathname]);
+  // The same on every screen (the open one is named in the plan data), so not worked out again per page.
+  const facts = useMemo(() => (live ? appFacts(state, now, tz) : ''), [live, state, now, tz]);
   const activities = useMemo(() => forms.map((f) => toActivity(f, tz)), [forms, tz]);
   // Every day shown is planned, so days after the last deadline still show what is on and what is free.
   const until = useMemo(() => localToUtcIso(addDays(toLocalDate(now, tz), days), '00:00', tz), [now, days, tz]);

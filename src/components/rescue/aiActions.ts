@@ -185,58 +185,130 @@ export function hoursAsked(said: string): number {
   return words[m[1]] ?? Number(m[1]);
 }
 
-/** The plan as plain text with ids, for the model to read as data. */
-export function chatState(memory: Memory, ctx: Context): string {
+/** One part of the plan data the AI reads. `key` names the part and stays the same while its text changes. */
+export interface PlanPart {
+  key: string;
+  text: string;
+}
+
+/** The most plan data sent at once (the server takes up to 40,000 characters, see api/ai/_lib/chat.ts). */
+export const PLAN_LIMIT = 38_000;
+
+/** "Weeks ahead: 12" and "Weeks ahead: 13" are the same part: only the numbers in a title change. */
+const keyOf = (title: string) => title.replace(/\d+(\.\d+)?/g, '#');
+
+/** Everything else Juggle knows (appFacts.ts) in its sections, cut at a line to fit `room` characters. */
+function factParts(facts: string, room: number): PlanPart[] {
+  const text = facts.length > room ? facts.slice(0, Math.max(0, facts.lastIndexOf('\n', room))) : facts;
+  const seen = new Map<string, number>();
+  return text
+    .split('\n\n')
+    .filter((chunk) => chunk.trim())
+    .map((chunk) => {
+      const title = keyOf(chunk.split('\n', 1)[0]);
+      const n = (seen.get(title) ?? 0) + 1;
+      seen.set(title, n);
+      return { key: `facts:${title}${n > 1 ? `#${n}` : ''}`, text: chunk };
+    });
+}
+
+/**
+ * The plan as plain text with ids, for the model to read as data, in named parts. The parts that change
+ * least come first (what Juggle knows about the term, then the deadlines, then the plan being worked
+ * on, then where the student is right now). Gemini bills an opening it has seen in the last few
+ * minutes at a tenth of the price, so a chat turn pays full price only from the first part that
+ * changed. With the open screen first, as before, every page change made the whole turn full price.
+ */
+export function planParts(memory: Memory, ctx: Context, screen = ''): PlanPart[] {
   const { result, tz, forms } = ctx;
   const { plan } = result;
   const name = new Map(plan.outcomes.map((o) => [o.task.id, taskName(o.task)]));
   const prompt = currentPrompt(memory, ctx);
-  const section = (title: string, lines: string[]) => [title, ...(lines.length ? lines.map((l) => `- ${l}`) : ['- none'])];
-  return [
-    ...(ctx.page ? [`The student is on this screen of Juggle: ${ctx.page}.`] : []),
-    canWriteOn(ctx.path)
-      ? 'Permissions here: read everything, and propose changes (the student confirms each).'
-      : 'Permissions here: read only. A change the student asks for takes them to the Rescue plan screen first, where it is proposed for their OK; say so ("I’ll take you to your Rescue plan to add that").',
-    `Time zone: ${tz}. The study plan below covers the next ${ctx.planDays ?? 7} days only${plan.outcomes.length ? `, until ${at(plan.outcomes.at(-1)!.task.due, tz, 'cccc LLL d')}` : ''}. Questions about deadlines are answered from the full list of deadlines, which covers the whole term.`,
-    `Work that doesn’t fit: ${formatHours(plan.shortH)}.`,
-    ...section(
-      'Deadlines (task id | name | due | hours still to do | hours short):',
-      plan.outcomes.map((o) => `${o.task.id} | ${taskName(o.task)} | ${at(o.task.due, tz, 'ccc LLL d h:mm a')} | ${formatHours(o.task.needH)} | ${o.shortH ? formatHours(o.shortH) : '0'}`),
+  const part = (key: string, title: string, lines?: string[]): PlanPart => ({ key, text: lines ? [title, ...(lines.length ? lines.map((l) => `- ${l}`) : ['- none'])].join('\n') : title });
+  const ahead = (ctx.deadlines ?? []).filter((d) => !d.past);
+  const rest: PlanPart[] = [
+    part(
+      'deadlines',
+      `Every deadline left this term: exactly ${ahead.length}, soonest first (key | course | what | kind | due | weight):`,
+      ahead.slice(0, 80).map((d) => `${d.key ?? '-'} | ${d.code} | ${d.title} | ${d.kind} | ${d.due ? at(d.due, tz, 'ccc LLL d h:mm a') : 'date not set yet'} | ${d.weightPct ? `${d.weightPct}%` : '-'}`),
     ),
-    ...section(
-      `Every deadline left this term: exactly ${(ctx.deadlines ?? []).filter((d) => !d.past).length}, soonest first (key | course | what | kind | due | weight):`,
-      (ctx.deadlines ?? []).filter((d) => !d.past).slice(0, 80).map((d) => `${d.key ?? '-'} | ${d.code} | ${d.title} | ${d.kind} | ${d.due ? at(d.due, tz, 'ccc LLL d h:mm a') : 'date not set yet'} | ${d.weightPct ? `${d.weightPct}%` : '-'}`),
-    ),
-    ...section(
+    part(
+      'past',
       'Deadlines already passed in the last four weeks (key | course | what | was due):',
       (ctx.deadlines ?? []).filter((d) => d.past).map((d) => `${d.key ?? '-'} | ${d.code} | ${d.title} | ${at(d.due!, tz, 'ccc LLL d h:mm a')}`),
     ),
-    ...section('Things the student added (id | name | when | firmness):', forms.map((f) => `${f.id} (key added:${f.id}) | ${f.title} | ${f.date} ${f.start}-${f.end} | ${f.level}`)),
-    ...section(
+    part('head:plan', '\n== The plan being worked on =='),
+    part('coverage', `Time zone: ${tz}. The study plan below covers the next ${ctx.planDays ?? 7} days only${plan.outcomes.length ? `, until ${at(plan.outcomes.at(-1)!.task.due, tz, 'cccc LLL d')}` : ''}. Questions about deadlines are answered from the full list of deadlines, which covers the whole term.`),
+    part('short', `Work that doesn’t fit: ${formatHours(plan.shortH)}.`),
+    part(
+      'outcomes',
+      'Deadlines (task id | name | due | hours still to do | hours short):',
+      plan.outcomes.map((o) => `${o.task.id} | ${taskName(o.task)} | ${at(o.task.due, tz, 'ccc LLL d h:mm a')} | ${formatHours(o.task.needH)} | ${o.shortH ? formatHours(o.shortH) : '0'}`),
+    ),
+    part('added', 'Things the student added (id | name | when | firmness):', forms.map((f) => `${f.id} (key added:${f.id}) | ${f.title} | ${f.date} ${f.start}-${f.end} | ${f.level}`)),
+    part(
+      'clashes',
       'Clashes waiting for an answer (clash id | suggestion | can the other one be kept instead):',
       result.clashes.filter((c) => !c.choice).map((c) => `${c.id} | ${clashText(c, tz).title}. ${clashText(c, tz).detail} | ${c.canSwap ? `yes: keep ${c.give.title}` : 'no'}`),
     ),
-    ...section('Clashes already settled:', result.clashes.filter((c) => c.choice).map((c) => clashText(c, tz).title)),
-    ...section(
+    part('settled', 'Clashes already settled:', result.clashes.filter((c) => c.choice).map((c) => clashText(c, tz).title)),
+    part(
+      'offers',
       'Extra study time Juggle can offer (id | what | adds | state):',
       result.offers.map((o) => `${o.id} | ${offerText(o, tz).title} | ${formatHours(o.addsH)} | ${o.state === 'confirmed' ? 'in use' : o.state}`),
     ),
     ...(ctx.calendar
-      ? section(
-          'On the calendar (ref | what | when). To remove or move one, copy its ref into ids exactly:',
-          ctx.calendar
-            .filter((e) => e.kind !== 'protected' && (!ctx.now || Date.parse(e.end) > Date.parse(ctx.now)))
-            .slice(0, 70)
-            .map((e) => `${e.ref} | ${e.kind}: ${e.title} | ${at(e.start, tz, 'ccc LLL d')} ${range(e.start, e.end, tz)}`),
-        )
+      ? [
+          part(
+            'calendar',
+            'On the calendar (ref | what | when). To remove or move one, copy its ref into ids exactly:',
+            ctx.calendar
+              .filter((e) => e.kind !== 'protected' && (!ctx.now || Date.parse(e.end) > Date.parse(ctx.now)))
+              .slice(0, 70)
+              .map((e) => `${e.ref} | ${e.kind}: ${e.title} | ${at(e.start, tz, 'ccc LLL d')} ${range(e.start, e.end, tz)}`),
+          ),
+        ]
       : []),
-    ...section('Days kept free of study:', [...new Set([...result.daysOff, ...(ctx.board?.input.oneOffEvents ?? []).filter(isStudyFree).map((e) => toLocalDate(e.start, tz))])]),
-    ...section('Free time left, 30 min or more (fit_free puts things here):', (result.free ?? []).filter((p) => Date.parse(p.end) - Date.parse(p.start) >= 30 * 60_000).map((p) => `${at(p.start, tz, 'ccc LLL d')} ${range(p.start, p.end, tz)}`).slice(0, 40)),
-    ...section('Protected time and blocks the student placed, in the plan’s days (study goes around them):', result.background.map((b) => `${b.title} ${at(b.start, tz, 'ccc LLL d')} ${range(b.start, b.end, tz)}`).slice(0, 40)),
-    ...section('Study sessions the student chose:', result.study.map(({ session, problem }) => `${name.get(session.taskId) ?? session.taskId} ${at(session.start, tz, 'ccc')} ${range(session.start, session.end, tz)}${problem ? ` (not placed: ${problem})` : ''}`)),
-    ...section('Planned study, in order (first 15):', plan.sessions.slice(0, 15).map((s) => `${at(s.start, tz, 'ccc LLL d')} ${range(s.start, s.end, tz)} ${name.get(s.taskId)}`)),
-    `Question Juggle is waiting on: ${prompt && prompt.kind !== 'idle' ? `${prompt.text} ${prompt.lines.join('; ')}` : 'none'}`,
-    ...(ctx.facts ? ['', '== Everything else in Juggle ==', ctx.facts] : []),
+    part('free', 'Days kept free of study:', [...new Set([...result.daysOff, ...(ctx.board?.input.oneOffEvents ?? []).filter(isStudyFree).map((e) => toLocalDate(e.start, tz))])]),
+    part('room', 'Free time left, 30 min or more (fit_free puts things here):', (result.free ?? []).filter((p) => Date.parse(p.end) - Date.parse(p.start) >= 30 * 60_000).map((p) => `${at(p.start, tz, 'ccc LLL d')} ${range(p.start, p.end, tz)}`).slice(0, 40)),
+    part('background', 'Protected time and blocks the student placed, in the plan’s days (study goes around them):', result.background.map((b) => `${b.title} ${at(b.start, tz, 'ccc LLL d')} ${range(b.start, b.end, tz)}`).slice(0, 40)),
+    part('chosen', 'Study sessions the student chose:', result.study.map(({ session, problem }) => `${name.get(session.taskId) ?? session.taskId} ${at(session.start, tz, 'ccc')} ${range(session.start, session.end, tz)}${problem ? ` (not placed: ${problem})` : ''}`)),
+    part('planned', 'Planned study, in order (first 15):', plan.sessions.slice(0, 15).map((s) => `${at(s.start, tz, 'ccc LLL d')} ${range(s.start, s.end, tz)} ${name.get(s.taskId)}`)),
+    part('head:now', '\n== Right now =='),
+    ...(ctx.page ? [part('page', `The student is on this screen of Juggle: ${ctx.page}${ctx.path ? `, path ${ctx.path}` : ''}.`)] : []),
+    part(
+      'permissions',
+      canWriteOn(ctx.path)
+        ? 'Permissions here: read everything, and propose changes (the student confirms each).'
+        : 'Permissions here: read only. A change the student asks for takes them to the Rescue plan screen first, where it is proposed for their OK; say so ("I’ll take you to your Rescue plan to add that").',
+    ),
+    part('question', `Question Juggle is waiting on: ${prompt && prompt.kind !== 'idle' ? `${prompt.text} ${prompt.lines.join('; ')}` : 'none'}`),
+    ...(screen ? [part('screen', `What the open screen (${ctx.page ?? ''}) shows right now, as text:\n${screen}`)] : []),
+  ];
+  if (!ctx.facts) return rest;
+  // Only the facts give way when the whole would be too long, as before.
+  const used = rest.reduce((n, p) => n + p.text.length + 1, 0);
+  return [part('head:facts', '== Everything in Juggle =='), ...factParts(ctx.facts, PLAN_LIMIT - used - 40), part('head:deadlines', '\n== Deadlines =='), ...rest];
+}
+
+/** The plan data as one text, as the chat sends it: never more than the server takes, however big the plan. */
+export const planText = (parts: PlanPart[]) => parts.map((p) => p.text).join('\n').slice(0, PLAN_LIMIT + 1_500);
+
+/** The plan as plain text with ids, for the model to read as data. */
+export const chatState = (memory: Memory, ctx: Context, screen = '') => planText(planParts(memory, ctx, screen));
+
+/**
+ * What differs from `base`, the plan data a voice call started with: every changed part in full, so
+ * the newest update alone brings the model up to date even when older ones have dropped out of its
+ * memory. '' when nothing differs. Sending this instead of the whole plan data again keeps a call from
+ * paying for the same ten thousand tokens on every turn that follows.
+ */
+export function planChanges(base: PlanPart[], now: PlanPart[]): string {
+  const was = new Map(base.map((p) => [p.key, p.text]));
+  const keys = new Set(now.map((p) => p.key));
+  return [
+    ...now.filter((p) => was.get(p.key) !== p.text).map((p) => p.text),
+    ...base.filter((p) => !keys.has(p.key)).map((p) => `${p.text.split('\n', 1)[0]}\n- none now`),
   ].join('\n');
 }
 
