@@ -150,6 +150,34 @@ export interface Rescue {
   offers: Offer[];
   /** What would still not fit with the confirmed and suggested overrides. */
   shortIfSuggestedH: number;
+  /** Time already spoken for that the plan works around but nobody is asked about: protected time and blocks the student pinned. */
+  background: Background[];
+}
+
+export interface Background {
+  id: string;
+  title: string;
+  kind: 'protected' | 'pinned';
+  start: ISODateTime;
+  end: ISODateTime;
+}
+
+/** Protected time between two moments, each time it happens. */
+function protectedBetween(input: PlannerInput, fromMs: number, untilMs: number): Background[] {
+  const zone = zoneOf(input);
+  const out: Background[] = [];
+  const last = localDateOf(toIso(untilMs), zone);
+  for (let week = mondayOf(localDateOf(toIso(fromMs), zone)); week <= last; week = addDays(week, 7)) {
+    const n = weekNumberOf(input, week);
+    for (const b of protectedIn(input, week)) {
+      if (!occursInWeek(b, n)) continue;
+      const date = dayInWeek(week, b.day);
+      const startMs = instantAt(date, b.start, zone);
+      const endMs = instantAt(b.end <= b.start ? addDays(date, 1) : date, b.end, zone);
+      if (endMs > fromMs && startMs < untilMs) out.push({ id: `protected:${b.id}@${date}`, title: b.label, kind: 'protected', start: toIso(startMs), end: toIso(endMs) });
+    }
+  }
+  return out;
 }
 
 const WEEKDAY_OF = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
@@ -587,6 +615,10 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, tas
     clashes,
     offers,
     shortIfSuggestedH: shortH > 0 ? Math.max(0, quarter(wantH - placed(both))) : 0,
+    background: [
+      ...protectedBetween(input, fromMs, untilMs),
+      ...fixed.filter((b) => instantMs(b.start) < untilMs).map((b): Background => ({ id: `pinned:${b.id}`, title: b.title || 'Your own block', kind: 'pinned', start: b.start, end: b.end })),
+    ],
   };
 }
 
