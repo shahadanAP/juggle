@@ -1,5 +1,6 @@
 // Service-role Supabase access for api/ai (server only; bypasses row-level security).
-// Only the few reads and writes the AI endpoints need: who is calling, their tier, usage counts.
+// Only the few reads and writes the AI endpoints need: who is calling, their tier, usage counts,
+// and the shared answers for course outlines and lecture excerpts (cache.ts).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PlanTier } from '../../../src/types/index.js';
 import { HttpError } from './http.js';
@@ -91,4 +92,28 @@ export async function getUsageCount(userId: string, period: string, kind: string
 export async function setUsageCount(userId: string, period: string, kind: string, count: number): Promise<void> {
   const db = await getDb();
   check(await db.from('usage_counters').upsert({ user_id: userId, period, kind, count }));
+}
+
+/** One shared AI answer (see cache.ts). No user id: it is the same for everyone who sends the same input. */
+export interface SharedAnswer {
+  key: string;
+  scope: string;
+  model: string;
+  result: unknown;
+}
+
+/** Shared answers saved after `since` (ISO), by key. Missing keys are simply absent. */
+export async function getSharedAnswers(keys: string[], since: string, signal: AbortSignal): Promise<Map<string, unknown>> {
+  const db = await getDb();
+  const rows = check(
+    await db.from('ai_cache').select('key, result').in('key', keys).gt('created_at', since).abortSignal(signal),
+  ) as { key: string; result: unknown }[] | null;
+  return new Map((rows ?? []).map((r) => [r.key, r.result]));
+}
+
+/** Saves (or replaces) shared answers, dated now. */
+export async function putSharedAnswers(answers: SharedAnswer[], signal: AbortSignal): Promise<void> {
+  const db = await getDb();
+  const created_at = new Date().toISOString();
+  check(await db.from('ai_cache').upsert(answers.map((a) => ({ ...a, created_at }))).abortSignal(signal));
 }

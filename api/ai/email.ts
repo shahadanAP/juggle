@@ -7,7 +7,7 @@ import { MAX_EMAIL_CHARS, readEmail } from './_lib/email.js';
 import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, HttpError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { MESSAGES } from './_lib/messages.js';
-import { demoCallAllowed } from './_lib/rateLimit.js';
+import { demoCallAllowed, userCallAllowed } from './_lib/rateLimit.js';
 import { emailRequestSchema } from './_lib/schemas.js';
 
 /** The client waits 30 s; answer before that. */
@@ -22,6 +22,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Over the demo limit, the screen offers adding it by hand (the manual path).
     if (!caller && !demoCallAllowed(req)) {
       sendError(res, 429, MESSAGES.demoLimit);
+      return;
+    }
+    if (caller && !userCallAllowed(caller.userId, 'email')) {
+      sendError(res, 429, MESSAGES.userLimit);
       return;
     }
     const result = await withTimeout((signal) => readEmail(body, signal), EMAIL_TIMEOUT_MS);

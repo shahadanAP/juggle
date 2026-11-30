@@ -15,6 +15,8 @@ export const MAX_POSTING_CHARS = 50_000;
 const MAX_SUMMARY_CHARS = 400;
 const MAX_MATERIALS = 6;
 const MAX_MATERIAL_CHARS = 60;
+/** Many times a real answer (about 150 tokens plus thinking); only stops a runaway answer. */
+export const POSTING_MAX_OUTPUT_TOKENS = 4_096;
 
 export function postingInstructions(today: string): string {
   return `TASK: Read the job posting and return the company, the role, the application deadline, a short summary and what to send, as JSON.
@@ -84,6 +86,7 @@ export async function readPosting(text: string, signal: AbortSignal, now: DateTi
     schema: modelPostingSchema,
     jsonSchema: modelPostingJsonSchema,
     signal,
+    maxOutputTokens: POSTING_MAX_OUTPUT_TOKENS,
   });
   if (!raw) throw new HttpError(422, MESSAGES.postingUnreadable);
   return toExtractedPosting(raw, now);

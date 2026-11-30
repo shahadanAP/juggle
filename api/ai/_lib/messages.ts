@@ -10,6 +10,7 @@ export const MESSAGES = {
   syllabusBadRequest: 'Send a syllabus PDF or paste its text (one of the two).',
   syllabusNotPdf: "That file doesn't look like a PDF. Try pasting the text instead.",
   syllabusPdfTooLarge: 'That PDF is over 3 MB. Try pasting the text instead.',
+  syllabusPdfTooLong: 'That PDF has more than 60 pages, which is longer than a course outline. Paste just the grading and schedule sections instead.',
   syllabusTextTooLong: 'That text is too long to read in one go. Paste just the grading and schedule sections.',
   syllabusUnreadable: 'The AI reader got confused by this one. Try pasting the text instead.',
   syllabusTimeout: 'Reading that syllabus took too long. Try again, or paste the text instead.',
@@ -19,6 +20,8 @@ export const MESSAGES = {
   signInAgain: 'Please sign in again.',
   syllabusLimit: "You've used this term's 5 free syllabus reads.",
   demoLimit: 'The demo has used its AI reads for this hour. Sign in to keep going, or try again later.',
+  // Far above real use; only a script calling one account over and over sees it.
+  userLimit: "Juggle's AI reader has had a lot of requests from your account this hour. Try again later.",
 
   // Images (roster photos). The import screens append their own manual-path sentence.
   imageTooLarge: 'That image is over 3 MB. Try a tighter crop.',
@@ -27,6 +30,7 @@ export const MESSAGES = {
   rosterBadRequest: 'Send a roster photo, your name as it appears on it, and the Monday of that week.',
   rosterUnreadable: "Juggle couldn't read that roster photo. Try a clearer or tighter crop.",
   rosterTimeout: 'Reading that roster took too long. Try again with a tighter crop.',
+  rosterPdfTooLong: 'That PDF has more than 10 pages. Upload just the page with your shifts, or a screenshot of it.',
 
   postingBadRequest: 'Paste the posting text or give a link (one of the two).',
   postingTextTooLong: 'That posting is too long to read in one go. Paste just the job details.',

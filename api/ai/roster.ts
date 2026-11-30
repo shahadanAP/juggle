@@ -5,6 +5,7 @@ import { requireUser } from './_lib/auth.js';
 import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { MESSAGES } from './_lib/messages.js';
+import { userCallAllowed } from './_lib/rateLimit.js';
 import { readRoster } from './_lib/roster.js';
 import { rosterRequestSchema } from './_lib/schemas.js';
 
@@ -14,8 +15,12 @@ export const ROSTER_TIMEOUT_MS = 50_000;
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
   try {
-    await requireUser(req);
+    const { userId } = await requireUser(req);
     const body = parseBody(rosterRequestSchema, req.body, MESSAGES.rosterBadRequest);
+    if (!userCallAllowed(userId, 'roster')) {
+      sendError(res, 429, MESSAGES.userLimit);
+      return;
+    }
     const result = await withTimeout((signal) => readRoster(body, signal), ROSTER_TIMEOUT_MS);
     sendJson(res, 200, result);
   } catch (err) {

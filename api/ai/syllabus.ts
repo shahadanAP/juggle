@@ -6,7 +6,7 @@ import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
 import { MESSAGES } from './_lib/messages.js';
-import { demoCallAllowed } from './_lib/rateLimit.js';
+import { clientIp, demoCallAllowed } from './_lib/rateLimit.js';
 import { syllabusRequestSchema } from './_lib/schemas.js';
 import { readSyllabus } from './_lib/syllabus.js';
 
@@ -27,7 +27,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendError(res, 429, MESSAGES.syllabusLimit);
       return;
     }
-    const result = await withTimeout((signal) => readSyllabus(body, signal), SYLLABUS_TIMEOUT_MS);
+    // Shared: an outline a classmate already uploaded is answered at once from the shared cache.
+    const share = { requester: caller?.userId ?? clientIp(req) };
+    const result = await withTimeout((signal) => readSyllabus(body, signal, share), SYLLABUS_TIMEOUT_MS);
     await recordUse(caller, 'syllabus');
     sendJson(res, 200, result);
   } catch (err) {

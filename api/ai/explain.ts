@@ -8,7 +8,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { ExplainRequest, ExplainResponse } from '../../src/types/index.js';
 import { getCaller, type Caller } from './_lib/auth.js';
 import { buildExplainPrompt, finalizeExplanation } from './_lib/explain.js';
-import { getGemini, modelId, thinkingConfig, withRetry, withTimeout } from './_lib/gemini.js';
+import { getGemini, logUsage, modelId, thinkingConfig, withRetry, withTimeout } from './_lib/gemini.js';
 import { GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
 import { recordUse, underLimit } from './_lib/limits.js';
@@ -19,12 +19,14 @@ import { explainTemplate } from './_lib/template.js';
 
 /** The client gives up at 8 s from sending; answer (or send the template) before that. */
 export const EXPLAIN_BUDGET_MS = 7_000;
+/** Three sentences are about 80 tokens plus thinking; this only stops a runaway answer from billing 65,536. */
+export const EXPLAIN_MAX_OUTPUT_TOKENS = 4_096;
 
 function geminiParams(body: ExplainRequest, signal: AbortSignal) {
   return {
     model: modelId(),
     contents: buildExplainPrompt(body),
-    config: { systemInstruction: GUARDRAILS, thinkingConfig: thinkingConfig(), abortSignal: signal },
+    config: { systemInstruction: GUARDRAILS, thinkingConfig: thinkingConfig(), maxOutputTokens: EXPLAIN_MAX_OUTPUT_TOKENS, abortSignal: signal },
   };
 }
 
@@ -38,6 +40,7 @@ async function explainJson(body: ExplainRequest): Promise<string | null> {
   try {
     const raw = await withTimeout(async (signal) => {
       const response = await withRetry(() => getGemini().models.generateContent(geminiParams(body, signal)), signal);
+      logUsage('explain', response);
       return response.text ?? '';
     }, EXPLAIN_BUDGET_MS);
     return finalizeExplanation(raw, body);
@@ -56,14 +59,18 @@ async function streamExplanation(body: ExplainRequest, send: (data: { text: stri
         signal,
       );
       let full = '';
+      let last: Parameters<typeof logUsage>[1];
       for await (const chunk of stream) {
         if (signal.aborted) break;
+        last = chunk;
         const piece = chunk.text;
         if (piece) {
           full += piece;
           send({ text: piece });
         }
       }
+      // The last chunk carries the token counts for the whole answer.
+      logUsage('explain', last);
       return full;
     }, EXPLAIN_BUDGET_MS);
     return finalizeExplanation(raw, body);

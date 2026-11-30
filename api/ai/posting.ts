@@ -7,6 +7,7 @@ import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, HttpError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { MESSAGES } from './_lib/messages.js';
 import { MAX_POSTING_CHARS, readPosting } from './_lib/posting.js';
+import { userCallAllowed } from './_lib/rateLimit.js';
 import { postingRequestSchema } from './_lib/schemas.js';
 
 /** The client waits 30 s; answer before that (includes the up-to-5 s page fetch). */
@@ -32,8 +33,12 @@ async function postingText(body: { text: string } | { url: string }): Promise<st
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
   try {
-    await requireUser(req);
+    const { userId } = await requireUser(req);
     const body = parseBody(postingRequestSchema, req.body, MESSAGES.postingBadRequest);
+    if (!userCallAllowed(userId, 'posting')) {
+      sendError(res, 429, MESSAGES.userLimit);
+      return;
+    }
     const result = await withTimeout(async (signal) => readPosting(await postingText(body), signal), POSTING_TIMEOUT_MS);
     sendJson(res, 200, result);
   } catch (err) {

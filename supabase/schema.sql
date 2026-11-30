@@ -90,3 +90,18 @@ create table if not exists public.cohort_members (
 alter table public.cohort_members enable row level security;
 create policy "members: read own" on public.cohort_members for select to authenticated
   using ((select auth.uid()) = user_id);
+
+-- Shared AI answers for inputs that are the same for every student (course outlines, lecture
+-- excerpts), so a class of 200 uploading one outline costs one AI read, not 200. Only the server
+-- (service role) reads or writes it; no user id, no file. The app works the same without it.
+create table if not exists public.ai_cache (
+  key text primary key,     -- sha256 of endpoint + model + system prompt + JSON schema + input
+  scope text not null,      -- 'syllabus' | 'lessons'
+  model text not null,
+  result jsonb not null,    -- the model's raw JSON answer
+  created_at timestamptz not null default now()
+);
+alter table public.ai_cache enable row level security; -- no policies: server only
+create index if not exists ai_cache_created_at_idx on public.ai_cache (created_at);
+-- The code ignores rows older than 120 days; this keeps the table small:
+-- delete from public.ai_cache where created_at < now() - interval '120 days';

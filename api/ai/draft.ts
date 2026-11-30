@@ -10,18 +10,22 @@ import { generateStructured, withTimeout } from './_lib/gemini.js';
 import { asData, GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
 import { MESSAGES } from './_lib/messages.js';
+import { userCallAllowed } from './_lib/rateLimit.js';
 import { draftRequestSchema, modelDraftJsonSchema, modelDraftSchema } from './_lib/schemas.js';
 
 /** The client uses its own template after 8 s; answer (or send ours) before that. */
 export const DRAFT_BUDGET_MS = 7_000;
 /** A short message: a model that hasn't answered in 3 s is busy, so the next one gets its turn. */
 export const DRAFT_ATTEMPT_MS = 3_000;
+/** A draft is at most 1,500 characters (about 400 tokens) plus thinking; this only stops a runaway answer. */
+export const DRAFT_MAX_OUTPUT_TOKENS = 4_096;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
   let body: DraftRequest;
+  let userId: string;
   try {
-    await requireUser(req);
+    userId = (await requireUser(req)).userId;
     body = parseBody(draftRequestSchema, req.body, MESSAGES.draftBadRequest);
   } catch (err) {
     handleError(res, 'draft', err);
@@ -29,6 +33,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const ctx = pickContext(body);
+  // Over the hourly ceiling the student still gets a draft: the template.
+  if (!userCallAllowed(userId, 'draft')) {
+    sendJson(res, 200, draftTemplate(body.kind, ctx));
+    return;
+  }
   let raw = null;
   try {
     raw = await withTimeout(
@@ -41,6 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           jsonSchema: modelDraftJsonSchema,
           signal,
           attemptMs: DRAFT_ATTEMPT_MS,
+          maxOutputTokens: DRAFT_MAX_OUTPUT_TOKENS,
         }),
       DRAFT_BUDGET_MS,
     );

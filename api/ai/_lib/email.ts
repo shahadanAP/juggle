@@ -18,6 +18,8 @@ const MAX_TITLE_CHARS = 120;
 export const UNQUOTED_CONFIDENCE = 0.5;
 /** Longer than this isn't one shift or event (10 am to 9 am is a misread); the end is dropped for the student to fill in. */
 const MAX_SPAN_HOURS = 16;
+/** Room for 20 items with quotes and thinking, several times a busy email's answer; only stops a runaway answer. */
+export const EMAIL_MAX_OUTPUT_TOKENS = 8_192;
 
 const DEFAULT_TITLES: Record<ExtractedEmailItem['kind'], string> = { deadline: 'Deadline', event: 'Event', shift: 'Shift' };
 
@@ -159,6 +161,7 @@ export async function readEmail(body: EmailExtractRequest, signal: AbortSignal, 
     schema: modelEmailSchema,
     jsonSchema: modelEmailJsonSchema,
     signal,
+    maxOutputTokens: EMAIL_MAX_OUTPUT_TOKENS,
   });
   if (!raw) throw new HttpError(422, MESSAGES.emailUnreadable);
   return toExtractedEmail(raw, body, text, sent);

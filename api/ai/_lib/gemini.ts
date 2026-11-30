@@ -1,5 +1,5 @@
 // One Gemini client for every api/ai endpoint, plus timeout and retry helpers.
-import { GoogleGenAI, type Part, type ThinkingConfig, type ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, type GenerateContentResponseUsageMetadata, type Part, type ThinkingConfig, type ThinkingLevel } from '@google/genai';
 import type { z } from 'zod';
 import { HttpError, logError } from './http.js';
 import { MESSAGES } from './messages.js';
@@ -8,8 +8,11 @@ import { MESSAGES } from './messages.js';
  * Used only when GEMINI_MODEL isn't set; set it to override without a code change.
  * Timed on the free tier (Nov 27, 2026) with a short made-up syllabus: gemini-3.5-flash answered
  * in about 1 s with low thinking, while gemini-3.8-flash took 53-80 s and blew every time limit.
+ * Google has since retired gemini-3.5-flash and answers its requests with gemini-3.6-flash (same
+ * price, LOW thinking still honoured; checked Nov 30, 2026), so we name 3.6 directly: the day the
+ * old name stops answering, nothing has to fall back to a lighter model.
  */
-export const DEFAULT_MODEL = 'gemini-3.5-flash';
+export const DEFAULT_MODEL = 'gemini-3.6-flash';
 
 /**
  * Tried in order when the current model says its quota is used up (429). The free tier counts
@@ -42,6 +45,13 @@ export const QUOTA_REST_MS = 10 * 60_000;
  */
 export const BUSY_REST_MS = 2 * 60_000;
 
+/**
+ * How long a model the API says doesn't exist (404) is skipped. On Nov 30, 2026 calls to
+ * gemini-3.5-flash were already answered by gemini-3.6-flash (it is deprecated); once it is shut
+ * down, a 404 moves every reader to the next model instead of failing them all.
+ */
+export const GONE_REST_MS = 60 * 60_000;
+
 /** Model id → time (ms) until which it is skipped, for this server instance. */
 const restingUntil = new Map<string, number>();
 
@@ -50,26 +60,40 @@ function modelChain(): string[] {
   return [first, ...FALLBACK_MODELS.filter((m) => m !== first)];
 }
 
+/** The model the chain starts with (GEMINI_MODEL, else DEFAULT_MODEL), whether or not it is resting. */
+export function primaryModel(): string {
+  return modelChain()[0];
+}
+
 /** The first model in the chain that isn't resting; the last one if they all are. */
 export function modelId(now: number = Date.now()): string {
   const chain = modelChain();
   return chain.find((m) => (restingUntil.get(m) ?? 0) <= now) ?? chain[chain.length - 1];
 }
 
+/** How long an error rests the current model, or null when it isn't about the model. */
+function restFor(err: unknown): { ms: number; why: string } | null {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status === 429) return { ms: QUOTA_REST_MS, why: 'quota used up' };
+  if (status === 503) return { ms: BUSY_REST_MS, why: 'model busy' };
+  const message = err instanceof Error ? err.message : '';
+  if (status === 404 && /model/i.test(message)) return { ms: GONE_REST_MS, why: 'model not found' };
+  return null;
+}
+
 /**
  * A 429 means the current model's quota (per minute or per day) is used up; a 503 means it is too
- * busy right now. Rest that model and return true when another one is left to try, so the caller
- * can retry straight away on the next model.
+ * busy right now; a 404 that names the model means it is gone. Rest that model and return true when
+ * another one is left to try, so the caller can retry straight away on the next model.
  */
 export function switchModelIfQuota(err: unknown, now: number = Date.now()): boolean {
-  const status = (err as { status?: unknown } | null)?.status;
-  if (status !== 429 && status !== 503) return false;
+  const rest = restFor(err);
+  if (!rest) return false;
   const current = modelId(now);
   const chain = modelChain();
   if (current === chain[chain.length - 1]) return false;
-  restingUntil.set(current, now + (status === 429 ? QUOTA_REST_MS : BUSY_REST_MS));
-  const why = status === 429 ? 'quota used up' : 'model busy';
-  logError('gemini', new Error(`${why} on ${current}; switching to ${modelId(now)}`));
+  restingUntil.set(current, now + rest.ms);
+  logError('gemini', new Error(`${rest.why} on ${current}; switching to ${modelId(now)}`));
   return true;
 }
 
@@ -186,11 +210,19 @@ export function attemptWithLimit<T>(
 const SCHEMA_ATTEMPTS = 2;
 
 /**
- * Asks Gemini for JSON matching `jsonSchema` and validates it with `schema`. Retries once when
- * the output doesn't match (and once on a 429/5xx, via withRetry). Returns null if both tries
- * were unusable, so the caller can answer with its own calm message.
+ * One line per AI call with its token counts (never any content), so each feature's real cost shows
+ * in the server logs. Thinking tokens are billed as output.
  */
-export async function generateStructured<T>(opts: {
+export function logUsage(scope: string, response: { usageMetadata?: GenerateContentResponseUsageMetadata; modelVersion?: string } | undefined): void {
+  const u = response?.usageMetadata;
+  if (!u) return;
+  const cached = u.cachedContentTokenCount ? ` cached=${u.cachedContentTokenCount}` : '';
+  console.info(
+    `[ai/${scope}] tokens model=${response?.modelVersion ?? '?'} in=${u.promptTokenCount ?? 0}${cached} out=${u.candidatesTokenCount ?? 0} thinking=${u.thoughtsTokenCount ?? 0}`,
+  );
+}
+
+export interface StructuredRequest<T> {
   scope: string;
   system: string;
   parts: Part[];
@@ -199,34 +231,88 @@ export async function generateStructured<T>(opts: {
   signal: AbortSignal;
   /** How long one model gets before the next is tried (default ATTEMPT_TIMEOUT_MS). */
   attemptMs?: number;
-}): Promise<T | null> {
+  /**
+   * Most tokens one answer may use, thinking included. Set well above real answers: it only stops a
+   * runaway answer (a model stuck repeating itself) from billing up to the model's 65,536-token limit.
+   */
+  maxOutputTokens?: number;
+  /** Called with the model whose answer was accepted (the shared cache keeps only the primary's). */
+  onModel?: (model: string) => void;
+}
+
+/**
+ * Asks Gemini for JSON matching `jsonSchema` and validates it with `schema`. Retries once when
+ * the output doesn't match (and once on a 429/5xx, via withRetry). Returns null if both tries
+ * were unusable, so the caller can answer with its own calm message.
+ */
+export async function generateStructured<T>(opts: StructuredRequest<T>): Promise<T | null> {
   const gemini = getGemini();
   for (let attempt = 1; attempt <= SCHEMA_ATTEMPTS; attempt++) {
+    let model = '';
     const response = await withRetry(
       () =>
         attemptWithLimit(
-          (signal) =>
-            gemini.models.generateContent({
-              model: modelId(),
+          (signal) => {
+            model = modelId();
+            return gemini.models.generateContent({
+              model,
               contents: [{ role: 'user', parts: opts.parts }],
               config: {
                 systemInstruction: opts.system,
                 responseMimeType: 'application/json',
                 responseJsonSchema: opts.jsonSchema,
                 thinkingConfig: thinkingConfig(),
+                ...(opts.maxOutputTokens ? { maxOutputTokens: opts.maxOutputTokens } : {}),
                 abortSignal: signal,
               },
-            }),
+            });
+          },
           opts.signal,
           opts.attemptMs,
         ),
       opts.signal,
     );
+    logUsage(opts.scope, response);
     const parsed = opts.schema.safeParse(parseJson(response.text));
-    if (parsed.success) return parsed.data;
+    if (parsed.success) {
+      opts.onModel?.(model);
+      return parsed.data;
+    }
+    // A blocked prompt is blocked again on a retry: asking twice would only bill the input twice.
+    if (response.promptFeedback?.blockReason) {
+      logError(opts.scope, new Error('prompt blocked'));
+      return null;
+    }
     logError(opts.scope, new Error(`invalid model output (attempt ${attempt})`));
   }
   return null;
+}
+
+/** Gemini 3 reads each PDF page as an image of this many input tokens (its default for PDFs). */
+export const PDF_PAGE_TOKENS = 560;
+/** countTokens normally answers in 0.15-0.4 s; past this, the read goes ahead without the check. */
+export const COUNT_TIMEOUT_MS = 2_000;
+
+/**
+ * True when the PDF in `pdf` has more than `maxPages` pages, counted with countTokens (free).
+ * Without this, one 3 MB upload of up to 1,000 blank pages costs about 560,000 input tokens.
+ * Fails open: when the count can't be had, the read goes ahead as before.
+ */
+export async function pdfHasMorePages(pdf: Part, maxPages: number, signal: AbortSignal): Promise<boolean> {
+  try {
+    const counted = await attemptWithLimit(
+      // Async, so a client without countTokens rejects instead of throwing past the time limit.
+      async (inner) =>
+        getGemini().models.countTokens({ model: primaryModel(), contents: [{ role: 'user', parts: [pdf] }], config: { abortSignal: inner } }),
+      signal,
+      COUNT_TIMEOUT_MS,
+    );
+    const tokens = counted.totalTokens;
+    return typeof tokens === 'number' && tokens > maxPages * PDF_PAGE_TOKENS + 50;
+  } catch (err) {
+    logError('count', err);
+    return false;
+  }
 }
 
 function parseJson(text: string | undefined): unknown {

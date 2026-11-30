@@ -2,7 +2,7 @@
 // model's weekdays into dates inside the requested week and decides every warning.
 import { DateTime } from 'luxon';
 import type { ExtractedRoster, RosterRequest, Weekday } from '../../../src/types/index.js';
-import { generateStructured } from './gemini.js';
+import { generateStructured, pdfHasMorePages } from './gemini.js';
 import { asData, GUARDRAILS } from './guardrails.js';
 import { HttpError } from './http.js';
 import { checkImage } from './images.js';
@@ -13,6 +13,10 @@ import { normaliseHHMM } from './time.js';
 const DAY_OFFSET: Record<Weekday, number> = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4, SAT: 5, SUN: 6 };
 /** Shifts below this confidence get a "Check" warning. */
 export const LOW_CONFIDENCE = 0.8;
+/** A roster PDF longer than this isn't one week's schedule (each page costs 560 input tokens). */
+export const MAX_ROSTER_PDF_PAGES = 10;
+/** About 9 times a real answer with its thinking (463 tokens); only stops a runaway answer. */
+export const ROSTER_MAX_OUTPUT_TOKENS = 4_096;
 
 export const ROSTER_INSTRUCTIONS = `TASK: Read one person's work shifts from the attached roster (a photo, screenshot, printout or PDF) and return them as JSON.
 
@@ -56,16 +60,21 @@ export function toExtractedRoster(raw: ModelRoster, req: Pick<RosterRequest, 'we
 /** Checks the image, then reads the student's row with Gemini. Used by the endpoint and the eval. */
 export async function readRoster(req: RosterRequest, signal: AbortSignal): Promise<ExtractedRoster> {
   checkImage(req.imageBase64, req.mimeType);
+  const file = { inlineData: { mimeType: req.mimeType, data: req.imageBase64 } };
+  if (req.mimeType === 'application/pdf' && (await pdfHasMorePages(file, MAX_ROSTER_PDF_PAGES, signal))) {
+    throw new HttpError(422, MESSAGES.rosterPdfTooLong);
+  }
   const raw = await generateStructured({
     scope: 'roster',
     system: `${GUARDRAILS}\n\n${ROSTER_INSTRUCTIONS}`,
     parts: [
       { text: `The person whose shifts to read:\n${asData('data', req.rosterName.trim())}` },
-      { inlineData: { mimeType: req.mimeType, data: req.imageBase64 } },
+      file,
     ],
     schema: modelRosterSchema,
     jsonSchema: modelRosterJsonSchema,
     signal,
+    maxOutputTokens: ROSTER_MAX_OUTPUT_TOKENS,
   });
   if (!raw) throw new HttpError(422, MESSAGES.rosterUnreadable);
   return toExtractedRoster(raw, req);
