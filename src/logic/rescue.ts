@@ -341,9 +341,11 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
     const under = life.filter((l) => overlaps(l, c));
     return under.length > 0 && under.every((l) => l.flexible);
   });
+  // One thing to give up per day ("chores and rest on Tuesday"), so there are few choices to weigh.
   for (const l of life.filter((x) => x.flexible)) {
-    const same = life.filter((x) => x.flexible && x.date === l.date && x.label === l.label);
-    tag(`life:${l.date}:${l.label}`, 'life', l.label, l, { start: toIso(Math.min(...same.map((x) => x.startMs))), end: toIso(Math.max(...same.map((x) => x.endMs))) });
+    const same = life.filter((x) => x.flexible && x.date === l.date);
+    const label = [...new Set(same.map((x) => x.label))].join(' and ');
+    tag(`life:${l.date}`, 'life', label, l, { start: toIso(Math.min(...same.map((x) => x.startMs))), end: toIso(Math.max(...same.map((x) => x.endMs))) });
   }
   // Later nights: from the end of study hours until it leaves SLEEP_FLOOR_H before waking.
   const hard = [
@@ -495,10 +497,13 @@ function suggest(cells: Cell[], overrides: Override[], confirmed: ReadonlySet<st
       if (missing.length) steps.set(missing.join('+'), missing);
     }
     let best: { ids: string[]; rank: number; gain: number } | null = null;
-    for (const ids of steps.values()) {
+    // Cheapest kind first: a dearer kind is only tried when no cheaper one adds anything (the same
+    // answer as weighing them all, with far fewer trial plans).
+    const byRank = [...steps.values()].map((ids) => ({ ids, rank: Math.max(...ids.map((id) => tier.get(id)!)) })).sort((a, b) => a.rank - b.rank);
+    for (const { ids, rank } of byRank) {
+      if (best && rank > best.rank) break;
       if (tooManyShortNights(overrides, new Set([...allowed, ...ids]), ids)) continue;
       const gain = placed(new Set([...allowed, ...ids])) - have;
-      const rank = Math.max(...ids.map((id) => tier.get(id)!));
       if (gain >= 0.25 && (!best || rank < best.rank || (rank === best.rank && gain / ids.length > best.gain / best.ids.length))) best = { ids, rank, gain };
     }
     if (!best) break;
