@@ -1,16 +1,16 @@
 import { DateTime } from 'luxon';
-import { DeadlineClashes, ExamSpacing } from '../components/radar/ExamScheduleSummary';
-import { undatedExams } from '../components/radar/termTimelineModel';
-import { PlanGate } from '../components/pipeline/PlanGate';
-import { EmptyState, PageHeader } from '../components/ui';
-import { withDeliverable } from '../components/week/addTaskModel';
-import { useApp } from '../lib/appState';
-import { buildPlanSchedule } from '../lib/engine';
-import { DEFAULT_TIMEZONE, nowIso } from '../lib/format';
-import { rebalance } from '../logic';
-import type { UserState } from '../types';
+import { DeadlineClashes, ExamSpacing } from '../radar/ExamScheduleSummary';
+import { undatedExams } from '../radar/termTimelineModel';
+import { EmptyState } from '../ui';
+import { withDeliverable } from '../week/addTaskModel';
+import { useApp } from '../../lib/appState';
+import { buildPlanSchedule } from '../../lib/engine';
+import { DEFAULT_TIMEZONE, nowIso } from '../../lib/format';
+import { rebalance } from '../../logic';
+import type { UserState } from '../../types';
 
-function ExamTimeline({ state }: { state: UserState }) {
+/** Deadlines → Exams: how exams and deadlines are spaced across the term. */
+export function ExamTimeline({ state }: { state: UserState }) {
   const { input } = state;
   const tz = input.profile.timezone || DEFAULT_TIMEZONE;
   const dated = input.courses.some((course) => course.deliverables.some((item) => item.due && item.status !== 'TBA'));
@@ -32,7 +32,6 @@ function ExamTimeline({ state }: { state: UserState }) {
 
   return (
     <div>
-      <PageHeader kicker="Exams" title="Exams & deadlines" className="mb-4" />
       {dated || undated.length > 0 ? (
         <div className="space-y-3">
           <ExamSpacing input={input} tz={tz} onSetDate={setExamDate} />
@@ -45,14 +44,5 @@ function ExamTimeline({ state }: { state: UserState }) {
         />
       )}
     </div>
-  );
-}
-
-/** `/exams`: how exams and deadlines are spaced across the term, separate from the weekly Crunch Radar. */
-export function Exams() {
-  return (
-    <PlanGate title="Exams" icon="calendar" noPlanText="Build a plan to see your exam timeline." loadingLabel="Loading exam dates…">
-      {(state) => <ExamTimeline state={state} />}
-    </PlanGate>
   );
 }

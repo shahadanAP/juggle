@@ -13,6 +13,8 @@ import { Banner, Button, ButtonLink, Card, ErrorState, Icon } from '../ui';
 import { IssueNotes } from './cells';
 import { CoursesStep } from './CoursesStep';
 import { COURSES_STEP, skipsCourses, withD2lSemester } from './fromD2l';
+import { LATE_FROM_WEEK, pastItems, settlePast, termProgress } from '../../lib/joinLate';
+import { d2lTrack } from '../today/d2lTrack';
 import { outlineCounts } from './outlines';
 import { OutlineReadingContext } from './OutlinesPanel';
 import { useOutlineReader } from './useOutlineReader';
@@ -146,6 +148,16 @@ export function OnboardingWizard() {
   // Then each course's outline, in the background: class times, weights, and what to ask.
   const outlineReading = useOutlineReader(draft, setDraft, snapshot, !!scope);
   const outlineStatus = outlineCounts(draft);
+  // Joining part-way through the term: work already past isn't planned, except what D2L shows as not handed in.
+  const today = todayIso(draft.profile.timezone);
+  const late = termProgress(draft.term, today);
+  const past = useMemo(() => pastItems({ courses: draft.courses, grades: [] }, nowIso()), [draft.courses]);
+  const stillOwed = useMemo(() => {
+    if (!snapshot || past.length === 0) return new Set<string>();
+    const track = d2lTrack(snapshot, draftToInput(draft), draft.profile.timezone, Date.now());
+    return new Set(track.missing.map((m) => m.deliverable.id));
+  }, [snapshot, past, draft]);
+  const pastDone = past.filter((p) => !stillOwed.has(p.item.id)).length;
 
   useEffect(() => {
     if (started.current) return;
@@ -234,11 +246,14 @@ export function OnboardingWizard() {
 
   function buildPlan() {
     setBuild({ status: 'building' });
-    const snapshot = draft;
+    const built = draft;
+    const owed = stillOwed;
     setTimeout(() => {
       try {
-        const { input, issues: found } = checkDraft(snapshot);
-        const placedNow = placeIssues(found, snapshot, STEP_COUNT);
+        const { input: checked, issues: found } = checkDraft(built);
+        // Joining part-way through the term: what's already past is done, not overdue.
+        const input = settlePast(checked, nowIso(), owed);
+        const placedNow = placeIssues(found, built, STEP_COUNT);
         const blocking = found.filter((i) => i.severity === 'error');
         if (blocking.length > 0) {
           reveal(placedNow.byStep.map((list, i) => (list.some((x) => x.severity === 'error') ? i : -1)).filter((i) => i >= 0));
@@ -349,6 +364,20 @@ export function OnboardingWizard() {
           <Button size="sm" variant={outlineStatus.attention > 0 ? 'primary' : 'secondary'} onClick={() => goTo(COURSES_STEP)}>
             {outlineStatus.attention > 0 ? 'Answer' : 'Check courses'}
           </Button>
+        </div>
+      ) : null}
+      {late.week >= LATE_FROM_WEEK && past.length > 0 ? (
+        <div className="nums flex items-start gap-2 rounded-card bg-paper-sunk px-4 py-3 text-sm text-ink">
+          <Icon name="calendar" size={18} className="mt-0.5 shrink-0 text-brand-700" />
+          <p>
+            <span className="font-semibold">
+              You&apos;re joining in week {late.week} of {late.weeks}.
+            </span>{' '}
+            <span className="text-ink-soft">
+              Juggle plans from today.{pastDone > 0 ? ` ${plural(pastDone, 'graded item')} already past will be marked done.` : ''}
+              {stillOwed.size > 0 ? ` ${stillOwed.size === 1 ? 'One D2L shows as not handed in stays' : `${stillOwed.size} D2L shows as not handed in stay`} open.` : ''} Add your marks in Courses so it knows what you need on the rest.
+            </span>
+          </p>
         </div>
       ) : null}
       {draft.visited > step ? (

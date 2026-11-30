@@ -8,7 +8,6 @@ import { AppProvider, useApp } from '../../../lib/appState';
 import { buildPlanSchedule } from '../../../lib/engine';
 import { nowIso } from '../../../lib/format';
 import { Courses } from '../../../pages/Courses';
-import { Exams } from '../../../pages/Exams';
 import { Grades } from '../../../pages/Grades';
 import { Lessons } from '../../../pages/Lessons';
 import { Home } from '../../../pages/Home';
@@ -23,7 +22,6 @@ import { Pricing } from '../../../pages/Pricing';
 import { Privacy } from '../../../pages/Privacy';
 import { Progress } from '../../../pages/Progress';
 import { Radar } from '../../../pages/Radar';
-import { Retro } from '../../../pages/Retro';
 import { Review } from '../../../pages/Review';
 import { Settings } from '../../../pages/Settings';
 import { Study } from '../../../pages/Study';
@@ -67,7 +65,6 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/" element={<Home />} />
             <Route path="/today" element={<Today />} />
             <Route path="/radar" element={<Radar />} />
-            <Route path="/exams" element={<Exams />} />
             <Route path="/lessons" element={<Lessons />} />
             <Route path="/meet" element={<Meet />} />
             <Route path="/rescue" element={<Rescue />} />
@@ -80,7 +77,6 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/import/:kind" element={<ImportHub />} />
             <Route path="/what-if" element={<WhatIf />} />
             <Route path="/review" element={<Review />} />
-            <Route path="/retro" element={<Retro />} />
             <Route path="/pipeline" element={<Pipeline />} />
             <Route path="/grades" element={<Grades />} />
             <Route path="/courses" element={<Courses />} />

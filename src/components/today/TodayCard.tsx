@@ -13,6 +13,7 @@ import { DueSummary } from './DueSummary';
 import { WeeklyTutorialRow } from '../tutorials/WeeklyTutorialRow';
 import { ConnectD2lRow } from './ConnectD2lRow';
 import { D2lMarksRow } from './D2lMarksRow';
+import { PastItemsRow } from './PastItemsRow';
 import { D2lTrackRow } from './D2lTrackRow';
 import { FollowUpRow } from './FollowUpCard';
 import { NextUp } from './NextUp';
@@ -110,7 +111,7 @@ function TodayView({ state }: { state: UserState }) {
     return (
       <Card tone="quiet" className="mb-8" title="The term is over">
         <p className="text-sm text-ink-soft">Nothing is planned for today. Your semester look-back is ready when you are.</p>
-        <ButtonLink to="/retro" variant="ghost" size="sm" className="mt-1 -ml-3.5">
+        <ButtonLink to="/progress" variant="ghost" size="sm" className="mt-1 -ml-3.5">
           Look back on the term
         </ButtonLink>
       </Card>
@@ -176,6 +177,8 @@ function TodayView({ state }: { state: UserState }) {
         <ConnectD2lRow />
 
         <D2lTrackRow state={state} now={Date.parse(now)} />
+
+        <PastItemsRow state={state} now={Date.parse(now)} />
 
         <D2lMarksRow state={state} />
 

@@ -12,9 +12,15 @@ vi.mock('../../../lib/engine', () => ({
 }));
 
 import { retrospective } from '../../../lib/engine';
-import { Retro } from '../../../pages/Retro';
+import { useApp } from '../../../lib/appState';
+import { RetroScreen } from '../RetroScreen';
 import type { Retrospective } from '../../../types';
 import { renderWithPlan, testInput, testSchedule } from '../../week/__tests__/weekFixture';
+
+function Retro() {
+  const { state } = useApp();
+  return state ? <RetroScreen state={state} /> : <p>No plan</p>;
+}
 
 const mockRetro = vi.mocked(retrospective);
 const DATA: Retrospective = {
@@ -44,7 +50,7 @@ afterEach(() => {
 describe('Semester look-back', () => {
   it('shows hours, completion, goals (icon + word) and estimate accuracy in calm words', async () => {
     renderWithPlan(<Retro />, testInput(), testSchedule());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your term' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Your term' })).toBeInTheDocument();
     expect(screen.getByText('120 h', { selector: '.sr-only' })).toBeInTheDocument(); // counts up on screen; the final value stays readable
     expect(screen.getByRole('img', { name: '75% of planned hours done' })).toBeInTheDocument();
     expect(screen.getByText('Reached').closest('span')!.querySelector('svg')).not.toBeNull();
@@ -58,14 +64,15 @@ describe('Semester look-back', () => {
     vi.setSystemTime(new Date('2026-10-20T18:00:00Z'));
     renderWithPlan(<Retro />, testInput(), null);
     expect(await screen.findByText('In progress')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Your term so far' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your term so far' })).toBeInTheDocument();
     expect(mockRetro.mock.calls[0][1]).toEqual({ blocks: [], unplaced: [], options: [] });
   });
 
-  it('has empty, error (with retry) and no-plan states', async () => {
+  it('shows nothing until there is something to look back on, and an error with a retry', async () => {
     mockRetro.mockReturnValue(EMPTY);
     renderWithPlan(<Retro />, testInput(), testSchedule());
-    expect(await screen.findByText('Nothing to look back on yet')).toBeInTheDocument();
+    await vi.waitFor(() => expect(mockRetro).toHaveBeenCalled());
+    expect(screen.queryByText(/Your term/)).not.toBeInTheDocument();
     cleanup();
 
     mockRetro.mockImplementation(() => {
@@ -76,9 +83,5 @@ describe('Semester look-back', () => {
     mockRetro.mockReturnValue(DATA);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByText('120 h', { selector: '.sr-only' })).toBeInTheDocument(); // counts up on screen; the final value stays readable
-    cleanup();
-
-    renderWithPlan(<Retro />, null, null);
-    expect(await screen.findByText('No plan yet')).toBeInTheDocument();
   });
 });

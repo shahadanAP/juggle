@@ -4,13 +4,13 @@ import { isNotImplemented, retrospective } from '../../lib/engine';
 import { formatDate, formatHours, todayIso } from '../../lib/format';
 import type { Retrospective, UserState } from '../../types';
 import { CountUp, Reveal, useInView } from '../motion';
-import { ButtonLink, EmptyState, ErrorState, Icon, PageHeader } from '../ui';
+import { ErrorState, Icon } from '../ui';
 import { PACE_LABEL, accuracyWords } from '../review/reviewModel';
 import { tzOf } from '../week/weekModel';
 
 const EMPTY_SCHEDULE = { blocks: [], unplaced: [], options: [] };
 
-/** Semester retrospective (`/retro`, FR-18). Expects a plan; the page handles loading and "no plan yet". */
+/** The term so far, in Progress (FR-18): hours, goals and estimates. Nothing until there is something to show. */
 export function RetroScreen({ state }: { state: UserState }) {
   const { input, schedule } = state;
   const tz = tzOf(input);
@@ -32,12 +32,12 @@ export function RetroScreen({ state }: { state: UserState }) {
   }, [input, schedule, attempt]);
 
   const header = (
-    <PageHeader
-      kicker="Semester look-back"
-      icon="star"
-      title={over ? 'Your term' : 'Your term so far'}
-      lead={`${formatDate(input.semesterStart, tz, { year: true })} to ${formatDate(input.semesterEnd, tz, { year: true })}. A record to learn from, not a report card.`}
-    />
+    <div>
+      <h2 className="font-display text-xl font-extrabold text-ink">{over ? 'Your term' : 'Your term so far'}</h2>
+      <p className="text-sm text-ink-soft">
+        {formatDate(input.semesterStart, tz, { year: true })} to {formatDate(input.semesterEnd, tz, { year: true })}. A record to learn from, not a report card.
+      </p>
+    </div>
   );
 
   const data = view.data;
@@ -51,24 +51,7 @@ export function RetroScreen({ state }: { state: UserState }) {
   }
 
   if (data.plannedH <= 0 && data.doneH <= 0 && data.estimateAccuracy.length === 0) {
-    return (
-      <div>
-        {header}
-        <EmptyState
-          icon="star"
-          title="Nothing to look back on yet"
-          description="As you check in and review your weeks, your hours and goals show up here."
-          action={
-            <>
-              <ButtonLink to="/">Go to Home</ButtonLink>
-              <ButtonLink to="/review" variant="secondary">
-                Weekly review
-              </ButtonLink>
-            </>
-          }
-        />
-      </div>
-    );
+    return null; // nothing to look back on yet: Progress already says how to start
   }
 
   const pct = Number.isFinite(data.completionPct) ? Math.round(data.completionPct) : 0;

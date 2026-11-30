@@ -4,15 +4,19 @@ import { track } from '../../lib/store';
 import type { UserState } from '../../types';
 import { CourseEditor } from '../onboarding/CourseEditor';
 import { blankCourse, courseFromDraft, draftFromExtraction, newKey, termHint, type CourseDraft } from '../onboarding/model';
+import { mergeOutline } from '../onboarding/outlines';
 import { OutlineList } from '../onboarding/OutlineList';
 import { useOutlineQueue } from '../onboarding/outlineQueue';
 import { SyllabusImport } from '../onboarding/SyllabusImport';
 import { Banner, Card } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { AddedPanel, ImportHeader, PendingChangeBanner } from './ImportParts';
+import { RecheckOutlines } from './RecheckOutlines';
 import { taskHours } from './planChange';
 import { plural } from './rows';
 import { usePlanChange } from './usePlanChange';
+
+const codeKey = (code: string) => code.replace(/[^a-z0-9]/gi, '').toUpperCase();
 
 interface Tables {
   /** The course open in the confirm table. */
@@ -31,6 +35,7 @@ export function OutlineImport({ state }: { state: UserState }) {
   const plan = usePlanChange();
   const [tables, setTables] = useState<Tables>({ editing: null, pending: [] });
   const [saved, setSaved] = useState<string[]>([]);
+  const [lastId, setLastId] = useState<string | null>(null);
   const { editing, pending } = tables;
 
   const outlines = useOutlineQueue((x) => {
@@ -44,11 +49,16 @@ export function OutlineImport({ state }: { state: UserState }) {
 
   function save() {
     if (!editing) return;
-    const course = courseFromDraft(editing, input.courses, tz);
-    const change = plan.apply({ ...input, courses: [...input.courses, course] });
+    // A course the plan already has takes the outline's new items and weights; it isn't added twice.
+    const same = input.courses.find((c) => codeKey(c.code) === codeKey(editing.code));
+    const fresh = courseFromDraft(editing, input.courses, tz);
+    const items = fresh.deliverables.map((d) => ({ title: d.title, type: d.type, due: d.due, tba: d.status === 'TBA', weightPct: d.weightPct }));
+    const course = same ? { ...mergeOutline(same, items, tz).course, classMeetings: same.classMeetings.length > 0 ? same.classMeetings : fresh.classMeetings } : fresh;
+    const change = plan.apply({ ...input, courses: same ? input.courses.map((c) => (c.id === same.id ? course : c)) : [...input.courses, course] });
     if (!change) return;
     outlines.settle(editing.key, `Saved as ${course.code}`);
     setSaved((s) => [...s, course.code]);
+    setLastId(course.id);
     void track('deliverables_added', { count: course.deliverables.length, source: 'syllabus' });
     next();
   }
@@ -63,8 +73,8 @@ export function OutlineImport({ state }: { state: UserState }) {
   const term = termHint({ start: input.semesterStart, end: input.semesterEnd, breakWeeks: input.breakWeeks }, tz);
 
   // Everything read has been saved or set aside: show what changed, with Undo for the last one.
-  if (plan.applied && !editing && pending.length === 0 && !outlines.busy) {
-    const course = plan.applied.after.input.courses.at(-1);
+  if (plan.applied && saved.length > 0 && !editing && pending.length === 0 && !outlines.busy) {
+    const course = plan.applied.after.input.courses.find((c) => c.id === lastId);
     const hours = course ? taskHours(plan.applied.after.schedule, course.deliverables.map((d) => `prep:${d.id}`)) : null;
     return (
       <div className="space-y-5">
@@ -115,9 +125,19 @@ export function OutlineImport({ state }: { state: UserState }) {
             onDiscard={discard}
           />
         ) : (
+          <div className="space-y-5">
+          <RecheckOutlines
+            input={input}
+            hint={term}
+            locked={!!state.lastRebalance}
+            canUndo={plan.canUndo}
+            onApply={plan.apply}
+            onUndo={plan.undo}
+          />
           <Card>
             <SyllabusImport termHint={term} queue={outlines} onManual={() => setTables((t) => ({ ...t, editing: blankCourse() }))} />
           </Card>
+          </div>
         )}
       </section>
     </div>

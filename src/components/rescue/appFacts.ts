@@ -11,6 +11,7 @@ import { addDays, termWeeks } from '../../logic/time';
 import { weakAreas, typeWord } from '../../logic/weakAreas';
 import { retrospective } from '../../playbooks';
 import { toLocalDate } from '../../lib/format';
+import { termProgress } from '../../lib/joinLate';
 import type { ISODateTime, UserState } from '../../types';
 import { at, range } from './rescueText';
 
@@ -21,7 +22,8 @@ const slot = (s: { day: string; start: string; end: string; recurrence?: string;
 
 /** Tabs inside a screen, by the names on their buttons (highlighting one opens it). */
 const TABS: Record<string, string> = {
-  '/progress': 'Overview, Stats (inside Stats: Overview, By course, Assessments, Time & life, Campus & career; the semester hour totals are under Stats → Overview and Time & life)',
+  '/deadlines': 'Week by week, Mind map, Exams (exam spacing, clashes and exams with no date yet)',
+  '/progress': 'Overview (also the semester look-back: hours, goals, estimates), Stats (inside Stats: Overview, By course, Assessments, Time & life, Campus & career; the semester hour totals are under Stats → Overview and Time & life)',
   '/week': 'Day, Week, Month, Year',
   '/rescue': 'Calendar, Deadlines and progress',
 };
@@ -47,7 +49,8 @@ export function appFacts(state: UserState, now: ISODateTime, tz: string, here: s
     }
   };
 
-  out.push(`Term: ${input.semesterStart} to ${input.semesterEnd}. Break weeks: ${input.breakWeeks.join(', ') || 'none'}.`);
+  const progress = termProgress({ start: input.semesterStart, end: input.semesterEnd }, toLocalDate(now, tz));
+  out.push(`Term: ${input.semesterStart} to ${input.semesterEnd} (now in week ${progress.week} of ${progress.weeks}). Break weeks: ${input.breakWeeks.join(', ') || 'none'}.`);
   out.push(...screensText(here));
 
   const p = input.profile;
@@ -171,7 +174,7 @@ export function appFacts(state: UserState, now: ISODateTime, tz: string, here: s
     asks.slice(-6).reverse().map((f) => `${f.title} (${at(f.closedAt, tz, 'ccc LLL d')})`),
   );
   const retro = schedule ? safe(() => retrospective(input, schedule), null) : null;
-  if (retro) section('Term review so far (Semester look-back screen, counts only sessions marked done):', [`${pct(retro.completionPct)} of planned study done (${h(retro.doneH)} of ${h(retro.plannedH)})`, ...retro.goals.map((g) => `goal "${g.title}": ${g.hit ? 'hit' : 'not hit yet'}${g.note ? ` (${g.note})` : ''}`)]);
+  if (retro) section('Term review so far (Progress screen, counts only sessions marked done):', [`${pct(retro.completionPct)} of planned study done (${h(retro.doneH)} of ${h(retro.plannedH)})`, ...retro.goals.map((g) => `goal "${g.title}": ${g.hit ? 'hit' : 'not hit yet'}${g.note ? ` (${g.note})` : ''}`)]);
   section('Work that doesn’t fit in the saved plan (falling behind):', (schedule?.unplaced ?? []).map((u) => `${u.title}: ${h(u.hours)}, ${u.reason}`), 'everything fits');
 
   // Work, routine and events.

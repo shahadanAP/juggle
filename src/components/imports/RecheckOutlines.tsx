@@ -1,52 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate, nowIso } from '../../lib/format';
 import { track } from '../../lib/store';
-import type { Course, Deliverable, PlannerInput } from '../../types';
-import { findOutline, mergeOutline, outlineItems, type OutlineItem } from '../onboarding/outlines';
+import type { PlannerInput } from '../../types';
+import { findOutline, mergeOutline, outlineItems } from '../onboarding/outlines';
 import { readOutline } from '../onboarding/useOutlineReader';
 import { Banner, Button, Card, Icon } from '../ui';
 import { tzOf } from '../week/weekModel';
 import { matchCourse } from './lessonsModel';
 import type { PlanChange } from './planChange';
+import { withRechecked, type Checked } from './recheckModel';
 import { plural } from './rows';
 import { useD2lExtension } from './useD2lExtension';
-
-interface Checked {
-  courseId: string;
-  code: string;
-  items: OutlineItem[];
-  added: Deliverable[];
-  weighted: number;
-  /** Why this outline couldn't be read. */
-  problem?: string;
-}
-
-/** The plan with what the outlines add: the ticked items (past ones already done) and missing weights. */
-export function withRechecked(input: PlannerInput, checked: Checked[], leaveOut: ReadonlySet<string>, now: string): PlannerInput {
-  const tz = tzOf(input);
-  const limit = Date.parse(now);
-  return {
-    ...input,
-    courses: input.courses.map((c): Course => {
-      const read = checked.find((x) => x.courseId === c.id);
-      if (!read || read.items.length === 0) return c;
-      const merged = mergeOutline(c, read.items, tz);
-      const added = new Set(merged.added.map((d) => d.id));
-      return {
-        ...merged.course,
-        deliverables: merged.course.deliverables
-          .filter((d) => !added.has(d.id) || !leaveOut.has(d.id))
-          .map((d) => (added.has(d.id) && d.due && Date.parse(d.due) < limit ? { ...d, status: 'done' as const } : d)),
-      };
-    }),
-  };
-}
 
 /**
  * For a plan that already exists: reads each course's outline in D2L again and lists graded items the
  * plan doesn't have. The student ticks what to add. Shown only with the extension.
  */
-export function RecheckOutlines({ input, hint, locked, onApply }: { input: PlannerInput; hint: string; locked: boolean; onApply: (next: PlannerInput) => PlanChange | null }) {
+export function RecheckOutlines({
+  input,
+  hint,
+  locked,
+  canUndo,
+  onApply,
+  onUndo,
+}: {
+  input: PlannerInput;
+  hint: string;
+  locked: boolean;
+  canUndo: boolean;
+  onApply: (next: PlannerInput) => PlanChange | null;
+  onUndo: () => void;
+}) {
   const { ext } = useD2lExtension();
   const tz = tzOf(input);
   const [reading, setReading] = useState<string | null>(null);
@@ -108,7 +92,28 @@ export function RecheckOutlines({ input, hint, locked, onApply }: { input: Plann
 
   return (
     <Card title="Check your outlines again" description="Juggle reads each course outline in D2L again and shows any quiz, test or deadline your plan is missing.">
-      {saved ? <Banner tone="success" className="mb-3">{saved}. Your plan is updated.</Banner> : null}
+      {saved ? (
+        <Banner
+          tone="success"
+          className="mb-3"
+          action={
+            canUndo ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  onUndo();
+                  setSaved(null);
+                }}
+              >
+                Undo
+              </Button>
+            ) : undefined
+          }
+        >
+          {saved}. Your plan is updated.
+        </Banner>
+      ) : null}
       {!checked ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={() => void check()} loading={!!reading} loadingText={reading ? `Reading ${reading}…` : undefined} icon={<Icon name="refresh" size={16} />}>

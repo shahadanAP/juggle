@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StatsPanel } from '../components/courses/StatsPanel';
 import { InsightsCard } from '../components/insights/InsightsCard';
 import { PlanGate } from '../components/pipeline/PlanGate';
+import { RetroScreen } from '../components/retro/RetroScreen';
 import { SundayReviewLink } from '../components/review/SundayReviewLink';
 import { useNow } from '../components/today/useNow';
 import { PageHeader } from '../components/ui';
@@ -33,6 +34,7 @@ function ProgressView({ state }: { state: UserState }) {
           <>
             <SundayReviewLink />
             <InsightsCard input={input} schedule={schedule} now={now} tz={tz} />
+            <RetroScreen state={state} />
           </>
         ) : (
           <StatsPanel input={input} schedule={schedule} now={now} />
@@ -42,7 +44,7 @@ function ProgressView({ state }: { state: UserState }) {
   );
 }
 
-/** `/progress`: how the last two weeks went and where the pace leads. Each course lives in Courses. */
+/** `/progress`: how the last two weeks went, where the pace leads, and the term so far (the semester look-back). Each course lives in Courses. */
 export function Progress() {
   return (
     <PlanGate title="Progress" icon="chart" noPlanText="Build a plan to see how you're getting on." loadingLabel="Loading your progress…">

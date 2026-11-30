@@ -92,7 +92,7 @@ export function WhatIfScreen({ state, tabs }: { state: UserState; tabs?: ReactNo
           icon="compare"
           title="No weeks ahead to compare"
           description="This term is behind you. What-if works again once you have a plan for the next one."
-          action={<ButtonLink to="/retro">Look back on the term</ButtonLink>}
+          action={<ButtonLink to="/progress">Look back on the term</ButtonLink>}
         />
       </div>
     );

@@ -36,7 +36,7 @@ const CHANGES: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfr
 const HAND_OFF: Effect['type'][] = ['relieve', 'add', 'remove', 'freeDays', 'unfreeDays', 'study', 'choose', 'toggleTime', 'useSuggested'];
 
 /** Screens where the chat is useful. Elsewhere (settings, pricing, recruiting) it stays out of the way. */
-const CHAT_PAGES = ['/', '/today', '/rescue', '/week', '/radar', '/deadlines', '/exams', '/what-if', '/study', '/review', '/courses', '/progress'];
+const CHAT_PAGES = ['/', '/today', '/rescue', '/week', '/radar', '/deadlines', '/what-if', '/study', '/review', '/courses', '/progress'];
 const PAGE_NAMES: Record<string, string> = {
   '/': 'Home',
   '/today': 'Today',
@@ -44,7 +44,6 @@ const PAGE_NAMES: Record<string, string> = {
   '/week': 'the calendar (This week)',
   '/radar': 'Crunch Radar',
   '/deadlines': 'Deadlines',
-  '/exams': 'Exams',
   '/what-if': 'What-if',
   '/study': 'Study',
   '/review': 'Weekly review',

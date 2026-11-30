@@ -16,7 +16,6 @@ const {
   today: Today,
   week: Week,
   radar: Radar,
-  exams: Exams,
   progress: Progress,
   study: Study,
   lessons: Lessons,
@@ -24,7 +23,6 @@ const {
   import: ImportHub,
   'what-if': WhatIf,
   review: Review,
-  retro: Retro,
   pipeline: Pipeline,
   meet: Meet,
   rescue: Rescue,
@@ -51,7 +49,8 @@ export default function App() {
                 <Route path="/today" element={<Today />} />
                 <Route path="/week" element={<Week />} />
                 <Route path="/radar" element={<Radar />} />
-                <Route path="/exams" element={<Exams />} />
+                {/* Exams are a view of Deadlines; the semester look-back is part of Progress. */}
+                <Route path="/exams" element={<Navigate to="/deadlines?view=exams" replace />} />
                 <Route path="/progress" element={<Progress />} />
                 <Route path="/study" element={<Study />} />
                 <Route path="/lessons" element={<Lessons />} />
@@ -61,7 +60,7 @@ export default function App() {
                 <Route path="/import/:kind" element={<ImportHub />} />
                 <Route path="/what-if" element={<WhatIf />} />
                 <Route path="/review" element={<Review />} />
-                <Route path="/retro" element={<Retro />} />
+                <Route path="/retro" element={<Navigate to="/progress" replace />} />
                 <Route path="/pipeline" element={<Pipeline />} />
                 <Route path="/meet" element={<Meet />} />
                 <Route path="/rescue" element={<Rescue />} />

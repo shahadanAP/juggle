@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { DateTime } from 'luxon';
+import { useSearchParams } from 'react-router-dom';
+import { ExamTimeline } from '../components/deadlines/ExamTimeline';
 import { MindMap } from '../components/deadlines/MindMap';
 import { WeekBoard } from '../components/deadlines/WeekBoard';
 import { boardRows, deadlinesOf, inDays, isAhead, shortDate, undated, type Deadline } from '../components/deadlines/deadlinesModel';
@@ -13,10 +15,11 @@ import { buildPlanSchedule } from '../lib/engine';
 import { rebalance } from '../logic';
 import type { UserState } from '../types';
 
-type View = 'weeks' | 'map';
+type View = 'weeks' | 'map' | 'exams';
 const VIEWS: { id: View; label: string }[] = [
   { id: 'weeks', label: 'Week by week' },
   { id: 'map', label: 'Mind map' },
+  { id: 'exams', label: 'Exams' },
 ];
 
 const chip = (on: boolean) =>
@@ -58,7 +61,10 @@ function DeadlineViews({ state }: { state: UserState }) {
   const { input } = state;
   const tz = input.profile.timezone || DEFAULT_TIMEZONE;
   const today = toLocalDate(nowIso(), tz);
-  const [view, setView] = useState<View>('weeks');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('view');
+  const view: View = asked === 'map' || asked === 'exams' ? asked : 'weeks';
+  const setView = (v: View) => setParams(v === 'weeks' ? {} : { view: v }, { replace: true });
   const [courseId, setCourseId] = useState('all');
   const [showPast, setShowPast] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -100,7 +106,7 @@ function DeadlineViews({ state }: { state: UserState }) {
   return (
     <div>
       <PageHeader kicker="Deadlines" title="Every deadline, at a glance" className="mb-4" />
-      {all.length === 0 ? (
+      {all.length === 0 && view !== 'exams' && tba.length === 0 && undated(input).length === 0 ? (
         <EmptyState title="No dated deadlines yet" description="Add a course outline, or a task with a date, to see it here." />
       ) : (
         <div className="space-y-4">
@@ -112,13 +118,17 @@ function DeadlineViews({ state }: { state: UserState }) {
                 </button>
               ))}
             </div>
-            {past > 0 ? (
+            {past > 0 && view !== 'exams' ? (
               <button type="button" aria-pressed={showPast} onClick={() => setShowPast(!showPast)} className={chip(showPast)}>
                 {showPast ? 'Hide' : 'Show'} past and done ({past})
               </button>
             ) : null}
           </div>
 
+          {view === 'exams' ? (
+            <ExamTimeline state={state} />
+          ) : (
+          <>
           <div role="group" aria-label="Course" className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={courseId === 'all'} onClick={() => setCourseId('all')} className={chip(courseId === 'all')}>All courses</button>
             {input.courses.map((c) => (
@@ -137,10 +147,11 @@ function DeadlineViews({ state }: { state: UserState }) {
               <MindMap input={input} items={shown} courseId={courseId} today={today} tz={tz} onOpen={setOpenId} />
             </section>
           )}
-
+          </>
+          )}
         </div>
       )}
-      {tba.length > 0 ? (
+      {tba.length > 0 && view !== 'exams' ? (
         <section aria-label="Date to be announced" className="mt-5 rounded-card border border-dashed border-line-strong p-4">
           <h2 className="font-display text-lg font-extrabold text-ink">Date to be announced</h2>
           <p className="mt-1 text-sm text-ink-muted">Add dates here when your course posts them. The study plan will update too.</p>

@@ -80,18 +80,10 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/deadlines',
     label: 'Deadlines',
-    hint: 'Every course deadline, week by week or as a mind map',
+    hint: 'Every deadline and exam: week by week, as a mind map, or exams only',
     icon: 'flag',
     group: 'plan',
-    keywords: ['due dates', 'assignments', 'mind map', 'weekly deadlines', 'timeline'],
-  },
-  {
-    to: '/exams',
-    label: 'Exams',
-    hint: 'Midterms and finals on one timeline, with tight exam runs highlighted',
-    icon: 'calendar',
-    group: 'plan',
-    keywords: ['midterm', 'final', 'exam dates', 'exam conflict', 'back-to-back'],
+    keywords: ['due dates', 'assignments', 'mind map', 'weekly deadlines', 'timeline', 'exams', 'midterm', 'final', 'exam dates', 'exam conflict', 'back-to-back'],
     tab: true,
   },
   {
@@ -163,18 +155,10 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/progress',
     label: 'Progress',
-    hint: 'How your weeks are going',
+    hint: 'How your weeks and your term are going, and your goals',
     icon: 'trend',
     group: 'progress',
-    keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'calendar'],
-  },
-  {
-    to: '/retro',
-    label: 'Semester look-back',
-    hint: 'Planned and done hours, and your goals',
-    icon: 'flag',
-    group: 'progress',
-    keywords: ['retro', 'retrospective', 'summary', 'goals'],
+    keywords: ['how am i doing', 'insights', 'check ins', 'pace', 'stats', 'semester look-back', 'retro', 'retrospective', 'summary', 'goals'],
   },
   {
     to: '/settings',
