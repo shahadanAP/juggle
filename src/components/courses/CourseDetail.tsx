@@ -182,10 +182,12 @@ function WeightMap({ items, marks, need, still }: { items: Deliverable[]; marks:
               style={{ flexGrow: d.weightPct, flexBasis: 0 }}
             >
               {open ? null : (
+                // Full height, scaled from the bottom: the same fill as animating `height`, without a layout pass per frame.
                 <motion.span
                   className="absolute inset-x-0 bottom-0 bg-brand-600"
-                  initial={still ? false : { height: 0 }}
-                  animate={{ height: `${mark}%` }}
+                  style={{ height: '100%', originY: 1 }}
+                  initial={still ? false : { scaleY: 0 }}
+                  animate={{ scaleY: Math.max(0, Math.min(100, mark)) / 100 }}
                   transition={{ duration: 0.8, delay: i * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 />
               )}

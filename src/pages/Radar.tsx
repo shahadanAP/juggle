@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AheadList } from '../components/radar/AheadList';
-import { buildAhead } from '../components/radar/aheadModel';
+import { buildAhead, type AheadMonth } from '../components/radar/aheadModel';
 import { FixList, type FixStatus } from '../components/radar/FixList';
 import { WorkCapBanner } from '../components/radar/RadarParts';
 import { fixKey, movedBlocksKept, planFixMove } from '../components/radar/applyFix';
@@ -26,7 +26,19 @@ import {
 import { DEFAULT_TIMEZONE, nowIso, todayIso, weekStartOf } from '../lib/format';
 // Analytics only (never throws). Proposed: expose `track` from useApp() or a lib/analytics module.
 import { track } from '../lib/store';
-import type { FixSuggestion, ISODate, ScheduleResult, WeekLoad } from '../types';
+import type { FixSuggestion, ISODate, PlannerInput, ScheduleResult, WeekLoad } from '../types';
+
+const NO_MONTHS: AheadMonth[] = [];
+/** The term grouped by month, built once per plan input (switching views back and forth is free). */
+const aheadCache = new WeakMap<PlannerInput, AheadMonth[]>();
+function aheadFor(input: PlannerInput): AheadMonth[] {
+  let months = aheadCache.get(input);
+  if (!months) {
+    months = buildAhead(input);
+    aheadCache.set(input, months);
+  }
+  return months;
+}
 
 interface UndoEntry {
   key: string;
@@ -110,8 +122,9 @@ export function Radar() {
     () => (input && weeks.length > 0 ? buildSemester(input, weeks, currentWeekStart) : null),
     [input, weeks, currentWeekStart],
   );
-  const ahead = useMemo(() => (input ? buildAhead(input) : []), [input]);
   const [chartView, setChartView] = useState<'load' | 'ahead'>('load');
+  // "What's ahead" reruns the demand maths, so it waits until that view is opened (once per plan).
+  const ahead = chartView === 'ahead' && input ? aheadFor(input) : NO_MONTHS;
 
   // Analytics: once per visit, after the forecast is shown.
   const viewed = useRef(false);

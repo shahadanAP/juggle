@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { dayAdherence } from '../../logic';
 import type { PlannerInput, ScheduleResult } from '../../types';
 import { shortDay } from '../radar/chartText';
@@ -5,7 +6,7 @@ import { shortDay } from '../radar/chartText';
 /** A quiet strip of the last tracked days: a bar per day, taller for more planned hours, filled by how
  * much of it counted as done. Nothing invented — days with no plan are simply not shown. */
 export function DayStrip({ input, schedule, now }: { input: PlannerInput; schedule: ScheduleResult | null; now: string }) {
-  const days = dayAdherence(input, schedule, now).slice(-14);
+  const days = useMemo(() => dayAdherence(input, schedule, now).slice(-14), [input, schedule, now]);
   if (days.length === 0) return null;
   const maxH = Math.max(1, ...days.map((d) => d.plannedH));
   return (

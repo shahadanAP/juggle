@@ -4,6 +4,9 @@ import { formatTimeRange } from '../../lib/format';
 import { CATEGORY, type Category } from './category';
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 32, mass: 0.6 } as const;
+/** The tooltip is pinned at the viewport origin and moved with a transform (x/y), so following the
+ * pointer never triggers layout; it lands exactly where left/top would have put it. */
+const ORIGIN = { left: 0, top: 0 } as const;
 
 /**
  * While dragging a block or a new activity onto the grid: a translucent preview of where it will
@@ -61,9 +64,10 @@ export function DropGhost({
       <motion.div
         key="tooltip"
         aria-hidden="true"
-        initial={{ left: x, top: y }}
-        animate={{ left: x, top: y }}
+        initial={{ x, y }}
+        animate={{ x, y }}
         transition={SPRING}
+        style={ORIGIN}
         className="pointer-events-none fixed z-[500]"
       >
         <motion.div

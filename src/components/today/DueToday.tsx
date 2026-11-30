@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatDate, formatTime } from '../../lib/format';
 import type { UserState } from '../../types';
 import { ButtonLink, Icon } from '../ui';
@@ -35,14 +35,19 @@ export function DueToday({ state }: { state: UserState }) {
   const now = useNow();
   const flow = useCheckIn(state, now);
   const { today, tz, answers, blocks } = flow;
-  const items = dueOn(input, today);
+  // The day's plan is rebuilt only when the plan, the day or the minute changes: dragging along the
+  // ribbon re-renders this screen at every run it passes.
+  const items = useMemo(() => dueOn(input, today), [input, today]);
   // Classes, shifts, study and events. Protected time is yours, so it isn't planned work.
-  const runs = mergeRuns(withSittings(itemsOn(input, schedule, today), input, today).filter((i) => i.kind !== 'protected'));
-  const range = dayRange(runs, today, tz, now);
+  const runs = useMemo(
+    () => mergeRuns(withSittings(itemsOn(input, schedule, today), input, today).filter((i) => i.kind !== 'protected')),
+    [input, schedule, today],
+  );
+  const range = useMemo(() => dayRange(runs, today, tz, now), [runs, today, tz, now]);
   const progress = studyProgress(blocks, answers);
   const anyEnded = blocks.some((b) => Date.parse(b.end) <= Date.parse(now));
-  const details = items.map((d) => dueDetail(d, input, schedule, now));
-  const preps = items.map((d) => duePrep(d, input, schedule, now));
+  const details = useMemo(() => items.map((d) => dueDetail(d, input, schedule, now)), [items, input, schedule, now]);
+  const preps = useMemo(() => items.map((d) => duePrep(d, input, schedule, now)), [items, input, schedule, now]);
 
   const [picked, setPicked] = useState<string | null>(null);
   const [backToNow, setBackToNow] = useState(false);

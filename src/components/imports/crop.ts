@@ -122,19 +122,27 @@ export function encodeUnder(maxChars: number, encode: (scale: number, quality: n
 export function exportCrop(img: HTMLImageElement, rect: Rect, maxChars = MAX_BASE64_CHARS): CroppedImage {
   const fit = Math.min(1, MAX_SIDE / Math.max(rect.w, rect.h));
   const prefix = 'data:image/jpeg;base64,';
+  // One canvas, drawn once per scale: trying a lower quality only re-encodes, it doesn't redraw the photo.
+  const canvas = document.createElement('canvas');
+  let drawnAt: number | null = null;
   const base64 = encodeUnder(maxChars, (scale, quality) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(rect.w * fit * scale));
-    canvas.height = Math.max(1, Math.round(rect.h * fit * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('canvas unavailable');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
+    if (drawnAt !== scale) {
+      canvas.width = Math.max(1, Math.round(rect.w * fit * scale));
+      canvas.height = Math.max(1, Math.round(rect.h * fit * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas unavailable');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
+      drawnAt = scale;
+    }
     const url = canvas.toDataURL('image/jpeg', quality);
     return url.startsWith(prefix) ? url.slice(prefix.length) : '';
   });
+  // Safari caps the memory all canvases may hold: hand this one back now rather than at garbage collection.
+  canvas.width = 0;
+  canvas.height = 0;
   if (!base64) throw new Error('crop export failed');
   return { dataUrl: prefix + base64, base64, mimeType: 'image/jpeg', bytes: Math.floor((base64.length * 3) / 4) };
 }

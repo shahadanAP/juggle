@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { lessonNotes } from '../../lib/api';
 import { useApp } from '../../lib/appState';
 import { FILES_VERSION, atLeast, getCourseFile, type FileError } from '../../lib/d2l/extension';
@@ -57,6 +57,13 @@ export function LessonsImport({ state }: { state: UserState }) {
   const [uploadCourse, setUploadCourse] = useState(input.courses[0]?.id ?? '');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const cancelled = useRef(false);
+  // Leaving the screen stops reading: no more files are fetched from D2L and no more AI notes asked for.
+  useEffect(
+    () => () => {
+      cancelled.current = true;
+    },
+    [],
+  );
 
   const snapshot = ext.kind === 'there' ? ext.status.snapshot : null;
   const choices = useMemo(() => (snapshot?.files ? fileChoices(snapshot, input, tz, today) : null), [snapshot, input, tz, today]);

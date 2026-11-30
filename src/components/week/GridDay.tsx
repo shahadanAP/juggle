@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { DateTime } from 'luxon';
 import { formatDate } from '../../lib/format';
 import type { Course, ISODate } from '../../types';
@@ -67,7 +68,12 @@ export function GridDay(props: GridDayProps) {
   const nowY = nowHour !== null && nowHour >= first && nowHour < last ? Math.round((nowHour - first) * hourPx) : null;
   // While rearranging, back-to-back blocks show as separate cards so each one can be moved on its own.
   const rearranging = !!(props.onMoveBlock || props.onDropItem);
-  const placed = placeDay([...items, ...props.sittings.map(sittingItem)], date, tz, first, last, !rearranging);
+  const sittings = props.sittings;
+  // Laying out the day is the costly part of a render: redo it only when the day itself changes.
+  const placed = useMemo(
+    () => placeDay([...items, ...sittings.map(sittingItem)], date, tz, first, last, !rearranging),
+    [items, sittings, date, tz, first, last, rearranging],
+  );
   return (
     <section
       aria-labelledby={headId}

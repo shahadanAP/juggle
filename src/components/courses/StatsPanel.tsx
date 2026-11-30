@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { projectByCourse, projectCapacity, projectSemester, termAdherence, termIsOver } from '../../logic';
 import { classHoursInWeek } from '../../logic/classes';
 import { countedShare } from '../../logic/progress';
@@ -105,13 +105,23 @@ export function StatsPanel({ input, schedule, now }: { input: PlannerInput; sche
   const [view, setView] = useState<'overview' | 'courses' | 'assessments' | 'time' | 'activity'>('overview');
   const [selectedCourseId, setSelectedCourseId] = useState(input.courses[0]?.id ?? '');
   const [assessmentCourseId, setAssessmentCourseId] = useState('all');
-  const projection = projectSemester(input);
-  const capacity = projectCapacity(input);
-  const byCourse = projectByCourse(input);
-  const term = termAdherence(input, schedule, now);
+  // The whole-term sums only change with the plan, not with the breakdown being looked at.
+  const { projection, capacity, byCourse, contactHours, scheduledEvents } = useMemo(() => {
+    const zone = input.profile.timezone || DEFAULT_TIMEZONE;
+    return {
+      projection: projectSemester(input),
+      capacity: projectCapacity(input),
+      byCourse: projectByCourse(input),
+      contactHours: termWeeks(input).reduce((sum, week) => sum + classHoursInWeek(input, week), 0),
+      scheduledEvents: input.oneOffEvents.filter((event) => {
+        const date = toLocalDate(event.start, zone);
+        return date >= input.semesterStart && date <= input.semesterEnd;
+      }).length,
+    };
+  }, [input]);
+  const term = useMemo(() => termAdherence(input, schedule, now), [input, schedule, now]);
   const over = termIsOver(input, now);
   const fit = capacity > 0 ? Math.min(1, projection.totalWorkH / capacity) : 0;
-  const tz = input.profile.timezone || DEFAULT_TIMEZONE;
   const allItems = input.courses.flatMap((course) => course.deliverables);
   const assessmentCourse = input.courses.find((course) => course.id === assessmentCourseId);
   const items = assessmentCourse ? assessmentCourse.deliverables : allItems;
@@ -123,12 +133,7 @@ export function StatsPanel({ input, schedule, now }: { input: PlannerInput; sche
   };
   const assessmentTotal = Object.values(assessments).reduce((sum, count) => sum + count, 0);
   const tbaCount = items.filter((item) => item.status === 'TBA').length;
-  const contactHours = termWeeks(input).reduce((sum, week) => sum + classHoursInWeek(input, week), 0);
-  const scheduledEvents = input.oneOffEvents.filter((event) => {
-    const date = toLocalDate(event.start, tz);
-    return date >= input.semesterStart && date <= input.semesterEnd;
-  }).length;
-  const actuals = actualByCourse(input, schedule, now);
+  const actuals = useMemo(() => actualByCourse(input, schedule, now), [input, schedule, now]);
   const selectedCourse = byCourse.find((course) => course.course.id === selectedCourseId) ?? byCourse[0];
   const selectedActual = selectedCourse ? actuals.get(selectedCourse.course.id) : undefined;
   const maxCourseHours = Math.max(1, ...byCourse.map((course) => course.total));

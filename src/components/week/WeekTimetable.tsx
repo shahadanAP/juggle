@@ -1,6 +1,6 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
-import { lifeBlocks } from '../../logic/day';
+import { lifeBlocks, type LifeBlock } from '../../logic/day';
 import { canPlaceAt } from '../../logic';
 import { formatTime, nowIso, toLocalDate } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult } from '../../types';
@@ -12,7 +12,7 @@ import { useNow } from '../today/useNow';
 import { categoryOf, type Category } from './category';
 import { DayPicker } from './DayPicker';
 import { DeleteZone } from './DeleteZone';
-import { examSittingsOn } from './exams';
+import { examSittingsOn, type ExamSitting } from './exams';
 import { GridDay } from './GridDay';
 import { hourOn, hourRange } from './gridModel';
 import { ItemSheet } from './ItemSheet';
@@ -55,6 +55,8 @@ export interface WeekTimetableProps {
 }
 
 const SWIPE_PX = 48;
+const NO_LIFE: LifeBlock[] = [];
+const NO_SITTINGS: ExamSitting[] = [];
 /** Room kept under the grid: a margin on desktop, the tab bar on a phone. */
 const GAP_WIDE = 20;
 const GAP_PHONE = 80;
@@ -84,19 +86,30 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
   const [choosing, setChoosing] = useState<DueDetail[] | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const body = useRef<HTMLDivElement>(null);
-  const dates = days.map((d) => d.date);
-  const life = showLife ? lifeBlocks(input, dates[0]) : [];
+  // Derived once per week/plan change, not on every render (drags, hovers and sheets re-render this).
+  const dates = useMemo(() => days.map((d) => d.date), [days]);
+  const firstDate = dates[0];
+  const life = useMemo(() => (showLife ? lifeBlocks(input, firstDate) : NO_LIFE), [showLife, input, firstDate]);
   // The day shown on phones: the one chosen, else today, else the first with something on it.
   const chosen = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : (days.find((d) => d.items.length)?.date ?? dates[0]);
   const focused = wide && focus && dates.includes(focus) ? focus : null;
-  const [first, last] = hourRange(days, tz, now);
+  const [first, last] = useMemo(() => hourRange(days, tz, now), [days, tz, now]);
   const height = useFitHeight(body, { gap: wide ? GAP_WIDE : GAP_PHONE, min: 360, max: 2400 });
   const hourPx = height / (last - first);
   // A label on every hour when there is room, else every other hour.
   const step = hourPx >= 22 ? 1 : 2;
-  const due = new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))]));
+  // `now` (the minute tick) keeps the details' "still to do" blocks as fresh as before.
+  const due = useMemo(
+    () => new Map(days.map((d) => [d.date, dueOn(input, d.date).map((x) => dueDetail(x, input, schedule, nowIso()))])),
+    [days, input, schedule, now],
+  );
   const dueRow = (wide ? dates : [chosen]).some((d) => (due.get(d)?.length ?? 0) > 0);
-  const items = days.flatMap((d) => d.items);
+  const items = useMemo(() => days.flatMap((d) => d.items), [days]);
+  const sittingsByDay = useMemo(() => new Map(days.map((d) => [d.date, examSittingsOn(input, d.date)])), [days, input]);
+  const lifeByDay = useMemo(
+    () => new Map(dates.map((date) => [date, life.filter((b) => toLocalDate(new Date(b.startMs).toISOString(), tz) === date)])),
+    [dates, life, tz],
+  );
   const open = items.find((i) => i.id === openItem);
   const nowDate = toLocalDate(now, tz);
   const nowHour = dates.includes(nowDate) ? hourOn(nowDate, now, tz) : null;
@@ -222,8 +235,8 @@ export function WeekTimetable({ input, schedule, days, tz, today, movedFrom, add
             key={day.date}
             date={day.date}
             items={day.items}
-            sittings={examSittingsOn(input, day.date)}
-            life={life.filter((b) => toLocalDate(new Date(b.startMs).toISOString(), tz) === day.date)}
+            sittings={sittingsByDay.get(day.date) ?? NO_SITTINGS}
+            life={lifeByDay.get(day.date) ?? NO_LIFE}
             courses={input.courses}
             due={due.get(day.date) ?? []}
             dueRow={dueRow}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
 import { recruitingDone, replan, withRecruitingDone, withRecruitingOpen } from '../../logic';
@@ -81,11 +81,13 @@ function Stat({ label, value, dot, cue, sub }: { label: string; value: string; d
  * magenta, exam pink, applications green; green/amber on a course means on/under target.
  */
 export function HomeAtAGlance({ input, schedule, weeks }: { input: PlannerInput; schedule: ScheduleResult | null; weeks: WeekLoad[] }) {
-  const overview = homeOverview(input, schedule, weeks);
   const now = useNow();
   const tz = input.profile.timezone || DEFAULT_TIMEZONE;
-  const weekly = thisWeekOverview(input, schedule, toLocalDate(now, tz), now);
   const today = toLocalDate(now, tz);
+  // Both read the whole plan: recompute when it changes, or when the day (overview reads today's
+  // date itself) or the minute moves on.
+  const overview = useMemo(() => homeOverview(input, schedule, weeks), [input, schedule, weeks, today]);
+  const weekly = useMemo(() => thisWeekOverview(input, schedule, today, now), [input, schedule, today, now]);
   const focusRank = { exam: 0, assignment: 1, quiz: 2, application: 3 } as const;
   const focusItem = [...weekly.coursework, ...weekly.applications].sort((a, b) => a.date.localeCompare(b.date) || focusRank[a.kind] - focusRank[b.kind])[0];
   const cueFor = (kind: keyof typeof focusRank) =>
