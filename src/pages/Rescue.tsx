@@ -14,7 +14,9 @@ const HORIZONS = [3, 7, 14];
 const KEY: [string, string][] = [
   ...RESCUE_KEY.map(({ look, word }): [string, string] => [`border border-l-4 ${keySwatch(look)}`, word]),
   ['border border-dashed border-ink bg-paper-raised', 'Study in time you gave up'],
+  ['border border-dashed border-ok-line bg-ok-bg', 'Free time'],
   ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected or kept free'],
+  ['border border-line bg-ink/10', 'Past, or too late for that work'],
 ];
 type View = 'calendar' | 'deadlines';
 
@@ -140,9 +142,44 @@ function RescueView() {
             </div>
           ) : null}
 
+          {!r.draft && r.changed ? (
+            <div role="status" className="sticky top-2 z-[45] rounded-panel border-2 border-brand-500 bg-paper-raised p-4 shadow-float">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-extrabold text-ink">Your changes, not on your calendar yet</p>
+                  <p className="text-sm text-ink-soft">Look them over here. Ringed blocks are study that moved{r.changed.moves.some((m) => m.from.length) ? '; a dashed outline shows where it was' : ''}.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" onClick={r.discard}>Discard</Button>
+                  <Button variant="secondary" onClick={() => setReplay((n) => n + 1)}>Show the moves again</Button>
+                  <Button onClick={r.confirmChanges} disabled={waiting > 0}>{waiting ? 'Answer the question above first' : 'Confirm and add to calendar'}</Button>
+                </div>
+              </div>
+              {moveLines(r.changed.moves, tz, 6).length ? (
+                <ul className="mt-2 space-y-0.5 text-sm text-ink">
+                  {moveLines(r.changed.moves, tz, 6).map((line) => (
+                    <li key={line} className="flex gap-1.5"><Icon name="arrow-right" size={14} className="mt-0.5 shrink-0 text-brand-700" />{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
           {view === 'calendar' || r.draft ? (
             <section aria-label="Calendar" className="space-y-2">
-              <RescueCalendar result={r.draft?.plan ?? result} moves={r.draft?.moves} replay={replay} now={now} tz={tz} onAddAt={(date, time) => r.edit(r.blank(date, time))} onOpenActivity={open} onUseClass={useClass} />
+              <RescueCalendar
+                result={r.draft?.plan ?? result}
+                moves={r.draft?.moves ?? r.changed?.moves}
+                replay={replay}
+                horizon={days}
+                dayHours={{ from: Math.min(8, Number(r.input.profile.sleepEnd.slice(0, 2)) || 8), to: Math.max(22, Math.min(28, (Number(r.input.profile.sleepStart.slice(0, 2)) || 23) + (r.input.profile.sleepStart < r.input.profile.sleepEnd ? 24 : 0))) }}
+                onMoveStudy={r.draft ? undefined : r.moveStudy}
+                now={now}
+                tz={tz}
+                onAddAt={(date, time) => r.edit(r.blank(date, time))}
+                onOpenActivity={open}
+                onUseClass={useClass}
+              />
               <ul aria-label="Colour key" className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-muted">
                 {KEY.map(([swatch, word]) => (
                   <li key={word} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-3 rounded-[3px] ${swatch}`} />{word}</li>
