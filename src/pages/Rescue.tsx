@@ -15,7 +15,8 @@ const KEY = [
   ['border-2 border-dashed border-brand-700 bg-brand-100', 'Study in time you gave up'],
   ['bg-ink', 'Deadline'],
   ['bg-today', 'Clash or doesn’t fit'],
-  ['bg-paper-sunk border border-line-strong', 'Class, work, events'],
+  ['bg-paper-sunk border border-line-strong', 'Class, work, events, your own blocks'],
+  ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected time'],
 ];
 type View = 'calendar' | 'deadlines';
 

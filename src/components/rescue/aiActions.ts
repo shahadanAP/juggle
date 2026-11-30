@@ -54,6 +54,7 @@ export function chatState(memory: Memory, ctx: Context): string {
       result.offers.map((o) => `${o.id} | ${offerText(o, tz).title} | ${formatHours(o.addsH)} | ${o.state === 'confirmed' ? 'in use' : o.state}`),
     ),
     ...section('Days kept free of study:', result.daysOff),
+    ...section('Protected time and blocks the student placed, in the plan’s days (study goes around them):', result.background.map((b) => `${b.title} ${at(b.start, tz, 'ccc LLL d')} ${range(b.start, b.end, tz)}`).slice(0, 40)),
     ...section('Study sessions the student chose:', result.study.map(({ session, problem }) => `${name.get(session.taskId) ?? session.taskId} ${at(session.start, tz, 'ccc')} ${range(session.start, session.end, tz)}${problem ? ` (not placed: ${problem})` : ''}`)),
     ...section('Planned study, in order (first 15):', plan.sessions.slice(0, 15).map((s) => `${at(s.start, tz, 'ccc LLL d')} ${range(s.start, s.end, tz)} ${name.get(s.taskId)}`)),
     `Question Juggle is waiting on: ${prompt && prompt.kind !== 'idle' ? `${prompt.text} ${prompt.lines.join('; ')}` : 'none'}`,

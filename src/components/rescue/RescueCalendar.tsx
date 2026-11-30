@@ -81,7 +81,9 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
       const asking = waiting.some((c) => c.keep.id === item.id);
       return pieces.map((p, n) => make(`${item.id}:${n}`, p, asking ? `Confirm: ${item.title}` : item.title, asking ? 'clash' : added ? 'added' : 'fixed', { open, spot: item.id.startsWith('added:') ? spotKey('added', item.id.slice('added:'.length)) : undefined }));
     });
-  return [...busy, ...study, ...exams];
+  // Study the student placed themselves for other work: it stays put, like a class.
+  const pinned = result.background.filter((b) => b.kind === 'pinned').map((b) => make(b.id, b, b.title, 'fixed'));
+  return [...busy, ...pinned, ...study, ...exams];
 }
 
 /**
@@ -95,9 +97,11 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   const days: ISODate[] = [];
   for (let d = today; d <= last; d = addDays(d, 1)) days.push(d);
   const blocks = blocksFor(result, tz, onOpenActivity, onUseClass).filter((b) => days.includes(b.date));
+  // Protected time (family time, days kept free of study) is drawn behind everything, as on the calendar.
+  const kept = result.background.filter((b) => b.kind === 'protected').map((b) => ({ ...b, ...placed(b.start, tz) })).filter((b) => days.includes(b.date));
   // Only the hours something happens in, so there is no empty space to scan past.
-  const starts = blocks.map((b) => Math.floor(b.from / 60));
-  const ends = blocks.map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
+  const starts = [...blocks, ...kept].map((b) => Math.floor(b.from / 60));
+  const ends = [...blocks, ...kept].map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
   const first = starts.length ? Math.min(...starts) : 9;
   const finish = Math.min(28, ends.length ? Math.max(...ends) : 21);
   const hours = Array.from({ length: Math.max(1, finish - first) }, (_, i) => first + i);
@@ -146,7 +150,18 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
           {days.map((date) => (
             <div key={date} data-date={date} className="relative border-l border-line" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
               <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-paper-sunk/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
-              {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : blocks.every((b) => b.date !== date) ? <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[11px] font-semibold text-ink-muted">Nothing planned</p> : null}
+              {kept
+                .filter((b) => b.date === date)
+                .map((b) => {
+                  const y = top(b.from);
+                  const h = Math.min(height - y, Math.max(16, hoursBetween(b.start, b.end) * HOUR_PX));
+                  return (
+                    <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1] border-y border-line" style={{ top: y, height: h, backgroundImage: 'repeating-linear-gradient(135deg, var(--color-line) 0 1px, transparent 1px 8px)' }}>
+                      <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">{b.title}</span>
+                    </div>
+                  );
+                })}
+              {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : blocks.every((b) => b.date !== date) && !kept.some((b) => b.date === date) ? <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[11px] font-semibold text-ink-muted">Nothing planned</p> : null}
               {blocks
                 .filter((b) => b.date === date)
                 .map((b, i, mine) => {
