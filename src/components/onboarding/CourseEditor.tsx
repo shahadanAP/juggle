@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { classDatesLabel } from '../../lib/blockWeek';
 import type { Weekday } from '../../types';
 import { Banner, Button, Card, Icon } from '../ui';
 import { CellInput, CellSelect, CheckRow, IconButton, IssueNotes } from './cells';
@@ -187,6 +188,8 @@ export function CourseEditor({
                         <Icon name="trash" size={18} />
                       </IconButton>
                     </div>
+                    {/* A short course meets only on these dates, so two rows for the same weekday aren't a double. */}
+                    {classDatesLabel(m) ? <p className="nums col-span-full text-xs font-semibold text-ink-soft">Only {classDatesLabel(m)}</p> : null}
                     <IssueNotes className="col-span-full" issues={issuesWithin(all, `meetings[${i}]`, [`meetings[${i}].start`, `meetings[${i}].end`])} />
                   </li>
                 );
