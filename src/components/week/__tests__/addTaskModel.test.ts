@@ -32,6 +32,10 @@ describe('add task', () => {
     expect(validateTask({ ...emptyTask(input, '2026-12-03'), courseId: 'nope' }, input).courseId).toBeTruthy();
     const t = buildTask(emptyTask(input, '2026-12-03'), tz, 'a1');
     if (t.kind !== 'deliverable') throw new Error('expected a deadline');
-    expect(withDeliverable(input, 'c1', t.deliverable).courses[0].deliverables).toHaveLength(1);
+    const added = withDeliverable(input, 'c1', t.deliverable);
+    expect(added.courses[0].deliverables).toHaveLength(1);
+    // Marking it done, or dating it, changes that item instead of adding a second one.
+    const done = withDeliverable(added, 'c1', { ...t.deliverable, status: 'done' });
+    expect(done.courses[0].deliverables.map((d) => d.status)).toEqual(['done']);
   });
 });

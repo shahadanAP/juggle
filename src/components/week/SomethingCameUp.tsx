@@ -246,9 +246,9 @@ export function RemoveForm({
 }) {
   const tz = tzOf(input);
   const name = useId();
-  const events = [...input.oneOffEvents].sort((a, b) => a.start.localeCompare(b.start));
+  const events = [...input.oneOffEvents].filter((e) => Date.parse(e.end) > Date.now()).sort((a, b) => a.start.localeCompare(b.start));
   if (events.length === 0) {
-    return <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">You haven&apos;t added any events yet, so there&apos;s nothing to remove.</p>;
+    return <p className="rounded-control bg-paper-sunk px-4 py-3 text-ink-soft">There are no upcoming events to remove.</p>;
   }
   return (
     <fieldset aria-describedby={errors.eventId ? `${name}-error` : undefined}>

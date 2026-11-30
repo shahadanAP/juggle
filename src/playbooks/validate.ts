@@ -6,6 +6,7 @@ import { dayName, fmtHours, slotHours, slotsOverlap, spanHours, tzOf } from './t
 
 const MAX_GOALS = 4;
 const HEAVY_WEIGHT_PCT = 45;
+const HEAVY_FINAL_PCT = 55;
 const MIN_SLEEP_H = 6;
 const INTL_CAP_H = 24;
 
@@ -54,7 +55,8 @@ export function validateInput(input: PlannerInput): Issue[] {
     }
     c.deliverables.forEach((d, di) => {
       const base = `courses[${ci}].deliverables[${di}]`;
-      if (d.weightPct > HEAVY_WEIGHT_PCT) {
+      // Finals worth half the course are common; other items that heavy are worth a look.
+      if (d.weightPct > (d.type === 'final' ? HEAVY_FINAL_PCT : HEAVY_WEIGHT_PCT)) {
         issues.push({
           field: `${base}.weightPct`,
           severity: 'warning',

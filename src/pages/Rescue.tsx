@@ -56,7 +56,7 @@ function RescueView() {
         />
       ) : (
         <>
-          <PlanSummary plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirmChanges} />
+          <PlanSummary days={days} plan={result.plan} tasks={tasks} now={now} tz={tz} waitingClashes={waiting} onApply={r.confirmChanges} />
 
           {forms.length > 0 ? (
             <ul aria-label="Added" className="flex flex-wrap gap-2">

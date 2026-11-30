@@ -132,7 +132,7 @@ function sameDayClashes(marks: TimelineMark[]) {
   return [...byDate].filter(([, ms]) => ms.some((a, i) => ms.slice(i + 1).some((b) => a.code !== b.code && (!a.time || !b.time || a.time === b.time))));
 }
 
-function UndatedExamDates({ exams, onSetDate }: { exams: ReturnType<typeof undatedExams>; onSetDate: (id: string, date: string) => void }) {
+function UndatedExamDates({ exams, onSetDate }: { exams: ReturnType<typeof undatedExams>; onSetDate: (id: string, date: string, time: string) => void }) {
   if (exams.length === 0) return null;
   return (
     <section aria-label="Exam dates to add" className="rounded-panel border border-dashed border-line-strong bg-paper-raised p-4 shadow-card sm:px-6">
@@ -141,17 +141,19 @@ function UndatedExamDates({ exams, onSetDate }: { exams: ReturnType<typeof undat
       <ul className="mt-3 grid gap-2 md:grid-cols-2">
         {exams.map((exam) => (
           <li key={exam.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-paper-sunk/50 p-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-44">
               <p className="text-xs font-extrabold text-ink-muted">{exam.code} · {exam.kind === 'final' ? 'Final exam' : 'Midterm'}</p>
-              <p className="truncate text-sm font-semibold text-ink">{exam.title}</p>
+              <p className="text-sm font-semibold break-words text-ink">{exam.title}</p>
             </div>
-            <form className="flex min-w-0 items-center gap-2" onSubmit={(event) => {
+            <form className="flex min-w-0 flex-wrap items-center gap-2" onSubmit={(event) => {
               event.preventDefault();
-              const date = String(new FormData(event.currentTarget).get('examDate') ?? '');
-              onSetDate(exam.id, date);
+              const form = new FormData(event.currentTarget);
+              onSetDate(exam.id, String(form.get('examDate') ?? ''), String(form.get('examTime') ?? ''));
             }}>
               <label className="sr-only" htmlFor={`exam-date-${exam.id}`}>Exam date for {exam.code} {exam.title}</label>
               <input id={`exam-date-${exam.id}`} name="examDate" type="date" required className="min-h-10 min-w-0 rounded-control border border-line bg-paper px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand-700" />
+              <label className="sr-only" htmlFor={`exam-time-${exam.id}`}>Exam start time for {exam.code} {exam.title}</label>
+              <input id={`exam-time-${exam.id}`} name="examTime" type="time" defaultValue="09:00" required className="min-h-10 min-w-0 rounded-control border border-line bg-paper px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand-700" />
               <Button type="submit" size="sm" variant="secondary">Save</Button>
             </form>
           </li>
@@ -162,7 +164,7 @@ function UndatedExamDates({ exams, onSetDate }: { exams: ReturnType<typeof undat
 }
 
 /** Midterms and finals on one line, with the full days between each and the countdown to the next. */
-export function ExamSpacing({ input, tz, onSetDate }: { input: PlannerInput; tz: string; onSetDate: (id: string, date: string) => void }) {
+export function ExamSpacing({ input, tz, onSetDate }: { input: PlannerInput; tz: string; onSetDate: (id: string, date: string, time: string) => void }) {
   const marks = examMarks(input, tz);
   const tba = undatedExams(input);
   if (marks.length === 0 && tba.length === 0) return null;

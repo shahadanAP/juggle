@@ -35,6 +35,23 @@ interface Item {
  * search buttons. Type to filter, arrows to move, Enter to go, Escape to close. Focus stays in the
  * search field (the list uses aria-activedescendant) and goes back where it was on close.
  */
+/** Best match first (the name itself, then words in it), keeping each section together. */
+function ranked(query: string, found: Item[]): Item[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return found;
+  const rank = (it: Item) => {
+    const label = it.label.toLowerCase();
+    if (label === q) return 0;
+    if (label.startsWith(q)) return 1;
+    if (label.split(/\s+/).some((w) => w.startsWith(q))) return 2;
+    return it.fields.slice(2).some((f) => f.toLowerCase().startsWith(q)) ? 3 : 4;
+  };
+  const best = new Map<string, number>();
+  // Between equal matches a screen beats a quick action, which is usually one step inside a screen.
+  for (const it of found) best.set(it.section, Math.min(best.get(it.section) ?? 9, rank(it) + (it.section === 'Actions' ? 0.5 : 0)));
+  return [...found].sort((a, b) => (best.get(a.section) ?? 9) - (best.get(b.section) ?? 9) || a.section.localeCompare(b.section) || rank(a) - rank(b));
+}
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -135,7 +152,7 @@ export function CommandPalette() {
     return [...actions, ...screens, ...session];
   }, [hasPlan, mode, navigate, exitDemo, signOut]);
 
-  const results = useMemo(() => items.filter((it) => matches(query, it.fields)), [items, query]);
+  const results = useMemo(() => ranked(query, items.filter((it) => matches(query, it.fields))), [items, query]);
   const safeActive = Math.min(active, Math.max(results.length - 1, 0));
 
   // Keep the active row in view while arrowing through.

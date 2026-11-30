@@ -17,11 +17,11 @@ export function ExamTimeline({ state }: { state: UserState }) {
   const undated = undatedExams(input);
   const { updateState } = useApp();
 
-  function setExamDate(id: string, date: string) {
+  function setExamDate(id: string, date: string, time: string) {
     if (!date) return;
     const course = input.courses.find((c) => c.deliverables.some((d) => d.id === id));
     const found = course?.deliverables.find((d) => d.id === id);
-    const localDue = DateTime.fromISO(`${date}T23:59`, { zone: tz });
+    const localDue = DateTime.fromISO(`${date}T${time || '09:00'}`, { zone: tz });
     if (!course || !found || !localDue.isValid) return;
     const deliverable = { ...found, due: localDue.toUTC().toISO(), status: 'scheduled' as const };
     const now = nowIso();

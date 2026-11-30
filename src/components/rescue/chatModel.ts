@@ -728,7 +728,9 @@ function freeDay(s: Slots, text: string, memory: Memory, ctx: Context): Turn | n
   if (!FREE.test(text)) return null;
   const times = s.start && s.end ? { start: s.start, end: s.end } : undefined;
   if (!times && dates.every((d) => ctx.result.daysOff.includes(d))) return turn(memory, `${list(dates.map(dateName))} is already free of study.`);
-  return turn({ ...memory, freeing: dates, freeTimes: times, partials: [], wantApply: false, wantRoom: false });
+  const next = { ...memory, freeing: dates, freeTimes: times, partials: [], wantApply: false, wantRoom: false };
+  // Another question is open: it comes first, so say this one was heard too.
+  return memory.drafts.length ? turn(next, `Got it, ${list(dates.map(dateName))} is next. First, the question below.`) : turn(next);
 }
 
 /** The deliverables a message names, best match first ("CPSC 399", "the portfolio"). Ties are all kept. */
@@ -796,6 +798,7 @@ export function reply(typed: string, memory: Memory, ctx: Context): Turn {
   if (REMOVE.test(text) && !/\b(class|lecture)\b/.test(text)) return remove(text, memory, ctx);
   if (/\bundo\b/.test(text) && ctx.applied) return tap('undo', memory, ctx);
   if (/\bundo\b/.test(text) && ctx.canUndoEdit) return tap('undo_edit', memory, ctx);
+  if (/^(please )?undo\b/.test(text)) return turn(memory, 'There’s no recent change to undo. If something on your calendar looks wrong, tell me what to remove or move.');
   if (/\b(add|put|save|apply)\b.*\bcalendar\b/.test(text) && !ctx.applied) {
     return memory.drafts.length || memory.partials.length || ctx.result.clashes.some((c) => !c.choice) ? turn(memory, 'Let’s finish the question below first.') : tap('calendar', memory, ctx);
   }

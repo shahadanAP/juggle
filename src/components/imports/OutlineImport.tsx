@@ -57,7 +57,7 @@ export function OutlineImport({ state }: { state: UserState }) {
     const change = plan.apply({ ...input, courses: same ? input.courses.map((c) => (c.id === same.id ? course : c)) : [...input.courses, course] });
     if (!change) return;
     outlines.settle(editing.key, `Saved as ${course.code}`);
-    setSaved((s) => [...s, course.code]);
+    setSaved((s) => (s.includes(course.code) ? s : [...s, course.code]));
     setLastId(course.id);
     void track('deliverables_added', { count: course.deliverables.length, source: 'syllabus' });
     next();

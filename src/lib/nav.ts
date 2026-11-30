@@ -92,7 +92,7 @@ export const DESTINATIONS: Destination[] = [
     hint: 'Every internship application on one board',
     icon: 'briefcase',
     group: 'recruiting',
-    keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting'],
+    keywords: ['pipeline', 'internship', 'jobs', 'apply', 'follow up', 'recruiting', 'resume', 'interview'],
     tab: true,
     tabLabel: 'Apps',
   },
@@ -110,7 +110,7 @@ export const DESTINATIONS: Destination[] = [
     hint: 'Each course: marks, what you need on the rest, and everything due for it',
     icon: 'chart',
     group: 'progress',
-    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind'],
+    keywords: ['courses', 'workload', 'deliverables', 'struggling', 'behind', 'grades', 'marks', 'gpa', 'target'],
   },
   {
     to: '/import',
@@ -166,7 +166,7 @@ export const DESTINATIONS: Destination[] = [
     hint: 'Emails, calendar links, sharing and your data',
     icon: 'settings',
     group: 'account',
-    keywords: ['account', 'email', 'google', 'calendar', 'export', 'delete', 'buddy', 'notifications'],
+    keywords: ['account', 'email', 'google', 'calendar', 'export', 'delete', 'buddy', 'notifications', 'dark mode', 'theme', 'sync', 'ical', 'help'],
   },
   {
     to: '/pricing',

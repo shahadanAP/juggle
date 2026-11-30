@@ -12,10 +12,13 @@ import { courseLocation, eventsFromSnapshot } from './d2lSnapshot';
 /** A course shell often opens a couple of weeks before classes start. */
 const EARLY_DAYS = 21;
 
-/** The known term a D2L course belongs to, from its start date (or its end date when it has no start). */
+/** The known term a D2L course belongs to: its start date, else its end date, else the term in its name ("(Fall 2026)"). */
 function termOf(course: D2lSnapshot['courses'][number]): KnownTerm | null {
   const at = course.start ?? course.end;
-  if (!at) return null;
+  if (!at) {
+    const named = `${course.name} ${course.code}`.toLowerCase();
+    return KNOWN_TERMS.find((t) => named.includes(t.label.toLowerCase())) ?? null;
+  }
   const day = DateTime.fromISO(at, { zone: 'utc' }).toISODate();
   if (!day) return null;
   return (
@@ -27,8 +30,8 @@ function termOf(course: D2lSnapshot['courses'][number]): KnownTerm | null {
 }
 
 /**
- * The term to plan, going by D2L: the term Juggle would suggest today if the student has courses
- * in it, otherwise the term (not yet over) with the most of their courses. Null when D2L's courses
+ * The term to plan, going by D2L: the term running now while there's at least a week of it left
+ * (joining late still means this term), then the one Juggle would suggest today, otherwise the term (not yet over) with the most of their courses. Null when D2L's courses
  * carry no dates, so setup keeps its usual suggestion.
  */
 export function termFromSnapshot(snapshot: D2lSnapshot, today: ISODate): KnownTerm | null {
@@ -39,6 +42,9 @@ export function termFromSnapshot(snapshot: D2lSnapshot, today: ISODate): KnownTe
     const cur = counts.get(t.label) ?? { term: t, n: 0 };
     counts.set(t.label, { term: t, n: cur.n + 1 });
   }
+  const lastStart = DateTime.fromISO(today).plus({ days: 7 }).toISODate() ?? today;
+  const running = [...counts.values()].find((x) => x.term.start <= today && x.term.end >= lastStart);
+  if (running) return running.term;
   const suggested = suggestedTerm(today);
   if (counts.has(suggested.label)) return suggested;
   const open = [...counts.values()].filter((x) => x.term.end >= today).sort((a, b) => b.n - a.n || a.term.start.localeCompare(b.term.start));

@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/appState';
 import { useReminders } from './reminders/useReminders';
 import { isUsingMocks, mockedFunctions, subscribeMockUsage } from '../lib/engine';
-import { TAB_DESTINATIONS, isActivePath } from '../lib/nav';
+import { DESTINATIONS, TAB_DESTINATIONS, isActivePath } from '../lib/nav';
 import { Logo, LogoMark } from './brand/Logo';
 import { SmoothScroll, useReducedMotionSafe } from './motion';
 import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette';
@@ -324,6 +324,11 @@ export function Layout({ children }: { children: ReactNode }) {
   const { hasPlan, mode, exitDemo, saveStatus, saveError, retrySave, state } = useApp();
   useReminders(state);
   const { pathname, search } = useLocation();
+  // Each screen has its own name in the tab, the history and to a screen reader.
+  useEffect(() => {
+    const screen = pathname === '/' ? undefined : DESTINATIONS.find((d) => isActivePath(d.to, pathname));
+    document.title = screen ? `${screen.label} · Juggle` : 'Juggle';
+  }, [pathname]);
   // The menu belongs to the screen it was opened on, so going anywhere else closes it.
   const here = pathname + search;
   const [menuAt, setMenuAt] = useState<string | null>(null);

@@ -92,6 +92,8 @@ export function D2lMarks({ input, paused }: { input: PlannerInput; paused: boole
     if (!snapshot?.grades) return 'Reading marks is on. Read D2L to get them.';
     const when = `read ${ago(snapshot.readAt)}`;
     if (fresh.length > 0) return `${plural(fresh.length, 'new mark')} from D2L · ${when}`;
+    const leftOut = marks.filter((m) => !m.saved).length;
+    if (leftOut > 0) return `No new marks on D2L · ${plural(leftOut, 'mark')} left out · ${when}`;
     if (marks.length > 0) return `No new marks on D2L · ${when}`;
     if (snapshot.skipped.some((s) => s.route.startsWith('grades/'))) return 'D2L didn’t let Juggle read marks for some of your courses, and the rest have none yet.';
     return `No marks on D2L for your courses yet · ${when}`;

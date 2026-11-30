@@ -269,8 +269,14 @@ export async function readD2l(get: D2lGet, opts: ReadD2lOptions = {}): Promise<D
   const ok = (r: D2lResponse) => r.status >= 200 && r.status < 300;
 
   // 1. API versions.
-  const versions = await get('/d2l/api/versions/');
+  let versions = await get('/d2l/api/versions/');
+  if (versions.status === 429) {
+    await sleep(Math.min(Math.max(versions.retryAfter ?? 5, 1), MAX_WAIT_S) * 1000);
+    versions = await get('/d2l/api/versions/');
+  }
   if (versions.status === 401 || versions.status === 403) throw new D2lReadError('signed-out', versions.status);
+  // Busy or broken for now (or offline) is not "can't be read": only a D2L without the API is.
+  if (versions.status === 0 || versions.status === 429 || versions.status >= 500) throw new D2lReadError('failed', versions.status);
   if (!ok(versions)) throw new D2lReadError('no-api', versions.status);
   const latest = (code: string) => {
     const p = listOf(versions.body).map(obj).find((v) => v?.ProductCode === code);

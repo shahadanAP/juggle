@@ -8,7 +8,7 @@ import { CheckStrip, FormError, ReaderNotes } from './ImportParts';
 import { blankRosterRow, isLowConfidence, isOvernight, rosterErrors, rowHours, type OtherShift, type RosterRow } from './rosterModel';
 import { focusFirstInvalid, plural, rowSurface } from './rows';
 
-const GRID = 'sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]';
+const GRID = 'sm:grid-cols-[minmax(0,1fr)_8.75rem_8.75rem_2.75rem]';
 
 /** The editable roster table. Nothing reaches the plan until Confirm. */
 export function RosterConfirm({

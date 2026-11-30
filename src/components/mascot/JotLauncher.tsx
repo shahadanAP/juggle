@@ -53,9 +53,9 @@ export function JotLauncher({ label, busy = false, waiting = false, nudge, butto
         title="Chat with Jot"
         aria-busy={busy || undefined}
         onClick={open}
-        className="jot-button jot-arrive relative grid size-[72px] place-items-center rounded-[26px] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none"
+        className="jot-button jot-arrive relative grid size-14 place-items-center sm:size-[72px] rounded-[26px] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 motion-reduce:transition-none"
       >
-        <Jot size={72} lively mood={busy ? 'think' : met ? 'idle' : 'wave'} className="drop-shadow-[0_6px_10px_rgb(58_55_163/0.35)]" />
+        <Jot size={72} lively mood={busy ? 'think' : met ? 'idle' : 'wave'} className="h-auto w-full drop-shadow-[0_6px_10px_rgb(58_55_163/0.35)]" />
         {waiting ? <span aria-hidden="true" className="absolute top-1 right-0 grid size-5 place-items-center rounded-full bg-today text-xs font-extrabold text-ink">1</span> : null}
       </button>
     </>

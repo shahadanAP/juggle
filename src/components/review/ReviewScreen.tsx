@@ -46,7 +46,8 @@ export function ReviewScreen({ state }: { state: UserState }) {
   const at = weeks.indexOf(weekStart);
   // This week's sessions show up once they are over; until then there is nothing to ask.
   const nothingEnded = !review && endedBlocks(schedule, weekStart, tz, Date.now()).length === 0;
-  const earlier = weeks[at + 1];
+  // Only a week still to review is worth offering: an old reviewed one isn't "last week".
+  const earlier = weeks[at + 1] && !reviewFor(input, weeks[at + 1]) ? weeks[at + 1] : undefined;
 
   function undo(entry: SavedReview) {
     updateState((s) => ({ ...s, ...entry.before }));
@@ -84,7 +85,7 @@ export function ReviewScreen({ state }: { state: UserState }) {
         <EmptyState
           title="Nothing to review yet"
           description="Sessions show up here once they're over."
-          action={earlier ? <Button onClick={() => pick(earlier)}>Review last week</Button> : <ButtonLink to="/week">Go to This week</ButtonLink>}
+          action={earlier ? <Button onClick={() => pick(earlier)}>Review {formatWeekLabel(weekNumberOf(input, earlier), earlier)}</Button> : <ButtonLink to="/week">Go to This week</ButtonLink>}
         />
       ) : review ? (
         <ReviewedWeek

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { formatDate } from '../../lib/format';
+import { formatDate, todayIso } from '../../lib/format';
 import { ChoiceCard } from '../flow/ChoiceCard';
 import { Button, Card, Icon } from '../ui';
 import { CellInput, IconButton, IssueNotes } from './cells';
 import { issuesAt, issuesWithin, splitIssues } from './issues';
 import { officialTerm } from '../../lib/academicCalendar';
-import { knownTermLabel, suggestedTerm } from './model';
+import { KNOWN_TERMS, knownTermLabel, suggestedTerm } from './model';
 import type { StepProps } from './types';
 
 /** Term basics: first Monday of classes, last day, and break weeks (Mondays). */
@@ -17,6 +17,7 @@ export function TermFields({ draft, update, issues }: StepProps) {
   const breakRest = issuesWithin(issues, 'breakWeeks', shownBreaks);
 
   const setTerm = (patch: Partial<typeof term>) => update((d) => ({ ...d, term: { ...d.term, ...patch } }));
+  const today = todayIso(draft.profile.timezone);
   const [changing, setChanging] = useState(false);
   const usual = knownTermLabel(term);
   const official = officialTerm({ ...term, breakWeeks: term.breakWeeks.filter(Boolean) });
@@ -59,6 +60,13 @@ export function TermFields({ draft, update, issues }: StepProps) {
       headingLevel={3}
       description={`${usual ?? suggestedTerm().label} dates are filled in. Change them if your term is different.`}
     >
+      <div role="group" aria-label="Usual terms" className="mb-4 flex flex-wrap gap-2">
+        {KNOWN_TERMS.filter((t) => t.end >= today).map((t) => (
+          <Button key={t.label} size="sm" variant={usual === t.label ? 'primary' : 'secondary'} aria-pressed={usual === t.label} onClick={() => setTerm({ start: t.start, end: t.end, breakWeeks: [...t.breakWeeks] })}>
+            {t.label}
+          </Button>
+        ))}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <CellInput
           label="First day of classes (a Monday)"

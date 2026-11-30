@@ -62,8 +62,11 @@ export function deadlinesOf(input: PlannerInput, tz: string, today: ISODate): De
 }
 
 /** Deliverables the syllabus gave no date for, so the page can list them instead of hiding them. */
+/** Marked all term: there is no date to announce. */
+const ONGOING = /participation|attendance|engagement|ongoing/i;
+
 export function undated(input: PlannerInput): { id: string; code: string; title: string; exam: boolean }[] {
-  return input.courses.flatMap((c) => c.deliverables.filter((d) => d.status !== 'done' && (!d.due || d.status === 'TBA')).map((d) => ({ id: d.id, code: c.code, title: d.title, exam: d.type === 'midterm' || d.type === 'final' })));
+  return input.courses.flatMap((c) => c.deliverables.filter((d) => d.status !== 'done' && (!d.due || d.status === 'TBA') && !ONGOING.test(d.title)).map((d) => ({ id: d.id, code: c.code, title: d.title, exam: d.type === 'midterm' || d.type === 'final' })));
 }
 
 /** "2 exams", "1 exam". */

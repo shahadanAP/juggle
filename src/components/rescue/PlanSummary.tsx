@@ -5,7 +5,7 @@ import { Button, Icon } from '../ui';
 import { at, range, taskName } from './rescueText';
 
 /** The one thing to look at: does it fit, and what to do next. */
-export function PlanSummary({ plan, tasks, now, tz, waitingClashes, onApply }: { plan: RescuePlan; tasks: RescueTask[]; now: ISODateTime; tz: string; waitingClashes: number; onApply: () => void }) {
+export function PlanSummary({ days, plan, tasks, now, tz, waitingClashes, onApply }: { /** How far ahead it looks. */ days: number; plan: RescuePlan; tasks: RescueTask[]; now: ISODateTime; tz: string; waitingClashes: number; onApply: () => void }) {
   const next = plan.sessions[0];
   const nextTask = next ? tasks.find((t) => t.id === next.taskId) : undefined;
   const short = plan.outcomes.filter((o) => o.shortH > 0); // already in deadline order
@@ -13,7 +13,7 @@ export function PlanSummary({ plan, tasks, now, tz, waitingClashes, onApply }: {
   const title = short.length ? `${formatHours(plan.shortH)} of work doesn’t fit` : waiting.length === 0 ? 'Everything is done' : plan.status === 'tight' ? 'It all fits, but only just' : 'It all fits';
   const detail = short.length
     ? `First at risk: ${taskName(short[0].task)}, ${formatHours(short[0].shortH)} short, due ${at(short[0].task.due, tz, 'cccc')}.${short.length > 1 ? ` ${short.length - 1} other${short.length === 2 ? ' is' : 's are'} short too.` : ''}`
-    : waiting.length === 0 ? 'Nothing left to hand in.' : `At least ${formatHours(plan.spareH)} to spare before each deadline.`;
+    : waiting.length === 0 ? `Nothing is due in the next ${days} days.` : `At least ${formatHours(plan.spareH)} to spare before each deadline in the next ${days} days.`;
 
   return (
     <section aria-label="Your plan" className="overflow-hidden rounded-panel border border-line bg-paper-raised shadow-card">

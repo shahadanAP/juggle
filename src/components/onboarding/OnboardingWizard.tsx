@@ -430,6 +430,12 @@ export function OnboardingWizard() {
         </p>
       ) : null}
 
+      {isLast && draft.courses.length === 0 ? (
+        <Banner tone="info" title="No courses yet" action={<Button size="sm" variant="secondary" onClick={() => goTo(COURSES_STEP)}>Add courses</Button>}>
+          You can build your plan now and add them later from Add to your plan, but there&apos;s no study to plan until you do.
+        </Banner>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
         {step > 0 || part > 0 ? (
           <Button variant="secondary" icon={<Icon name="arrow-left" size={18} />} onClick={back}>

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { SaveToast } from './components/SaveToast';
 import { UpdateToast } from './components/UpdateToast';
 import { SCREENS } from './components/nav/screens';
 import { LoadingState } from './components/ui';
@@ -79,6 +80,7 @@ export default function App() {
               </Suspense>
             </ErrorBoundary>
           </Layout>
+          <SaveToast />
           <UpdateToast />
         </BrowserRouter>
       </AppProvider>

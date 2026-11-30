@@ -76,7 +76,9 @@ describe('the term filled in at setup', () => {
     expect(goalTextForTerm(title, title, winter)).toBe('10 internship applications by Apr 27');
     expect(goalTextForTerm('Slots spread out before Nov 30.', title, winter)).toBe('Slots spread out before Apr 27.');
     const fall = defaultTerm('2026-09-10');
-    expect(goalTextForTerm(title, title, fall)).toBe(title);
+    expect(goalTextForTerm(title, title, fall, '2026-09-01')).toBe(title);
+    // Joining on the day itself: the goal runs to the end of the term instead.
+    expect(goalTextForTerm(title, title, fall, '2026-11-30')).toBe('10 internship applications by Dec 18');
     expect(goalTextForTerm('3.7+ GPA this term', '3.7+ GPA this term', winter)).toBe('3.7+ GPA this term');
   });
 });
@@ -198,7 +200,8 @@ describe('draft', () => {
   });
 
   it('reads "by Nov 30" from a goal title and builds a term hint', () => {
-    expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term)).toBe('2026-11-30');
+    expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term, '2026-09-01')).toBe('2026-11-30');
+    expect(defaultGoalEndDate('10 internship applications by Nov 30', createDraft().term, '2026-11-30')).toBe('2026-12-18');
     expect(defaultGoalEndDate('3.7+ GPA this term', createDraft().term)).toBe('2026-12-18');
     expect(termHint(createDraft().term, TZ)).toMatch(/^Fall 2026, starts 2026-08-31/);
     expect(termHint({ start: '2027-08-30', end: '2027-12-17', breakWeeks: [] }, TZ)).toMatch(/^Fall 2027/);

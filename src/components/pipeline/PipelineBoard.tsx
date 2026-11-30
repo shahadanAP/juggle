@@ -318,7 +318,8 @@ export function PipelineBoard({ state }: { state: UserState }) {
 
         <Card tone="quiet">
           <p className="text-sm text-ink-soft">
-            Drag a card by its handle, or use Move to. Juggle only plans time for applications you haven&apos;t sent yet.
+            <span className="lg:hidden">Use Move to on a card to change its stage.</span>
+            <span className="max-lg:hidden">Drag a card by its handle, or change its stage in Edit.</span> Juggle only plans time for applications you haven&apos;t sent yet.
           </p>
         </Card>
 

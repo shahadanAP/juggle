@@ -295,13 +295,17 @@ export function createDraft(): Draft {
   };
 }
 
+/** A goal needs at least this long to be worth starting. */
+const MIN_GOAL_DAYS = 14;
+
 const BY_DATE = /\bby ([A-Z][a-z]{2})[a-z]* (\d{1,2})\b/;
 
 /**
  * A goal template's "by Nov 30" as a date in the term's year; otherwise the term end. A date that
- * lands after the term (Nov 30 for a Winter term) becomes the term end, so goals stay in the term.
+ * lands after the term (Nov 30 for a Winter term) becomes the term end, so goals stay in the term. So
+ * does one that is past or nearly here: joining on Nov 30 must not make ten applications due today.
  */
-export function defaultGoalEndDate(title: string, term: TermDraft): ISODate {
+export function defaultGoalEndDate(title: string, term: TermDraft, today: ISODate = DateTime.now().toISODate() ?? ''): ISODate {
   const m = BY_DATE.exec(title);
   const start = DateTime.fromISO(term.start);
   if (m && start.isValid) {
@@ -309,6 +313,8 @@ export function defaultGoalEndDate(title: string, term: TermDraft): ISODate {
     if (dt.isValid && dt < start) dt = dt.plus({ years: 1 });
     const end = DateTime.fromISO(term.end);
     if (dt.isValid && end.isValid && dt > end) return term.end;
+    const soon = DateTime.fromISO(today).plus({ days: MIN_GOAL_DAYS });
+    if (dt.isValid && soon.isValid && dt < soon) return term.end;
     if (dt.isValid) return dt.toISODate() ?? term.end;
   }
   return term.end;
@@ -318,10 +324,10 @@ export function defaultGoalEndDate(title: string, term: TermDraft): ISODate {
  * A template's title or description with its "Nov 30" moved to the date the goal really gets in
  * this term ("10 internship applications by Apr 28" for Winter). Text without a date is unchanged.
  */
-export function goalTextForTerm(text: string, title: string, term: TermDraft): string {
+export function goalTextForTerm(text: string, title: string, term: TermDraft, today?: ISODate): string {
   const m = BY_DATE.exec(title);
   if (!m) return text;
-  const due = DateTime.fromISO(defaultGoalEndDate(title, term));
+  const due = DateTime.fromISO(defaultGoalEndDate(title, term, today));
   if (!due.isValid) return text;
   const named = `${m[1]} ${m[2]}`;
   const actual = due.toFormat('LLL d', { locale: 'en-US' });

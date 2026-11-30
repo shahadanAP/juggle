@@ -1,9 +1,10 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { courseWork } from '../../logic/courseLoad';
 import { formatDate, formatHours } from '../../lib/format';
 import { DEFAULT_SCALE, gradeOutlook, letterCheck, scaleFor, targetLetterFor, validScale, type LetterCheck, type ScaleStep, type TargetCheck } from '../../logic/gradePlan';
 import { projectByCourse } from '../../logic/semesterStats';
+import { parseMark } from '../grades/gradeText';
 import { TYPE } from '../today/dueDetails';
 import type { Course, Deliverable, PlannerInput, ScheduleResult, WeeklySlot } from '../../types';
 import { classDatesLabel } from '../../lib/blockWeek';
@@ -192,9 +193,9 @@ function WeightMap({ items, marks, need, still }: { items: Deliverable[]; marks:
                   transition={{ duration: 0.8, delay: i * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 />
               )}
-              {wide ? <span className={`absolute inset-x-1.5 top-1.5 truncate text-[11px] font-semibold ${open || mark! < 80 ? 'text-ink-soft' : 'text-white'}`}>{d.title}</span> : null}
-              <span className={`nums absolute right-1.5 bottom-1.5 text-[11px] font-bold ${open ? 'text-ink-muted' : mark! > 25 ? 'text-white' : 'text-ink'}`}>
-                {open ? (wide && need !== null && need > 0 && need <= 100 ? `need ${Math.ceil(need)}` : `${d.weightPct}%`) : mark}
+              {wide ? <span className={`absolute inset-x-1.5 top-1.5 truncate text-[11px] font-semibold ${d.weightPct < 20 ? 'max-sm:hidden' : ''} ${open || mark! < 80 ? 'text-ink-soft' : 'text-white'}`}>{d.title}</span> : null}
+              <span className={`nums absolute right-1.5 bottom-1.5 text-[11px] ${d.weightPct < 8 ? 'max-sm:hidden' : ''} font-bold ${open ? 'text-ink-muted' : mark! > 25 ? 'text-white' : 'text-ink'}`}>
+                {open ? (wide && need !== null && need > 0 && need <= 100 ? (<><span className={d.weightPct < 20 ? 'max-sm:hidden' : ''}>need </span>{Math.ceil(need)}</>) : `${d.weightPct}%`) : mark}
               </span>
             </div>
           );
@@ -210,22 +211,32 @@ function WeightMap({ items, marks, need, still }: { items: Deliverable[]; marks:
 function MarkInput({ title, mark, onMark }: { title: string; mark: number | undefined; onMark: (score: number | null) => void }) {
   const [text, setText] = useState(mark === undefined ? '' : String(mark));
   useEffect(() => setText(mark === undefined ? '' : String(mark)), [mark]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const errorId = useId();
   const commit = () => {
     const t = text.trim();
+    if (t === '') setProblem(null);
     if (t === '') return mark === undefined ? undefined : onMark(null);
-    const n = Number(t);
-    if (!Number.isFinite(n) || n < 0 || n > 100) return setText(mark === undefined ? '' : String(mark));
-    if (n !== mark) onMark(Math.round(n * 10) / 10);
+    const typed = parseMark(t);
+    if (!typed.ok) return setProblem(typed.message);
+    setProblem(null);
+    if (typed.value !== null && typed.value !== mark) onMark(Math.round(typed.value * 10) / 10);
   };
   return (
-    <label className={`flex h-10 items-center gap-0.5 rounded-[12px] px-2.5 transition-colors focus-within:ring-2 focus-within:ring-brand-600 ${mark === undefined ? 'bg-paper-sunk' : 'bg-brand-50'}`}>
+    <span className="flex flex-col items-end gap-1">
+    <label className={`flex h-10 items-center gap-0.5 rounded-[12px] px-2.5 transition-colors focus-within:ring-2 focus-within:ring-brand-600 ${problem ? 'ring-2 ring-over' : ''} ${mark === undefined ? 'bg-paper-sunk' : 'bg-brand-50'}`}>
       <span className="sr-only">Your mark for {title}, out of 100</span>
       <input
         inputMode="decimal"
         autoComplete="off"
         placeholder="Mark"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? errorId : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          setProblem(null);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -234,6 +245,8 @@ function MarkInput({ title, mark, onMark }: { title: string; mark: number | unde
       />
       <span className="text-sm font-semibold text-ink-muted">%</span>
     </label>
+    {problem ? <span id={errorId} role="alert" className="max-w-40 text-right text-xs font-semibold text-over">{problem}</span> : null}
+    </span>
   );
 }
 
@@ -256,13 +269,14 @@ function Row({ d, schedule, mark, need, floor, band, onMark }: { d: Deliverable;
   const hours = prepHoursFor(schedule, d.id);
   const graded = d.weightPct > 0;
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:flex-nowrap">
       <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-[10px] ${mark !== undefined ? 'bg-brand-600 text-white' : 'bg-paper-sunk text-ink-soft'}`}>
         <Icon name={mark !== undefined ? 'check' : type.icon} size={16} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-ink">{d.title}</p>
-        <p className="truncate text-xs text-ink-muted">
+      {/* On a phone the name has the first line to itself; what it needs and the mark box go under it. */}
+      <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] sm:basis-0">
+        <p className="font-semibold break-words text-ink sm:truncate">{d.title}</p>
+        <p className="text-xs text-ink-muted sm:truncate">
           {d.weightPct > 0 ? <span className="nums font-semibold text-ink-soft">{d.weightPct}%</span> : 'Not graded'}
           {' · '}
           {d.status === 'TBA' || !d.due ? 'No date yet' : formatDate(d.due)}
@@ -271,7 +285,7 @@ function Row({ d, schedule, mark, need, floor, band, onMark }: { d: Deliverable;
         </p>
       </div>
       {graded ? (
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           {mark === undefined ? <NeedPill need={need} floor={floor} band={band} /> : null}
           {onMark ? <MarkInput title={d.title} mark={mark} onMark={onMark} /> : mark !== undefined ? <span className="nums text-sm font-bold text-ink">{mark}%</span> : null}
         </div>

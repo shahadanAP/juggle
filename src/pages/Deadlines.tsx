@@ -158,9 +158,9 @@ function DeadlineViews({ state }: { state: UserState }) {
           <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {tba.map((d) => (
               <li key={d.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-paper-raised p-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-44">
                   <p className="text-xs font-extrabold text-ink-muted">{d.code}{d.exam ? ' · Final exam' : ''}</p>
-                  <p className="truncate text-sm font-semibold text-ink">{d.title}</p>
+                  <p className="text-sm font-semibold break-words text-ink">{d.title}</p>
                 </div>
                 <form
                   className="flex min-w-0 items-center gap-2"

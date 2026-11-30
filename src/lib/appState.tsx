@@ -21,6 +21,7 @@ import {
   type SaveStatus,
 } from './appReducer';
 import { withBlockWeeks } from './blockWeek';
+import { withoutDuplicateItems } from './duplicates';
 import { loadDemoInput } from './demo';
 import { buildPlanSchedule, engineReady, rebalance, reportPreviewUse } from './engine';
 import { nowIso } from './format';
@@ -135,6 +136,13 @@ function createAppStore(): AppStore {
       return;
     }
     dispatch({ type: 'STATE_LOADED', state: loaded });
+    // Marking a deadline done once added a second copy of it: keep the latest of each.
+    const single = loaded ? withoutDuplicateItems(loaded.input) : null;
+    if (loaded && single && single !== loaded.input) {
+      loaded = { ...loaded, input: single, schedule: rebuildPlan(single, loaded.schedule, nowIso(), { release: (b) => !b.pinned }).schedule };
+      const repaired = loaded;
+      dispatch({ type: 'STATE_TRANSFORMED', fn: () => repaired });
+    }
     // Plans saved before Block Week was understood: hold those courses to their week and re-place
     // the study time they were crowding out. Saved like any other change.
     const fixed = loaded ? withBlockWeekPlan(loaded, nowIso()) : null;

@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { moveBlock, placementProblem, rebalance, replan } from '../../logic';
 import { weekStartOf } from '../../lib/format';
 import type { ISODate, ISODateTime, PlannerInput, ScheduleResult, Shift, Weekday } from '../../types';
+import { nextDay, overnight } from './changeForms';
 import { shiftsForWeek, type WeekItem } from './weekModel';
 
 /**
@@ -46,7 +47,7 @@ export function validateEdit(item: WeekItem, v: EditValues): Partial<Record<keyo
   if (!DateTime.fromISO(v.date).isValid) e.date = 'Pick a date.';
   if (!TIME.test(v.start)) e.start = 'Pick a start time.';
   if (!TIME.test(v.end)) e.end = 'Pick an end time.';
-  else if (TIME.test(v.start) && v.end <= v.start) e.end = 'End after it starts.';
+  else if (TIME.test(v.start) && v.end <= v.start && !overnight(v.start, v.end)) e.end = 'End after it starts.';
   return e;
 }
 
@@ -74,7 +75,7 @@ const weekdayOf = (date: ISODate, tz: string): Weekday => WEEKDAYS[DateTime.from
 /** The plan with the edit applied and study time replanned around it. Pure: nothing is saved. */
 export function applyEdit(input: PlannerInput, schedule: ScheduleResult, item: WeekItem, v: EditValues, tz: string, now: ISODateTime): { input: PlannerInput; schedule: ScheduleResult } {
   const start = at(v.date, v.start, tz);
-  const end = at(v.date, v.end, tz);
+  const end = at(overnight(v.start, v.end) ? nextDay(v.date) : v.date, v.end, tz);
   switch (item.kind) {
     case 'block':
       // Same as dragging it there: moved and pinned, nothing else replanned.

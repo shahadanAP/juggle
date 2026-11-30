@@ -6,9 +6,14 @@ const course = (id: number, start: string | null, end: string | null = null) => 
 const snap = (courses: D2lSnapshot['courses']): D2lSnapshot => ({ version: 1, host: 'd2l.example.ca', readAt: '2026-11-29T00:00:00Z', api: { lp: '1', le: '1' }, courses, items: [], skipped: [] });
 
 describe('termFromSnapshot', () => {
-  it("picks the term Juggle would suggest when the student has courses in it (Winter in late November)", () => {
-    const t = termFromSnapshot(snap([course(1, '2026-09-02T06:00:00Z'), course(2, '2027-01-11T07:00:00Z')]), '2026-11-29');
-    expect(t?.label).toBe('Winter 2027');
+  it('stays with the running term for a student joining late, and moves on in its last week', () => {
+    const both = snap([course(1, '2026-09-02T06:00:00Z'), course(2, '2027-01-11T07:00:00Z')]);
+    expect(termFromSnapshot(both, '2026-11-30')?.label).toBe('Fall 2026');
+    expect(termFromSnapshot(both, '2026-12-14')?.label).toBe('Winter 2027');
+  });
+
+  it('reads the term from the course name when D2L gives no dates', () => {
+    expect(termFromSnapshot(snap([{ ...course(1, null), name: 'DATA 305 L01 - (Fall 2026) - Statistics' }]), '2026-11-30')?.label).toBe('Fall 2026');
   });
 
   it('otherwise picks the open term with the most courses, and gives up on undated courses', () => {

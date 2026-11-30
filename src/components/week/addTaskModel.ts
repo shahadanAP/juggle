@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { nextDay, overnight } from './changeForms';
 import type { Deliverable, DeliverableType, ISODate, OneOffEvent, PlannerInput } from '../../types';
 
 /** What the student can add from a calendar. "Custom" is an event with a start and end time. */
@@ -58,7 +59,7 @@ export function validateTask(v: TaskValues, input: PlannerInput): TaskErrors {
     if (!v.title.trim()) e.title = 'Give it a name.';
     if (!TIME.test(v.start)) e.time = 'Pick a start time.';
     if (!TIME.test(v.end)) e.end = 'Pick an end time.';
-    else if (TIME.test(v.start) && v.end <= v.start) e.end = 'End after it starts.';
+    else if (TIME.test(v.start) && v.end <= v.start && !overnight(v.start, v.end)) e.end = 'End after it starts.';
   } else {
     if (!input.courses.some((c) => c.id === v.courseId)) e.courseId = 'Pick a course.';
     if (v.time && !TIME.test(v.time)) e.time = 'Use a time like 14:30.';
@@ -73,8 +74,8 @@ export function validateTask(v: TaskValues, input: PlannerInput): TaskErrors {
 /** Turns valid form values into what gets saved. `id` keeps it testable. */
 export function buildTask(v: TaskValues, tz: string, id: string): NewTask {
   if (v.category === 'custom') {
-    const at = (t: string) => DateTime.fromISO(`${v.date}T${t}`, { zone: tz }).toUTC().toISO()!;
-    return { kind: 'event', event: { id, title: v.title.trim(), start: at(v.start), end: at(v.end) } };
+    const at = (t: string, date = v.date) => DateTime.fromISO(`${date}T${t}`, { zone: tz }).toUTC().toISO()!;
+    return { kind: 'event', event: { id, title: v.title.trim(), start: at(v.start), end: at(v.end, overnight(v.start, v.end) ? nextDay(v.date) : v.date) } };
   }
   // No time given: due at the end of that day, the same way syllabus dates without a time are stored.
   const due = DateTime.fromISO(`${v.date}T${v.time || '23:59'}`, { zone: tz }).toUTC().toISO()!;
@@ -85,7 +86,7 @@ export function buildTask(v: TaskValues, tz: string, id: string): NewTask {
   };
 }
 
-/** The plan with the new deadline added to its course (events are added by the rebalance itself). */
+/** The plan with the deadline in its course: added, or put in place of the one with the same id (events are added by the rebalance itself). */
 export function withDeliverable(input: PlannerInput, courseId: string, deliverable: Deliverable): PlannerInput {
-  return { ...input, courses: input.courses.map((c) => (c.id === courseId ? { ...c, deliverables: [...c.deliverables, deliverable] } : c)) };
+  return { ...input, courses: input.courses.map((c) => (c.id !== courseId ? c : { ...c, deliverables: c.deliverables.some((d) => d.id === deliverable.id) ? c.deliverables.map((d) => (d.id === deliverable.id ? deliverable : d)) : [...c.deliverables, deliverable] })) };
 }

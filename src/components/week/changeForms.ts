@@ -191,11 +191,18 @@ export function hasForm(change: ChangeEvent): boolean {
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+/** Ends after midnight (10 pm to 2 am): shorter than 12 hours, so a mixed-up start and end is still caught. */
+export function overnight(start: string, end: string): boolean {
+  return end < start && minutes(end) + 1440 - minutes(start) < 720;
+}
+
 function checkTimes(errors: Errors, prefix: string, date: string, start: string, end: string) {
   if (!DATE.test(date)) errors[`${prefix}date`] = 'Choose a date.';
   if (!TIME.test(start)) errors[`${prefix}start`] = 'Enter a start time.';
   if (!TIME.test(end)) errors[`${prefix}end`] = 'Enter an end time.';
-  else if (TIME.test(start) && end <= start) errors[`${prefix}end`] = 'End time must be after the start time.';
+  else if (TIME.test(start) && end <= start && !overnight(start, end)) errors[`${prefix}end`] = 'End time must be after the start time.';
 }
 
 export function validate(form: FormValues, input: PlannerInput): Errors {
@@ -237,16 +244,20 @@ export function validate(form: FormValues, input: PlannerInput): Errors {
 
 // ---------- building the ChangeEvent ----------
 
+export const nextDay = (date: ISODate): ISODate => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
 /** Build the typed ChangeEvent. Call only when `validate` returned no errors. */
 export function buildChange(form: FormValues, input: PlannerInput): ChangeEvent {
   const tz = tzOf(input);
   const at = (date: ISODate, time: string): ISODateTime => localToUtcIso(date, time, tz);
+  // Past midnight, the end belongs to the next day.
+  const until = (date: ISODate, start: string, end: string): ISODateTime => at(overnight(start, end) ? nextDay(date) : date, end);
   switch (form.kind) {
     case 'add_event': {
       const v = form.values;
       return {
         type: 'add_event',
-        event: { id: v.id ?? `event-${uniqueSuffix()}`, title: v.title.trim(), start: at(v.date, v.start), end: at(v.date, v.end) },
+        event: { id: v.id ?? `event-${uniqueSuffix()}`, title: v.title.trim(), start: at(v.date, v.start), end: until(v.date, v.start, v.end) },
       };
     }
     case 'remove_event':
@@ -258,7 +269,7 @@ export function buildChange(form: FormValues, input: PlannerInput): ChangeEvent 
         jobLabel: v.jobLabel === NEW_JOB ? v.newJob.trim() : v.jobLabel,
         offCampus: v.offCampus,
         start: at(v.date, v.start),
-        end: at(v.date, v.end),
+        end: until(v.date, v.start, v.end),
         confirmed: true,
       };
       return { type: 'add_shift', shift };
@@ -270,7 +281,7 @@ export function buildChange(form: FormValues, input: PlannerInput): ChangeEvent 
         let id = `roster-${r.date}-${r.start.replace(':', '')}`;
         for (let n = 2; used.has(id); n++) id = `roster-${r.date}-${r.start.replace(':', '')}-${n}`;
         used.add(id);
-        return { id, jobLabel: r.jobLabel.trim(), offCampus: r.offCampus, start: at(r.date, r.start), end: at(r.date, r.end), confirmed: true };
+        return { id, jobLabel: r.jobLabel.trim(), offCampus: r.offCampus, start: at(r.date, r.start), end: until(r.date, r.start, r.end), confirmed: true };
       });
       return { type: 'confirm_week_shifts', weekStart: v.weekStart, shifts };
     }
