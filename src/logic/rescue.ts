@@ -3,15 +3,19 @@
 //   1. Clashes between commitments are settled by how firm each is (commitments.ts).
 //   2. Study goes into the time left, before each deadline. When it can't all fit, every item first
 //      gets up to half its time, and what remains goes to the most marks per hour.
-//   3. More time is only offered, never taken: optional plans, then free time, then classes, then
-//      sleep (never below SLEEP_FLOOR_H). Work is never cut to study. The student confirms each one.
+//   3. When it doesn't fit, more time is only offered, never taken, in this order: protected and
+//      kept-free time, then later nights (never below SLEEP_FLOOR_H, at most MAX_SHORT_NIGHTS in a
+//      row), then the student's optional plans, then classes with nothing due (both have to be made up
+//      later, so they come last). Work is never cut to study.
+//   4. Only then: planning the short work a little faster, by at most SPEED_MAX of it.
+//   The student confirms all of it at once, and nothing is done without that.
 import type { ISODate, ISODateTime, PlanBlock, PlannerInput, ScheduleResult, Shift } from '../types/index.js';
 import { overlaps, type Interval } from './busy.js';
 import { shiftsInWeek } from './capacity.js';
 import { applyChange } from './changes.js';
 import { itemsBetween, resolveClashes, skippedClasses, type Activity, type Clash, type ClashChoice, type HeldItem, type Item, type Piece } from './commitments.js';
 import { lifeBlocks } from './day.js';
-import { applicationLabel, prepHours } from './demand.js';
+import { applicationLabel, prepHours, type PlannerInputWithEstimates } from './demand.js';
 import { examSittings } from './exams.js';
 import { findSpot } from './full.js';
 import { newGrid, reserve } from './grid.js';
@@ -86,7 +90,9 @@ export interface RescuePlan {
 }
 
 /** Kinds of time that can be given to study, cheapest first. */
-export const OVERRIDE_KINDS = ['optional', 'free', 'class', 'sleep'] as const;
+export const OVERRIDE_KINDS = ['free', 'sleep', 'optional', 'class'] as const;
+/** The most of a task's time that "working a bit faster" may take off: more would be wishful. */
+export const SPEED_MAX = 0.2;
 export type OverrideKind = (typeof OVERRIDE_KINDS)[number];
 
 export interface Override {
@@ -112,6 +118,18 @@ export interface Choices {
   daysOff?: ISODate[];
   /** Study sessions the student chose: this work, at this time. */
   study?: ChosenStudy[];
+  /** Stretches the student wants kept free of study ("Tuesday 2 to 6"). */
+  timeOff?: Piece[];
+  /** Hours taken off a task's time because the student agreed to work faster on it, by task id. */
+  speedUp?: Record<string, number>;
+}
+
+/** Planning a task a little shorter, to make the rest fit. */
+export interface SpeedUp {
+  taskId: string;
+  /** Hours off, and the hours it had before. */
+  cutH: number;
+  fromH: number;
 }
 
 export interface ChosenStudy {
@@ -152,6 +170,12 @@ export interface Rescue {
   shortIfSuggestedH: number;
   /** Time already spoken for that the plan works around but nobody is asked about: protected time and blocks the student pinned. */
   background: Background[];
+  /** Stretches kept free of study. */
+  timeOff: Piece[];
+  /** When even the suggested time isn't enough: which work could be planned a little shorter. */
+  speedUp: SpeedUp[];
+  /** What would still not fit with the suggested time and the speed-up. */
+  shortIfSpedUpH: number;
 }
 
 export interface Background {
@@ -229,7 +253,8 @@ interface Cell extends StudySlot {
 const widened = (p: Piece, before: number, after = before): Interval => ({ startMs: instantMs(p.start) - before * 60_000, endMs: instantMs(p.end) + after * 60_000 });
 
 /** Every quarter hour that is free, or would be if the student gave something up for it. */
-function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs: number, daysOff: ISODate[]): { cells: Cell[]; overrides: Override[] } {
+function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs: number, daysOff: ISODate[], timeOff: Piece[] = []): { cells: Cell[]; overrides: Override[] } {
+  const off = timeOff.map((p) => ({ startMs: instantMs(p.start), endMs: instantMs(p.end) }));
   const zone = zoneOf(input);
   const first = localDateOf(toIso(fromMs), zone);
   const last = localDateOf(toIso(untilMs), zone);
@@ -311,7 +336,7 @@ function timeFor(input: PlannerInput, items: HeldItem[], fromMs: number, untilMs
   }
 
   const cells = [...new Map(open.map((c) => [c.startMs, c])).values()]
-    .filter((c) => !daysOff.includes(c.date) && !blocked.some((b) => overlaps(b, c)))
+    .filter((c) => !daysOff.includes(c.date) && !blocked.some((b) => overlaps(b, c)) && !off.some((o) => overlaps(o, c)))
     .sort((a, b) => a.startMs - b.startMs)
     .map((c): Cell => ({ ...c, needs: [...new Set(tags.filter((t) => overlaps(t.span, c)).map((t) => t.override.id))] }));
   const used = new Set(cells.flatMap((c) => c.needs));
@@ -455,7 +480,10 @@ function suggest(cells: Cell[], overrides: Override[], confirmed: ReadonlySet<st
 }
 
 /** The study plan for what the student has confirmed so far, and what else they could choose. */
-export function rescue(input: PlannerInput, schedule: ScheduleResult | null, tasks: RescueTask[], activities: Activity[], now: ISODateTime, choices: Choices = NO_CHOICES): Rescue {
+export function rescue(input: PlannerInput, schedule: ScheduleResult | null, given: RescueTask[], activities: Activity[], now: ISODateTime, choices: Choices = NO_CHOICES): Rescue {
+  // Work the student agreed to do faster is planned at its new length.
+  const cutSoFar = (id: string) => choices.speedUp?.[id] ?? 0;
+  const tasks = given.map((t) => (cutSoFar(t.id) ? { ...t, needH: Math.max(0, quarter(t.needH - cutSoFar(t.id))) } : t));
   const fromMs = instantMs(now);
   const untilMs = Math.max(fromMs, ...tasks.map((t) => instantMs(t.due)));
   const zone = zoneOf(input);
@@ -498,7 +526,8 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, tas
     return { id: studyItemId(s), title: `Study: ${task.code}`, category: 'custom', start: s.start, end: s.end, level: 'must', travelMin: 0 };
   });
   const { items, clashes } = resolveClashes(studyItems.length ? itemsBetween(input, fromMs, untilMs, [...activities, ...studyItems]) : base, choices.clashes);
-  const { cells, overrides } = timeFor(input, items, fromMs, untilMs, daysOff);
+  const timeOff = choices.timeOff ?? [];
+  const { cells, overrides } = timeFor(input, items, fromMs, untilMs, daysOff, timeOff);
   const ids = new Set(tasks.map((t) => t.id));
   // Blocks the student pinned for other work stay where they are.
   const fixed = (schedule?.blocks ?? []).filter((b) => b.pinned && !b.done && !ids.has(b.taskId) && instantMs(b.end) > fromMs);
@@ -592,6 +621,31 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, tas
   const suggested = shortH > 0 ? suggest(cells, overrides, confirmed, wantH, placed) : new Set<string>();
   const both = new Set([...confirmed, ...suggested]);
   const without = (set: ReadonlySet<string>, id: string) => new Set([...set].filter((x) => x !== id));
+  // Last: what working a little faster on the short work would save, never more than SPEED_MAX of it.
+  const shortIfRoomH = shortH > 0 ? (suggested.size ? Math.max(0, quarter(wantH - placed(both))) : shortH) : 0;
+  const shortsWith = (allowed: ReadonlySet<string>, list: RescueTask[]) => {
+    const room = usable(cells, allowed);
+    const fitsIn = (trial: RescueTask[]) => {
+      const run = place(input, room, fixedAll, trial, fromMs);
+      return trial.every((t) => hoursOf(run.sessions, t.id) >= t.needH - 0.01);
+    };
+    const run = place(input, room, fixedAll, allocate(list, fitsIn), fromMs);
+    return new Map(list.map((t) => [t.id, Math.max(0, quarter(t.needH - hoursOf(run.sessions, t.id)))]));
+  };
+  let speedUp: SpeedUp[] = [];
+  let shortIfSpedUpH = 0;
+  if (shortIfRoomH > 0) {
+    const shorts = shortsWith(both, open);
+    speedUp = open.flatMap((t): SpeedUp[] => {
+      const original = (given.find((g) => g.id === t.id)?.needH ?? t.needH);
+      const room = Math.floor((SPEED_MAX * original - cutSoFar(t.id)) * 4) / 4;
+      const cutH = Math.min(shorts.get(t.id) ?? 0, room);
+      return cutH >= 0.25 ? [{ taskId: t.id, cutH, fromH: tasks.find((x) => x.id === t.id)!.needH }] : [];
+    });
+    const faster = open.map((t) => ({ ...t, needH: quarter(t.needH - (speedUp.find((u) => u.taskId === t.id)?.cutH ?? 0)) }));
+    shortIfSpedUpH = speedUp.length ? [...shortsWith(both, faster).values()].reduce((a, b) => a + b, 0) : shortIfRoomH;
+  }
+
   const offers = overrides.map((o): Offer => {
     const state = confirmed.has(o.id) ? 'confirmed' : suggested.has(o.id) ? 'suggested' : 'other';
     const addsH =
@@ -615,6 +669,9 @@ export function rescue(input: PlannerInput, schedule: ScheduleResult | null, tas
     clashes,
     offers,
     shortIfSuggestedH: shortH > 0 ? Math.max(0, quarter(wantH - placed(both))) : 0,
+    timeOff,
+    speedUp,
+    shortIfSpedUpH,
     background: [
       ...protectedBetween(input, fromMs, untilMs),
       ...fixed.filter((b) => instantMs(b.start) < untilMs).map((b): Background => ({ id: `pinned:${b.id}`, title: b.title || 'Your own block', kind: 'pinned', start: b.start, end: b.end })),
@@ -671,7 +728,7 @@ function withCommitments(input: PlannerInput, items: HeldItem[], activities: Act
  * Puts a rescue plan on the calendar: the confirmed commitments are saved, its study sessions are
  * pinned in place of the old ones for the same work, and everything else is planned again around them.
  */
-export function applyRescue(input: PlannerInput, schedule: ScheduleResult, result: Rescue, activities: Activity[], now: ISODateTime): { input: PlannerInput; schedule: ScheduleResult } {
+export function applyRescue(input: PlannerInput, schedule: ScheduleResult, result: Rescue, activities: Activity[], now: ISODateTime, speedUp: Record<string, number> = {}): { input: PlannerInput; schedule: ScheduleResult } {
   const committed = withCommitments(input, result.items, activities);
   // A free day is put on the calendar, so later replanning keeps off it too.
   const { sleepStart, sleepEnd } = input.profile;
@@ -681,6 +738,17 @@ export function applyRescue(input: PlannerInput, schedule: ScheduleResult, resul
     const end = toIso(instantAt(sleepStart > sleepEnd ? date : addDays(date, 1), sleepStart, zone));
     return applyChange(plan, { type: 'add_event', event: { id: `free-day:${date}`, title: 'Free day', start, end } });
   }, committed);
+  // Free stretches too ("Tuesday 2 to 6"), so later replanning stays off them.
+  const withFree = (result.timeOff ?? []).reduce((plan, p) => applyChange(plan, { type: 'add_event', event: { id: `free-time:${p.start}`, title: 'Kept free', start: p.start, end: p.end } }), next);
+  // Work the student agreed to do faster keeps its new length when the term is planned again.
+  const own = { ...((withFree as PlannerInputWithEstimates).prepEstimates ?? {}) };
+  for (const [taskId, cutH] of Object.entries(speedUp)) {
+    const task = result.plan.outcomes.find((o) => o.task.id === taskId)?.task;
+    const course = task?.kind === 'study' ? withFree.courses.find((c) => c.deliverables.some((d) => d.id === task.refId)) : undefined;
+    const d = course?.deliverables.find((x) => x.id === task!.refId);
+    if (course && d) own[d.id] = Math.max(0.5, quarter(prepHours(withFree, course, d) - cutH));
+  }
+  const freed: PlannerInput = Object.keys(own).length ? ({ ...withFree, prepEstimates: own } as PlannerInputWithEstimates) : withFree;
   const nowMs = instantMs(now);
   const { plan } = result;
   const tasks = new Map(plan.outcomes.map((o) => [o.task.id, o.task]));
@@ -689,10 +757,10 @@ export function applyRescue(input: PlannerInput, schedule: ScheduleResult, resul
     return { id: `rescue:${nowMs}:${i}`, taskId: s.taskId, title: task.kind === 'study' ? `${task.code} ${task.title} prep` : task.title, kind: task.kind, start: s.start, end: s.end, pinned: true, done: false };
   });
   const kept = schedule.blocks.filter((b) => !tasks.has(b.taskId) || b.done || instantMs(b.start) < nowMs);
-  const planned = replan(next, { ...schedule, blocks: [...kept, ...fresh] }, now);
+  const planned = replan(freed, { ...schedule, blocks: [...kept, ...fresh] }, now);
   const ids = new Set([...kept, ...fresh].map((b) => b.id));
   // The planner doesn't know how far along the student is, so it may not add more of the rescued work.
   const blocks = planned.blocks.filter((b) => !tasks.has(b.taskId) || ids.has(b.id));
   const short = plan.outcomes.filter((o) => o.shortH > 0).map((o) => ({ taskId: o.task.id, title: `${o.task.code} ${o.task.title}`, hours: o.shortH, reason: 'No free study time before the deadline' }));
-  return { input: next, schedule: { ...planned, blocks, unplaced: [...planned.unplaced.filter((u) => !tasks.has(u.taskId)), ...short] } };
+  return { input: freed, schedule: { ...planned, blocks, unplaced: [...planned.unplaced.filter((u) => !tasks.has(u.taskId)), ...short] } };
 }

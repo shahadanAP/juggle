@@ -37,6 +37,6 @@ export {
 export { canPlaceAt, moveBlock, newAdhocBlock, type MoveCheck } from './moveBlock.js';
 export { recruitingDone, withRecruitingDone, withRecruitingOpen, type RecruitingDone } from './recruiting.js';
 export { ACTIVITY_CATEGORIES, itemsBetween, resolveClashes, type Activity, type ActivityCategory, type Clash, type ClashAction, type ClashChoice, type Firmness, type HeldItem, type Item } from './commitments.js';
-export { activityProblem, applyRescue, CUSHION_H, studyItemId, type ChosenStudy, type StudyResult, MAX_SHORT_NIGHTS, NO_CHOICES, OVERRIDE_KINDS, rescue, rescueTasks, SLEEP_FLOOR_H, type Choices, type Offer, type Override, type OverrideKind, type Background, type Rescue, type RescuePlan, type RescueTask, type Session, type TaskOutcome, type Verdict } from './rescue.js';
+export { activityProblem, applyRescue, CUSHION_H, studyItemId, type ChosenStudy, type StudyResult, MAX_SHORT_NIGHTS, NO_CHOICES, OVERRIDE_KINDS, rescue, rescueTasks, SLEEP_FLOOR_H, SPEED_MAX, type SpeedUp, type Choices, type Offer, type Override, type OverrideKind, type Background, type Rescue, type RescuePlan, type RescueTask, type Session, type TaskOutcome, type Verdict } from './rescue.js';
 export { defaultLevel, draftsToActivities, endFrom, groundDrafts, readCommitments, slotsIn, type CommitmentDraft, type ReadResult, type Slots, type Unread } from './readCommitments.js';
 export type { PlannerInputWithEstimates } from './demand.js';
