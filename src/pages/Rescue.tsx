@@ -4,19 +4,16 @@ import { ClashList } from '../components/rescue/ClashList';
 import { DeadlineList } from '../components/rescue/DeadlineList';
 import { MakeRoom } from '../components/rescue/MakeRoom';
 import { PlanSummary } from '../components/rescue/PlanSummary';
-import { RescueCalendar } from '../components/rescue/RescueCalendar';
+import { RESCUE_KEY, RescueCalendar, keySwatch } from '../components/rescue/RescueCalendar';
 import { useRescue } from '../components/rescue/RescueProvider';
 import { ACTIVITY, LEVELS, at, range, toActivity } from '../components/rescue/rescueText';
 import { Button, ButtonLink, EmptyState, Icon, LoadingState } from '../components/ui';
 
 const HORIZONS = [3, 7, 14];
-const KEY = [
-  ['bg-brand-100', 'Study'],
-  ['border-2 border-dashed border-brand-700 bg-brand-100', 'Study in time you gave up'],
-  ['bg-ink', 'Deadline'],
-  ['bg-today', 'Clash or doesn’t fit'],
-  ['bg-paper-sunk border border-line-strong', 'Class, work, events, your own blocks'],
-  ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected time'],
+const KEY: [string, string][] = [
+  ...RESCUE_KEY.map(({ look, word }): [string, string] => [`border border-l-4 ${keySwatch(look)}`, word]),
+  ['border border-dashed border-ink bg-paper-raised', 'Study in time you gave up'],
+  ['border border-line bg-[repeating-linear-gradient(135deg,var(--color-line)_0_1px,transparent_1px_4px)]', 'Protected or kept free'],
 ];
 type View = 'calendar' | 'deadlines';
 

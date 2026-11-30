@@ -1,25 +1,47 @@
 import { DateTime } from 'luxon';
 import type { MouseEvent } from 'react';
 import { hoursBetween, toLocalDate } from '../../lib/format';
-import type { Rescue } from '../../logic';
+import type { Rescue, RescueTask, TaskOutcome } from '../../logic';
 import { EXAM_SITTING_MIN } from '../../logic/exams';
 import { addDays } from '../../logic/time';
 import type { ISODate, ISODateTime } from '../../types';
+import { Icon, type IconName } from '../ui';
+import { CATEGORY, PROTECTED_HATCH } from '../week/category';
 import { lanes } from './calendarLanes';
-import { at, clock, range, suggestedPieces, taskName } from './rescueText';
+import { at, clock, range, suggestedPieces } from './rescueText';
 import { spotKey } from './spotKeys';
+import { spotlight } from './spotlight';
 
-const HOUR_PX = 40;
+const HOUR_PX = 52;
 
-/** Three things carry colour: study (indigo), deadlines (ink) and trouble (yellow). The rest is grey. */
-const LOOK = {
-  study: 'bg-brand-100 text-brand-900',
-  given: 'border-2 border-dashed border-brand-700 bg-brand-100 text-brand-900',
-  fixed: 'bg-paper-sunk text-ink-muted',
-  added: 'border-2 border-dashed border-ink bg-paper-raised text-ink',
-  clash: 'border-2 border-ink bg-today text-ink',
-  exam: 'bg-ink text-white',
+/**
+ * What a block is, said in a word and an icon as well as a colour, with the calendar's own colours:
+ * assignment and project work, exam and quiz prep, applications, classes, work, the student's plans.
+ */
+type Look = 'assignment' | 'examPrep' | 'apply' | 'class' | 'work' | 'event' | 'own' | 'sitting' | 'clash';
+const LOOKS: Record<Look, { box: string; icon: IconName }> = {
+  assignment: { box: CATEGORY.study.block, icon: 'star' },
+  examPrep: { box: CATEGORY.exam.block, icon: 'flag' },
+  apply: { box: CATEGORY.apply.block, icon: 'mail' },
+  class: { box: CATEGORY.class.block, icon: 'users' },
+  work: { box: CATEGORY.work.block, icon: 'briefcase' },
+  event: { box: CATEGORY.event.block, icon: 'calendar' },
+  own: { box: CATEGORY.personal.block, icon: 'heart' },
+  sitting: { box: 'bg-ink text-white border-ink', icon: 'flag' },
+  clash: { box: 'bg-today text-ink border-ink', icon: 'alert' },
 };
+
+/** The legend, in the same words the blocks use. */
+export const RESCUE_KEY: { look: Look; word: string }[] = [
+  { look: 'assignment', word: 'Assignment or project work' },
+  { look: 'examPrep', word: 'Exam or quiz prep' },
+  { look: 'apply', word: 'Application' },
+  { look: 'class', word: 'Class' },
+  { look: 'work', word: 'Work' },
+  { look: 'event', word: 'Your plans' },
+  { look: 'clash', word: 'Waiting for your OK' },
+];
+export const keySwatch = (look: Look) => LOOKS[look].box;
 
 /** Study after midnight belongs to the evening it follows. */
 const NIGHT_UNTIL_MIN = 4 * 60;
@@ -31,8 +53,12 @@ interface Block {
   from: number;
   start: ISODateTime;
   end: ISODateTime;
+  /** The kind, in a word ("Assignment", "Class"), and its name. */
+  word: string;
   title: string;
-  kind: keyof typeof LOOK;
+  look: Look;
+  /** Study in time the student gave up for it (a late night, a skipped class). */
+  given?: boolean;
   done?: boolean;
   open?: () => void;
   /** What the chat can point at (spotKeys.ts). */
@@ -41,6 +67,14 @@ interface Block {
 
 /** A task's own key: coursework is a deadline, the rest an application. */
 const taskSpot = (task: { kind: string; refId: string }) => spotKey(task.kind === 'application' ? 'app' : 'deadline', task.refId);
+
+/** How a task's study looks and is named. */
+function taskLook(task: RescueTask): { look: Look; word: string } {
+  if (task.kind === 'application') return { look: 'apply', word: 'Application' };
+  if (task.exam) return { look: 'examPrep', word: 'Exam prep' };
+  if (task.type === 'quiz') return { look: 'examPrep', word: 'Quiz prep' };
+  return { look: 'assignment', word: task.type === 'project' ? 'Project' : task.type === 'case_report' ? 'Case report' : 'Assignment' };
+}
 
 const minutesOf = (iso: ISODateTime, tz: string) => {
   const t = DateTime.fromISO(iso, { zone: tz });
@@ -57,14 +91,15 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
   const { plan, items, clashes, offers } = result;
   const outcomes = new Map(plan.outcomes.map((o) => [o.task.id, o]));
   const last = new Map(plan.sessions.map((s) => [s.taskId, s.start]));
-  const make = (key: string, when: { start: ISODateTime; end: ISODateTime }, title: string, kind: Block['kind'], extra: Partial<Block> = {}): Block => ({ key, ...placed(when.start, tz), start: when.start, end: when.end, title, kind, ...extra });
+  const make = (key: string, when: { start: ISODateTime; end: ISODateTime }, word: string, title: string, look: Look, extra: Partial<Block> = {}): Block => ({ key, ...placed(when.start, tz), start: when.start, end: when.end, word, title, look, ...extra });
   const study = plan.sessions.map((s, i) => {
     const o = outcomes.get(s.taskId)!;
-    return make(`study:${i}`, s, taskName(o.task), s.over.length ? 'given' : 'study', { spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start });
+    const { look, word } = taskLook(o.task);
+    return make(`study:${i}`, s, word, o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title, look, { given: s.over.length > 0, spot: taskSpot(o.task), done: o.finish !== null && last.get(s.taskId) === s.start });
   });
   const exams = plan.outcomes
     .filter((o) => o.task.exam)
-    .map((o) => make(`exam:${o.task.id}`, { start: o.task.due, end: new Date(Date.parse(o.task.due) + EXAM_SITTING_MIN * 60_000).toISOString() }, `Exam: ${taskName(o.task)}`, 'exam', { spot: taskSpot(o.task) }));
+    .map((o) => make(`exam:${o.task.id}`, { start: o.task.due, end: new Date(Date.parse(o.task.due) + EXAM_SITTING_MIN * 60_000).toISOString() }, 'Exam', `${o.task.code} ${o.task.title}`, 'sitting', { spot: taskSpot(o.task) }));
   const busy = items
     // A session the student forced in is drawn as study, not as a second block.
     .filter((i) => i.kind !== 'exam' && !i.id.startsWith('added:study:'))
@@ -79,35 +114,91 @@ function blocksFor(result: Rescue, tz: string, onOpenActivity: (id: string) => v
       const giving = waiting.filter((c) => c.give.id === item.id);
       const pieces = giving.length ? suggestedPieces(item, giving).filter((p) => item.held.some((h) => h.start < p.end && p.start < h.end)) : item.held;
       const asking = waiting.some((c) => c.keep.id === item.id);
-      return pieces.map((p, n) => make(`${item.id}:${n}`, p, asking ? `Confirm: ${item.title}` : item.title, asking ? 'clash' : added ? 'added' : 'fixed', { open, spot: item.id.startsWith('added:') ? spotKey('added', item.id.slice('added:'.length)) : undefined }));
+      const look: Look = asking ? 'clash' : item.kind === 'class' ? 'class' : item.kind === 'work' ? 'work' : 'event';
+      const word = asking ? 'Confirm' : item.kind === 'class' ? 'Class' : item.kind === 'work' ? 'Work' : added ? 'Your plan' : 'Event';
+      const spot = item.id.startsWith('added:') ? spotKey('added', item.id.slice('added:'.length)) : undefined;
+      return pieces.map((p, n) => make(`${item.id}:${n}`, p, word, item.title.replace(/ class$/, ''), look, { open, spot }));
     });
   // Study the student placed themselves for other work: it stays put, like a class.
-  const pinned = result.background.filter((b) => b.kind === 'pinned').map((b) => make(b.id, b, b.title, 'fixed'));
+  const pinned = result.background.filter((b) => b.kind === 'pinned').map((b) => make(b.id, b, 'Your block', b.title, 'own'));
   return [...busy, ...pinned, ...study, ...exams];
 }
 
+/** What is due, by day, beside the calendar: each one says whether its work fits. */
+function DueList({ outcomes, tz }: { outcomes: TaskOutcome[]; tz: string }) {
+  const open = outcomes.filter((o) => o.task.needH > 0 || o.task.exam);
+  const byDay = [...new Set(open.map((o) => toLocalDate(o.task.due, tz)))].sort();
+  return (
+    <aside aria-label="Due" className="rounded-panel border border-line bg-paper-raised p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto" data-lenis-prevent>
+      <h3 className="mb-2 px-1 text-sm font-extrabold text-ink">Due</h3>
+      {byDay.length === 0 ? <p className="px-1 text-sm text-ink-muted">Nothing due in these days.</p> : null}
+      <div className="space-y-3">
+        {byDay.map((date) => (
+          <section key={date} aria-label={at(`${date}T12:00:00`, tz, 'cccc, LLL d')}>
+            <p className="px-1 text-xs font-bold tracking-wide text-ink-muted uppercase">{at(`${date}T12:00:00`, tz, 'ccc LLL d')}</p>
+            <ul className="mt-1 space-y-1.5">
+              {open
+                .filter((o) => toLocalDate(o.task.due, tz) === date)
+                .map((o) => {
+                  const { look, word } = taskLook(o.task);
+                  const state =
+                    o.shortH > 0 ? { text: `${o.shortH} h short`, tone: 'bg-today text-ink', icon: 'alert' as IconName }
+                    : o.verdict === 'tight' ? { text: 'Tight', tone: 'bg-highlight-soft text-ink', icon: 'clock' as IconName }
+                    : { text: 'Fits', tone: 'bg-ok-bg text-ok', icon: 'check-circle' as IconName };
+                  return (
+                    <li key={o.task.id}>
+                      <button
+                        type="button"
+                        data-spot={taskSpot(o.task)}
+                        onClick={() => void spotlight([taskSpot(o.task)])}
+                        title="Show its study on the calendar"
+                        className={`w-full rounded-[10px] border border-l-4 px-2.5 py-2 text-left ${LOOKS[look].box} hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-brand-700`}
+                      >
+                        <span className="flex items-center justify-between gap-2 text-[11px] font-bold tracking-wide uppercase opacity-80">
+                          <span className="flex items-center gap-1"><Icon name={LOOKS[look].icon} size={12} />{o.task.exam ? 'Exam' : word}</span>
+                          <span className="nums">{clock(o.task.due, tz)}</span>
+                        </span>
+                        <span className="mt-0.5 block text-sm leading-snug font-bold">{o.task.kind === 'study' ? `${o.task.code} ${o.task.title}` : o.task.title}</span>
+                        <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${state.tone}`}>
+                          <Icon name={state.icon} size={11} />
+                          {state.text}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 /**
- * The next days side by side. Each day's heading lists what is due, so back-to-back deadlines show at
- * a glance; below, the planned study sits around classes and anything else going on.
+ * The next days side by side, with what is due listed beside them. Each block says what it is in a
+ * word and an icon as well as its colour; study sits around classes, work and the student's plans.
  */
 export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUseClass }: { result: Rescue; now: ISODateTime; tz: string; onAddAt: (date: ISODate, time: string) => void; onOpenActivity: (id: string) => void; onUseClass: (id: string) => void }) {
   const { plan } = result;
   const today = toLocalDate(now, tz);
-  const last = [today, ...plan.outcomes.map((o) => toLocalDate(o.task.due, tz))].sort().at(-1)!;
+  const lastDay = [today, ...plan.outcomes.map((o) => toLocalDate(o.task.due, tz))].sort().at(-1)!;
   const days: ISODate[] = [];
-  for (let d = today; d <= last; d = addDays(d, 1)) days.push(d);
+  for (let d = today; d <= lastDay; d = addDays(d, 1)) days.push(d);
   const blocks = blocksFor(result, tz, onOpenActivity, onUseClass).filter((b) => days.includes(b.date));
   // Protected time (family time, days kept free of study) is drawn behind everything, as on the calendar.
   const kept = result.background.filter((b) => b.kind === 'protected').map((b) => ({ ...b, ...placed(b.start, tz) })).filter((b) => days.includes(b.date));
+  const freed = (result.timeOff ?? []).map((p, i) => ({ id: `off:${i}`, title: 'Kept free of study', start: p.start, end: p.end, ...placed(p.start, tz) })).filter((b) => days.includes(b.date));
+  const behind = [...kept, ...freed];
   // Only the hours something happens in, so there is no empty space to scan past.
-  const starts = [...blocks, ...kept].map((b) => Math.floor(b.from / 60));
-  const ends = [...blocks, ...kept].map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
+  const starts = [...blocks, ...behind].map((b) => Math.floor(b.from / 60));
+  const ends = [...blocks, ...behind].map((b) => Math.ceil((b.from + hoursBetween(b.start, b.end) * 60) / 60));
   const first = starts.length ? Math.min(...starts) : 9;
   const finish = Math.min(28, ends.length ? Math.max(...ends) : 21);
   const hours = Array.from({ length: Math.max(1, finish - first) }, (_, i) => first + i);
   const height = hours.length * HOUR_PX;
   const top = (minutes: number) => Math.max(0, ((minutes - first * 60) / 60) * HOUR_PX);
-  const columns = { gridTemplateColumns: `3rem repeat(${days.length}, minmax(7.5rem, 1fr))` };
+  const columns = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(9.5rem, 1fr))` };
   const hourName = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
 
   function addAt(date: ISODate, e: MouseEvent<HTMLButtonElement>) {
@@ -117,75 +208,87 @@ export function RescueCalendar({ result, now, tz, onAddAt, onOpenActivity, onUse
   }
 
   return (
-    <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised">
-      <div className="min-w-fit">
-        <div className="grid border-b border-line" style={columns}>
-          <p className="sticky left-0 z-30 self-end bg-paper-raised pr-1.5 pb-2 text-right text-[10px] font-semibold text-ink-muted">Due</p>
-          {days.map((date) => {
-            const due = plan.outcomes.filter((o) => o.task.needH > 0 && toLocalDate(o.task.due, tz) === date);
-            return (
-              <div key={date} className="flex flex-col gap-1 border-l border-line p-1.5">
-                <p className="flex items-baseline gap-1.5">
-                  <span className="nums font-display text-xl leading-none font-extrabold text-ink">{at(`${date}T12:00:00`, tz, 'd')}</span>
-                  <span className={`text-xs font-bold ${date === today ? 'text-brand-700' : 'text-ink-muted'}`}>{date === today ? 'Today' : at(`${date}T12:00:00`, tz, 'ccc')}</span>
-                </p>
-                {due.map((o) => (
-                  <p key={o.task.id} data-spot={taskSpot(o.task)} title={`${taskName(o.task)}, due ${clock(o.task.due, tz)}`} className={`rounded-[6px] px-1.5 py-1 text-[11px] leading-tight font-bold ${o.shortH > 0 ? 'bg-today text-ink' : 'bg-ink text-white'}`}>
-                    <span className="block truncate">{o.task.kind === 'study' ? o.task.code : o.task.title}</span>
-                    {o.task.kind === 'study' ? <span className="block truncate font-semibold">{o.task.title}</span> : null}
-                    <span className="nums block font-semibold opacity-80">{clock(o.task.due, tz)}{o.shortH > 0 ? ' · short' : ''}</span>
-                  </p>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="grid" style={columns}>
-          <div className="sticky left-0 z-30 bg-paper-raised" style={{ height }}>
-            {hours.map((h) => (
-              <p key={h} className="nums pr-1.5 text-right text-[10px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
+    <div className="grid items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <DueList outcomes={plan.outcomes} tz={tz} />
+      <div className="overflow-x-auto rounded-panel border border-line bg-paper-raised">
+        <div className="min-w-fit">
+          <div className="grid border-b border-line bg-paper-raised" style={columns}>
+            <span />
+            {days.map((date) => (
+              <p key={date} className="flex items-baseline gap-1.5 border-l border-line px-2 py-2">
+                <span className={`nums font-display text-xl leading-none font-extrabold ${date === today ? 'text-brand-700' : 'text-ink'}`}>{at(`${date}T12:00:00`, tz, 'd')}</span>
+                <span className={`text-xs font-bold ${date === today ? 'text-brand-700' : 'text-ink-muted'}`}>{date === today ? 'Today' : at(`${date}T12:00:00`, tz, 'ccc')}</span>
+              </p>
             ))}
           </div>
-          {days.map((date) => (
-            <div key={date} data-date={date} className="relative border-l border-line" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
-              <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-paper-sunk/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
-              {kept
-                .filter((b) => b.date === date)
-                .map((b) => {
-                  const y = top(b.from);
-                  const h = Math.min(height - y, Math.max(16, hoursBetween(b.start, b.end) * HOUR_PX));
-                  return (
-                    <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1] border-y border-line" style={{ top: y, height: h, backgroundImage: 'repeating-linear-gradient(135deg, var(--color-line) 0 1px, transparent 1px 8px)' }}>
-                      <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">{b.title}</span>
-                    </div>
-                  );
-                })}
-              {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : blocks.every((b) => b.date !== date) && !kept.some((b) => b.date === date) ? <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[11px] font-semibold text-ink-muted">Nothing planned</p> : null}
-              {blocks
-                .filter((b) => b.date === date)
-                .map((b, i, mine) => {
-                  const spot = lanes(mine.map((x) => ({ startMs: Date.parse(x.start), endMs: Date.parse(x.end) })))[i];
-                  const y = top(b.from);
-                  const h = Math.min(height - y, Math.max(18, hoursBetween(b.start, b.end) * HOUR_PX - 2));
-                  const style = { top: y, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 2px)`, width: `calc(${100 / spot.of}% - 4px)` };
-                  const title = `${b.title}, ${range(b.start, b.end, tz)}${b.done ? ', finished here' : ''}`;
-                  const look = `absolute z-10 overflow-hidden rounded-[6px] px-1.5 py-0.5 text-left ${LOOK[b.kind]}`;
-                  const body = <span className={`${h >= 32 ? 'line-clamp-2' : 'line-clamp-1'} text-[11px] leading-tight font-bold break-words`}>{b.done ? '✓ ' : ''}{b.title}</span>;
-                  return b.open ? (
-                    <button key={b.key} data-spot={b.spot} type="button" title={title} onClick={b.open} className={look} style={style}>{body}</button>
-                  ) : (
-                    <div key={b.key} data-spot={b.spot} title={title} className={`${look} pointer-events-none`} style={style}>{body}</div>
-                  );
-                })}
-              {/* A hand-in during the day gets a line; one at the end of the day is clear from the heading. */}
-              {plan.outcomes
-                .filter((o) => !o.task.exam && o.task.needH > 0 && toLocalDate(o.task.due, tz) === date && minutesOf(o.task.due, tz) < finish * 60)
-                .map((o) => (
-                  <div key={o.task.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-ink" style={{ top: top(minutesOf(o.task.due, tz)) }} />
-                ))}
+
+          <div className="grid pt-2" style={columns}>
+            <div className="sticky left-0 z-30 bg-paper-raised" style={{ height }}>
+              {hours.map((h) => (
+                <p key={h} className="nums -mt-1.5 pr-2 text-right text-[11px] font-semibold text-ink-muted" style={{ height: HOUR_PX }}>{hourName(h)}</p>
+              ))}
             </div>
-          ))}
+            {days.map((date) => (
+              <div key={date} data-date={date} className="relative border-l border-line" style={{ height, backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${HOUR_PX}px)` }}>
+                <button type="button" aria-label={`Add something on ${at(`${date}T12:00:00`, tz, 'cccc, LLL d')}`} onClick={(e) => addAt(date, e)} className="absolute inset-0 size-full cursor-copy hover:bg-paper-sunk/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700" />
+                {behind
+                  .filter((b) => b.date === date)
+                  .map((b) => {
+                    const y = top(b.from);
+                    const h = Math.min(height - y, Math.max(16, hoursBetween(b.start, b.end) * HOUR_PX));
+                    return (
+                      <div key={b.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[1]" style={{ top: y, height: h, backgroundImage: PROTECTED_HATCH }}>
+                        <span className="m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded-[4px] bg-paper-raised/90 px-1 text-[10px] font-semibold text-ink-muted">{b.title}</span>
+                      </div>
+                    );
+                  })}
+                {result.daysOff.includes(date) ? <p className="pointer-events-none absolute inset-x-1 top-2 z-20 mx-auto w-fit rounded-full bg-brand-700 px-2 py-0.5 text-center text-[11px] font-bold text-white">Free of study</p> : blocks.every((b) => b.date !== date) && !behind.some((b) => b.date === date) ? <p className="pointer-events-none absolute inset-x-1 top-2 text-center text-[11px] font-semibold text-ink-muted">Nothing planned</p> : null}
+                {blocks
+                  .filter((b) => b.date === date)
+                  .map((b, i, mine) => {
+                    const spot = lanes(mine.map((x) => ({ startMs: Date.parse(x.start), endMs: Date.parse(x.end) })))[i];
+                    const y = top(b.from);
+                    const h = Math.min(height - y, Math.max(22, hoursBetween(b.start, b.end) * HOUR_PX - 3));
+                    const style = { top: y + 1, height: h, left: `calc(${(spot.lane / spot.of) * 100}% + 3px)`, width: `calc(${100 / spot.of}% - 6px)` };
+                    const when = range(b.start, b.end, tz);
+                    const label = `${b.word}: ${b.title}, ${when}${b.given ? ', in time you gave up' : ''}${b.done ? ', finished here' : ''}`;
+                    const look = `absolute z-10 overflow-hidden rounded-[8px] border border-l-4 px-1.5 py-1 text-left ${LOOKS[b.look].box} ${b.given ? 'outline-2 -outline-offset-4 outline-dashed outline-current/50' : ''}`;
+                    // What fits depends on the height: a short block says kind and name on one line.
+                    const showTime = h >= 86;
+                    const titleLines = h >= 86 ? 2 : h >= 70 ? 3 : h >= 52 ? 2 : 1;
+                    const body =
+                      h < 36 ? (
+                        <span className="flex items-center gap-1 text-[11px] leading-tight font-bold">
+                          <Icon name={LOOKS[b.look].icon} size={11} className="shrink-0 opacity-80" />
+                          <span className="truncate"><span className="uppercase opacity-80">{b.word}</span> · {b.title}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="flex items-center gap-1 text-[10px] leading-none font-bold tracking-wide uppercase opacity-80">
+                            <Icon name={LOOKS[b.look].icon} size={11} className="shrink-0" />
+                            <span className="truncate">{b.done ? '✓ ' : ''}{b.word}</span>
+                          </span>
+                          <span className={`mt-0.5 block text-[12px] leading-[15px] font-bold break-words ${['line-clamp-1', 'line-clamp-2', 'line-clamp-3'][titleLines - 1]}`}>{b.title}</span>
+                          {showTime ? <span className="nums mt-0.5 block truncate text-[11px] font-semibold opacity-75">{when}</span> : null}
+                        </>
+                      );
+                    return b.open ? (
+                      <button key={b.key} data-spot={b.spot} type="button" title={label} aria-label={label} onClick={b.open} className={look} style={style}>{body}</button>
+                    ) : (
+                      <div key={b.key} data-spot={b.spot} title={label} aria-label={label} role="img" className={`${look} pointer-events-none`} style={style}>{body}</div>
+                    );
+                  })}
+                {/* A hand-in during the day gets a labelled line at its time. */}
+                {plan.outcomes
+                  .filter((o) => !o.task.exam && o.task.needH > 0 && toLocalDate(o.task.due, tz) === date && minutesOf(o.task.due, tz) < finish * 60 && minutesOf(o.task.due, tz) >= first * 60)
+                  .map((o) => (
+                    <div key={o.task.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-ink" style={{ top: top(minutesOf(o.task.due, tz)) }}>
+                      <span className="absolute -top-2.5 right-1 rounded-full bg-ink px-1.5 text-[10px] font-bold text-white">Due {o.task.code}</span>
+                    </div>
+                  ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
