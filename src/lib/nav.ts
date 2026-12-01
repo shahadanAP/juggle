@@ -163,7 +163,7 @@ export const DESTINATIONS: Destination[] = [
   {
     to: '/pricing',
     label: 'Pricing',
-    hint: "What's free and what Pro adds",
+    hint: 'Plans, AI credits and what each use costs',
     icon: 'star',
     group: 'account',
     keywords: ['pro', 'upgrade', 'plan', 'price'],

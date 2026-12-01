@@ -1,38 +1,25 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { recordUpgradeIntent, startCheckout, type UpgradeIntentResponse } from '../../lib/api';
+import { managePlan, startCheckout } from '../../lib/api';
 import { useApp } from '../../lib/appState';
-import { nowIso } from '../../lib/format';
+import { track } from '../../lib/store';
 import { allowedRedirect, leaveTo } from '../settings/links';
 import { ActionError } from '../settings/shared';
 import { UnusableAnswer, useAction } from '../settings/useAction';
 import { Reveal } from '../motion';
 import { Banner, Button, ButtonLink, Icon, PageHeader, type IconName } from '../ui';
 
-type Billing = 'yearly' | 'monthly';
+import { AI_USES, PAID_PLANS, PLANS, planName, type PaidPlan } from '../../logic/credits';
+import { refreshPlan, useEntitlement } from '../../lib/entitlement';
+import { CreditMeter } from '../plan/CreditMeter';
 
-const PILOT_TEXT = 'Everything in Pro is free during the pilot.';
-
-// On the pen-blue Pro card, the main action is white (blue on blue would vanish) and keyboard focus
+// On the pen-blue card, the main action is white (blue on blue would vanish) and keyboard focus
 // shows in yellow so it stays visible.
 const HIGHLIGHT_BUTTON = 'bg-white! text-brand-800! shadow-card! hover:bg-brand-50! active:bg-brand-100!';
 const ON_BLUE_FOCUS = 'focus-visible:outline-highlight!';
 
-/**
- * The browser can't see PILOT_UNLOCK, so the pilot is treated as on unless the upgrade-intent
- * response says otherwise.
- */
-function wantsCheckout(res: Partial<UpgradeIntentResponse> | null | undefined): boolean {
-  return res?.checkout === true || res?.pilotUnlock === false;
-}
-
-function validTime(v: unknown): string | null {
-  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null;
-}
-
-/** `/pricing`: Free, Pro and the career-centre licence. The pilot records interest; payments are test mode only. */
 const CHECKOUT_NOTICE: Record<string, { tone: 'success' | 'info'; text: string }> = {
-  success: { tone: 'success', text: 'Test payment done. No real money moved. Your plan turns Pro once Stripe confirms it.' },
+  success: { tone: 'success', text: 'Test payment done. No real money moved. Your plan starts once Stripe confirms it.' },
   cancelled: { tone: 'info', text: 'Checkout cancelled. Nothing was charged.' },
 };
 
@@ -44,6 +31,8 @@ function CheckoutReturn() {
   const returned = params.has('checkout');
   useEffect(() => {
     if (!returned) return;
+    // Stripe confirms a moment after the student is back.
+    for (const ms of [1500, 5000, 12000]) setTimeout(() => void refreshPlan(), ms);
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -61,64 +50,60 @@ function CheckoutReturn() {
   );
 }
 
+const FREE_FEATURES = ['Your calendar, deadlines and exams', 'Crunch Radar and every rebalance, with undo', 'Courses, marks and due dates from D2L', 'Applications board, check-ins and weekly review', 'No AI: you add things by hand'];
+const AI_FEATURES = ['AI reads outlines, rosters, postings and emails', 'Study style and lessons: how much to study, and how'];
+
+/** `/pricing`: Free and three plans with AI credits. Payments are test mode only. */
 export function PricingScreen() {
   const { mode, user } = useApp();
   return (
     <div className="space-y-6">
-      <PageHeader
-        kicker="Plans"
-        title="Free during the pilot"
-        lead="Telling us you'd pay for Pro shows us it's worth building. Nothing is charged."
-      />
+      <PageHeader kicker="Plans" title="Free to plan. Pay for the AI." lead="Choose how many AI credits you get each month. Plus and Max can also talk with Jot out loud." />
       <CheckoutReturn />
-      {/* The three plans arrive one after another; Pro, the one we're asking about, is in pen blue. */}
-      <div className="grid items-stretch gap-4 md:grid-cols-3">
+      {mode === 'signedIn' ? <CreditMeter /> : null}
+      <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Reveal className="h-full">
-          <PlanCard
-            name="Free"
-            icon="heart"
-            price={<Price amount="CA$0" />}
-            features={[
-              'Crunch Radar, week plan and every rebalance, with undo',
-              '3 AI explanations a week, then plain template ones',
-              '5 syllabus readings a term',
-              'Export and delete any time',
-            ]}
-          />
+          <PlanCard name="Free" icon="heart" price={<Price amount="CA$0" per="always" />} features={FREE_FEATURES} footer={<CurrentPlan plan="free" />} />
         </Reveal>
-        <Reveal className="md:h-full" delay={80}>
-          {/* Remounts per account, so a message or choice never carries over. */}
-          <ProCard key={`${mode}:${user?.id ?? ''}`} />
-        </Reveal>
-        <Reveal className="md:h-full" delay={160}>
-          <PlanCard
-            name="Career centre"
-            icon="users"
-            price={<Price amount="About CA$8" per="per student per year" />}
-            features={[
-              'Everything in Pro for your students',
-              'Group dashboard: totals only, opt-in, 10 or more students',
-            ]}
-            footer={
-              <ButtonLink to="/settings" variant="secondary" fullWidth>
-                Create a group in Settings
-              </ButtonLink>
-            }
-          />
-        </Reveal>
+        {PAID_PLANS.map((p, i) => (
+          <Reveal key={p} className="h-full" delay={80 * (i + 1)}>
+            {/* Remounts per account, so a message never carries over. */}
+            <PaidCard key={`${mode}:${user?.id ?? ''}`} plan={p} />
+          </Reveal>
+        ))}
       </div>
-      <p className="mt-6 max-w-prose text-sm text-ink-muted">
-        Prices are the plan for after the pilot. Payments run in test mode only: no real card is charged.
-      </p>
+      <section aria-labelledby="uses-title" className="rounded-card border border-line bg-paper-raised p-5 shadow-card sm:p-6">
+        <h2 id="uses-title" className="font-display text-2xl font-extrabold text-ink">
+          What credits buy
+        </h2>
+        <ul className="nums mt-3 grid gap-x-10 text-sm sm:grid-cols-2">
+          {Object.values(AI_USES).map((u) => (
+            <li key={u.label} className="flex justify-between gap-4 border-b border-line py-2.5 text-ink-soft">
+              <span>{u.label}</span>
+              <span className="shrink-0 font-bold text-ink">{u.credits === 1 ? '1 credit' : `${u.credits} credits`}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 max-w-prose text-sm text-ink-muted">
+          When AI can&apos;t answer, reading and chat credits are given back. A voice call&apos;s credits are taken when it starts. Credits start again each month and don&apos;t carry over. Planning, replanning and Crunch Radar never use credits.
+        </p>
+      </section>
+      <p className="max-w-prose text-sm text-ink-muted">Payments run in test mode only: no real card is charged.</p>
     </div>
   );
+}
+
+function CurrentPlan({ plan }: { plan: 'free' | PaidPlan }) {
+  const { mode } = useApp();
+  const mine = useEntitlement();
+  return mode === 'signedIn' && mine.status === 'ready' && mine.plan === plan ? <p className="text-sm font-semibold text-ink-soft">This is your plan.</p> : null;
 }
 
 function Price({ amount, per, featured = false }: { amount: string; per?: string; featured?: boolean }) {
   return (
     <p className={featured ? 'text-white' : 'text-ink'}>
       <span className="nums font-display text-[52px] leading-none font-black tracking-[-0.04em]">{amount}</span>
-      {per ? <span className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}> {per}</span> : null}
+      {per ? <span className={`mt-1 block text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}>{per}</span> : null}
     </p>
   );
 }
@@ -177,113 +162,57 @@ function PlanCard({
   );
 }
 
-function ProCard() {
-  const { mode, state, updateState } = useApp();
-  const groupId = useId();
-  const [billing, setBilling] = useState<Billing>('yearly');
-  // Also remembers the tap for a signed-in student who has no plan yet.
-  const [recorded, setRecorded] = useState(false);
+function PaidCard({ plan }: { plan: PaidPlan }) {
+  const { mode } = useApp();
+  const mine = useEntitlement();
   const { busy, error, setError, run } = useAction();
+  const { name, price, credits, voice } = PLANS[plan];
+  const messages = Math.floor(credits / AI_USES.chat.credits);
+  const featured = plan === 'plus';
+  const look = featured ? `${ON_BLUE_FOCUS} ${HIGHLIGHT_BUTTON}` : '';
 
-  const paid = mode === 'signedIn' && (state?.tier === 'pro' || state?.tier === 'licensed');
-  const intent = mode === 'signedIn' && (recorded || !!state?.upgradeIntentAt);
-
-  function upgrade() {
+  const go = (url: (signal: AbortSignal) => Promise<{ url: string }>, host: string) =>
     void run(
-      'upgrade',
+      plan,
       async (signal) => {
-        const res = await recordUpgradeIntent({ signal });
-        const at = validTime(res?.upgradeIntentAt) ?? nowIso();
-        if (!signal.aborted) {
-          updateState((s) => ({ ...s, upgradeIntentAt: at }));
-          setRecorded(true);
-        }
-        if (!wantsCheckout(res)) return null;
-        const checkout = await startCheckout(billing, { signal });
-        const url = allowedRedirect(checkout?.url, 'checkout.stripe.com');
-        if (!url) throw new UnusableAnswer("The checkout link didn't look right, so Juggle didn't open it.");
-        return url;
+        const link = allowedRedirect((await url(signal))?.url, host);
+        if (!link) throw new UnusableAnswer("The link didn't look right, so Juggle didn't open it.");
+        return link;
       },
-      (url) => {
-        if (url) leaveTo(url);
-      },
+      leaveTo,
     );
-  }
-
-  const options: { value: Billing; label: string }[] = [
-    { value: 'yearly', label: 'CA$39 a year' },
-    { value: 'monthly', label: 'CA$5.99 a month' },
-  ];
+  const choose = () => {
+    void track('upgrade_started', { plan });
+    go((signal) => startCheckout(plan, { signal }), 'checkout.stripe.com');
+  };
 
   return (
     <PlanCard
-      name="Pro"
+      name={name}
       icon="bolt"
-      featured
-      price={
-        billing === 'yearly' ? <Price featured amount="CA$39" per="per year" /> : <Price featured amount="CA$5.99" per="per month" />
-      }
-      badge={<span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">Test payments only</span>}
-      features={['Everything in Free', 'AI explanations without the weekly limit', 'Syllabus readings without the term limit']}
+      featured={featured}
+      price={<Price featured={featured} amount={`CA$${price}`} per="a month" />}
+      features={[`${credits} AI credits a month`, voice ? `About ${messages} messages to Jot, or ${Math.floor(credits / AI_USES.voice.credits)} voice calls` : `About ${messages} messages to Jot`, voice ? 'Jot by chat and voice' : 'Jot by chat (no voice calls)', ...AI_FEATURES, 'Everything in Free']}
       footer={
         <div className="space-y-3">
-          <fieldset className="space-y-2" disabled={busy !== null}>
-            <legend className="mb-2 text-sm font-medium text-white">Billing</legend>
-            {options.map((o) => (
-              <label
-                key={o.value}
-                className={`pressable flex min-h-11 cursor-pointer items-center gap-3 rounded-control border-2 px-4 ${
-                  billing === o.value ? 'border-white bg-white text-brand-900' : 'border-white/35 bg-white/8 text-white hover:border-white/70'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={groupId}
-                  value={o.value}
-                  checked={billing === o.value}
-                  onChange={() => setBilling(o.value)}
-                  className={`h-5 w-5 accent-brand-700 ${ON_BLUE_FOCUS}`}
-                />
-                <span className="nums font-semibold">{o.label}</span>
-              </label>
-            ))}
-          </fieldset>
-
-          {mode === 'signedIn' ? (
-            paid ? (
-              <Banner tone="success">
-                {state?.tier === 'licensed' ? 'Your career centre covers Pro for you.' : "You're on Pro."}
-              </Banner>
-            ) : (
-              <>
-                {intent ? (
-                  <Banner tone="success" title="Thanks, your interest is recorded">
-                    {PILOT_TEXT}
-                  </Banner>
-                ) : null}
-                {!intent || error ? (
-                  <Button
-                    fullWidth
-                    variant={intent ? 'secondary' : 'primary'}
-                    className={`${ON_BLUE_FOCUS} ${intent ? '' : HIGHLIGHT_BUTTON}`}
-                    onClick={upgrade}
-                    loading={busy !== null}
-                    loadingText="One moment…"
-                  >
-                    {intent ? 'Try again' : "Tell us you'd pay for Pro"}
-                  </Button>
-                ) : null}
-              </>
-            )
-          ) : mode === 'demo' ? (
-            <p className="text-sm text-brand-100">Upgrading is off in the demo, and nothing is recorded. {PILOT_TEXT}</p>
+          {mode === 'demo' ? (
+            <p className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}>Plans need an account. The demo can&apos;t buy one.</p>
+          ) : mode !== 'signedIn' ? (
+            <ButtonLink to="/" fullWidth variant={featured ? 'primary' : 'secondary'} className={look}>
+              Sign in to choose
+            </ButtonLink>
+          ) : mine.plan === 'dev' ? (
+            <p className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}>Your developer account already has everything.</p>
+          ) : mine.plan === 'free' || mine.dev ? (
+            <Button fullWidth variant={featured ? 'primary' : 'secondary'} className={look} loading={busy !== null} loadingText="One moment…" disabled={mine.status === 'loading'} onClick={choose}>
+              Choose {name}
+            </Button>
+          ) : mine.plan === plan ? (
+            <Button fullWidth variant="secondary" loading={busy !== null} loadingText="One moment…" onClick={() => go((signal) => managePlan({ signal }), 'billing.stripe.com')}>
+              Manage plan
+            </Button>
           ) : (
-            <>
-              <p className="text-sm text-brand-100">{PILOT_TEXT} Sign in to tell us you&apos;d pay for it later.</p>
-              <ButtonLink to="/" fullWidth className={`${ON_BLUE_FOCUS} ${HIGHLIGHT_BUTTON}`}>
-                Sign in
-              </ButtonLink>
-            </>
+            <p className={`text-sm ${featured ? 'text-brand-100' : 'text-ink-soft'}`}>You&apos;re on {planName(mine.plan)}. Change it from Manage plan.</p>
           )}
           <ActionError message={error} onDismiss={() => setError(null)} />
         </div>

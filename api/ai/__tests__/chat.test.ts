@@ -5,6 +5,14 @@ import handler from '../chat.js';
 import { CHAT_MAX_OUTPUT_TOKENS, DAILY_CAP, withinDailyCap } from '../_lib/chat.js';
 import { fakeReq, fakeRes } from './_fakes.js';
 
+// What charging answers; credits.test.ts covers the charging itself.
+const paid = vi.hoisted(() => ({ charge: vi.fn(), refund: vi.fn() }));
+vi.mock('../_lib/credits.js', () => ({ charge: paid.charge }));
+beforeEach(() => {
+  paid.refund.mockReset();
+  paid.charge.mockReset().mockResolvedValue({ ok: true, refund: paid.refund });
+});
+const NO_PLAN = { ok: false, reason: 'plan', status: 402, message: 'AI comes with a paid plan.' };
 const { generateContent } = vi.hoisted(() => ({ generateContent: vi.fn() }));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
@@ -87,5 +95,16 @@ describe('withinDailyCap', () => {
     // 03:00 UTC on Oct 2 is still Oct 1 in Calgary.
     await withinDailyCap({ userId: 'user-1' }, 'voice', DateTime.fromISO('2026-10-02T03:00:00Z', { zone: 'utc' }));
     expect(getUsageCount).toHaveBeenCalledWith('user-1', '2026-10-01', 'voice');
+  });
+
+  it('is for paid plans: refused without one, and Jot says when the credits are used up', async () => {
+    paid.charge.mockResolvedValueOnce(NO_PLAN);
+    expect((await call(body, signedIn)).statusCode).toBe(402);
+    paid.charge.mockResolvedValueOnce({ ok: false, reason: 'credits', status: 402, message: 'Used up.' });
+    expect((await call(body, signedIn)).body).toEqual({ reply: 'Used up.', actions: [] });
+    expect(generateContent).not.toHaveBeenCalled();
+    generateContent.mockRejectedValue(new Error('down'));
+    expect((await call(body, signedIn)).body).toEqual({ reply: null, actions: [] });
+    expect(paid.refund).toHaveBeenCalledTimes(1);
   });
 });

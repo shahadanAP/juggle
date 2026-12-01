@@ -6,7 +6,9 @@ import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '../components/settings';
 import { NeedsAccount, SectionTitle } from '../components/settings/shared';
 import { activeConnections } from '../components/settings/device';
 import { startTour } from '../components/tour/tourStore';
+import { CreditMeter } from '../components/plan/CreditMeter';
 import { useApp } from '../lib/appState';
+import { useEntitlement } from '../lib/entitlement';
 import { readTheme, setTheme, type Theme } from '../lib/theme';
 
 function SaveLine() {
@@ -59,6 +61,7 @@ export function Settings() {
   const [signingOut, setSigningOut] = useState(false);
   const [wipes, setWipes] = useState(0);
   const navigate = useNavigate();
+  const { plan, dev } = useEntitlement();
 
   if (!ready) return <LoadingState label="Loading settings…" rows={2} />;
 
@@ -156,6 +159,23 @@ export function Settings() {
               />
             )}
           </Card>
+
+          {mode === 'signedIn' ? (
+            <Card id="plan" className="scroll-mt-24" title={<SectionTitle icon="bolt" tone="brand">Plan and AI credits</SectionTitle>}>
+              <CreditMeter />
+              {plan === 'free' ? <p className="text-ink-soft">You&apos;re on Free. Jot and everything else that uses AI come with a paid plan.</p> : null}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ButtonLink to="/pricing" variant="secondary" size="sm">
+                  Plans and prices
+                </ButtonLink>
+                {dev ? (
+                  <ButtonLink to="/dev" variant="secondary" size="sm">
+                    Developer section
+                  </ButtonLink>
+                ) : null}
+              </div>
+            </Card>
+          ) : null}
 
           <Card
             id="appearance"

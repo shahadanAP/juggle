@@ -12,7 +12,7 @@ let client: Promise<SupabaseClient> | null = null;
  * The client, created on first use. The SDK is imported lazily so demo calls (no token, so no
  * database) never pay for loading it on a cold start.
  */
-function getDb(): Promise<SupabaseClient> {
+export function getDb(): Promise<SupabaseClient> {
   if (!client) {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

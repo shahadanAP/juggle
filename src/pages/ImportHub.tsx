@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { D2lImport, EmailImport, LessonsImport, OutlineImport, PostingImport, RosterImport } from '../components/imports';
 import { Reveal } from '../components/motion';
 import { ButtonLink, EmptyState, ErrorState, Icon, LoadingState, PageHeader, type IconName } from '../components/ui';
+import { AiPlanNote } from '../components/plan/PaidOnly';
 import { useApp } from '../lib/appState';
 
 /** Each import is a card: what it reads, what you do, and a Start cue. */
@@ -46,6 +48,16 @@ const CHOICES: { to: string; title: string; text: string; icon: IconName; focal?
 ];
 const TITLE = 'Add to your plan';
 
+/** The imports AI reads say so on a free account; adding by hand still works. */
+function AiScreen({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AiPlanNote className="mb-4" />
+      {children}
+    </>
+  );
+}
+
 /** `/import` (choices) and `/import/:kind` (syllabus, roster, posting, d2l, email). The screens live in src/components/imports/. */
 export function ImportHub() {
   const { kind } = useParams();
@@ -77,12 +89,12 @@ export function ImportHub() {
   // A different plan (demo or account) or week starts a fresh screen, so nothing carries over between them.
   const key = `${mode}:${user?.id ?? ''}`;
   const week = params.get('week');
-  if (kind === 'syllabus') return <OutlineImport key={key} state={state} />;
-  if (kind === 'roster') return <RosterImport key={`${key}:${week ?? ''}`} state={state} week={week} />;
-  if (kind === 'posting') return <PostingImport key={key} state={state} />;
+  if (kind === 'syllabus') return <AiScreen><OutlineImport key={key} state={state} /></AiScreen>;
+  if (kind === 'roster') return <AiScreen><RosterImport key={`${key}:${week ?? ''}`} state={state} week={week} /></AiScreen>;
+  if (kind === 'posting') return <AiScreen><PostingImport key={key} state={state} /></AiScreen>;
   if (kind === 'd2l') return <D2lImport key={key} state={state} />;
-  if (kind === 'email') return <EmailImport key={key} state={state} />;
-  if (kind === 'lessons') return <LessonsImport key={key} state={state} />;
+  if (kind === 'email') return <AiScreen><EmailImport key={key} state={state} /></AiScreen>;
+  if (kind === 'lessons') return <AiScreen><LessonsImport key={key} state={state} /></AiScreen>;
 
   if (kind) {
     return (

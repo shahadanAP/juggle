@@ -2,6 +2,7 @@
 // (api/ai/voice.ts) that fixes the model, the instructions and the allowed actions; the browser streams
 // the microphone to Gemini and plays its spoken answers as they arrive. The student can talk over it.
 import type { AiAction } from '../../lib/api';
+import { creditsChanged } from '../../lib/aiLock';
 import { planChanges, planText, type PlanPart } from './aiActions';
 import { attachVoice } from './voiceLevel';
 
@@ -113,15 +114,7 @@ export class LiveCancelled extends Error {
 export async function startLive(plan: PlanPart[], handlers: LiveHandlers, signal?: AbortSignal): Promise<LiveSession> {
   const cancelled = () => signal?.aborted === true;
   handlers.onState('connecting');
-  // The plan data goes into the pass's fixed instructions, which the model keeps for the whole call
-  // even when older talk is dropped to save room (see api/ai/_lib/live.ts).
-  const headers = { ...(await (await import('../../lib/api')).authHeaders()), 'Content-Type': 'application/json' };
-  const res = await fetch('/api/ai/voice', { method: 'POST', headers, body: JSON.stringify({ plan: planText(plan) }), signal }).catch(() => null);
-  if (cancelled()) throw new LiveCancelled();
-  const pass = res?.ok ? ((await res.json().catch(() => null)) as { token: string; model: string; planInInstructions?: boolean } | null) : null;
-  if (cancelled()) throw new LiveCancelled();
-  if (!pass?.token) throw new Error('Voice isn’t available right now. You can still type.');
-
+  // The microphone first: the pass costs credits, and is no use without one.
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -131,6 +124,21 @@ export async function startLive(plan: PlanPart[], handlers: LiveHandlers, signal
   }
   const releaseMic = () => stream.getTracks().forEach((t) => t.stop());
   if (cancelled()) {
+    releaseMic();
+    throw new LiveCancelled();
+  }
+  // The plan data goes into the pass's fixed instructions, which the model keeps for the whole call
+  // even when older talk is dropped to save room (see api/ai/_lib/live.ts).
+  const headers = { ...(await (await import('../../lib/api')).authHeaders()), 'Content-Type': 'application/json' };
+  const res = await fetch('/api/ai/voice', { method: 'POST', headers, body: JSON.stringify({ plan: planText(plan) }), signal }).catch(() => null);
+  const answer = (await res?.json().catch(() => null)) as { token?: string; model?: string; planInInstructions?: boolean; endsInMs?: number; error?: string } | null | undefined;
+  creditsChanged();
+  const pass = res?.ok && answer?.token && answer.model ? { ...answer, token: answer.token, model: answer.model } : null;
+  if (!pass && !cancelled()) {
+    releaseMic();
+    throw new Error(res?.status === 402 && answer?.error ? answer.error : 'Voice isn’t available right now. You can still type.');
+  }
+  if (cancelled() || !pass) {
     releaseMic();
     throw new LiveCancelled();
   }
@@ -354,12 +362,15 @@ export async function startLive(plan: PlanPart[], handlers: LiveHandlers, signal
   }
   handlers.onState('listening');
   heardAt = Date.now();
-  // Never while Juggle is still speaking, so nobody is cut off.
+  const startedAt = Date.now();
+  // Never while Juggle is still speaking, so nobody is cut off (the pass itself runs out soon after).
   quietTimer = setInterval(() => {
-    if (closed || speaking || Date.now() - heardAt < QUIET_END_MS) return;
+    if (closed || speaking) return;
+    const timeUp = pass.endsInMs !== undefined && Date.now() - startedAt >= pass.endsInMs;
+    if (!timeUp && Date.now() - heardAt < QUIET_END_MS) return;
     hangUp();
-    handlers.onState('closed', QUIET_ENDED);
-  }, 15_000);
+    handlers.onState('closed', timeUp ? TIME_UP : QUIET_ENDED);
+  }, 2_000);
 
   return {
     update,

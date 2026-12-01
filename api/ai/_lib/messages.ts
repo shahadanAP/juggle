@@ -18,8 +18,10 @@ export const MESSAGES = {
   explainBadRequest: "Juggle couldn't use that change. Try again.",
 
   signInAgain: 'Please sign in again.',
-  syllabusLimit: "You've used this term's 5 free syllabus reads.",
-  demoLimit: 'The demo has used its AI reads for this hour. Sign in to keep going, or try again later.',
+  aiNeedsPlan: 'AI comes with a paid plan. You can add this by hand, or see Pricing.',
+  aiNeedsVoicePlan: 'Voice calls come with Plus and Max. You can still type to Jot.',
+  aiNoCredits: "You've used this month's AI credits. See Pricing for when they start again.",
+  aiDown: "Juggle couldn't check your AI credits just now. Nothing was used. Try again in a minute.",
   // Far above real use; only a script calling one account over and over sees it.
   userLimit: "Juggle's AI reader has had a lot of requests from your account this hour. Try again later.",
 

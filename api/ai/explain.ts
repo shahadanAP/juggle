@@ -3,17 +3,16 @@
 //   data: {"text":"<next piece>"}                      (repeated)
 //   event: done / data: {"text":"<full>","source":"llm" | "template"}   (always last)
 // Without it, the response is plain JSON `ExplainResponse`. Slow, failed or unusable AI output
-// always falls back to the deterministic template, never an error. So does the free weekly limit.
+// always falls back to the deterministic template, never an error. So do free accounts and spent credits.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { ExplainRequest, ExplainResponse } from '../../src/types/index.js';
-import { getCaller, type Caller } from './_lib/auth.js';
+import { getCaller } from './_lib/auth.js';
+import { charge, type Charge } from './_lib/credits.js';
 import { buildExplainPrompt, finalizeExplanation } from './_lib/explain.js';
 import { getGemini, logUsage, modelId, thinkingConfig, withRetry, withTimeout } from './_lib/gemini.js';
 import { GUARDRAILS } from './_lib/guardrails.js';
 import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
-import { recordUse, underLimit } from './_lib/limits.js';
 import { MESSAGES } from './_lib/messages.js';
-import { demoCallAllowed } from './_lib/rateLimit.js';
 import { explainRequestSchema } from './_lib/schemas.js';
 import { explainTemplate } from './_lib/template.js';
 
@@ -80,14 +79,16 @@ async function streamExplanation(body: ExplainRequest, send: (data: { text: stri
   }
 }
 
-/** The final response; counts the use (before replying) only when the AI text is used. */
-async function finish(caller: Caller | null, body: ExplainRequest, text: string | null): Promise<ExplainResponse> {
-  if (text === null) return explainTemplate(body);
-  await recordUse(caller, 'explain');
+/** The final response; an answer that wasn't the AI's costs nothing. */
+async function finish(paid: Charge, body: ExplainRequest, text: string | null): Promise<ExplainResponse> {
+  if (text === null) {
+    if (paid.ok) await paid.refund();
+    return explainTemplate(body);
+  }
   return { text, source: 'llm' };
 }
 
-async function respondWithStream(res: VercelResponse, caller: Caller | null, body: ExplainRequest, useAi: boolean): Promise<void> {
+async function respondWithStream(res: VercelResponse, paid: Charge, body: ExplainRequest): Promise<void> {
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -100,28 +101,27 @@ async function respondWithStream(res: VercelResponse, caller: Caller | null, bod
     if (!open) return;
     res.write(`${event ? `event: ${event}\n` : ''}data: ${JSON.stringify(data)}\n\n`);
   };
-  const text = useAi ? await streamExplanation(body, send) : null;
-  send(await finish(caller, body, text), 'done');
+  const text = paid.ok ? await streamExplanation(body, send) : null;
+  send(await finish(paid, body, text), 'done');
   open = false;
   res.end();
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
-  let caller: Caller | null;
+  let paid: Charge;
   let body: ExplainRequest;
   try {
-    caller = await getCaller(req, { failOpen: true });
+    const caller = await getCaller(req, { failOpen: true });
     body = parseBody(explainRequestSchema, req.body, MESSAGES.explainBadRequest);
+    paid = await charge(caller, 'explain');
   } catch (err) {
     handleError(res, 'explain', err);
     return;
   }
-  // Over the free weekly limit (or the demo's hourly one): the deterministic template, never an error.
-  const useAi = caller ? await underLimit(caller, 'explain') : demoCallAllowed(req);
   if (wantsStream(req)) {
-    await respondWithStream(res, caller, body, useAi);
+    await respondWithStream(res, paid, body);
     return;
   }
-  sendJson(res, 200, await finish(caller, body, useAi ? await explainJson(body) : null));
+  sendJson(res, 200, await finish(paid, body, paid.ok ? await explainJson(body) : null));
 }

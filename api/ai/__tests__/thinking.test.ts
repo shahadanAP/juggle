@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetThinkingForTests, dropThinkingIfRejected, thinkingConfig, withRetry } from '../_lib/gemini.js';
 
+// A paid plan with credits to spare (credits.test.ts covers the charging itself).
+vi.mock('../_lib/credits.js', () => ({ charge: async () => ({ ok: true, refund: async () => {} }) }));
 const apiError = (status: number, message: string) => Object.assign(new Error(message), { status });
 
 beforeEach(() => {

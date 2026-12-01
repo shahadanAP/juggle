@@ -2,6 +2,7 @@
 // to do. These are locked into a short-lived token, so the browser can't change them. Every call the
 // model makes is still checked in the browser (src/components/rescue/aiActions.ts) before anything happens.
 import type { FunctionDeclaration } from '@google/genai';
+import { VOICE_MINUTES } from '../../../src/logic/credits.js';
 import { asData } from './guardrails.js';
 
 /**
@@ -19,9 +20,10 @@ export const liveModel = () => process.env.GEMINI_LIVE_MODEL || DEFAULT_LIVE_MOD
 export const DEFAULT_LIVE_VOICE = 'Leda';
 export const liveVoice = () => process.env.GEMINI_LIVE_VOICE || DEFAULT_LIVE_VOICE;
 
-/** A session may start within a minute and run for up to half an hour. */
+/** A session may start within a minute and run for VOICE_MINUTES, the time its credits pay for. */
 export const LIVE_START_MS = 60_000;
-export const LIVE_SESSION_MS = 30 * 60_000;
+export const LIVE_SESSION_MS = VOICE_MINUTES * 60_000;
+export const LIVE_GRACE_MS = 20_000;
 
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required });

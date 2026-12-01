@@ -3,9 +3,7 @@
 // not already covered by each endpoint's own tests.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSseParser, interpretExplainEvent } from '../../../src/lib/sse.js';
 import type { ExplainRequest } from '../../../src/types/index.js';
-import { MESSAGES } from '../_lib/messages.js';
 import { DEMO_CALLS_PER_HOUR, MAX_TRACKED_IPS, demoCallAllowed } from '../_lib/rateLimit.js';
 import { explainTemplate, PROTECTED_TOUCHED } from '../_lib/template.js';
 import draftHandler from '../draft.js';
@@ -13,6 +11,8 @@ import explainHandler from '../explain.js';
 import syllabusHandler from '../syllabus.js';
 import { fakeReq, fakeRes } from './_fakes.js';
 
+// A paid plan with credits to spare (credits.test.ts covers the charging itself).
+vi.mock('../_lib/credits.js', () => ({ charge: async () => ({ ok: true, refund: async () => {} }) }));
 const { generateContent, generateContentStream, db } = vi.hoisted(() => ({
   generateContent: vi.fn(),
   generateContentStream: vi.fn(),
@@ -44,13 +44,6 @@ async function call(handler: Handler, body: unknown, headers: Record<string, str
 }
 const signedIn = { authorization: 'Bearer good-token' };
 
-const syllabusModel = {
-  course_code: 'FNCE 341',
-  course_name: 'Corporate Finance',
-  credits: 3,
-  class_meetings: [],
-  deliverables: [{ title: 'Midterm', type: 'midterm', due_local: '2026-10-21', tba: false, weight_pct: 100, confidence: 0.9 }],
-};
 const explainReq: ExplainRequest = {
   change: { type: 'add_event', event: { id: 'e1', title: 'Interview', start: '2026-10-21T20:00:00Z', end: '2026-10-21T21:00:00Z' } },
   diff: {
@@ -107,41 +100,6 @@ describe('demoCallAllowed (in memory, per IP)', () => {
     expect(demoCallAllowed(from(busy))).toBe(false);
     for (let i = 0; i < MAX_TRACKED_IPS; i++) demoCallAllowed(from(`198.51.100.${i}-fill`));
     expect(demoCallAllowed(from(busy))).toBe(true);
-  });
-});
-
-describe('demo-mode rate limit on the endpoints', () => {
-  it('syllabus: the 21st demo read in an hour gets a calm 429 and no Gemini call', async () => {
-    const headers = { 'x-forwarded-for': newIp() };
-    generateContent.mockResolvedValue(reply(syllabusModel));
-    for (let i = 0; i < DEMO_CALLS_PER_HOUR; i++) expect((await call(syllabusHandler, { text: 'x' }, headers)).statusCode).toBe(200);
-    generateContent.mockClear();
-    const r = await call(syllabusHandler, { text: 'x' }, headers);
-    expect(r.statusCode).toBe(429);
-    expect(r.body).toEqual({ error: MESSAGES.demoLimit });
-    expect(generateContent).not.toHaveBeenCalled();
-  });
-
-  it('explain: over the demo limit gives the template, as JSON and as a stream', async () => {
-    const ip = newIp();
-    for (let i = 0; i < DEMO_CALLS_PER_HOUR; i++) demoCallAllowed(fakeReq({ headers: { 'x-forwarded-for': ip } }));
-
-    const json = await call(explainHandler, explainReq, { 'x-forwarded-for': ip, accept: 'application/json' });
-    expect(json.body).toEqual(explainTemplate(explainReq));
-
-    const stream = await call(explainHandler, explainReq, { 'x-forwarded-for': ip, accept: 'text/event-stream' });
-    const parser = createSseParser();
-    const parts = [...parser.push(stream.chunks.join('')), ...parser.flush()].map(interpretExplainEvent);
-    expect(parts).toEqual([{ kind: 'final', response: explainTemplate(explainReq) }]);
-    expect(generateContent).not.toHaveBeenCalled();
-    expect(generateContentStream).not.toHaveBeenCalled();
-  });
-
-  it('never IP-limits a signed-in student (they have their own weekly/term limits)', async () => {
-    const ip = newIp();
-    for (let i = 0; i < DEMO_CALLS_PER_HOUR; i++) demoCallAllowed(fakeReq({ headers: { 'x-forwarded-for': ip } }));
-    generateContent.mockResolvedValue(reply(syllabusModel));
-    expect((await call(syllabusHandler, { text: 'x' }, { 'x-forwarded-for': ip, ...signedIn })).statusCode).toBe(200);
   });
 });
 

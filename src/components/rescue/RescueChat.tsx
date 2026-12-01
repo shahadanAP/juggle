@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Jot } from '../mascot/Jot';
+import { useEntitlement } from '../../lib/entitlement';
+import { LockedJot } from '../plan/LockedJot';
 import { JotLauncher } from '../mascot/JotLauncher';
 import { Icon } from '../ui';
 import { Waveform } from './Waveform';
@@ -155,11 +157,14 @@ const corner = (lift?: boolean) =>
 export function RescueChat(props: ChatProps) {
   const [asked, setAsked] = useState(false);
   const [voiceRequested, setVoiceRequested] = useState(false);
+  const { status, ai, voice: voiceAllowed } = useEntitlement();
+  // Free accounts and the demo: Jot says hello, but there is no chat and no voice.
+  if (status !== 'loading' && !ai) return props.hidden ? null : <LockedJot className={corner(props.lift)} />;
   if (props.context) return <ChatPanel {...props} context={props.context} startOpen={asked} startVoice={voiceRequested} onVoiceStarted={() => setVoiceRequested(false)} />;
   if (props.hidden) return null;
   return createPortal(
     <div data-jot-corner className={corner(props.lift)}>
-      {canTalkLive() ? (
+      {voiceAllowed && canTalkLive() ? (
         <button
           type="button"
           aria-label="Start voice chat with Juggle"
@@ -191,6 +196,8 @@ export function RescueChat(props: ChatProps) {
 
 function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHand, nudge, lift, notice, onPreview, startOpen, startVoice, onVoiceStarted }: ChatProps & { context: Context; startOpen: boolean; startVoice?: boolean; onVoiceStarted?: () => void }) {
   const navigate = useNavigate();
+  const { left, plan, voice: voiceAllowed } = useEntitlement();
+  const credits = plan === 'free' ? null : left;
   const covered = useModalOpen();
   const context = useMemo(() => withCalendar(planContext), [planContext]);
   // A call keeps the functions it started with, so changes go through the newest one: the one that
@@ -694,10 +701,10 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-extrabold">Jot</h2>
               <p className="text-xs text-white/80">
-                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : 'Here to help · Undo anytime'}
+                {voice === 'connecting' ? 'Connecting…' : voice === 'listening' ? 'Listening. Just talk.' : voice === 'speaking' ? 'Speaking. Talk to interrupt.' : hearing ? 'Listening…' : !aiOn ? 'Simple replies right now' : credits === null ? 'Here to help · Undo anytime' : `${credits} credits left · Undo anytime`}
               </p>
             </div>
-            {canTalkLive() ? (
+            {voiceAllowed && canTalkLive() ? (
               <button type="button" aria-pressed={voice !== 'off'} onClick={() => void toggleVoice()} className={`ml-auto flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-white ${voice !== 'off' ? 'bg-white text-brand-800' : 'bg-white/15 text-white hover:bg-white/25'}`}>
                 {voice === 'speaking' || voice === 'listening' ? <span aria-hidden="true" className={`size-2 rounded-full ${voice === 'speaking' ? 'animate-pulse bg-brand-700' : 'bg-ok'} motion-reduce:animate-none`} /> : <Icon name="mic" size={15} />}
                 {voice === 'off' ? 'Talk' : voice === 'connecting' ? 'Starting…' : 'End call'}
@@ -778,7 +785,7 @@ function ChatPanel({ context: planContext, hidden, onEffect: applyEffect, onByHa
         </section>
       ) : (
         <>
-          {canTalkLive() ? (
+          {voiceAllowed && canTalkLive() ? (
             <button
               type="button"
               aria-label="Start voice chat with Juggle"

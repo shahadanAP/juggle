@@ -30,6 +30,8 @@ import rosterHandler from '../roster.js';
 import syllabusHandler from '../syllabus.js';
 import { apiError, fakeReq, fakeRes } from './_fakes.js';
 
+// A paid plan with credits to spare (credits.test.ts covers the charging itself).
+vi.mock('../_lib/credits.js', () => ({ charge: async () => ({ ok: true, refund: async () => {} }) }));
 const { generateContent, countTokens, db } = vi.hoisted(() => ({
   generateContent: vi.fn(),
   countTokens: vi.fn(),
@@ -205,8 +207,6 @@ describe('POST /api/ai/syllabus: cost guards', () => {
     const second = await call(syllabusHandler, { fileBase64: PDF_B64, termHint: 'Fall 2026' });
     expect(second.body).toEqual(first.body);
     expect(generateContent).not.toHaveBeenCalled();
-    // A free-plan read still counts, as before.
-    expect(db.setUsageCount).toHaveBeenLastCalledWith('user-2', expect.any(String), 'syllabus', 1);
   });
 
   it('never shares across terms: the term hint is part of the key', async () => {

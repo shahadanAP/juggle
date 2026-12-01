@@ -25,6 +25,7 @@ export const SCREEN_FILES = {
   buddy: 'Buddy',
   more: 'More',
   privacy: 'Privacy',
+  dev: 'Dev',
 } as const;
 
 export type ScreenSegment = keyof typeof SCREEN_FILES;

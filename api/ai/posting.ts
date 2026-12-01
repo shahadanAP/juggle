@@ -2,6 +2,7 @@
 // Returns { company, role, deadline, hours, warnings }; the student confirms it before saving.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireUser } from './_lib/auth.js';
+import { charge } from './_lib/credits.js';
 import { fetchPage, PageError } from './_lib/fetchPage.js';
 import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, HttpError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
@@ -39,7 +40,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendError(res, 429, MESSAGES.userLimit);
       return;
     }
-    const result = await withTimeout(async (signal) => readPosting(await postingText(body), signal), POSTING_TIMEOUT_MS);
+    const paid = await charge({ userId }, 'posting');
+    if (!paid.ok) {
+      sendError(res, paid.status, paid.message);
+      return;
+    }
+    const result = await withTimeout(async (signal) => readPosting(await postingText(body), signal), POSTING_TIMEOUT_MS).catch(async (err: unknown) => {
+      await paid.refund(); // nothing was read, so nothing is charged
+      throw err;
+    });
     sendJson(res, 200, result);
   } catch (err) {
     if (err instanceof TimeoutError) {

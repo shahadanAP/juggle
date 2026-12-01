@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../lib/appState';
+import { useEntitlement } from '../../lib/entitlement';
 import { isActivePath } from '../../lib/nav';
 import { Jot, type JotMood } from '../mascot/Jot';
 import { Button, Icon } from '../ui';
@@ -103,6 +104,7 @@ export function JotTour() {
 function Tour({ step, go, end }: { step: number; go: (step: number) => void; end: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { ai } = useEntitlement();
   const titleId = useId();
   const textId = useId();
   const bubble = useRef<HTMLDivElement>(null);
@@ -260,7 +262,7 @@ function Tour({ step, go, end }: { step: number; go: (step: number) => void; end
                   </h2>
                   <div id={textId} className="mt-1 text-[15px] text-ink-soft">
                     {phase === 'finale' || !stop ? (
-                      <p>And this is where I live. Tap me any time and tell me what came up. You can take this tour again from Settings.</p>
+                      <p>And this is where I live. {ai ? 'Tap me any time and tell me what came up.' : 'Chatting with me comes with a paid plan.'} You can take this tour again from Settings.</p>
                     ) : phase === 'click' ? (
                       <p>{viaMenu ? `${stop.label} is in there.` : hole ? "I'll show you what it's for." : "Let's go to the next section."}</p>
                     ) : (

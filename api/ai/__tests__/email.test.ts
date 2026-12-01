@@ -4,10 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailExtractRequest, ExtractedEmail } from '../../../src/types/index.js';
 import { MAX_EMAIL_CHARS, UNQUOTED_CONFIDENCE } from '../_lib/email.js';
 import { MESSAGES } from '../_lib/messages.js';
-import { DEMO_CALLS_PER_HOUR } from '../_lib/rateLimit.js';
 import handler, { EMAIL_TIMEOUT_MS } from '../email.js';
 import { fakeReq, fakeRes, hangUntilAborted } from './_fakes.js';
 
+// What charging answers; credits.test.ts covers the charging itself.
+const paid = vi.hoisted(() => ({ charge: vi.fn(), refund: vi.fn() }));
+vi.mock('../_lib/credits.js', () => ({ charge: paid.charge }));
+beforeEach(() => {
+  paid.refund.mockReset();
+  paid.charge.mockReset().mockResolvedValue({ ok: true, refund: paid.refund });
+});
+const NO_PLAN = { ok: false, reason: 'plan', status: 402, message: 'AI comes with a paid plan.' };
 const { generateContent, verifyAccessToken } = vi.hoisted(() => ({ generateContent: vi.fn(), verifyAccessToken: vi.fn() }));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
@@ -74,10 +81,6 @@ async function call(body: unknown, opts: { token?: string | null; headers?: Reco
   await handler(fakeReq({ method: opts.method ?? 'POST', headers, body }), r.res);
   return r;
 }
-
-/** A fresh IP per test, so the in-memory demo limiter never carries over between tests. */
-let ipCounter = 0;
-const newIp = () => `198.18.0.${++ipCounter}`;
 
 beforeEach(() => {
   process.env.GEMINI_API_KEY = 'test-key';
@@ -320,26 +323,21 @@ describe('POST /api/ai/email: prompt injection', () => {
   });
 });
 
-describe('POST /api/ai/email: demo rate limit', () => {
-  it(`allows ${DEMO_CALLS_PER_HOUR} demo reads an hour per IP, then a calm 429 with no AI call`, async () => {
-    const headers = { 'x-forwarded-for': newIp() };
-    generateContent.mockResolvedValue(reply(model([shiftItem])));
-    for (let i = 0; i < DEMO_CALLS_PER_HOUR; i++) expect((await call(request(), { headers })).statusCode).toBe(200);
-    generateContent.mockClear();
-    const r = await call(request(), { headers });
-    expect(r.statusCode).toBe(429);
-    expect(r.body).toEqual({ error: MESSAGES.demoLimit });
+describe('POST /api/ai/email: paid plans only', () => {
+  it('never calls the AI for an account without a plan', async () => {
+    paid.charge.mockResolvedValue(NO_PLAN);
+    const r = await call(request());
+    expect(r.statusCode).toBe(402);
+    expect(r.body).toEqual({ error: NO_PLAN.message });
     expect(generateContent).not.toHaveBeenCalled();
-
-    // A signed-in student on the same IP isn't held to the demo limit.
-    generateContent.mockResolvedValue(reply(model([shiftItem])));
-    expect((await call(request(), { headers, token: 'good-token' })).statusCode).toBe(200);
   });
 
-  it('does not count a request that is turned away for its size', async () => {
-    const headers = { 'x-forwarded-for': newIp() };
-    for (let i = 0; i < DEMO_CALLS_PER_HOUR + 5; i++) await call(request({ text: 'a'.repeat(MAX_EMAIL_CHARS + 1) }), { headers });
-    generateContent.mockResolvedValue(reply(model([])));
-    expect((await call(request(), { headers })).statusCode).toBe(200);
+  it('gives the credits back when nothing could be read, and keeps them when it was', async () => {
+    generateContent.mockResolvedValue(reply('not json'));
+    expect((await call(request())).statusCode).toBe(422);
+    expect(paid.refund).toHaveBeenCalledTimes(1);
+    generateContent.mockResolvedValue(reply(model([shiftItem])));
+    expect((await call(request())).statusCode).toBe(200);
+    expect(paid.refund).toHaveBeenCalledTimes(1);
   });
 });

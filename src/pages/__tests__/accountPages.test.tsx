@@ -6,7 +6,6 @@ vi.mock('../../lib/supabase', () => ({ supabase: null }));
 vi.mock('../../lib/appState', () => ({ useApp: vi.fn() }));
 vi.mock('../../lib/api', async (importActual) => ({
   ...(await importActual<typeof import('../../lib/api')>()),
-  recordUpgradeIntent: vi.fn(),
   startCheckout: vi.fn(),
   getCohortStats: vi.fn(),
   getBuddyView: vi.fn(),
@@ -22,6 +21,7 @@ import { safeHref, splitTitle } from '../../components/privacy/markdownText';
 import * as api from '../../lib/api';
 import { newUserState } from '../../lib/appReducer';
 import { useApp } from '../../lib/appState';
+import { __setEntitlement } from '../../lib/entitlement';
 import { priyaPreviewInput } from '../../lib/__preview__/fixture';
 import type { UserState } from '../../types';
 import { Buddy } from '../Buddy';
@@ -67,47 +67,41 @@ afterEach(() => {
 });
 
 describe('/pricing', () => {
-  it('records intent once and stays on the pilot by default', async () => {
-    m.recordUpgradeIntent.mockResolvedValueOnce({ upgradeIntentAt: '2026-11-23T10:00:00Z' });
+  beforeEach(() => __setEntitlement({ plan: 'free' }));
+
+  it('shows Free and the three plans with their credits', () => {
     go('/pricing');
-    const button = screen.getByRole('button', { name: "Tell us you'd pay for Pro" });
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(await screen.findByText(/your interest is recorded/)).toBeInTheDocument();
-    expect(m.recordUpgradeIntent).toHaveBeenCalledTimes(1);
-    expect(state?.upgradeIntentAt).toBe('2026-11-23T10:00:00Z');
-    expect(m.startCheckout).not.toHaveBeenCalled();
-    expect(screen.getByText('Test payments only')).toBeInTheDocument();
+    for (const name of ['Free', 'Starter', 'Plus', 'Max']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    for (const price of ['CA$5', 'CA$10', 'CA$15']) expect(screen.getByText(price)).toBeInTheDocument();
+    expect(screen.getByText('715 AI credits a month')).toBeInTheDocument();
+    expect(screen.getByText('This is your plan.')).toBeInTheDocument();
   });
 
-  it('goes to Stripe only when the response says so, and only to checkout.stripe.com', async () => {
-    m.recordUpgradeIntent.mockResolvedValue({ upgradeIntentAt: '2026-11-23T10:00:00Z', pilotUnlock: false });
+  it('goes to Stripe with the chosen plan, and only to checkout.stripe.com', async () => {
     m.startCheckout.mockResolvedValueOnce({ url: 'https://evil.test/' });
     go('/pricing');
-    fireEvent.click(screen.getByRole('radio', { name: 'CA$5.99 a month' }));
-    fireEvent.click(screen.getByRole('button', { name: "Tell us you'd pay for Pro" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("didn't open it");
     expect(leaveTo).not.toHaveBeenCalled();
-    expect(m.startCheckout.mock.calls[0][0]).toBe('monthly');
+    expect(m.startCheckout.mock.calls[0][0]).toBe('plus');
     m.startCheckout.mockResolvedValueOnce({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Plus' }));
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'));
   });
 
-  it('does not record anything when the call fails', async () => {
-    m.recordUpgradeIntent.mockRejectedValueOnce(err('server', 500));
+  it('a subscriber manages the plan instead of buying a second one', () => {
+    __setEntitlement({ plan: 'plus', credits: 715, used: 60, renewsOn: '2026-12-05' });
     go('/pricing');
-    fireEvent.click(screen.getByRole('button', { name: "Tell us you'd pay for Pro" }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(state?.upgradeIntentAt).toBeNull();
+    expect(screen.getByText('655 of 715 credits left on Plus')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Manage plan' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /^Choose/ })).not.toBeInTheDocument();
   });
 
-  it.each(['anonymous', 'demo'] as const)('%s: explains and records nothing', (mode) => {
+  it.each(['anonymous', 'demo'] as const)('%s: nothing to buy', (mode) => {
     setApp(mode);
     go('/pricing');
-    expect(screen.queryByRole('button', { name: /Upgrade/ })).not.toBeInTheDocument();
-    expect(screen.getByText(mode === 'demo' ? /off in the demo/ : /Sign in to tell us you'd pay for it later/)).toBeInTheDocument();
-    expect(m.recordUpgradeIntent).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^Choose/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText(mode === 'demo' ? /Plans need an account/ : 'Sign in to choose')).toHaveLength(3);
   });
 });
 

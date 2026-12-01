@@ -29,6 +29,7 @@ export const SCREENS = {
   cohort: preloadable(() => import('../../pages/Cohort').then((m) => m.Cohort)),
   buddy: preloadable(() => import('../../pages/Buddy').then((m) => m.Buddy)),
   more: preloadable(() => import('../../pages/More').then((m) => m.More)),
+  dev: preloadable(() => import('../../pages/Dev').then((m) => m.Dev)),
   privacy: preloadable(() => import('../../pages/Privacy').then((m) => m.Privacy)),
 } satisfies Record<ScreenSegment, Screen>;
 

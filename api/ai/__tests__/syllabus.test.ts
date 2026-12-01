@@ -8,6 +8,14 @@ import { modelSyllabusSchema } from '../_lib/schemas.js';
 import handler from '../syllabus.js';
 import { apiError, fakeReq, fakeRes, hangUntilAborted } from './_fakes.js';
 
+// What charging answers; credits.test.ts covers the charging itself.
+const paid = vi.hoisted(() => ({ charge: vi.fn(), refund: vi.fn() }));
+vi.mock('../_lib/credits.js', () => ({ charge: paid.charge }));
+beforeEach(() => {
+  paid.refund.mockReset();
+  paid.charge.mockReset().mockResolvedValue({ ok: true, refund: paid.refund });
+});
+const NO_PLAN = { ok: false, reason: 'plan', status: 402, message: 'AI comes with a paid plan.' };
 const { generateContent } = vi.hoisted(() => ({ generateContent: vi.fn() }));
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
@@ -280,53 +288,40 @@ describe('POST /api/ai/syllabus: extraction', () => {
   });
 });
 
-// ---------- free-plan limits (Task 5) ----------
+// ---------- paid plans only ----------
 
-const db = vi.hoisted(() => ({
-  verifyAccessToken: vi.fn(),
-  getTier: vi.fn(),
-  getUsageCount: vi.fn(),
-  setUsageCount: vi.fn(),
-}));
-vi.mock('../_lib/db.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../_lib/db.js')>()),
-  ...db,
-}));
+const db = vi.hoisted(() => ({ verifyAccessToken: vi.fn() }));
+vi.mock('../_lib/db.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('../_lib/db.js')>()), ...db }));
 
-describe('POST /api/ai/syllabus: free-plan limits', () => {
+describe('POST /api/ai/syllabus: paid plans only', () => {
   async function callAs(body: unknown, token: string) {
     const r = fakeRes();
     await handler(fakeReq({ method: 'POST', headers: { authorization: `Bearer ${token}` }, body }), r.res);
     return r;
   }
-
   beforeEach(() => {
-    delete process.env.PILOT_UNLOCK;
     db.verifyAccessToken.mockReset().mockImplementation(async (jwt: string) => (jwt === 'good-token' ? 'user-1' : null));
-    db.getTier.mockReset().mockResolvedValue('free');
-    db.getUsageCount.mockReset().mockResolvedValue(0);
-    db.setUsageCount.mockReset().mockResolvedValue(undefined);
   });
 
-  it('counts a successful read for a signed-in student', async () => {
+  it('charges the signed-in student for a read', async () => {
     generateContent.mockResolvedValue(reply(modelOutput));
-    const r = await callAs({ text: 'x' }, 'good-token');
-    expect(r.statusCode).toBe(200);
-    expect(db.setUsageCount).toHaveBeenCalledWith('user-1', expect.stringMatching(/^\d{4}-(winter|spring|fall)$/), 'syllabus', 1);
+    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(200);
+    expect(paid.charge).toHaveBeenCalledWith({ userId: 'user-1' }, 'syllabus');
+    expect(paid.refund).not.toHaveBeenCalled();
   });
 
-  it('answers 429 with the manual-path message once 5 are used this term, without calling Gemini', async () => {
-    db.getUsageCount.mockResolvedValue(5);
-    const r = await callAs({ text: 'x' }, 'good-token');
-    expect(r.statusCode).toBe(429);
-    expect(r.body).toEqual({ error: MESSAGES.syllabusLimit });
+  it('refuses an account without a plan, and the demo, without calling Gemini', async () => {
+    paid.charge.mockResolvedValue(NO_PLAN);
+    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(402);
+    expect((await call({ text: 'x' })).statusCode).toBe(402);
+    expect(paid.charge).toHaveBeenLastCalledWith(null, 'syllabus');
     expect(generateContent).not.toHaveBeenCalled();
   });
 
-  it('does not count a read that failed', async () => {
+  it('gives the credits back for a read that failed', async () => {
     generateContent.mockResolvedValue(reply('not json'));
     expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(422);
-    expect(db.setUsageCount).not.toHaveBeenCalled();
+    expect(paid.refund).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a token that does not verify', async () => {
@@ -334,16 +329,9 @@ describe('POST /api/ai/syllabus: free-plan limits', () => {
     expect(generateContent).not.toHaveBeenCalled();
   });
 
-  it('keeps working, uncounted, when Supabase cannot be reached', async () => {
+  it('stays off when Supabase cannot be reached: nobody could be charged', async () => {
     db.verifyAccessToken.mockRejectedValue(new DbError());
-    generateContent.mockResolvedValue(reply(modelOutput));
-    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(200);
-    expect(db.setUsageCount).not.toHaveBeenCalled();
-  });
-
-  it('never touches the counters in the demo (no token)', async () => {
-    generateContent.mockResolvedValue(reply(modelOutput));
-    expect((await call({ text: 'x' })).statusCode).toBe(200);
-    expect(db.getUsageCount).not.toHaveBeenCalled();
+    expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(500);
+    expect(generateContent).not.toHaveBeenCalled();
   });
 });

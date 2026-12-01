@@ -24,6 +24,8 @@ import type {
   RosterRequest,
   SyllabusRequest,
 } from '../types';
+import type { PaidPlan, PlanStatus } from '../logic/credits';
+import { AI_LOCKED_TEXT, aiLocked, creditsChanged } from './aiLock';
 import { createSseParser, interpretExplainEvent } from './sse';
 import { supabase } from './supabase';
 import { hasWellbeingFlag, raiseWellbeing } from './wellbeing';
@@ -36,6 +38,7 @@ export type ApiErrorCode =
   | 'aborted'
   | 'unauthorized'
   | 'forbidden'
+  | 'payment'
   | 'not_found'
   | 'too_large'
   | 'rate_limited'
@@ -68,6 +71,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   aborted: 'Cancelled.',
   unauthorized: 'Please sign in again to use this.',
   forbidden: "You don't have access to this.",
+  payment: AI_LOCKED_TEXT,
   not_found: "That couldn't be found. It may have been removed.",
   too_large: 'That file is too big. Try one under 3 MB.',
   rate_limited: "You've reached the limit for now. Try again later.",
@@ -78,6 +82,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
 
 function codeForStatus(status: number): ApiErrorCode {
   if (status === 401) return 'unauthorized';
+  if (status === 402) return 'payment';
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not_found';
   if (status === 413) return 'too_large';
@@ -143,6 +148,9 @@ export async function request<T>(
   body?: unknown,
   opts: RequestOptions = {},
 ): Promise<T> {
+  // A free account: refused here instead of after a round trip (the server refuses it too).
+  const ai = endpoint.startsWith('/api/ai/');
+  if (ai && aiLocked()) throw new ApiError(AI_LOCKED_TEXT, { code: 'payment', status: 402, endpoint });
   const doFetch = opts.fetchImpl ?? fetch;
   const controller = new AbortController();
   const unlink = linkSignals(opts.signal, controller);
@@ -188,6 +196,7 @@ export async function request<T>(
   } finally {
     clearTimeout(timer);
     unlink();
+    if (ai) creditsChanged();
   }
 }
 
@@ -365,6 +374,7 @@ export async function explainStream(
 
   try {
     if (signal?.aborted) throw new ApiError(MESSAGES.aborted, { code: 'aborted', endpoint });
+    if (aiLocked()) return fallback();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
@@ -490,8 +500,24 @@ export function recordUpgradeIntent(opts: RequestOptions = {}) {
   return request<UpgradeIntentResponse>('POST', '/api/integrations/upgrade-intent', {}, opts);
 }
 
+/** GET /api/integrations/plan: the plan and credits of the signed-in student. */
+export function getPlan(opts: RequestOptions = {}) {
+  return request<PlanStatus>('GET', '/api/integrations/plan', undefined, opts);
+}
+
+export type DevAction = { action: 'unlock'; code: string } | { action: 'view'; as: PlanStatus['plan'] } | { action: 'reset' } | { action: 'leave' };
+/** POST /api/integrations/dev: developer accounts. Answers with the plan as it is now. */
+export function devAction(body: DevAction, opts: RequestOptions = {}) {
+  return request<PlanStatus>('POST', '/api/integrations/dev', body, opts);
+}
+
+/** POST /api/integrations/stripe/portal → Stripe's page to change or cancel a plan. */
+export function managePlan(opts: RequestOptions = {}) {
+  return request<{ url: string }>('POST', '/api/integrations/stripe/portal', {}, opts);
+}
+
 /** POST /api/integrations/stripe/checkout (test mode only) → Stripe Checkout URL. Returns to /pricing?checkout=success|cancelled. */
-export function startCheckout(plan: 'yearly' | 'monthly', opts: RequestOptions = {}) {
+export function startCheckout(plan: PaidPlan, opts: RequestOptions = {}) {
   return request<{ url: string }>('POST', '/api/integrations/stripe/checkout', { plan }, opts);
 }
 

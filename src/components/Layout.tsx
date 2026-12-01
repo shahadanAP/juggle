@@ -11,6 +11,7 @@ import { CommandPalette, openSearch, shortcutLabel } from './nav/CommandPalette'
 import { AccountButton, AccountSection } from './nav/AccountMenu';
 import { NavLinks } from './nav/NavLinks';
 import { JotTour } from './tour/JotTour';
+import { EntitlementLoader } from '../lib/entitlement';
 import { RescueProvider } from './rescue/RescueProvider';
 import { WellbeingHost } from './wellbeing/WellbeingHost';
 import { Banner, Button, ButtonLink, Icon } from './ui';
@@ -379,6 +380,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <RescueProvider>
     <div className="min-h-dvh">
+      <EntitlementLoader />
       <SmoothScroll />
       <PreviewBadge />
       <WellbeingHost />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { extractSyllabus, isApiError } from '../../lib/api';
+import { aiLocked } from '../../lib/aiLock';
 import { getCourseFile, type FileError } from '../../lib/d2l/extension';
 import { track } from '../../lib/store';
 import type { D2lSnapshot } from '../../types';
@@ -26,6 +27,7 @@ export function toBase64(bytes: Uint8Array): string {
 export async function readOutline(snapshot: D2lSnapshot, unit: D2lUnit, hint: string): Promise<OutlineState> {
   const file = findOutline(snapshot.files, unit.orgUnitId);
   if (!file) return { status: 'none' };
+  if (aiLocked()) return { status: 'failed', file: file.title, reason: 'Reading outlines with AI comes with a paid plan.' };
   const got = await getCourseFile(unit.orgUnitId, file.topicId);
   if (!got.ok) return { status: 'failed', file: file.title, reason: FILE_REASONS[got.error] };
   return readOutlineFile(toBase64(got.bytes), file.title, hint);

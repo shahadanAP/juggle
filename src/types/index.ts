@@ -311,7 +311,7 @@ export type PlanTier = 'free' | 'pro' | 'licensed';
 
 export interface UserState {
   tier: PlanTier;
-  upgradeIntentAt: ISODateTime | null; // 'Upgrade' tapped during the free pilot
+  upgradeIntentAt: ISODateTime | null; // 'Upgrade' tapped
   input: PlannerInput;
   schedule: ScheduleResult | null;
   /** `beforeInput` (the input before the change) is saved too, so Undo still works after a reload. */

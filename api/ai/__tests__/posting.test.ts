@@ -7,6 +7,8 @@ import { localDueToUtc } from '../_lib/time.js';
 import handler from '../posting.js';
 import { fakeReq, fakeRes } from './_fakes.js';
 
+// A paid plan with credits to spare (credits.test.ts covers the charging itself).
+vi.mock('../_lib/credits.js', () => ({ charge: async () => ({ ok: true, refund: async () => {} }) }));
 const { generateContent, verifyAccessToken, fetchPage } = vi.hoisted(() => ({
   generateContent: vi.fn(),
   verifyAccessToken: vi.fn(),

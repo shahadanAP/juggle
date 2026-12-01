@@ -3,6 +3,7 @@
 // The app never sends anything itself.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { DraftRequest } from '../../src/types/index.js';
+import { charge } from './_lib/credits.js';
 import { requireUser } from './_lib/auth.js';
 import { contextLines, draftInstructions, toDraft } from './_lib/draft.js';
 import { draftTemplate, pickContext } from './_lib/draftTemplate.js';
@@ -38,6 +39,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     sendJson(res, 200, draftTemplate(body.kind, ctx));
     return;
   }
+  // Without a paid plan, or with the credits used up, it's the template too.
+  const paid = await charge({ userId }, 'draft');
+  if (!paid.ok) {
+    sendJson(res, 200, draftTemplate(body.kind, ctx));
+    return;
+  }
   let raw = null;
   try {
     raw = await withTimeout(
@@ -57,5 +64,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     logError('draft', err);
   }
+  if (!raw) await paid.refund();
   sendJson(res, 200, raw ? toDraft(raw, body.kind, ctx) : draftTemplate(body.kind, ctx));
 }

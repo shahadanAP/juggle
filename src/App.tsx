@@ -34,6 +34,7 @@ const {
   buddy: Buddy,
   more: More,
   privacy: Privacy,
+  dev: Dev,
 } = SCREENS;
 
 export default function App() {
@@ -72,6 +73,7 @@ export default function App() {
                 <Route path="/cohort/:id" element={<Cohort />} />
                 <Route path="/buddy/:token" element={<Buddy />} />
                 <Route path="/more" element={<More />} />
+                <Route path="/dev" element={<Dev />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>

@@ -19,6 +19,7 @@ import type { D2lSnapshot } from '../../types';
 import { courseIssuesForEditor, issuesAt, issuesWithin, sortBySeverity } from './issues';
 import { blankCourse, closeEditing, courseFromDraft, dayLabel, draftFromCourse, formatHHMM, termHint, type CourseDraft } from './model';
 import { OutlineList } from './OutlineList';
+import { AiPlanNote } from '../plan/PaidOnly';
 import { useOutlines } from './outlineQueue';
 import { SyllabusImport } from './SyllabusImport';
 import type { StepProps } from './types';
@@ -159,6 +160,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
             Check the term dates in Goals, or add your courses another way below.
           </Banner>
         ) : null}
+        <AiPlanNote />
         <section aria-labelledby="courses-connect" className="space-y-4">
           <h3 id="courses-connect" className="font-display text-xl leading-snug font-extrabold tracking-tight text-ink sm:text-2xl">
             Connect D2L
@@ -216,6 +218,7 @@ export function CoursesStep({ draft, update, issues }: StepProps) {
 
   return (
     <div className="space-y-6">
+      <AiPlanNote />
       <IssueNotes issues={sortBySeverity([...issuesAt(issues, 'courses'), ...issuesAt(issues, 'courses.editing')])} />
       {draft.fromD2l ? (
         <OutlinesPanel

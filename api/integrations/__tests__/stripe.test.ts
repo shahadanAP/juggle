@@ -41,6 +41,10 @@ vi.mock('stripe', () => ({
   },
 }));
 
+// Plan and credits live in usage_counters (api/ai/_lib/credits.ts, tested there).
+const setPaidPlan = vi.hoisted(() => vi.fn());
+vi.mock('../../ai/_lib/credits.js', () => ({ setPaidPlan }));
+
 const USER = { authorization: 'Bearer jwt-1' };
 
 const state = (tier: UserState['tier'] = 'free'): UserState =>
@@ -116,7 +120,7 @@ describe('POST /api/integrations/upgrade-intent', () => {
 describe('POST /api/integrations/stripe/checkout', () => {
   it.each(['sk_live_123', 'rk_live_123', 'pk_test_123'])('refuses %s and never creates a Stripe client', async (key) => {
     vi.stubEnv('STRIPE_SECRET_KEY', key);
-    const out = await post(checkout, { headers: USER, body: { plan: 'yearly' } });
+    const out = await post(checkout, { headers: USER, body: { plan: 'starter' } });
     expect(out.statusCode).toBe(503);
     expect(stripe.keys).toEqual([]);
   });
@@ -128,18 +132,19 @@ describe('POST /api/integrations/stripe/checkout', () => {
   });
 
   it.each([
-    ['yearly', 'price_year'],
-    ['monthly', 'price_month'],
-  ])('%s → a subscription session for %s tied to the user', async (plan, price) => {
+    ['starter', 500],
+    ['plus', 1000],
+    ['max', 1500],
+  ])('%s → a monthly subscription of %i cents tied to the user', async (plan, cents) => {
     const out = await post(checkout, { headers: USER, body: JSON.stringify({ plan }) });
     expect(out.statusCode).toBe(200);
     expect(out.body).toEqual({ url: 'https://checkout.stripe.test/cs_test_1' });
     expect(stripe.sessions[0]).toMatchObject({
       mode: 'subscription',
-      line_items: [{ price, quantity: 1 }],
+      line_items: [{ quantity: 1, price_data: { currency: 'cad', unit_amount: cents, recurring: { interval: 'month' } } }],
       client_reference_id: 'user-1',
       metadata: { user_id: 'user-1', plan },
-      subscription_data: { metadata: { user_id: 'user-1' } },
+      subscription_data: { metadata: { user_id: 'user-1', plan } },
       customer_email: 'student@example.test',
       success_url: 'https://juggle.test/pricing?checkout=success',
       cancel_url: 'https://juggle.test/pricing?checkout=cancelled',
@@ -148,16 +153,26 @@ describe('POST /api/integrations/stripe/checkout', () => {
 
   it('reuses an existing Stripe customer', async () => {
     world.tables.subscriptions = [{ user_id: 'user-1', tier: 'free', stripe_customer_id: 'cus_1', status: 'canceled' }];
-    await post(checkout, { headers: USER, body: { plan: 'monthly' } });
+    await post(checkout, { headers: USER, body: { plan: 'plus' } });
     expect(stripe.sessions[0]).toMatchObject({ customer: 'cus_1' });
     expect(stripe.sessions[0]).not.toHaveProperty('customer_email');
+  });
+});
+
+describe('a second subscription', () => {
+  it('is refused, so nobody pays twice, and missing keys say payments are off', async () => {
+    world.tables.subscriptions = [{ user_id: 'user-1', tier: 'pro', stripe_customer_id: 'cus_1', status: 'active' }];
+    expect((await post(checkout, { headers: USER, body: { plan: 'max' } })).statusCode).toBe(409);
+    expect(stripe.sessions).toEqual([]);
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    expect((await post(checkout, { headers: USER, body: { plan: 'max' } })).statusCode).toBe(503);
   });
 });
 
 describe('POST /api/integrations/stripe/webhook', () => {
   const completed = (over: Record<string, unknown> = {}) => ({
     type: 'checkout.session.completed',
-    data: { object: { client_reference_id: 'user-1', customer: 'cus_1', payment_status: 'paid', metadata: { plan: 'yearly' }, ...over } },
+    data: { object: { client_reference_id: 'user-1', customer: 'cus_1', payment_status: 'paid', metadata: { plan: 'plus' }, created: 1_790_000_000, ...over } },
   });
   const subEvent = (type: string, status: string, metadata: Record<string, string> = { user_id: 'user-1' }) => ({
     type,
@@ -200,7 +215,8 @@ describe('POST /api/integrations/stripe/webhook', () => {
     expect(out.statusCode).toBe(200);
     expect(subs()).toEqual([expect.objectContaining({ user_id: 'user-1', tier: 'pro', stripe_customer_id: 'cus_1', status: 'active' })]);
     expect(savedTier()).toBe('pro');
-    expect(world.tables.events).toEqual([expect.objectContaining({ name: 'upgrade_completed', props: { plan: 'yearly' } })]);
+    expect(setPaidPlan).toHaveBeenCalledWith('user-1', 10, 1_790_000_000);
+    expect(world.tables.events).toEqual([expect.objectContaining({ name: 'upgrade_completed', props: { plan: 'plus' } })]);
 
     await send();
     expect(subs()).toHaveLength(1);
@@ -229,11 +245,23 @@ describe('POST /api/integrations/stripe/webhook', () => {
     expect(subs()[0]).toMatchObject({ tier: 'free', status: 'unpaid' });
   });
 
-  it('past_due keeps the current tier (Stripe is still retrying the payment)', async () => {
+  it('past_due stops the paid features until the payment goes through', async () => {
     world.tables.subscriptions = [{ user_id: 'user-1', tier: 'pro', stripe_customer_id: 'cus_1', status: 'active' }];
     stripe.event = subEvent('customer.subscription.updated', 'past_due');
     await send();
-    expect(subs()[0]).toMatchObject({ tier: 'pro', status: 'active' });
+    expect(subs()[0]).toMatchObject({ tier: 'free', status: 'past_due' });
+  });
+
+  it('follows a change of plan made on Stripe’s page, and ignores a price that isn’t a plan', async () => {
+    const active = (unit_amount: number) => ({ type: 'customer.subscription.updated', data: { object: { customer: 'cus_1', status: 'active', metadata: { user_id: 'user-1', plan: 'starter' }, billing_cycle_anchor: 1_790_000_000, items: { data: [{ price: { unit_amount } }] } } } });
+    setPaidPlan.mockClear();
+    stripe.event = active(1500);
+    await send();
+    expect(setPaidPlan).toHaveBeenCalledWith('user-1', 15, 1_790_000_000);
+    expect(subs()[0]).toMatchObject({ tier: 'pro' });
+    stripe.event = active(1);
+    await send();
+    expect(setPaidPlan).toHaveBeenCalledTimes(1);
   });
 
   it('a career-centre licence is never downgraded', async () => {

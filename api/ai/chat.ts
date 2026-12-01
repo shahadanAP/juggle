@@ -1,29 +1,35 @@
 // POST /api/ai/chat: one turn of the rescue chat. A slow, failed or limited model answers with
-// { reply: null }, and the browser answers with its own rules instead. Never an error page.
+// { reply: null }, and the browser answers with its own rules instead. Paid plans only (credits.ts).
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getCaller } from './_lib/auth.js';
+import { charge, type Charge } from './_lib/credits.js';
 import { CHAT_BAD_REQUEST, CHAT_INSTRUCTIONS, CHAT_MAX_OUTPUT_TOKENS, chatLines, chatRequestSchema, modelChatJsonSchema, modelChatSchema, toChat, withinDailyCap, type ChatRequest } from './_lib/chat.js';
 import { generateStructured, withTimeout } from './_lib/gemini.js';
 import { asData, GUARDRAILS } from './_lib/guardrails.js';
-import { allowPost, handleError, logError, parseBody, sendJson } from './_lib/http.js';
-import { demoCallAllowed } from './_lib/rateLimit.js';
+import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 
 export const CHAT_BUDGET_MS = 20_000;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!allowPost(req, res)) return;
   let body: ChatRequest;
-  let allowed: boolean;
+  let paid: Charge;
   try {
-    const caller = await getCaller(req, { failOpen: true });
+    const caller = await getCaller(req);
     body = parseBody(chatRequestSchema, req.body, CHAT_BAD_REQUEST);
-    allowed = caller ? await withinDailyCap(caller, 'chat') : demoCallAllowed(req);
+    if (caller && !(await withinDailyCap(caller, 'chat'))) {
+      sendJson(res, 200, { reply: null, actions: [] });
+      return;
+    }
+    paid = await charge(caller, 'chat');
   } catch (err) {
     handleError(res, 'chat', err);
     return;
   }
-  if (!allowed) {
-    sendJson(res, 200, { reply: null, actions: [] });
+  if (!paid.ok) {
+    // Out of credits is said by Jot in the conversation; no plan at all is an answer of its own.
+    if (paid.reason === 'credits') sendJson(res, 200, { reply: paid.message, actions: [] });
+    else sendError(res, paid.status, paid.message);
     return;
   }
 
@@ -45,5 +51,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     logError('chat', err);
   }
+  if (!raw) await paid.refund();
   sendJson(res, 200, toChat(raw));
 }

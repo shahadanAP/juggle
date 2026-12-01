@@ -2,6 +2,7 @@
 // The image is only sent to Gemini; it is never stored or logged. The student confirms every row.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireUser } from './_lib/auth.js';
+import { charge } from './_lib/credits.js';
 import { TimeoutError, withTimeout } from './_lib/gemini.js';
 import { allowPost, handleError, logError, parseBody, sendError, sendJson } from './_lib/http.js';
 import { MESSAGES } from './_lib/messages.js';
@@ -21,7 +22,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendError(res, 429, MESSAGES.userLimit);
       return;
     }
-    const result = await withTimeout((signal) => readRoster(body, signal), ROSTER_TIMEOUT_MS);
+    const paid = await charge({ userId }, 'roster');
+    if (!paid.ok) {
+      sendError(res, paid.status, paid.message);
+      return;
+    }
+    const result = await withTimeout((signal) => readRoster(body, signal), ROSTER_TIMEOUT_MS).catch(async (err: unknown) => {
+      await paid.refund(); // nothing was read, so nothing is charged
+      throw err;
+    });
     sendJson(res, 200, result);
   } catch (err) {
     if (err instanceof TimeoutError) {
