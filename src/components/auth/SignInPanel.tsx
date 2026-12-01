@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { MIN_PASSWORD, isGoogleSignInOn, isValidEmail, passwordProblem, signInWithGoogle, signInWithPassword, signUpWithPassword } from '../../lib/auth';
+import { MIN_PASSWORD, isGoogleSignInOn, isValidEmail, newEmailProblem, passwordProblem, signInWithGoogle, signInWithPassword, signUpWithPassword } from '../../lib/auth';
 import { useApp } from '../../lib/appState';
 import { Banner, Button, Card, Icon, TextInput } from '../ui';
+import { EmailCode } from './EmailCode';
 
 function GoogleGlyph() {
   return (
@@ -17,7 +18,7 @@ function GoogleGlyph() {
 type Mode = 'signIn' | 'signUp';
 
 /**
- * Email + password: sign in, or create an account in one step (no confirmation email). "Continue
+ * Email + password: sign in, or create an account, then enter the emailed code (when Supabase sends one). "Continue
  * with Google" shows only once Google is set up. Calm inline errors, and an explanation when this
  * build has no Supabase (sign-in off, demo still works).
  */
@@ -54,7 +55,7 @@ export function SignInPanel() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const badEmail = isValidEmail(email) ? null : 'Enter an email address like name@ucalgary.ca.';
+    const badEmail = mode === 'signUp' ? newEmailProblem(email) : isValidEmail(email) ? null : 'Enter an email address like name@ucalgary.ca.';
     const badPassword = !password ? 'Enter a password.' : mode === 'signUp' ? passwordProblem(password) : null;
     setEmailError(badEmail);
     setPasswordError(badPassword);
@@ -64,8 +65,8 @@ export function SignInPanel() {
     const result = mode === 'signUp' ? await signUpWithPassword(email, password) : await signInWithPassword(email, password);
     setBusy(false);
     // Signed in: the app moves on by itself when the session arrives.
-    if (!result.ok) setFormError(result.message);
-    else if ('needsConfirm' in result && result.needsConfirm) setConfirmSent(email.trim());
+    if (result.needsConfirm) setConfirmSent(email.trim());
+    else if (!result.ok) setFormError(result.message);
   }
 
   async function onGoogle() {
@@ -81,11 +82,9 @@ export function SignInPanel() {
 
   const signUp = mode === 'signUp';
   return (
-    <Card title={signUp ? 'Create your account' : 'Sign in'} description="Save your plan and use it on any device" headingLevel={2}>
+    <Card title={confirmSent ? 'Confirm your email' : signUp ? 'Create your account' : 'Sign in'} description="Save your plan and use it on any device" headingLevel={2}>
       {confirmSent ? (
-        <Banner tone="success" title="Check your inbox">
-          We sent a link to <span className="font-semibold break-all text-ink">{confirmSent}</span> to finish creating your account.
-        </Banner>
+        <EmailCode email={confirmSent} onBack={() => setConfirmSent(null)} />
       ) : (
         <>
           <form onSubmit={onSubmit} noValidate className="space-y-3">

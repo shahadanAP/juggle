@@ -14,6 +14,8 @@ additional_redirect_urls = [
 minimum_password_length = 8
 [auth.email]
 # Email + password sign-up works for anyone without an email service: no confirmation email.
+# Turn enable_confirmations on only AFTER custom SMTP works; the app then asks for the emailed code.
+# The "Confirm signup" template must show {{ .Token }} and no link: Outlook opens links and uses them up.
 # (Supabase's built-in sender only delivers to the project team, 2 an hour; magic links need custom SMTP.)
 enable_signup = true
 enable_confirmations = false

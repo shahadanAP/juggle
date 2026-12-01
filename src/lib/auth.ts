@@ -19,6 +19,15 @@ export function isValidEmail(email: string): boolean {
   return EMAIL_RE.test(email.trim());
 }
 
+// Domains set aside for examples and tests: mail to them can only bounce.
+const FAKE_DOMAIN = /@(?:.*\.)?(?:example\.(?:com|org|net)|test\.com|[^@]+\.(?:test|example|invalid|local|localhost))$/i;
+
+/** Why an address can't be used for a new account, or null when it's fine. The emailed code does the real check. */
+export function newEmailProblem(email: string): string | null {
+  if (!isValidEmail(email)) return 'Enter an email address like name@ucalgary.ca.';
+  return FAKE_DOMAIN.test(email.trim()) ? 'Use an email you can open. We send a code to it.' : null;
+}
+
 /** Sends a magic sign-in link. The link returns to this site's origin. */
 export async function sendMagicLink(email: string): Promise<AuthResult> {
   if (!supabase) return { ok: false, message: UNAVAILABLE };
@@ -58,20 +67,20 @@ function passwordError(error: AuthErrorLike, mode: 'signIn' | 'signUp'): string 
   if (code === 'user_already_exists' || text.includes('already registered')) return 'That email already has an account. Sign in instead.';
   if (code === 'weak_password' || text.includes('password should')) return `Pick a longer password: at least ${MIN_PASSWORD} characters.`;
   if (code === 'invalid_credentials' || text.includes('invalid login')) return "That email and password don't match. Check them, or create an account.";
-  if (code === 'email_not_confirmed') return 'This account is waiting for an email confirmation. Ask the Juggle team to confirm it.';
+  if (code === 'email_not_confirmed') return 'Confirm your email first. Enter the code we sent you.';
   if (code === 'signup_disabled') return "New accounts aren't open right now.";
   return mode === 'signUp' ? "We couldn't create the account. Try again in a minute." : "We couldn't sign you in. Try again in a minute.";
 }
 
 /** Signs in with email and password. The app picks up the new session by itself. */
-export async function signInWithPassword(email: string, password: string): Promise<AuthResult> {
+export async function signInWithPassword(email: string, password: string): Promise<AuthResult & { needsConfirm?: boolean }> {
   if (!supabase) return { ok: false, message: UNAVAILABLE };
   const trimmed = email.trim();
   if (!isValidEmail(trimmed)) return { ok: false, message: 'Enter an email address like name@ucalgary.ca.' };
   if (!password) return { ok: false, message: 'Enter your password.' };
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: trimmed, password });
-    if (error) return { ok: false, message: passwordError(error, 'signIn') };
+    if (error) return { ok: false, message: passwordError(error, 'signIn'), needsConfirm: error.code === 'email_not_confirmed' };
     forgetSkips(); // a fresh sign-in asks about D2L again if it isn't connected
     return { ok: true };
   } catch {
@@ -80,13 +89,14 @@ export async function signInWithPassword(email: string, password: string): Promi
 }
 
 /**
- * Creates an account and signs straight in (the project doesn't send confirmation emails).
- * If it ever does, `needsConfirm` says the student should check their inbox first.
+ * Creates an account. With email confirmation on in Supabase, `needsConfirm` says a code was emailed
+ * and has to be entered first; with it off, the student is signed straight in.
  */
 export async function signUpWithPassword(email: string, password: string): Promise<AuthResult & { needsConfirm?: boolean }> {
   if (!supabase) return { ok: false, message: UNAVAILABLE };
   const trimmed = email.trim();
-  if (!isValidEmail(trimmed)) return { ok: false, message: 'Enter an email address like name@ucalgary.ca.' };
+  const bad = newEmailProblem(trimmed);
+  if (bad) return { ok: false, message: bad };
   const weak = passwordProblem(password);
   if (weak) return { ok: false, message: weak };
   try {
@@ -96,6 +106,42 @@ export async function signUpWithPassword(email: string, password: string): Promi
     if (data.user && data.user.identities?.length === 0) return { ok: false, message: passwordError({ code: 'user_already_exists' }, 'signUp') };
     forgetSkips();
     return data.session ? { ok: true } : { ok: true, needsConfirm: true };
+  } catch {
+    return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
+  }
+}
+
+/** The emailed code, digits only (Supabase sends 6 to 10). */
+export function cleanCode(text: string): string {
+  return text.replace(/\D/g, '').slice(0, 10);
+}
+
+/** Confirms a new account with the emailed code, which also signs in. */
+export async function confirmEmail(email: string, code: string): Promise<AuthResult> {
+  if (!supabase) return { ok: false, message: UNAVAILABLE };
+  const token = cleanCode(code);
+  if (token.length < 6) return { ok: false, message: 'Enter the code from the email.' };
+  try {
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'signup' });
+    if (!error) {
+      forgetSkips();
+      return { ok: true };
+    }
+    if (error.status === 429) return { ok: false, message: 'Too many tries just now. Wait a minute, then try again.' };
+    return { ok: false, message: "That code isn't right or has expired. Check it, or send a new one." };
+  } catch {
+    return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
+  }
+}
+
+/** Emails a new code. */
+export async function resendCode(email: string): Promise<AuthResult> {
+  if (!supabase) return { ok: false, message: UNAVAILABLE };
+  try {
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+    if (!error) return { ok: true };
+    if (error.status === 429) return { ok: false, message: 'A code was just sent. Wait a minute, then try again.' };
+    return { ok: false, message: "We couldn't send the code. Check the address and try again." };
   } catch {
     return { ok: false, message: "Can't reach the sign-in service. Check your connection and try again." };
   }
