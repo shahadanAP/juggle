@@ -19,6 +19,13 @@ const STRIPE_FIXED = 0.3;
 /** A paying student's share of the database, hosting and email, CA$ a month. */
 export const OVERHEAD_CAD = 0.25;
 
+/**
+ * `everyone: true` opens the AI and the paid screens to free accounts and the demo, for presenting. Set it
+ * to false to turn the plans back on. Use stays bounded: an account spends at most Max's credits a month,
+ * and the demo is limited by IP. An object so tests can switch it.
+ */
+export const OPEN = { everyone: true };
+
 /** Of the price, kept as profit even when every credit is used. */
 export const TARGET_MARGIN = 0.4;
 

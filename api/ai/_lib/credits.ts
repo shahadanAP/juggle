@@ -6,12 +6,14 @@
 //   kind 'credits' period '<cycle day>'  count = credits used in that month
 //   kind 'dev'     period 'now'          count = what a developer account looks at the app as (DEV_VIEWS)
 // If the database can't be reached nothing is spent and the AI stays off: it costs money.
+import type { VercelRequest } from '@vercel/node';
 import { DateTime } from 'luxon';
-import { AI_USES, hasVoice, PAID_PLANS, PLANS, type Access, type AiUse, type Plan, type PlanStatus } from '../../../src/logic/credits.js';
+import { AI_USES, hasVoice, OPEN, PAID_PLANS, PLANS, type Access, type AiUse, type Plan, type PlanStatus } from '../../../src/logic/credits.js';
 import type { Caller } from './auth.js';
 import { getDb, getTier } from './db.js';
 import { logError } from './http.js';
 import { MESSAGES } from './messages.js';
+import { demoCallAllowed } from './rateLimit.js';
 import { CALGARY_ZONE } from './time.js';
 
 const NOW = 'now';
@@ -52,13 +54,13 @@ export function planFrom(tier: string, rows: Row[]): { access: Access; dev: bool
 }
 
 /** The student's plan and what is left of it. */
-export async function planStatus(userId: string, now: DateTime = DateTime.now()): Promise<PlanStatus & { period: string }> {
+export async function planStatus(userId: string, now: DateTime = DateTime.now()): Promise<PlanStatus & { period: string; spent: number }> {
   const [tier, rows] = await Promise.all([getTier(userId), readRows(userId)]);
   const { access, dev } = planFrom(tier, rows);
   const cycle = cycleOf(rows.find((r) => r.kind === 'cycle' && r.period === NOW)?.count, now);
   const used = rows.find((r) => r.kind === 'credits' && r.period === cycle.start)?.count ?? 0;
   const paid = access !== 'free' && access !== 'dev';
-  return { plan: access, credits: access === 'dev' ? null : paid ? PLANS[access].credits : 0, used: paid ? used : 0, renewsOn: paid ? cycle.next : null, dev, period: cycle.start };
+  return { plan: access, credits: access === 'dev' ? null : paid ? PLANS[access].credits : 0, used: paid ? used : 0, renewsOn: paid ? cycle.next : null, dev, period: cycle.start, spent: used };
 }
 
 /** Moves a counter from `from` to `to` only if nobody else moved it meanwhile. */
@@ -80,18 +82,22 @@ export type Charge = { ok: true; refund: () => Promise<void> } | { ok: false; re
 const FREE: Charge = { ok: true, refund: async () => {} };
 const no = (reason: 'plan' | 'voice' | 'credits' | 'down'): Charge => ({ ok: false, reason, status: reason === 'down' ? 503 : 402, message: reason === 'plan' ? MESSAGES.aiNeedsPlan : reason === 'voice' ? MESSAGES.aiNeedsVoicePlan : reason === 'credits' ? MESSAGES.aiNoCredits : MESSAGES.aiDown });
 
-/** Takes the credits for one use before it runs. `refund` gives them back when the AI didn't deliver. */
-export async function charge(caller: Caller | null, use: AiUse, now: DateTime = DateTime.now()): Promise<Charge> {
-  if (!caller) return no('plan');
+/**
+ * Takes the credits for one use before it runs. `refund` gives them back when the AI didn't deliver.
+ * `req` is for the demo, which has no account: while OPEN, it is limited by IP instead.
+ */
+export async function charge(caller: Caller | null, use: AiUse, now: DateTime = DateTime.now(), req?: VercelRequest): Promise<Charge> {
+  if (!caller) return !OPEN.everyone ? no('plan') : req && demoCallAllowed(req) ? FREE : no('down');
   const cost = AI_USES[use].credits;
   try {
     for (let i = 0; i < TRIES; i++) {
       const s = await planStatus(caller.userId, now);
       if (s.plan === 'dev') return FREE;
-      if (s.plan === 'free') return no('plan');
-      if (use === 'voice' && !hasVoice(s.plan)) return no('voice');
-      if (s.used + cost > (s.credits ?? 0)) return no('credits');
-      if (await swap(caller.userId, s.period, s.used, s.used + cost)) return { ok: true, refund: () => refund(caller.userId, s.period, cost) };
+      const open = OPEN.everyone && s.plan !== 'max';
+      if (s.plan === 'free' && !open) return no('plan');
+      if (use === 'voice' && !open && !hasVoice(s.plan)) return no('voice');
+      if (s.spent + cost > (open ? PLANS.max.credits : (s.credits ?? 0))) return no('credits');
+      if (await swap(caller.userId, s.period, s.spent, s.spent + cost)) return { ok: true, refund: () => refund(caller.userId, s.period, cost) };
     }
   } catch (err) {
     logError('credits', err);

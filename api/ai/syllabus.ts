@@ -21,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Paid plans only; the screen offers adding the course by hand (the manual path).
     // Shared: an outline a classmate already uploaded is answered at once from the shared cache.
     const share = { requester: caller?.userId ?? clientIp(req) };
-    const paid = await charge(caller, 'syllabus');
+    const paid = await charge(caller, 'syllabus', undefined, req);
     if (!paid.ok) {
       sendError(res, paid.status, paid.message);
       return;

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { DateTime } from 'luxon';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AI_USES, PLANS } from '../../../src/logic/credits.js';
+import { OPEN, AI_USES, PLANS } from '../../../src/logic/credits.js';
 
 type Row = { user_id: string; period: string; kind: string; count: number };
 const h = vi.hoisted(() => ({ rows: [] as Row[], tier: 'free', down: false }));
@@ -100,6 +100,21 @@ describe('AI credits', () => {
     expect((await charge(me, 'chat', now)).ok).toBe(true);
     await subscribe(10);
     expect((await charge(me, 'voice', now)).ok).toBe(true);
+  });
+
+  it('while open, lets free accounts use everything up to Max’s credits, and the demo a little', async () => {
+    OPEN.everyone = true;
+    try {
+      const most = Math.floor(PLANS.max.credits / AI_USES.voice.credits);
+      for (let i = 0; i < most; i++) expect((await charge(me, 'voice', now)).ok).toBe(true);
+      expect(await charge(me, 'voice', now)).toMatchObject({ ok: false, reason: 'credits' });
+      const req = { headers: { 'x-forwarded-for': '203.0.113.9' } } as never;
+      for (let i = 0; i < 20; i++) expect((await charge(null, 'chat', now, req)).ok).toBe(true);
+      expect((await charge(null, 'chat', now, req)).ok).toBe(false);
+      expect((await charge(null, 'chat', now)).ok).toBe(false);
+    } finally {
+      OPEN.everyone = false;
+    }
   });
 
   it('stays off when the plan can’t be checked', async () => {

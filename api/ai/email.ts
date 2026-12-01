@@ -24,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendError(res, 429, MESSAGES.userLimit);
       return;
     }
-    const paid = await charge(caller, 'email');
+    const paid = await charge(caller, 'email', undefined, req);
     if (!paid.ok) {
       sendError(res, paid.status, paid.message);
       return;

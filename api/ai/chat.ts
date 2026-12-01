@@ -21,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendJson(res, 200, { reply: null, actions: [] });
       return;
     }
-    paid = await charge(caller, 'chat');
+    paid = await charge(caller, 'chat', undefined, req);
   } catch (err) {
     handleError(res, 'chat', err);
     return;

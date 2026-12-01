@@ -9,7 +9,7 @@ import { UnusableAnswer, useAction } from '../settings/useAction';
 import { Reveal } from '../motion';
 import { Banner, Button, ButtonLink, Icon, PageHeader, type IconName } from '../ui';
 
-import { AI_USES, PAID_PLANS, PLANS, planName, type PaidPlan } from '../../logic/credits';
+import { AI_USES, OPEN, PAID_PLANS, PLANS, planName, type PaidPlan } from '../../logic/credits';
 import { refreshPlan, useEntitlement } from '../../lib/entitlement';
 import { CreditMeter } from '../plan/CreditMeter';
 
@@ -58,7 +58,7 @@ export function PricingScreen() {
   const { mode, user } = useApp();
   return (
     <div className="space-y-6">
-      <PageHeader kicker="Plans" title="Free to plan. Pay for the AI." lead="Choose how many AI credits you get each month. Plus and Max can also talk with Jot out loud." />
+      <PageHeader kicker="Plans" title="Free to plan. Pay for the AI." lead={OPEN.everyone ? 'Every feature is open to everyone right now. These are the plans it will start with.' : 'Choose how many AI credits you get each month. Plus and Max can also talk with Jot out loud.'} />
       <CheckoutReturn />
       {mode === 'signedIn' ? <CreditMeter /> : null}
       <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">

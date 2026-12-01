@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { hasVoice, PLANS, type PlanStatus } from '../logic/credits';
+import { hasVoice, OPEN, PLANS, type PlanStatus } from '../logic/credits';
 import { getPlan } from './api';
 import { CREDITS_EVENT, setAiLocked } from './aiLock';
 import { useApp } from './appState';
@@ -16,7 +16,7 @@ export interface Entitlement extends PlanStatus {
   left: number | null;
 }
 
-const view = (p: PlanStatus, status: Entitlement['status']): Entitlement => ({ ...p, status, ai: p.plan !== 'free', voice: status === 'loading' || hasVoice(p.plan), left: p.credits === null ? null : Math.max(0, p.credits - p.used) });
+const view = (p: PlanStatus, status: Entitlement['status']): Entitlement => ({ ...p, status, ai: OPEN.everyone || p.plan !== 'free', voice: OPEN.everyone || status === 'loading' || hasVoice(p.plan), left: p.credits === null ? null : Math.max(0, p.credits - p.used) });
 const LOADING = view(FREE, 'loading');
 
 let current: Entitlement = LOADING;

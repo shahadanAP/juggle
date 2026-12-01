@@ -61,7 +61,7 @@ export function Settings() {
   const [signingOut, setSigningOut] = useState(false);
   const [wipes, setWipes] = useState(0);
   const navigate = useNavigate();
-  const { plan, dev } = useEntitlement();
+  const { plan, dev, ai } = useEntitlement();
 
   if (!ready) return <LoadingState label="Loading settings…" rows={2} />;
 
@@ -163,7 +163,7 @@ export function Settings() {
           {mode === 'signedIn' ? (
             <Card id="plan" className="scroll-mt-24" title={<SectionTitle icon="bolt" tone="brand">Plan and AI credits</SectionTitle>}>
               <CreditMeter />
-              {plan === 'free' ? <p className="text-ink-soft">You&apos;re on Free. Jot and everything else that uses AI come with a paid plan.</p> : null}
+              {plan === 'free' ? <p className="text-ink-soft">{ai ? 'Every feature is open to everyone right now.' : "You're on Free. Jot and everything else that uses AI come with a paid plan."}</p> : null}
               <div className="mt-4 flex flex-wrap gap-2">
                 <ButtonLink to="/pricing" variant="secondary" size="sm">
                   Plans and prices

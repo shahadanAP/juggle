@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { explainStream, extractSyllabus } from '../../../lib/api';
+import { OPEN } from '../../../logic/credits';
 import { __setEntitlement } from '../../../lib/entitlement';
 import { LockedJot } from '../LockedJot';
 import { PaidOnly } from '../PaidOnly';
@@ -41,6 +42,23 @@ describe('what a free account can’t use', () => {
     expect(screen.getByRole('dialog', { name: 'I come with a paid plan' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /voice/i })).not.toBeInTheDocument();
+  });
+
+  it('opens everything while OPEN', () => {
+    OPEN.everyone = true;
+    try {
+      __setEntitlement({ plan: 'free' });
+      render(
+        <MemoryRouter>
+          <PaidOnly title="Study style" text="x">
+            <p>the study screen</p>
+          </PaidOnly>
+        </MemoryRouter>,
+      );
+      expect(screen.getByText('the study screen')).toBeInTheDocument();
+    } finally {
+      OPEN.everyone = false;
+    }
   });
 
   it('sends no AI request', async () => {

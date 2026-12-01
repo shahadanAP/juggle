@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       sendError(res, 429, LIVE_UNAVAILABLE);
       return;
     }
-    paid = await charge(caller, 'voice');
+    paid = await charge(caller, 'voice', undefined, req);
     if (!paid.ok) {
       sendError(res, paid.status, paid.message);
       return;

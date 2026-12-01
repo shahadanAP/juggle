@@ -306,7 +306,7 @@ describe('POST /api/ai/syllabus: paid plans only', () => {
   it('charges the signed-in student for a read', async () => {
     generateContent.mockResolvedValue(reply(modelOutput));
     expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(200);
-    expect(paid.charge).toHaveBeenCalledWith({ userId: 'user-1' }, 'syllabus');
+    expect(paid.charge).toHaveBeenCalledWith({ userId: 'user-1' }, 'syllabus', undefined, expect.anything());
     expect(paid.refund).not.toHaveBeenCalled();
   });
 
@@ -314,7 +314,7 @@ describe('POST /api/ai/syllabus: paid plans only', () => {
     paid.charge.mockResolvedValue(NO_PLAN);
     expect((await callAs({ text: 'x' }, 'good-token')).statusCode).toBe(402);
     expect((await call({ text: 'x' })).statusCode).toBe(402);
-    expect(paid.charge).toHaveBeenLastCalledWith(null, 'syllabus');
+    expect(paid.charge).toHaveBeenLastCalledWith(null, 'syllabus', undefined, expect.anything());
     expect(generateContent).not.toHaveBeenCalled();
   });
 

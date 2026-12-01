@@ -6,8 +6,8 @@ import { Banner, ButtonLink, LoadingState, PageHeader } from '../ui';
 /** A screen that comes with a paid plan. */
 export function PaidOnly({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   const { status, ai } = useEntitlement();
-  if (status === 'loading') return <LoadingState label="Checking your plan…" rows={3} />;
   if (ai) return children;
+  if (status === 'loading') return <LoadingState label="Checking your plan…" rows={3} />;
   return (
     <div>
       <PageHeader kicker="Paid plans" title={title} />

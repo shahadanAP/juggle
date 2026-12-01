@@ -114,7 +114,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const caller = await getCaller(req, { failOpen: true });
     body = parseBody(explainRequestSchema, req.body, MESSAGES.explainBadRequest);
-    paid = await charge(caller, 'explain');
+    paid = await charge(caller, 'explain', undefined, req);
   } catch (err) {
     handleError(res, 'explain', err);
     return;
